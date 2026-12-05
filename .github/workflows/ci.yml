@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# Pull requests: a newer push cancels the older run. main: every commit gets a full run
+# (downstream.yml notifies distributions when it passes).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   proto-go:
     runs-on: ubuntu-latest
@@ -22,13 +28,14 @@ jobs:
       - name: Install generators
         run: make tools
       - name: Lint protos
-        run: $(go env GOPATH)/bin/buf lint
+        run: |
+          "$(go env GOPATH)/bin/buf" lint
       - name: Wire compatibility with the base branch
         if: github.event_name == 'pull_request'
         run: |
           git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
           if git cat-file -e FETCH_HEAD:proto 2>/dev/null; then
-            $(go env GOPATH)/bin/buf breaking --against ".git#ref=FETCH_HEAD"
+            "$(go env GOPATH)/bin/buf" breaking --against ".git#ref=FETCH_HEAD"
           fi
       - name: Generated code is up to date
         run: make check-generated
