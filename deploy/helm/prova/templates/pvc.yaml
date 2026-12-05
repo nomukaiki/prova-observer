@@ -1,0 +1,17 @@
+{{- if eq .Values.storage.type "local" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "prova.fullname" . }}-blobs
+  labels: {{- include "prova.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: {{- toYaml .Values.storage.local.accessModes | nindent 4 }}
+  {{- with .Values.storage.local.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.local.size }}
+{{- end }}

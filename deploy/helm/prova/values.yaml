@@ -1,0 +1,77 @@
+# Prova Helm chart. Bring your own Postgres (any managed or in-cluster Postgres 15+).
+image:
+  # Images built from deploy/docker/Dockerfile: <repository>/<service>:<tag>
+  repository: ghcr.io/nomukaiki/prova
+  tag: ""          # defaults to the chart appVersion
+  pullPolicy: IfNotPresent
+
+# Public origin people and agents use; the MCP endpoint is <publicURL>/mcp.
+publicURL: https://prova.example.com
+teamName: Prova
+
+# Secrets: either let the chart create a Secret from these values, or set existingSecret
+# to a Secret with the same keys (recommended: managed by your secret store).
+existingSecret: ""
+secrets:
+  PROVA_POSTGRES_URL: ""          # postgres://user:pass@host:5432/prova?sslmode=require
+  PROVA_SIGNING_KEY: ""           # openssl rand -hex 32
+  PROVA_MCP_CLIENT_SECRET: ""     # openssl rand -hex 32
+  PROVA_ADMIN_TOKEN: ""
+  PROVA_OIDC_CLIENT_SECRET: ""
+  PROVA_GITHUB_PRIVATE_KEY: ""
+  PROVA_GITHUB_WEBHOOK_SECRET: ""
+  SANCHO_TOKEN: ""
+
+# Non-secret settings (see .env.example for every variable).
+config:
+  PROVA_OIDC_ISSUER: https://accounts.google.com
+  PROVA_OIDC_CLIENT_ID: ""
+  PROVA_ALLOWED_DOMAINS: ""
+  PROVA_GITHUB_APP_ID: ""
+  PROVA_LOG_FORMAT: json
+  SANCHO_ENDPOINT: ""
+
+storage:
+  # gcs (recommended; works with several api replicas) or local (one api replica plus
+  # the worker sharing a ReadWriteMany volume, or a single node).
+  type: gcs
+  gcs:
+    bucket: ""
+    prefix: ""
+    endpoint: ""   # emulators only
+  local:
+    size: 20Gi
+    storageClassName: ""
+    accessModes: [ReadWriteOnce]
+
+api:
+  replicas: 1
+  resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+mcp:
+  replicas: 1
+  resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+worker:
+  replicas: 1
+  resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+
+serviceAccount:
+  create: true
+  name: ""
+  # e.g. GKE Workload Identity for GCS: iam.gke.io/gcp-service-account: prova@PROJECT.iam.gserviceaccount.com
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: prova.example.com
+  tls: []          # - secretName: prova-tls
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  fsGroup: 65532
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }

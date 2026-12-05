@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+// Repositories and pull requests that proofs link to.
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// Repositories, pull requests and links between proofs and pull requests.
+service RepositoryService {
+  // Repositories the team tracks.
+  rpc ListRepositories(ListRepositoriesRequest) returns (ListRepositoriesResponse) {}
+  // Links a proof to a pull request (or a repository) and refreshes the pull request comment.
+  rpc LinkPullRequest(LinkPullRequestRequest) returns (LinkPullRequestResponse) {}
+  // Removes a link.
+  rpc UnlinkPullRequest(UnlinkPullRequestRequest) returns (UnlinkPullRequestResponse) {}
+  // Pull request metadata and a summary of its proofs.
+  rpc GetPullRequest(GetPullRequestRequest) returns (GetPullRequestResponse) {}
+  // Lists pull requests that have proofs, most recently updated first.
+  rpc ListPullRequests(ListPullRequestsRequest) returns (ListPullRequestsResponse) {}
+}
+
+// A pull request, named by repository and number or by URL.
+message PullRequestRef {
+  // "owner/name".
+  string repository = 1;
+  // 0 links the repository only.
+  int32 number = 2;
+  // Alternative to repository + number, e.g. https://github.com/acme/shop/pull/42.
+  string url = 3;
+}
+
+// A tracked repository.
+message Repository {
+  string id = 1;
+  // "owner/name".
+  string full_name = 2;
+  string provider = 3;
+  string default_branch = 4;
+  // True when the GitHub App is installed and can comment on pull requests.
+  bool app_installed = 5;
+  int32 proof_count = 6;
+}
+
+// A pull request with its proof counts.
+message PullRequest {
+  string repository = 1;
+  int32 number = 2;
+  string title = 3;
+  string state = 4;
+  string author_login = 5;
+  string head_ref = 6;
+  string head_sha = 7;
+  string base_ref = 8;
+  string url = 9;
+  int32 proof_count = 10;
+  int32 passed_count = 11;
+  int32 failed_count = 12;
+  google.protobuf.Timestamp update_time = 13;
+}
+
+// Request of RepositoryService.ListRepositories.
+message ListRepositoriesRequest {}
+
+// Response of RepositoryService.ListRepositories.
+message ListRepositoriesResponse {
+  repeated Repository repositories = 1;
+}
+
+// Request of RepositoryService.LinkPullRequest.
+message LinkPullRequestRequest {
+  string proof_id = 1;
+  PullRequestRef pull_request = 2;
+  string commit_sha = 3;
+}
+
+// Response of RepositoryService.LinkPullRequest.
+message LinkPullRequestResponse {
+  PullRequest pull_request = 1;
+}
+
+// Request of RepositoryService.UnlinkPullRequest.
+message UnlinkPullRequestRequest {
+  string proof_id = 1;
+  PullRequestRef pull_request = 2;
+}
+
+// Response of RepositoryService.UnlinkPullRequest.
+message UnlinkPullRequestResponse {}
+
+// Request of RepositoryService.GetPullRequest.
+message GetPullRequestRequest {
+  PullRequestRef pull_request = 1;
+}
+
+// Response of RepositoryService.GetPullRequest.
+message GetPullRequestResponse {
+  PullRequest pull_request = 1;
+}
+
+// Request of RepositoryService.ListPullRequests.
+message ListPullRequestsRequest {
+  // "owner/name"; empty for all repositories.
+  string repository = 1;
+  // Default 50, at most 200.
+  int32 page_size = 2;
+}
+
+// Response of RepositoryService.ListPullRequests.
+message ListPullRequestsResponse {
+  repeated PullRequest pull_requests = 1;
+}

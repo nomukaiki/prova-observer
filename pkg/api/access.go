@@ -1,0 +1,273 @@
+package api
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+
+	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
+	"github.com/nomukaiki/prova-observer/pkg/auth"
+	"github.com/nomukaiki/prova-observer/pkg/setup"
+	"github.com/nomukaiki/prova-observer/pkg/store"
+	"github.com/nomukaiki/prova-observer/pkg/tokens"
+)
+
+// GetMe implements AccessService.
+func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequest]) (*connect.Response[provav1.GetMeResponse], error) {
+	p := principal(ctx)
+	origin := s.publicURL(ctx)
+	out := &provav1.GetMeResponse{
+		Kind: string(p.Kind), Id: p.ID, DisplayName: p.Name, Email: p.Email, Role: p.Role,
+		TeamId: p.OrgID.String(), Scopes: p.Scopes, PublicUrl: origin, McpUrl: origin + "/mcp",
+	}
+	if org, err := s.st.GetOrg(ctx, p.OrgID); err == nil {
+		out.TeamName = org.Name
+	}
+	if s.o.Sessions != nil && p.SessionCSRF != "" {
+		out.SignOutUrl = s.o.Sessions.SignOutPath()
+	}
+	return connect.NewResponse(out), nil
+}
+
+func toAgent(a store.Agent) *provav1.Agent {
+	return &provav1.Agent{
+		Id: a.ID.String(), Name: a.Name, Source: a.Source, ClientId: a.ClientID, SponsorEmail: a.SponsorEmail,
+		CreateTime: ts(a.CreatedAt), LastSeenTime: tsp(a.LastSeenAt), RevokeTime: tsp(a.RevokedAt),
+	}
+}
+
+func agentName(n string) (string, error) {
+	n = strings.TrimSpace(n)
+	if n == "" || len(n) > 100 {
+		return "", invalid("name is required (at most 100 characters), for example Claude")
+	}
+	return n, nil
+}
+
+func (s *Server) setupPrompt(ctx context.Context, token string) string {
+	origin := s.publicURL(ctx)
+	return setup.Prompt(origin, origin+"/mcp", token)
+}
+
+// CreateAgent implements AccessService: "Add MCP client" in the dashboard.
+func (s *Server) CreateAgent(ctx context.Context, req *connect.Request[provav1.CreateAgentRequest]) (*connect.Response[provav1.CreateAgentResponse], error) {
+	p := principal(ctx)
+	name, err := agentName(req.Msg.GetName())
+	if err != nil {
+		return nil, err
+	}
+	tok, err := tokens.New(tokens.Agent)
+	if err != nil {
+		return nil, storeErr(err, "agent")
+	}
+	a, err := s.st.CreateTokenAgent(ctx, p.OrgID, p.UserID, name, tok.PublicID, tok.SecretHash)
+	if err != nil {
+		return nil, storeErr(err, "agent")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.create", a.ID.String(), map[string]any{"name": name})
+	return connect.NewResponse(&provav1.CreateAgentResponse{Agent: toAgent(a), Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, tok.String())}), nil
+}
+
+// ListAgents implements AccessService.
+func (s *Server) ListAgents(ctx context.Context, _ *connect.Request[provav1.ListAgentsRequest]) (*connect.Response[provav1.ListAgentsResponse], error) {
+	agents, err := s.st.ListAgents(ctx, principal(ctx).OrgID)
+	if err != nil {
+		return nil, storeErr(err, "agents")
+	}
+	out := &provav1.ListAgentsResponse{}
+	for _, a := range agents {
+		out.Agents = append(out.Agents, toAgent(a))
+	}
+	return connect.NewResponse(out), nil
+}
+
+// RotateAgentToken implements AccessService. The old token stops working immediately.
+func (s *Server) RotateAgentToken(ctx context.Context, req *connect.Request[provav1.RotateAgentTokenRequest]) (*connect.Response[provav1.RotateAgentTokenResponse], error) {
+	p := principal(ctx)
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	tok, err := tokens.New(tokens.Agent)
+	if err != nil {
+		return nil, storeErr(err, "agent")
+	}
+	if err := s.st.RotateAgentToken(ctx, p.OrgID, id, tok.PublicID, tok.SecretHash); err != nil {
+		return nil, storeErr(err, "agent")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.rotate", id.String(), nil)
+	return connect.NewResponse(&provav1.RotateAgentTokenResponse{Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, tok.String())}), nil
+}
+
+// RevokeAgent implements AccessService.
+func (s *Server) RevokeAgent(ctx context.Context, req *connect.Request[provav1.RevokeAgentRequest]) (*connect.Response[provav1.RevokeAgentResponse], error) {
+	p := principal(ctx)
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.st.RevokeAgent(ctx, p.OrgID, id); err != nil {
+		return nil, storeErr(err, "agent")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.revoke", id.String(), nil)
+	return connect.NewResponse(&provav1.RevokeAgentResponse{}), nil
+}
+
+func checkScopes(scopes []string) ([]string, error) {
+	if len(scopes) == 0 {
+		return slices.Clone(auth.AgentScopes), nil
+	}
+	for _, sc := range scopes {
+		if !slices.Contains(auth.AgentScopes, sc) {
+			return nil, invalid("scope %q is not one of %s", sc, strings.Join(auth.AgentScopes, ", "))
+		}
+	}
+	return scopes, nil
+}
+
+func checkRepos(repos []string) error {
+	for _, r := range repos {
+		if _, _, err := store.SplitRepo(r); err != nil {
+			return invalid("repository %q must be OWNER/REPO", r)
+		}
+	}
+	return nil
+}
+
+func toAPIToken(t store.APIToken) *provav1.ApiToken {
+	return &provav1.ApiToken{
+		Id: t.ID.String(), Name: t.Name, Prefix: tokens.DisplayPrefix(tokens.API, t.PublicID), Scopes: t.Scopes, Repositories: t.Repositories,
+		CreateTime: ts(t.CreatedAt), ExpireTime: ts(t.ExpiresAt), LastUsedTime: tsp(t.LastUsedAt),
+	}
+}
+
+// CreateApiToken implements AccessService (CI fallback when OIDC is not available).
+func (s *Server) CreateApiToken(ctx context.Context, req *connect.Request[provav1.CreateApiTokenRequest]) (*connect.Response[provav1.CreateApiTokenResponse], error) {
+	p, m := principal(ctx), req.Msg
+	name, err := agentName(m.GetName())
+	if err != nil {
+		return nil, err
+	}
+	scopes, err := checkScopes(m.GetScopes())
+	if err != nil {
+		return nil, err
+	}
+	if err := checkRepos(m.GetRepositories()); err != nil {
+		return nil, err
+	}
+	days := m.GetTtlDays()
+	if days == 0 {
+		days = 90
+	}
+	if days < 1 || days > 366 {
+		return nil, invalid("ttl_days must be between 1 and 366")
+	}
+	tok, err := tokens.New(tokens.API)
+	if err != nil {
+		return nil, storeErr(err, "token")
+	}
+	t, err := s.st.CreateAPIToken(ctx, store.APIToken{
+		OrgID: p.OrgID, Name: name, PublicID: tok.PublicID, SecretHash: tok.SecretHash, Scopes: scopes,
+		Repositories: m.GetRepositories(), ExpiresAt: time.Now().Add(time.Duration(days) * 24 * time.Hour),
+	}, p.UserID)
+	if err != nil {
+		return nil, storeErr(err, "token")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "api_token.create", t.ID.String(), map[string]any{"name": name})
+	return connect.NewResponse(&provav1.CreateApiTokenResponse{ApiToken: toAPIToken(t), Token: tok.String()}), nil
+}
+
+// ListApiTokens implements AccessService.
+func (s *Server) ListApiTokens(ctx context.Context, _ *connect.Request[provav1.ListApiTokensRequest]) (*connect.Response[provav1.ListApiTokensResponse], error) {
+	list, err := s.st.ListAPITokens(ctx, principal(ctx).OrgID)
+	if err != nil {
+		return nil, storeErr(err, "tokens")
+	}
+	out := &provav1.ListApiTokensResponse{}
+	for _, t := range list {
+		out.ApiTokens = append(out.ApiTokens, toAPIToken(t))
+	}
+	return connect.NewResponse(out), nil
+}
+
+// RevokeApiToken implements AccessService.
+func (s *Server) RevokeApiToken(ctx context.Context, req *connect.Request[provav1.RevokeApiTokenRequest]) (*connect.Response[provav1.RevokeApiTokenResponse], error) {
+	p := principal(ctx)
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.st.RevokeAPIToken(ctx, p.OrgID, id); err != nil {
+		return nil, storeErr(err, "token")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "api_token.revoke", id.String(), nil)
+	return connect.NewResponse(&provav1.RevokeApiTokenResponse{}), nil
+}
+
+func toPolicy(t store.TrustPolicy) *provav1.TrustPolicy {
+	return &provav1.TrustPolicy{Id: t.ID.String(), Issuer: t.Issuer, Audience: t.Audience, Repositories: t.Repositories, RefPattern: t.RefPattern, Scopes: t.Scopes, CreateTime: ts(t.CreatedAt)}
+}
+
+// CreateTrustPolicy implements AccessService: lets CI workloads from the listed
+// repositories sign in with their OIDC token.
+func (s *Server) CreateTrustPolicy(ctx context.Context, req *connect.Request[provav1.CreateTrustPolicyRequest]) (*connect.Response[provav1.CreateTrustPolicyResponse], error) {
+	p, in := principal(ctx), req.Msg.GetPolicy()
+	if in == nil || len(in.GetRepositories()) == 0 {
+		return nil, invalid("policy.repositories is required")
+	}
+	if err := checkRepos(in.GetRepositories()); err != nil {
+		return nil, err
+	}
+	scopes, err := checkScopes(in.GetScopes())
+	if err != nil {
+		return nil, err
+	}
+	issuer := in.GetIssuer()
+	if issuer == "" {
+		issuer = auth.GitHubActionsIssuer
+	}
+	if !strings.HasPrefix(issuer, "https://") {
+		return nil, invalid("policy.issuer must be an https URL")
+	}
+	origin := s.publicURL(ctx)
+	aud := in.GetAudience()
+	if aud == "" {
+		aud = origin
+	}
+	t, err := s.st.CreateTrustPolicy(ctx, store.TrustPolicy{OrgID: p.OrgID, Issuer: issuer, Audience: aud, Repositories: in.GetRepositories(), RefPattern: in.GetRefPattern(), Scopes: scopes})
+	if err != nil {
+		return nil, storeErr(err, "policy")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "trust_policy.create", t.ID.String(), map[string]any{"repositories": t.Repositories})
+	return connect.NewResponse(&provav1.CreateTrustPolicyResponse{Policy: toPolicy(t), WorkflowSnippet: setup.WorkflowSnippet(origin)}), nil
+}
+
+// ListTrustPolicies implements AccessService.
+func (s *Server) ListTrustPolicies(ctx context.Context, _ *connect.Request[provav1.ListTrustPoliciesRequest]) (*connect.Response[provav1.ListTrustPoliciesResponse], error) {
+	ps, err := s.st.ListTrustPolicies(ctx, principal(ctx).OrgID)
+	if err != nil {
+		return nil, storeErr(err, "policies")
+	}
+	out := &provav1.ListTrustPoliciesResponse{}
+	for _, t := range ps {
+		out.Policies = append(out.Policies, toPolicy(t))
+	}
+	return connect.NewResponse(out), nil
+}
+
+// DeleteTrustPolicy implements AccessService.
+func (s *Server) DeleteTrustPolicy(ctx context.Context, req *connect.Request[provav1.DeleteTrustPolicyRequest]) (*connect.Response[provav1.DeleteTrustPolicyResponse], error) {
+	p := principal(ctx)
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.st.DeleteTrustPolicy(ctx, p.OrgID, id); err != nil {
+		return nil, storeErr(err, "policy")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "trust_policy.delete", id.String(), nil)
+	return connect.NewResponse(&provav1.DeleteTrustPolicyResponse{}), nil
+}

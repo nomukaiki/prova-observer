@@ -1,0 +1,109 @@
+# Prova: single-node deployment for evaluation and small teams.
+#   cp .env.example .env     # set secrets (make up does this for you)
+#   docker compose up -d --build
+#   docker compose run --rm seed -agent Claude   # optional demo data + an agent token
+# Web UI and MCP endpoint: http://localhost:${PROVA_PORT:-8080} (MCP at /mcp)
+#
+# Only the api is published: it serves the UI, the API, uploads, evidence downloads,
+# OAuth and sign-in, and proxies /mcp to the mcp service.
+
+name: prova
+
+x-env: &env
+  PROVA_POSTGRES_URL: postgres://prova:${POSTGRES_PASSWORD:-prova}@postgres:5432/prova?sslmode=disable
+  PROVA_PUBLIC_URL: ${PROVA_PUBLIC_URL:-http://localhost:8080}
+  PROVA_TEAM_NAME: ${PROVA_TEAM_NAME:-Prova}
+  PROVA_STORAGE: ${PROVA_STORAGE:-local}
+  PROVA_STORAGE_DIR: /data/blobs
+  PROVA_GCS_BUCKET: ${PROVA_GCS_BUCKET:-}
+  PROVA_GCS_PREFIX: ${PROVA_GCS_PREFIX:-}
+  PROVA_GCS_ENDPOINT: ${PROVA_GCS_ENDPOINT:-}
+  PROVA_GITHUB_APP_ID: ${PROVA_GITHUB_APP_ID:-}
+  PROVA_GITHUB_PRIVATE_KEY: ${PROVA_GITHUB_PRIVATE_KEY:-}
+  PROVA_GITHUB_WEBHOOK_SECRET: ${PROVA_GITHUB_WEBHOOK_SECRET:-}
+  PROVA_MCP_CLIENT_SECRET: ${PROVA_MCP_CLIENT_SECRET:?set PROVA_MCP_CLIENT_SECRET in .env}
+  PROVA_LOG_FORMAT: ${PROVA_LOG_FORMAT:-text}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: prova
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prova}
+      POSTGRES_DB: prova
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prova -d prova"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: migrate }
+    environment: *env
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: api }
+    environment:
+      <<: *env
+      PROVA_MCP_UPSTREAM: http://mcp:8081
+      PROVA_SIGNING_KEY: ${PROVA_SIGNING_KEY:?set PROVA_SIGNING_KEY in .env}
+      PROVA_ADMIN_TOKEN: ${PROVA_ADMIN_TOKEN:-}
+      PROVA_OIDC_ISSUER: ${PROVA_OIDC_ISSUER:-}
+      PROVA_OIDC_CLIENT_ID: ${PROVA_OIDC_CLIENT_ID:-}
+      PROVA_OIDC_CLIENT_SECRET: ${PROVA_OIDC_CLIENT_SECRET:-}
+      PROVA_ALLOWED_DOMAINS: ${PROVA_ALLOWED_DOMAINS:-}
+    ports:
+      - "${PROVA_PORT:-8080}:8080"
+    volumes:
+      - blob-data:/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  mcp:
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: mcp }
+    environment:
+      <<: *env
+      PROVA_API_URL: http://api:8080
+      SANCHO_TOKEN: ${SANCHO_TOKEN:-}
+      SANCHO_ENDPOINT: ${SANCHO_ENDPOINT:-}
+      SANCHO_IDENTITY_SALT: ${SANCHO_IDENTITY_SALT:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: worker }
+    environment: *env
+    volumes:
+      - blob-data:/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  # docker compose run --rm seed -agent Claude
+  seed:
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: seed }
+    environment: *env
+    volumes:
+      - blob-data:/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    profiles: [tools]
+
+  # GCS emulator to try the gcs storage adapter: PROVA_STORAGE=gcs PROVA_GCS_BUCKET=prova
+  # PROVA_GCS_ENDPOINT=http://fake-gcs:4443 docker compose --profile gcs up -d
+  fake-gcs:
+    image: fsouza/fake-gcs-server:1.56.1
+    command: ["-scheme", "http", "-port", "4443", "-backend", "memory", "-public-host", "fake-gcs:4443"]
+    profiles: [gcs]
+
+volumes:
+  postgres-data:
+  blob-data:

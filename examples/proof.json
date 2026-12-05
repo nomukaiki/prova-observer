@@ -1,0 +1,18 @@
+{
+  "title": "Checkout shows the discounted total",
+  "summary": "End-to-end check run by CI against the preview deployment.",
+  "steps": [
+    { "action": "Open /checkout as the seeded test user", "expected": "Total 49.00", "actual": "Total 49.00", "status": "PROOF_STATUS_PASSED" },
+    { "action": "Apply code SAVE10", "expected": "Total 44.10", "actual": "Total 44.10", "status": "PROOF_STATUS_PASSED" }
+  ],
+  "expectedResult": "Total 44.10 with the code listed",
+  "actualResult": "Total 44.10 with the code listed",
+  "status": "PROOF_STATUS_PASSED",
+  "environment": { "kind": "ENVIRONMENT_KIND_CI", "label": "Playwright, Chromium" },
+  "links": [{ "url": "https://github.com/acme/shop/pull/42" }],
+  "evidence": [
+    { "kind": "screenshot", "title": "Discount applied", "data_source": "synthetic", "step": 2, "file": "checkout.png" },
+    { "kind": "video", "title": "Full run", "data_source": "synthetic", "file": "run.webm" },
+    { "kind": "log", "title": "Test output", "data_source": "synthetic", "text": "2 passed (4.1s)" }
+  ]
+}

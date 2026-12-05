@@ -1,0 +1,109 @@
+# Prova
+
+**Proofs that a change works, published by the AI agent that made it.**
+
+Coding agents say "done". Prova lets them show it: an agent runs a test scenario, captures
+evidence (screenshots, videos, API requests and responses, logs, notes) and publishes a
+*proof* linked to the pull request. Reviewers get one comment on the PR with every proof
+and its result, and open the evidence in Prova.
+
+- **MCP server** for agents: create proofs, attach evidence (resumable uploads for large
+  files), link pull requests, set pass/fail.
+- **Web UI** to browse proofs by repository and pull request, view screenshots, stream
+  videos and read API exchanges.
+- **GitHub App** that keeps one summary comment per pull request up to date.
+- **Agents are identities of their own.** Add an MCP client in the dashboard by name (for
+  example "Claude") and get a token, or connect with OAuth. Agents act as bots sponsored
+  by a person, never as the person.
+- **CI** publishes with GitHub Actions OIDC (no stored secret) or an API token.
+- **Data-source flags**: every evidence item says whether it is synthetic; anything else
+  marks the proof "possibly sensitive".
+- Runs anywhere: Docker Compose or the Helm chart, Postgres, local disk or any
+  GCS-compatible object storage.
+
+Prova is Apache-2.0. One deployment serves one team.
+
+## Quickstart
+
+You need Docker with Compose.
+
+```bash
+git clone https://github.com/nomukaiki/prova-observer && cd prova-observer
+make up                       # creates .env with fresh secrets, builds, starts on :8080
+make seed AGENT=Claude        # demo proofs + an agent token and setup prompt
+```
+
+Open http://localhost:8080. Without sign-in configured Prova runs in open local mode (only
+allowed on localhost). Paste the printed prompt into your agent, or add the MCP server by
+hand:
+
+```bash
+export PROVA_TOKEN=prova_agt_...      # from make seed or Settings → Add MCP client
+claude mcp add --transport http prova http://localhost:8080/mcp --header "Authorization: Bearer ${PROVA_TOKEN}"
+```
+
+Then ask the agent to *prove the change in this branch's pull request*. The `prove_change`
+MCP prompt and the [agent skill](skills/prova/SKILL.md) describe the flow.
+
+For a real deployment, set `PROVA_PUBLIC_URL`, Google sign-in (`PROVA_OIDC_*`) and,
+optionally, the GitHub App; see [.env.example](.env.example) and
+[docs/deployment.md](docs/deployment.md).
+
+## How it fits together
+
+```
+ agent ──MCP──▶ /mcp ─┐                                   ┌─▶ Postgres
+                      │  api (public origin)              │
+ browser ─────▶ / ────┼─▶ UI · Connect API · tus uploads ─┼─▶ object storage (disk | GCS)
+ CI (OIDC) ───▶ /api ─┘   signed evidence links · OAuth   │
+                                       ▲                  └─▶ jobs ─▶ worker ─▶ GitHub comment
+ GitHub ──webhook──────────────────────┘
+```
+
+The MCP server is a thin client of the API: it exchanges the agent's token for a
+short-lived API token and calls the same API the UI and CLI use. See
+[docs/architecture.md](docs/architecture.md).
+
+## MCP tools
+
+| Tool | What it does |
+|---|---|
+| `create_proof` | New proof: title, steps, expected/actual result, environment, linked PRs |
+| `update_proof` | Change text, steps, environment or commit |
+| `set_proof_status` | passed / failed / blocked / draft, with warnings about gaps |
+| `add_evidence` | Note, log, HTTP exchange, or a file up to 8 MiB (base64) |
+| `start_upload` | Resumable (tus) upload for large screenshots, videos, logs, files |
+| `get_upload_status` | Bytes received and readiness of an upload |
+| `link_pull_request` | Link or unlink a proof and a GitHub pull request |
+| `list_proofs` | Proofs by repository, pull request or status |
+| `get_proof` | One proof with steps, links and evidence (15-minute download links) |
+| `list_repositories` | Repositories with proofs and whether the GitHub App is installed |
+
+Also a `prova://proofs/{id}` resource and a `prove_change` prompt.
+
+## Repository layout
+
+| Path | |
+|---|---|
+| `proto/` | API definition (protobuf, Connect/gRPC) — source of truth |
+| `cmd/` | `api`, `mcp`, `worker`, `migrate`, `seed`, `prova` (CLI) |
+| `pkg/` | Importable packages: store, api, mcpserver, auth, oauth, blob, github, worker, setup |
+| `web/` | React + TypeScript UI |
+| `skills/prova/` | Drop-in agent skill (also served at `/setup/skill.md`) |
+| `deploy/` | Dockerfile and Helm chart; `compose.yaml` at the root |
+| `docs/` | Architecture, auth, deployment, GitHub App, ADRs |
+| `examples/` | Example agent session, proof file and CI workflow |
+
+## Development
+
+```bash
+make tools && make dev          # api, mcp and worker against a local Postgres
+make test lint                  # unit tests, go vet, buf lint, tsc
+make test-integration           # Postgres-backed tests
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache License 2.0](LICENSE)

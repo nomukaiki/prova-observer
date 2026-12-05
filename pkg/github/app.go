@@ -1,0 +1,216 @@
+// Package github is Prova's GitHub App: it reads pull request metadata and keeps one
+// comment per pull request with a summary of its proofs. It talks to the REST API with
+// net/http and signs App JWTs itself (RS256), so it needs no SDK.
+package github
+
+import (
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/hmac"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// App is a GitHub App's credentials.
+type App struct {
+	ID            int64
+	Key           *rsa.PrivateKey
+	WebhookSecret string
+	// APIURL defaults to https://api.github.com (GitHub Enterprise: https://HOST/api/v3).
+	APIURL string
+	HTTP   *http.Client
+
+	mu     sync.Mutex
+	tokens map[int64]cachedToken
+}
+
+type cachedToken struct {
+	value   string
+	expires time.Time
+}
+
+// NewApp parses a PEM private key (PKCS#1 or PKCS#8). Literal "\n" sequences are accepted
+// so the key can come from a single-line environment variable.
+func NewApp(id int64, privateKeyPEM, webhookSecret string) (*App, error) {
+	block, _ := pem.Decode([]byte(strings.ReplaceAll(privateKeyPEM, `\n`, "\n")))
+	if block == nil {
+		return nil, errors.New("github: PROVA_GITHUB_PRIVATE_KEY is not a PEM key")
+	}
+	var key *rsa.PrivateKey
+	if k, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
+		key = k
+	} else if k8, err := x509.ParsePKCS8PrivateKey(block.Bytes); err == nil {
+		rk, ok := k8.(*rsa.PrivateKey)
+		if !ok {
+			return nil, errors.New("github: private key is not RSA")
+		}
+		key = rk
+	} else {
+		return nil, fmt.Errorf("github: parse private key: %w", err)
+	}
+	return &App{ID: id, Key: key, WebhookSecret: webhookSecret, APIURL: "https://api.github.com", HTTP: &http.Client{Timeout: 20 * time.Second}, tokens: map[int64]cachedToken{}}, nil
+}
+
+func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
+
+// jwt returns an App JWT valid for 9 minutes.
+func (a *App) jwt() (string, error) {
+	now := time.Now()
+	header := b64([]byte(`{"alg":"RS256","typ":"JWT"}`))
+	claims, _ := json.Marshal(map[string]any{"iat": now.Add(-time.Minute).Unix(), "exp": now.Add(9 * time.Minute).Unix(), "iss": strconv.FormatInt(a.ID, 10)})
+	signing := header + "." + b64(claims)
+	sum := sha256.Sum256([]byte(signing))
+	sig, err := rsa.SignPKCS1v15(nil, a.Key, crypto.SHA256, sum[:])
+	if err != nil {
+		return "", err
+	}
+	return signing + "." + b64(sig), nil
+}
+
+func (a *App) do(ctx context.Context, method, path, token string, body, out any) error {
+	var rd io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		rd = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(a.APIURL, "/")+path, rd)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	req.Header.Set("Authorization", "Bearer "+token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := a.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return &APIError{Status: resp.StatusCode, Body: string(b)}
+	}
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+// APIError is a non-2xx GitHub response.
+type APIError struct {
+	Status int
+	Body   string
+}
+
+func (e *APIError) Error() string { return fmt.Sprintf("github: HTTP %d: %s", e.Status, e.Body) }
+
+// InstallationToken returns a cached installation access token.
+func (a *App) InstallationToken(ctx context.Context, installationID int64) (string, error) {
+	a.mu.Lock()
+	if t, ok := a.tokens[installationID]; ok && time.Until(t.expires) > 5*time.Minute {
+		a.mu.Unlock()
+		return t.value, nil
+	}
+	a.mu.Unlock()
+	j, err := a.jwt()
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		Token     string    `json:"token"`
+		ExpiresAt time.Time `json:"expires_at"`
+	}
+	if err := a.do(ctx, http.MethodPost, fmt.Sprintf("/app/installations/%d/access_tokens", installationID), j, nil, &out); err != nil {
+		return "", err
+	}
+	a.mu.Lock()
+	a.tokens[installationID] = cachedToken{value: out.Token, expires: out.ExpiresAt}
+	a.mu.Unlock()
+	return out.Token, nil
+}
+
+// PullRequest is the subset of GitHub's pull request object Prova stores.
+type PullRequest struct {
+	Number  int    `json:"number"`
+	Title   string `json:"title"`
+	State   string `json:"state"`
+	HTMLURL string `json:"html_url"`
+	User    struct {
+		Login string `json:"login"`
+	} `json:"user"`
+	Head struct {
+		Ref string `json:"ref"`
+		SHA string `json:"sha"`
+	} `json:"head"`
+	Base struct {
+		Ref string `json:"ref"`
+	} `json:"base"`
+	MergedAt *time.Time `json:"merged_at"`
+}
+
+// GetPullRequest fetches a pull request.
+func (a *App) GetPullRequest(ctx context.Context, installationID int64, repo string, number int) (*PullRequest, error) {
+	tok, err := a.InstallationToken(ctx, installationID)
+	if err != nil {
+		return nil, err
+	}
+	var pr PullRequest
+	return &pr, a.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/pulls/%d", repo, number), tok, nil, &pr)
+}
+
+// UpsertComment edits commentID when it still exists, otherwise creates a comment. It
+// returns the comment's id.
+func (a *App) UpsertComment(ctx context.Context, installationID int64, repo string, number int, commentID int64, body string) (int64, error) {
+	tok, err := a.InstallationToken(ctx, installationID)
+	if err != nil {
+		return 0, err
+	}
+	var out struct {
+		ID int64 `json:"id"`
+	}
+	if commentID != 0 {
+		err := a.do(ctx, http.MethodPatch, fmt.Sprintf("/repos/%s/issues/comments/%d", repo, commentID), tok, map[string]string{"body": body}, &out)
+		var ae *APIError
+		if err == nil {
+			return out.ID, nil
+		}
+		if !errors.As(err, &ae) || ae.Status != http.StatusNotFound {
+			return 0, err
+		}
+	}
+	err = a.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/issues/%d/comments", repo, number), tok, map[string]string{"body": body}, &out)
+	return out.ID, err
+}
+
+// VerifySignature checks X-Hub-Signature-256 against the webhook secret.
+func (a *App) VerifySignature(body []byte, header string) bool {
+	if a.WebhookSecret == "" || !strings.HasPrefix(header, "sha256=") {
+		return false
+	}
+	want, err := hex.DecodeString(strings.TrimPrefix(header, "sha256="))
+	if err != nil {
+		return false
+	}
+	m := hmac.New(sha256.New, []byte(a.WebhookSecret))
+	m.Write(body)
+	return hmac.Equal(m.Sum(nil), want)
+}

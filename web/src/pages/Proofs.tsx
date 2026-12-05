@@ -1,0 +1,86 @@
+import { useState } from "react";
+import { ProofStatus, Sensitivity, type Proof } from "../gen/prova/v1/proof_pb";
+import { proofs, repos } from "../api";
+import { useAsync } from "../useAsync";
+import { navigate, useLocation } from "../router";
+import { Empty, ErrorBox, Loading } from "../components/ui";
+import { ProofTable } from "../components/ProofTable";
+
+export function Proofs() {
+  const { query } = useLocation();
+  const repo = query.get("repo") ?? "";
+  const status = Number(query.get("status") ?? 0) as ProofStatus;
+  const sensitivity = Number(query.get("data") ?? 0) as Sensitivity;
+  const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
+
+  const repoList = useAsync(() => repos.listRepositories({}), []);
+  const list = useAsync(async () => {
+    setMore({ items: [], token: "" });
+    return proofs.listProofs({ repository: repo, status, sensitivity, pageSize: 50 });
+  }, [repo, status, sensitivity]);
+
+  const setFilter = (k: string, v: string) => {
+    const q = new URLSearchParams(query);
+    if (v && v !== "0") q.set(k, v);
+    else q.delete(k);
+    navigate(`/${q.size ? "?" + q : ""}`);
+  };
+  const loadMore = async () => {
+    const token = more.token || list.data?.nextPageToken || "";
+    const res = await proofs.listProofs({ repository: repo, status, sensitivity, pageSize: 50, pageToken: token });
+    setMore((m) => ({ items: [...m.items, ...res.proofs], token: res.nextPageToken || "end" }));
+  };
+  const items = [...(list.data?.proofs ?? []), ...more.items];
+  const hasMore = more.token ? more.token !== "end" : !!list.data?.nextPageToken;
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Proofs</h1>
+        <div className="filters">
+          <select value={repo} onChange={(e) => setFilter("repo", e.target.value)} aria-label="Repository">
+            <option value="">All repositories</option>
+            {repoList.data?.repositories.map((r) => (
+              <option key={r.id} value={r.fullName}>
+                {r.fullName}
+              </option>
+            ))}
+          </select>
+          <select value={status} onChange={(e) => setFilter("status", e.target.value)} aria-label="Status">
+            <option value={0}>Any status</option>
+            <option value={ProofStatus.PASSED}>Passed</option>
+            <option value={ProofStatus.FAILED}>Failed</option>
+            <option value={ProofStatus.BLOCKED}>Blocked</option>
+            <option value={ProofStatus.DRAFT}>Draft</option>
+          </select>
+          <select value={sensitivity} onChange={(e) => setFilter("data", e.target.value)} aria-label="Data">
+            <option value={0}>Any data</option>
+            <option value={Sensitivity.NON_PRODUCTION}>Synthetic only</option>
+            <option value={Sensitivity.POSSIBLY_SENSITIVE}>Possibly sensitive</option>
+          </select>
+        </div>
+      </div>
+      {list.error ? (
+        <ErrorBox error={list.error} retry={list.reload} />
+      ) : list.loading && !list.data ? (
+        <Loading />
+      ) : items.length === 0 ? (
+        <Empty title={repo || status || sensitivity ? "No proofs match these filters" : "No proofs yet"}>
+          <p className="muted">
+            Connect an AI agent in <a href="/settings" onClick={(e) => (e.preventDefault(), navigate("/settings"))}>Settings</a> and ask it to prove a
+            change. Its proofs appear here and on the pull request.
+          </p>
+        </Empty>
+      ) : (
+        <>
+          <ProofTable proofs={items} />
+          {hasMore && (
+            <button className="button" onClick={loadMore}>
+              Load more
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
+}
