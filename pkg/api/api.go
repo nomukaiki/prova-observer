@@ -151,7 +151,8 @@ func NewHandler(o Options) (http.Handler, error) {
 	if o.OAuth != nil {
 		o.OAuth.RegisterRoutes(mux)
 	}
-	if o.Sessions != nil {
+	// The OAuth server registers its SignIn hook's routes; with OIDC that hook is Sessions.
+	if o.Sessions != nil && (o.OAuth == nil || !o.OAuth.RegistersRoutesOf(o.Sessions)) {
 		o.Sessions.RegisterRoutes(mux)
 	}
 	if o.MCPUpstream != "" {
