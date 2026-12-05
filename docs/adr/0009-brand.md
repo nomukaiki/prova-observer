@@ -11,8 +11,9 @@ placeholder teal and a generic checkmark tile.
   token structure and layout conventions; Prova has its own accent colour and mark.
 - **Mark**: an evidence frame, i.e. viewfinder corners whose top-right corner is replaced by a tick.
   *Prova* is Portuguese for evidence.
-- **Colour**: notary violet (`#463a8f` light, `#a99cf0` dark) with Sancho's wheat gold for
-  "proven" moments. Failures use burnt orange, never red.
+- **Colour**: graphite and focus green. Near-black ink (`#15191b`) with the green of a camera's
+  focus-confirm light (`#2f7d4f` light, `#7fd39e` dark) for the tick, links and passed results.
+  Failures use burnt orange, never red.
 - **Avoid**: gradients, glows, mesh or blob backgrounds and other generated-looking patterns,
   and the warm clay-and-cream look common to AI products.
 

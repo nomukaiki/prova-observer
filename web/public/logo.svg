@@ -2,8 +2,8 @@
   <title>Prova</title>
   <!-- Evidence frame: viewfinder corners; the tick replaces the top-right corner and completes it. -->
   <style>
-    .f { stroke: #1a1830; } .t { stroke: #463a8f; }
-    @media (prefers-color-scheme: dark) { .f { stroke: #ecebf5; } .t { stroke: #a99cf0; } }
+    .f { stroke: #15191b; } .t { stroke: #2f7d4f; }
+    @media (prefers-color-scheme: dark) { .f { stroke: #e8ecec; } .t { stroke: #7fd39e; } }
   </style>
   <path class="f" d="M4 11V6.5A2.5 2.5 0 0 1 6.5 4H11M28 21v4.5a2.5 2.5 0 0 1-2.5 2.5H21M11 28H6.5A2.5 2.5 0 0 1 4 25.5V21" fill="none" stroke-width="2.6" stroke-linecap="round"/>
   <path class="t" d="M10 16l5 5L28 5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>

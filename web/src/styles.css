@@ -1,30 +1,29 @@
-/* Prova brand tokens (docs/brand.md). Notary violet: the ink of an official stamp, with
-   Sancho's wheat gold for "proven". Same fonts and structure as Sancho. No red anywhere:
-   failures use a burnt orange, always with a text label. */
+/* Prova brand tokens (docs/brand.md). Graphite and focus green: near-black ink with the
+   green of a camera's focus-confirm light, which also marks "proven" and "passed". Same fonts
+   and structure as Sancho. No red anywhere: failures use a burnt orange, always with a text
+   label. */
 :root {
   color-scheme: light;
-  --bg: #f6f6f9;
+  --bg: #f5f6f6;
   --surface: #ffffff;
-  --surface-2: #ecebf3;
-  --border: #dad8e6;
-  --text: #1a1830;
-  --text-2: #4d4a63;
-  --muted: #6e6a85;
-  --accent: #463a8f;
-  --accent-ink: #3a2f7a;
-  --on-accent: #f6f5fc;
-  --accent-soft: #e9e6f6;
-  --proof: #7a5512;
-  --proof-bg: #f6edd5;
-  --gold: #e7b04a;
-  --good: #2f7a3b;
-  --good-bg: #e3f1e3;
+  --surface-2: #ebeded;
+  --border: #d7dbdb;
+  --text: #15191b;
+  --text-2: #4a5155;
+  --muted: #646c70;
+  --accent: #1e2427;
+  --accent-ink: #276b43;
+  --on-accent: #f3f5f5;
+  --accent-soft: #e6eaea;
+  --focus: #2f7d4f;
+  --good: #276b43;
+  --good-bg: #e1f0e6;
   --bad: #a9471a;
   --bad-bg: #fbe9df;
   --warn: #7d5600;
   --warn-bg: #fbf1d5;
-  --neutral-bg: #ecebf3;
-  --code-bg: #f0eff6;
+  --neutral-bg: #ebeded;
+  --code-bg: #eff1f1;
   --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -39,27 +38,26 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #100f1a;
-    --surface: #181726;
-    --surface-2: #1f1e30;
-    --border: #2f2d45;
-    --text: #ecebf5;
-    --text-2: #b3b0c9;
-    --muted: #9693ad;
-    --accent: #a99cf0;
-    --accent-ink: #bdb3f5;
-    --on-accent: #100f1a;
-    --accent-soft: #262245;
-    --proof: #e7b04a;
-    --proof-bg: #382d14;
-    --good: #7dcf8a;
-    --good-bg: #1b3020;
+    --bg: #0e1112;
+    --surface: #161a1c;
+    --surface-2: #1c2124;
+    --border: #2c3336;
+    --text: #e8ecec;
+    --text-2: #a8b1b4;
+    --muted: #8e979a;
+    --accent: #dce3e4;
+    --accent-ink: #7fd39e;
+    --on-accent: #0e1112;
+    --accent-soft: #1f2629;
+    --focus: #7fd39e;
+    --good: #7fd39e;
+    --good-bg: #17301f;
     --bad: #f0a07a;
     --bad-bg: #3a2218;
     --warn: #f2cf7a;
     --warn-bg: #352c14;
-    --neutral-bg: #232237;
-    --code-bg: #1d1c2d;
+    --neutral-bg: #1f2629;
+    --code-bg: #1a1f21;
   }
 }
 
@@ -132,7 +130,7 @@ pre { background: var(--code-bg); padding: 0.75rem; border-radius: 8px; overflow
 .link { font: inherit; background: none; border: none; color: var(--accent-ink); cursor: pointer; padding: 0; }
 .link.danger { color: var(--bad); }
 input, select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.42rem 0.6rem; }
-input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .field { display: grid; gap: 0.3rem; margin-bottom: 0.75rem; }
 .field span { font-weight: 600; }
 .inline-form { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
@@ -143,7 +141,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 
 .dialog { border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem 1.5rem; width: min(620px, 94vw); background: var(--surface); color: var(--text); }
-.dialog::backdrop { background: rgba(16, 15, 26, 0.5); }
+.dialog::backdrop { background: rgba(14, 17, 18, 0.5); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; }
 .dialog-head h2 { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }

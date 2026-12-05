@@ -34,27 +34,29 @@ as **Prova** (capital P), never PROVA or prova in prose.
 
 ## Colour
 
-Notary violet, the ink of an official stamp, with Sancho's wheat gold for "proven" moments.
+Graphite and focus green: near-black ink with the green of a camera's focus-confirm light.
+The green means "in focus, captured, proven", so it marks the tick, passed results and links.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--bg` | `#f6f6f9` | `#100f1a` | Page ground |
-| `--surface` | `#ffffff` | `#181726` | Cards, panels |
-| `--surface-2` | `#ecebf3` | `#1f1e30` | Bands, hover |
-| `--border` | `#dad8e6` | `#2f2d45` | Lines |
-| `--text` | `#1a1830` | `#ecebf5` | Ink; the mark's frame |
-| `--text-2` | `#4d4a63` | `#b3b0c9` | Secondary text |
-| `--muted` | `#6e6a85` | `#9693ad` | Labels, metadata |
-| `--accent` | `#463a8f` | `#a99cf0` | Primary actions, links, the mark's tick |
-| `--accent-soft` | `#e9e6f6` | `#262245` | Selected states |
-| `--gold` / `--proof` | `#e7b04a` / text `#7a5512` | `#e7b04a` | "Proven": highlights, the app icon's tick |
-| `--good` | `#2f7a3b` | `#7dcf8a` | Passed (always with a label) |
+| `--bg` | `#f5f6f6` | `#0e1112` | Page ground |
+| `--surface` | `#ffffff` | `#161a1c` | Cards, panels |
+| `--surface-2` | `#ebeded` | `#1c2124` | Bands, hover |
+| `--border` | `#d7dbdb` | `#2c3336` | Lines |
+| `--text` | `#15191b` | `#e8ecec` | Ink; the mark's frame |
+| `--text-2` | `#4a5155` | `#a8b1b4` | Secondary text |
+| `--muted` | `#646c70` | `#8e979a` | Labels, metadata |
+| `--accent` | `#1e2427` | `#dce3e4` | Primary buttons (graphite on light, near-white on dark) |
+| `--accent-ink` | `#276b43` | `#7fd39e` | Links, active navigation |
+| `--accent-soft` | `#e6eaea` | `#1f2629` | Selected states |
+| `--focus` | `#2f7d4f` | `#7fd39e` | Focus green: the mark's tick, focus rings |
+| `--good` | `#276b43` | `#7fd39e` | Passed / proven (always with a label) |
 | `--bad` | `#a9471a` | `#f0a07a` | Failed (burnt orange, never red; always with a label) |
 | `--warn` | `#7d5600` | `#f2cf7a` | Blocked, sensitive |
 
-All text pairs meet WCAG AA (4.5:1). Violet is the brand; use it for one thing per view (the
-primary action, the active item), not for decoration. Gold is rare: one "proven" moment per
-screen at most.
+All text pairs meet WCAG AA (4.5:1). The page is mostly graphite and white; green is the
+signal, so keep it for the tick, links, the active item and passed results, never as a
+background wash or decoration.
 
 ## Type
 
