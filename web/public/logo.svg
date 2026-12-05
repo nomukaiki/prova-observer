@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1d4d4f"/><path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="#f3f7f6" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Prova">
+  <title>Prova</title>
+  <!-- Evidence frame: viewfinder corners; the tick replaces the top-right corner and completes it. -->
+  <style>
+    .f { stroke: #15191b; } .t { stroke: #2f7d4f; }
+    @media (prefers-color-scheme: dark) { .f { stroke: #e8ecec; } .t { stroke: #7fd39e; } }
+  </style>
+  <path class="f" d="M4 11V6.5A2.5 2.5 0 0 1 6.5 4H11M28 21v4.5a2.5 2.5 0 0 1-2.5 2.5H21M11 28H6.5A2.5 2.5 0 0 1 4 25.5V21" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+  <path class="t" d="M10 16l5 5L28 5" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

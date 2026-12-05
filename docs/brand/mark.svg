@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Prova">
+  <title>Prova</title>
+  <path d="M4 11V6.5A2.5 2.5 0 0 1 6.5 4H11M28 21v4.5a2.5 2.5 0 0 1-2.5 2.5H21M11 28H6.5A2.5 2.5 0 0 1 4 25.5V21" fill="none" stroke="#15191b" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M10 16l5 5L28 5" fill="none" stroke="#2f7d4f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

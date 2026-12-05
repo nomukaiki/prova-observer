@@ -1,4 +1,4 @@
-# Prova
+# <img src="docs/brand/mark.svg" alt="" width="36" height="36" align="top"> Prova
 
 **Proofs that a change works, published by the AI agent that made it.**
 
