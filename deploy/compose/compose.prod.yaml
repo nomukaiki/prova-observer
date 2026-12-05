@@ -1,0 +1,74 @@
+# Production overlay for any Linux host with Docker (any cloud, or bare metal).
+#
+#   docker compose -f compose.yaml -f deploy/compose/compose.prod.yaml \
+#     --env-file "$PROVA_DATA_DIR/.env" up -d [--build]
+#
+# - Data lives under PROVA_DATA_DIR (put it on a persistent disk): Postgres, Caddy's
+#   certificates and, with PROVA_STORAGE=local, the evidence.
+# - Caddy is the only public entry point: HTTPS on PROVA_DOMAIN (certificates from
+#   Let's Encrypt), everything proxied to the api (UI, API, uploads, OAuth, /mcp).
+# - Images: with PROVA_IMAGE_PREFIX/PROVA_VERSION set, images are pulled from a registry;
+#   otherwise `--build` builds them on the host.
+# Generate the env file with deploy/vm/init-env.sh.
+
+services:
+  postgres:
+    volumes: !override
+      - ${PROVA_DATA_DIR:?set PROVA_DATA_DIR}/postgres:/var/lib/postgresql/data
+    logging: &logging
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+  migrate:
+    image: ${PROVA_IMAGE_PREFIX:-prova}/migrate:${PROVA_VERSION:-dev}
+    environment:
+      PROVA_LOG_FORMAT: json
+    logging: *logging
+
+  api:
+    image: ${PROVA_IMAGE_PREFIX:-prova}/api:${PROVA_VERSION:-dev}
+    ports: !reset []
+    environment:
+      PROVA_PUBLIC_URL: https://${PROVA_DOMAIN:?set PROVA_DOMAIN}
+      PROVA_LOG_FORMAT: json
+    volumes: !override
+      - ${PROVA_DATA_DIR:?set PROVA_DATA_DIR}/blobs:/data/blobs
+    logging: *logging
+
+  mcp:
+    image: ${PROVA_IMAGE_PREFIX:-prova}/mcp:${PROVA_VERSION:-dev}
+    environment:
+      PROVA_PUBLIC_URL: https://${PROVA_DOMAIN:?set PROVA_DOMAIN}
+      PROVA_LOG_FORMAT: json
+    logging: *logging
+
+  worker:
+    image: ${PROVA_IMAGE_PREFIX:-prova}/worker:${PROVA_VERSION:-dev}
+    environment:
+      PROVA_PUBLIC_URL: https://${PROVA_DOMAIN:?set PROVA_DOMAIN}
+      PROVA_LOG_FORMAT: json
+    volumes: !override
+      - ${PROVA_DATA_DIR:?set PROVA_DATA_DIR}/blobs:/data/blobs
+    logging: *logging
+
+  seed:
+    image: ${PROVA_IMAGE_PREFIX:-prova}/seed:${PROVA_VERSION:-dev}
+    volumes: !override
+      - ${PROVA_DATA_DIR:?set PROVA_DATA_DIR}/blobs:/data/blobs
+
+  caddy:
+    image: caddy:2.10.2-alpine
+    environment:
+      PROVA_DOMAIN: ${PROVA_DOMAIN:?set PROVA_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/compose/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${PROVA_DATA_DIR:?set PROVA_DATA_DIR}/caddy/data:/data
+      - ${PROVA_DATA_DIR:?set PROVA_DATA_DIR}/caddy/config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+    logging: *logging

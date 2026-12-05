@@ -4,11 +4,54 @@ Prova needs Postgres 15+ and an object store (a directory, or Google Cloud Stora
 GCS-compatible server). Images are built from `deploy/docker/Dockerfile`, one target per
 service: `api`, `mcp`, `worker`, `migrate`, `seed`, `cli`.
 
-## Docker Compose
+## Docker Compose (evaluation)
 
 `compose.yaml` runs Postgres, migrate, api, mcp and worker on one host with evidence on a
 volume. `make up` creates `.env` with fresh secrets. Put a TLS-terminating proxy in front of
 port 8080 and set `PROVA_PUBLIC_URL` to the public https origin.
+
+## Any Linux VM (Docker Compose + Caddy)
+
+`deploy/compose/compose.prod.yaml` is a production overlay for one host: data under
+`PROVA_DATA_DIR` (put it on a persistent disk), images from a registry when
+`PROVA_IMAGE_PREFIX`/`PROVA_VERSION` are set, and Caddy as the only public entry point
+(HTTPS for `PROVA_DOMAIN`, Let's Encrypt certificates, everything proxied to the api).
+
+```bash
+sudo deploy/vm/install-docker.sh
+PROVA_DATA_DIR=/srv/prova PROVA_DOMAIN=prova.example.com deploy/vm/init-env.sh
+docker compose -f compose.yaml -f deploy/compose/compose.prod.yaml \
+  --env-file /srv/prova/.env up -d --build
+```
+
+`init-env.sh` generates the secrets and an admin token. Add the OIDC client (and, if you use
+it, the GitHub App) to the `.env` afterwards and run `up -d` again.
+
+## GCP (automated)
+
+`deploy/gcp/` runs the same Compose stack on one Compute Engine VM in a dedicated project:
+
+| Piece | What |
+|---|---|
+| `terraform/` | VM (Debian 12, shielded), static IP, VPC and firewall (80/443; SSH through IAP only), data disk with daily snapshots, Artifact Registry, releases bucket, evidence bucket (`PROVA_STORAGE=gcs` with the VM's service account), Secret Manager secret for the `.env` |
+| `cloudbuild.yaml` | Builds the images and uploads the release bundle (compose files + `deploy/vm`) |
+| `vm/prova-deployer.sh` | Agent on the VM: rolls out the version set in instance metadata, generates the `.env` on first run and keeps it in Secret Manager |
+| `deploy.sh` | Builds the current commit with Cloud Build and rolls the VM to it |
+
+```bash
+PROJECT_ID=prova-prod-xxxx REGION=europe-west1 deploy/gcp/bootstrap-project.sh
+# optional: domain = "prova.example.com" in deploy/gcp/terraform/terraform.tfvars, with an
+# A record to the public_ip output (default <ip>.sslip.io)
+terraform -chdir=deploy/gcp/terraform apply
+deploy/gcp/deploy.sh
+eval "$(terraform -chdir=deploy/gcp/terraform output -raw admin_token_command)"   # admin token
+```
+
+To change settings (OIDC client, GitHub App, Sancho token), add a new version of the
+`env_secret` secret with the full `.env` and run `deploy/gcp/deploy.sh` again. Roll back with
+`SKIP_BUILD=1 VERSION=<earlier version> deploy/gcp/deploy.sh`. To adopt a static IP reserved
+earlier, set `address_name` and `terraform import google_compute_address.public
+projects/<project>/regions/<region>/addresses/<name>` before the first apply.
 
 ## Kubernetes (Helm)
 

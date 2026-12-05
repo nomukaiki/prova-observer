@@ -1,0 +1,27 @@
+# Single public origin for Prova (ADR 0006):
+#   https://{$PROVA_DOMAIN}/*  -> api (UI, /api, uploads, downloads, OAuth, sign-in, /mcp)
+{
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+{$PROVA_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	handle {
+		# flush_interval -1 keeps MCP streamable HTTP responses (SSE) unbuffered.
+		reverse_proxy api:8080 {
+			flush_interval -1
+		}
+	}
+}

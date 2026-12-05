@@ -1,0 +1,47 @@
+# Builds the Prova images into Artifact Registry and uploads the release bundle
+# (compose files + configs the VM needs). Run through deploy/gcp/deploy.sh.
+substitutions:
+  _REGION: europe-west1
+  _REPO: prova
+  _BUCKET: ""
+  _VERSION: dev
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+  env:
+    - DOCKER_BUILDKIT=1
+
+timeout: 1800s
+
+steps:
+  - id: images
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        # One Dockerfile, one target per service; the shared stages build once.
+        for t in migrate api mcp worker seed; do
+          docker build -f deploy/docker/Dockerfile --target "$$t" --build-arg "VERSION=${_VERSION}" \
+            -t "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/$$t:${_VERSION}" .
+        done
+
+  - id: bundle
+    name: gcr.io/cloud-builders/gcloud
+    waitFor: ["-"]
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        tar -czf /workspace/bundle.tgz compose.yaml deploy/compose deploy/vm
+        gcloud storage cp /workspace/bundle.tgz "gs://${_BUCKET}/releases/${_VERSION}/bundle.tgz"
+
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/migrate:${_VERSION}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/api:${_VERSION}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/mcp:${_VERSION}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/worker:${_VERSION}
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/seed:${_VERSION}
