@@ -1,26 +1,33 @@
+/* Prova brand tokens (docs/brand.md). Notary violet: the ink of an official stamp, with
+   Sancho's wheat gold for "proven". Same fonts and structure as Sancho. No red anywhere:
+   failures use a burnt orange, always with a text label. */
 :root {
-  color-scheme: light dark;
-  --bg: #f6f7f5;
+  color-scheme: light;
+  --bg: #f6f6f9;
   --surface: #ffffff;
-  --surface-2: #eef1ee;
-  --border: #dbe1dc;
-  --text: #17211f;
-  --text-2: #4a5754;
-  --muted: #66736f;
-  --accent: #1d4d4f;
-  --accent-ink: #163d3f;
-  --on-accent: #f3f7f6;
-  --accent-soft: #e1ecea;
+  --surface-2: #ecebf3;
+  --border: #dad8e6;
+  --text: #1a1830;
+  --text-2: #4d4a63;
+  --muted: #6e6a85;
+  --accent: #463a8f;
+  --accent-ink: #3a2f7a;
+  --on-accent: #f6f5fc;
+  --accent-soft: #e9e6f6;
+  --proof: #7a5512;
+  --proof-bg: #f6edd5;
+  --gold: #e7b04a;
   --good: #2f7a3b;
   --good-bg: #e3f1e3;
-  --bad: #b5481a;
+  --bad: #a9471a;
   --bad-bg: #fbe9df;
   --warn: #7d5600;
   --warn-bg: #fbf1d5;
-  --neutral-bg: #eceeed;
-  --code-bg: #f1f3f1;
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --neutral-bg: #ecebf3;
+  --code-bg: #f0eff6;
+  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --radius: 10px;
   font-family: var(--sans);
   font-size: 14px;
@@ -31,25 +38,28 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1514;
-    --surface: #161e1d;
-    --surface-2: #1d2726;
-    --border: #2b3836;
-    --text: #e6edeb;
-    --text-2: #b7c4c1;
-    --muted: #93a3a0;
-    --accent: #7fc4bd;
-    --accent-ink: #9ad6cf;
-    --on-accent: #0f1514;
-    --accent-soft: #1f3331;
+    color-scheme: dark;
+    --bg: #100f1a;
+    --surface: #181726;
+    --surface-2: #1f1e30;
+    --border: #2f2d45;
+    --text: #ecebf5;
+    --text-2: #b3b0c9;
+    --muted: #9693ad;
+    --accent: #a99cf0;
+    --accent-ink: #bdb3f5;
+    --on-accent: #100f1a;
+    --accent-soft: #262245;
+    --proof: #e7b04a;
+    --proof-bg: #382d14;
     --good: #7dcf8a;
     --good-bg: #1b3020;
     --bad: #f0a07a;
     --bad-bg: #3a2218;
     --warn: #f2cf7a;
     --warn-bg: #352c14;
-    --neutral-bg: #232d2c;
-    --code-bg: #1b2423;
+    --neutral-bg: #232237;
+    --code-bg: #1d1c2d;
   }
 }
 
@@ -57,7 +67,8 @@
 body { margin: 0; }
 a { color: var(--accent-ink); text-decoration: none; }
 a:hover { text-decoration: underline; }
-h1 { font-size: 1.6rem; margin: 0 0 0.25rem; letter-spacing: -0.01em; }
+h1, h2 { font-family: var(--display); font-weight: 700; }
+h1 { font-size: 1.7rem; margin: 0 0 0.25rem; letter-spacing: -0.02em; line-height: 1.15; }
 h2 { font-size: 1.15rem; margin: 1.75rem 0 0.5rem; }
 h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 0.25rem; }
 code, pre { font-family: var(--mono); font-size: 0.85em; }
@@ -66,7 +77,7 @@ pre { background: var(--code-bg); padding: 0.75rem; border-radius: 8px; overflow
 
 .shell { min-height: 100vh; }
 .topbar { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1.5rem; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
-.brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.05rem; color: var(--text); }
+.brand { display: flex; align-items: center; gap: 0.5rem; font-family: var(--display); font-weight: 700; font-size: 1.2rem; letter-spacing: -0.02em; color: var(--text); }
 .brand:hover { text-decoration: none; }
 .team { color: var(--muted); border-left: 1px solid var(--border); padding-left: 1rem; }
 .topbar nav { display: flex; gap: 0.25rem; margin-left: 1rem; }
@@ -132,7 +143,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 
 .dialog { border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem 1.5rem; width: min(620px, 94vw); background: var(--surface); color: var(--text); }
-.dialog::backdrop { background: rgba(10, 16, 15, 0.45); }
+.dialog::backdrop { background: rgba(16, 15, 26, 0.5); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; }
 .dialog-head h2 { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
@@ -152,7 +163,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .steps { list-style: none; padding: 0; margin: 0; }
 .step { border-left: 2px solid var(--border); padding: 0 0 1.25rem 1.25rem; margin-left: 0.75rem; position: relative; }
 .step-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-.step-n { position: absolute; left: -0.8rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center; }
+.step-n { position: absolute; left: -0.8rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.8rem; font-weight: 600; display: grid; place-items: center; }
 .step-io { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.75rem; margin: 0.4rem 0; }
 .step-io dt { color: var(--muted); }
 .step-io dd { margin: 0; }
@@ -168,9 +179,9 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .note { white-space: pre-wrap; }
 .log { max-height: 320px; }
 .http-line { display: flex; align-items: baseline; gap: 0.5rem; margin-top: 0.4rem; }
-.method { font-family: var(--mono); font-weight: 700; color: var(--accent-ink); }
+.method { font-family: var(--mono); font-weight: 600; color: var(--accent-ink); }
 .url { word-break: break-all; }
-.http-status { font-family: var(--mono); font-weight: 700; padding: 0 0.4rem; border-radius: 4px; }
+.http-status { font-family: var(--mono); font-weight: 600; padding: 0 0.4rem; border-radius: 4px; }
 .http-status.ok { background: var(--good-bg); color: var(--good); }
 .http-status.bad { background: var(--bad-bg); color: var(--bad); }
 .headers { color: var(--text-2); }
