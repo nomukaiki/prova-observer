@@ -27,32 +27,6 @@ docker compose -f compose.yaml -f deploy/compose/compose.prod.yaml \
 `init-env.sh` generates the secrets and an admin token. Add the OIDC client (and, if you use
 it, the GitHub App) to the `.env` afterwards and run `up -d` again.
 
-## GCP (automated)
-
-`deploy/gcp/` runs the same Compose stack on one Compute Engine VM in a dedicated project:
-
-| Piece | What |
-|---|---|
-| `terraform/` | VM (Debian 12, shielded), static IP, VPC and firewall (80/443; SSH through IAP only), data disk with daily snapshots, Artifact Registry, releases bucket, evidence bucket (`PROVA_STORAGE=gcs` with the VM's service account), Secret Manager secret for the `.env` |
-| `cloudbuild.yaml` | Builds the images and uploads the release bundle (compose files + `deploy/vm`) |
-| `vm/prova-deployer.sh` | Agent on the VM: rolls out the version set in instance metadata, generates the `.env` on first run and keeps it in Secret Manager |
-| `deploy.sh` | Builds the current commit with Cloud Build and rolls the VM to it |
-
-```bash
-PROJECT_ID=prova-prod-xxxx REGION=europe-west1 deploy/gcp/bootstrap-project.sh
-# optional: domain = "prova.example.com" in deploy/gcp/terraform/terraform.tfvars, with an
-# A record to the public_ip output (default <ip>.sslip.io)
-terraform -chdir=deploy/gcp/terraform apply
-deploy/gcp/deploy.sh
-eval "$(terraform -chdir=deploy/gcp/terraform output -raw admin_token_command)"   # admin token
-```
-
-To change settings (OIDC client, GitHub App, Sancho token), add a new version of the
-`env_secret` secret with the full `.env` and run `deploy/gcp/deploy.sh` again. Roll back with
-`SKIP_BUILD=1 VERSION=<earlier version> deploy/gcp/deploy.sh`. To adopt a static IP reserved
-earlier, set `address_name` (and `address_description` to its current description) and `terraform import google_compute_address.public
-projects/<project>/regions/<region>/addresses/<name>` before the first apply.
-
 ## Kubernetes (Helm)
 
 ```bash

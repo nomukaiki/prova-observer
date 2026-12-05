@@ -14,8 +14,3 @@ coverage/
 !.env.example
 *.pem
 *-sa-key.json
-
-# Terraform (deploy/gcp/terraform)
-**/.terraform/
-**/terraform.tfvars
-*.tfstate*

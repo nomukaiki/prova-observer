@@ -3,9 +3,9 @@
 #
 #   PROVA_DATA_DIR=/srv/prova PROVA_DOMAIN=prova.example.com deploy/vm/init-env.sh
 #
-# The file is the only copy of the secrets on a plain VM: back it up. (The GCP deployment
-# keeps it in Secret Manager instead.) Add the OIDC client (sign-in for people) and the
-# GitHub App afterwards; until then sign in with PROVA_ADMIN_TOKEN.
+# The file is the only copy of the secrets on a plain VM: back it up (or keep it in your
+# platform's secret store). Add the OIDC client (sign-in for people) and the GitHub App
+# afterwards; until then sign in with PROVA_ADMIN_TOKEN.
 set -euo pipefail
 
 : "${PROVA_DATA_DIR:?set PROVA_DATA_DIR}"
