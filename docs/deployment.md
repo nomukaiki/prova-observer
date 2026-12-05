@@ -4,11 +4,28 @@ Prova needs Postgres 15+ and an object store (a directory, or Google Cloud Stora
 GCS-compatible server). Images are built from `deploy/docker/Dockerfile`, one target per
 service: `api`, `mcp`, `worker`, `migrate`, `seed`, `cli`.
 
-## Docker Compose
+## Docker Compose (evaluation)
 
 `compose.yaml` runs Postgres, migrate, api, mcp and worker on one host with evidence on a
 volume. `make up` creates `.env` with fresh secrets. Put a TLS-terminating proxy in front of
 port 8080 and set `PROVA_PUBLIC_URL` to the public https origin.
+
+## Any Linux VM (Docker Compose + Caddy)
+
+`deploy/compose/compose.prod.yaml` is a production overlay for one host: data under
+`PROVA_DATA_DIR` (put it on a persistent disk), images from a registry when
+`PROVA_IMAGE_PREFIX`/`PROVA_VERSION` are set, and Caddy as the only public entry point
+(HTTPS for `PROVA_DOMAIN`, Let's Encrypt certificates, everything proxied to the api).
+
+```bash
+sudo deploy/vm/install-docker.sh
+PROVA_DATA_DIR=/srv/prova PROVA_DOMAIN=prova.example.com deploy/vm/init-env.sh
+docker compose -f compose.yaml -f deploy/compose/compose.prod.yaml \
+  --env-file /srv/prova/.env up -d --build
+```
+
+`init-env.sh` generates the secrets and an admin token. Add the OIDC client (and, if you use
+it, the GitHub App) to the `.env` afterwards and run `up -d` again.
 
 ## Kubernetes (Helm)
 
