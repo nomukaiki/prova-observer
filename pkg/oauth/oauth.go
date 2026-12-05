@@ -208,6 +208,15 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 	}
 }
 
+// RegistersRoutesOf reports whether RegisterRoutes also registers si's own routes (si is
+// the SignIn hook and implements RouteRegistrar), so callers must not register them again.
+func (s *Server) RegistersRoutesOf(si any) bool {
+	if _, ok := s.o.SignIn.(RouteRegistrar); !ok {
+		return false
+	}
+	return any(s.o.SignIn) == si
+}
+
 func (s *Server) protectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
