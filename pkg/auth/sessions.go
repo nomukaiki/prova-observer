@@ -39,10 +39,17 @@ type SessionsOptions struct {
 	OrgID func(r *http.Request) (uuid.UUID, error)
 	TTL   time.Duration // default 14 days
 	Log   *slog.Logger
+
+	// SignInURL hands sign-in to another origin, such as a distribution's account service
+	// that serves many teams. When set, no OIDC client is configured here: /auth/login
+	// redirects to SignInURL(r, returnTo), /auth/callback is not served, and the other
+	// service sends people back to a route of its own that calls Start.
+	SignInURL func(r *http.Request, returnTo string) string
 }
 
 // Sessions signs people in with OIDC and keeps them signed in with a cookie. The first
-// person to sign in becomes the team's owner; later people join as members.
+// person to sign in becomes the team's owner; later people join as members. With
+// SessionsOptions.SignInURL, sign-in happens elsewhere and Sessions only keeps the cookie.
 type Sessions struct {
 	o        SessionsOptions
 	provider *oidc.Provider
@@ -52,11 +59,8 @@ type Sessions struct {
 
 // NewSessions discovers the provider.
 func NewSessions(ctx context.Context, o SessionsOptions) (*Sessions, error) {
-	if o.ClientID == "" || o.ClientSecret == "" {
-		return nil, errors.New("auth: OIDC client id and secret are required")
-	}
-	if o.Issuer == "" {
-		o.Issuer = "https://accounts.google.com"
+	if o.Store == nil || o.OrgID == nil {
+		return nil, errors.New("auth: Store and OrgID are required")
 	}
 	if o.TTL <= 0 {
 		o.TTL = 14 * 24 * time.Hour
@@ -64,11 +68,20 @@ func NewSessions(ctx context.Context, o SessionsOptions) (*Sessions, error) {
 	if o.Log == nil {
 		o.Log = slog.Default()
 	}
+	pub := strings.TrimSuffix(o.PublicURL, "/")
+	if o.SignInURL != nil {
+		return &Sessions{o: o, secure: strings.HasPrefix(pub, "https://")}, nil
+	}
+	if o.ClientID == "" || o.ClientSecret == "" {
+		return nil, errors.New("auth: OIDC client id and secret are required")
+	}
+	if o.Issuer == "" {
+		o.Issuer = "https://accounts.google.com"
+	}
 	p, err := oidc.NewProvider(ctx, o.Issuer)
 	if err != nil {
 		return nil, fmt.Errorf("auth: discover %s: %w", o.Issuer, err)
 	}
-	pub := strings.TrimSuffix(o.PublicURL, "/")
 	return &Sessions{
 		o: o, provider: p, secure: strings.HasPrefix(pub, "https://"),
 		oauth: oauth2.Config{
@@ -136,10 +149,13 @@ func (s *Sessions) StartSignIn(w http.ResponseWriter, r *http.Request, returnTo 
 	http.Redirect(w, r, "/auth/login?return="+url.QueryEscape(returnTo), http.StatusFound)
 }
 
-// RegisterRoutes adds /auth/login, /auth/callback and /auth/logout.
+// RegisterRoutes adds /auth/login, /auth/callback (unless sign-in happens elsewhere) and
+// /auth/logout.
 func (s *Sessions) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/login", s.login)
-	mux.HandleFunc("GET /auth/callback", s.callback)
+	if s.o.SignInURL == nil {
+		mux.HandleFunc("GET /auth/callback", s.callback)
+	}
 	mux.HandleFunc("POST /auth/logout", s.logout)
 }
 
@@ -158,6 +174,11 @@ func safeReturn(p string) string {
 }
 
 func (s *Sessions) login(w http.ResponseWriter, r *http.Request) {
+	if s.o.SignInURL != nil {
+		w.Header().Set("Cache-Control", "no-store")
+		http.Redirect(w, r, s.o.SignInURL(r, safeReturn(r.URL.Query().Get("return"))), http.StatusFound)
+		return
+	}
 	st := loginState{State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier(), Return: safeReturn(r.URL.Query().Get("return"))}
 	b, _ := json.Marshal(st)
 	http.SetCookie(w, s.cookie("prova_login", base64.RawURLEncoding.EncodeToString(b), 600, true))
@@ -238,16 +259,45 @@ func (s *Sessions) callback(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
 		return
 	}
-	value, csrf := rand.Text()+rand.Text(), rand.Text()
-	if err := s.o.Store.CreateSession(ctx, tokens.Hash(value), store.Session{UserID: u.ID, OrgID: org, CSRF: csrf}, s.o.TTL); err != nil {
+	if err := s.issue(w, r, u.ID, org); err != nil {
 		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
 		return
 	}
 	s.o.Store.Audit(ctx, org, "user", u.ID.String(), "user.signed_in", u.Email, map[string]any{"role": role})
+	http.Redirect(w, r, st.Return, http.StatusFound)
+}
+
+// Start signs user in to team org on this origin after a sign-in that happened elsewhere
+// (SessionsOptions.SignInURL): it checks the membership, sets the session and CSRF
+// cookies and redirects to returnTo (a path on this origin). The caller must have
+// verified who the person is, for example with a one-time code from its account service.
+func (s *Sessions) Start(w http.ResponseWriter, r *http.Request, user, org uuid.UUID, returnTo string) error {
+	role, err := s.o.Store.Role(r.Context(), org, user)
+	if err != nil {
+		return err
+	}
+	if role == "" {
+		return store.ErrNotFound
+	}
+	if err := s.issue(w, r, user, org); err != nil {
+		return err
+	}
+	u, _ := s.o.Store.GetUser(r.Context(), user)
+	s.o.Store.Audit(r.Context(), org, "user", user.String(), "user.signed_in", u.Email, map[string]any{"role": role})
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, safeReturn(returnTo), http.StatusFound)
+	return nil
+}
+
+func (s *Sessions) issue(w http.ResponseWriter, r *http.Request, user, org uuid.UUID) error {
+	value, csrf := rand.Text()+rand.Text(), rand.Text()
+	if err := s.o.Store.CreateSession(r.Context(), tokens.Hash(value), store.Session{UserID: user, OrgID: org, CSRF: csrf}, s.o.TTL); err != nil {
+		return err
+	}
 	maxAge := int(s.o.TTL.Seconds())
 	http.SetCookie(w, s.cookie("prova_session", value, maxAge, true))
 	http.SetCookie(w, s.cookie("prova_csrf", csrf, maxAge, false))
-	http.Redirect(w, r, st.Return, http.StatusFound)
+	return nil
 }
 
 func (s *Sessions) logout(w http.ResponseWriter, r *http.Request) {

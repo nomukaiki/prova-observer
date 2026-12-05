@@ -22,6 +22,7 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequ
 	out := &provav1.GetMeResponse{
 		Kind: string(p.Kind), Id: p.ID, DisplayName: p.Name, Email: p.Email, Role: p.Role,
 		TeamId: p.OrgID.String(), Scopes: p.Scopes, PublicUrl: origin, McpUrl: origin + "/mcp",
+		AccountUrl: s.o.AccountURL,
 	}
 	if org, err := s.st.GetOrg(ctx, p.OrgID); err == nil {
 		out.TeamName = org.Name

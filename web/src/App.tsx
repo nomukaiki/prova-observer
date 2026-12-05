@@ -43,7 +43,14 @@ export function App() {
           <img src="/logo.svg" alt="" width={24} height={24} />
           Prova
         </Link>
-        {me.data?.teamName && <span className="team">{me.data.teamName}</span>}
+        {me.data?.teamName &&
+          (me.data.accountUrl ? (
+            <a className="team" href={me.data.accountUrl} title="Switch team">
+              {me.data.teamName}
+            </a>
+          ) : (
+            <span className="team">{me.data.teamName}</span>
+          ))}
         <nav>
           {nav.map(([path, label]) => (
             <Link key={path} to={`/${path}`} className={section === path || (path === "" && section === "proofs") ? "active" : ""}>
@@ -52,6 +59,11 @@ export function App() {
           ))}
         </nav>
         <div className="spacer" />
+        {me.data?.accountUrl && me.data.kind === "user" && (
+          <a className="small" href={`${me.data.accountUrl}/invite`}>
+            Invite people
+          </a>
+        )}
         {me.data && <span className="muted small">{me.data.email || me.data.displayName}</span>}
         {me.data?.signOutUrl && (
           <button className="link" onClick={() => signOut(me.data!.signOutUrl)}>
