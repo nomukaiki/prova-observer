@@ -27,7 +27,7 @@ Rules:
 
 ## Wordmark
 
-"Prova" set in **Bricolage Grotesque 700**, tracking −2%, beside the mark at the mark's height
+"Prova" set in **IBM Plex Sans 600**, tracking −1%, beside the mark at the mark's height
 and with a gap of about a third of the mark's width. Where the domain matters (website header,
 social), add ".observer" in IBM Plex Sans 400 in the muted colour. Always write the name
 as **Prova** (capital P), never PROVA or prova in prose.
@@ -60,12 +60,14 @@ background wash or decoration.
 
 ## Type
 
-Shared with Sancho:
-- **Bricolage Grotesque 700**: headings and the wordmark only.
-- **IBM Plex Sans 400 / 600**: everything else.
+Prova is read by developers and product people, so type is plain and built for reading,
+not for character:
+- **IBM Plex Sans 400 / 600**: headings, the wordmark and all text. Headings use 600 with
+  slight negative tracking (−1%); no display face, no italics for emphasis in headlines.
 - **JetBrains Mono 400 / 600**: code, ids, HTTP methods, hashes.
 
-The web UI ships them through `@fontsource`; the website loads the same families.
+Both are shared with Sancho (which adds a display face for headings; Prova doesn't). The web
+UI ships them through `@fontsource`; the website loads the same families.
 
 ## Voice
 

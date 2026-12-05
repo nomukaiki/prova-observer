@@ -1,6 +1,6 @@
 /* Prova brand tokens (docs/brand.md). Graphite and focus green: near-black ink with the
-   green of a camera's focus-confirm light, which also marks "proven" and "passed". Same fonts
-   and structure as Sancho. No red anywhere: failures use a burnt orange, always with a text
+   green of a camera's focus-confirm light, which also marks "proven" and "passed". IBM Plex Sans
+   throughout for readability. No red anywhere: failures use a burnt orange, always with a text
    label. */
 :root {
   color-scheme: light;
@@ -24,7 +24,7 @@
   --warn-bg: #fbf1d5;
   --neutral-bg: #ebeded;
   --code-bg: #eff1f1;
-  --display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --display: var(--sans);
   --sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --radius: 10px;
@@ -65,8 +65,8 @@
 body { margin: 0; }
 a { color: var(--accent-ink); text-decoration: none; }
 a:hover { text-decoration: underline; }
-h1, h2 { font-family: var(--display); font-weight: 700; }
-h1 { font-size: 1.7rem; margin: 0 0 0.25rem; letter-spacing: -0.02em; line-height: 1.15; }
+h1, h2 { font-family: var(--display); font-weight: 600; }
+h1 { font-size: 1.6rem; margin: 0 0 0.25rem; letter-spacing: -0.01em; line-height: 1.2; }
 h2 { font-size: 1.15rem; margin: 1.75rem 0 0.5rem; }
 h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 0.25rem; }
 code, pre { font-family: var(--mono); font-size: 0.85em; }
@@ -75,7 +75,7 @@ pre { background: var(--code-bg); padding: 0.75rem; border-radius: 8px; overflow
 
 .shell { min-height: 100vh; }
 .topbar { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1.5rem; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
-.brand { display: flex; align-items: center; gap: 0.5rem; font-family: var(--display); font-weight: 700; font-size: 1.2rem; letter-spacing: -0.02em; color: var(--text); }
+.brand { display: flex; align-items: center; gap: 0.5rem; font-family: var(--display); font-weight: 600; font-size: 1.15rem; letter-spacing: -0.01em; color: var(--text); }
 .brand:hover { text-decoration: none; }
 .team { color: var(--muted); border-left: 1px solid var(--border); padding-left: 1rem; }
 .topbar nav { display: flex; gap: 0.25rem; margin-left: 1rem; }

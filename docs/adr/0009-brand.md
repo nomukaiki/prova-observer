@@ -7,8 +7,10 @@ Prova is a sibling of Sancho (same maker, same open-core shape). The scaffold sh
 placeholder teal and a generic checkmark tile.
 
 ## Decision
-- **Sibling of Sancho**: the same fonts (Bricolage Grotesque, IBM Plex Sans, JetBrains Mono),
-  token structure and layout conventions; Prova has its own accent colour and mark.
+- **Sibling of Sancho**: the same token structure, layout conventions and text fonts; Prova has
+  its own colour and mark.
+- **Type**: IBM Plex Sans for headings and text, JetBrains Mono for code. No display face:
+  the audience is developers and product people, so readability comes first.
 - **Mark**: an evidence frame, i.e. viewfinder corners whose top-right corner is replaced by a tick.
   *Prova* is Portuguese for evidence.
 - **Colour**: graphite and focus green. Near-black ink (`#15191b`) with the green of a camera's
