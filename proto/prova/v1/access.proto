@@ -1,0 +1,198 @@
+syntax = "proto3";
+
+// Who can use Prova: the signed-in person, MCP clients (agents), API tokens and CI trust
+// policies.
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// Identity and credentials of the caller's team.
+service AccessService {
+  // The caller and their team.
+  rpc GetMe(GetMeRequest) returns (GetMeResponse) {}
+  // Adds an MCP client (a named agent) and returns its token once.
+  rpc CreateAgent(CreateAgentRequest) returns (CreateAgentResponse) {}
+  // MCP clients, from Add MCP client and from OAuth connections.
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse) {}
+  // Replaces an agent's token; the old one stops working at once.
+  rpc RotateAgentToken(RotateAgentTokenRequest) returns (RotateAgentTokenResponse) {}
+  // Revokes an agent: its token and OAuth grants stop working.
+  rpc RevokeAgent(RevokeAgentRequest) returns (RevokeAgentResponse) {}
+  // Creates an API token for CI systems without OIDC; returned once.
+  rpc CreateApiToken(CreateApiTokenRequest) returns (CreateApiTokenResponse) {}
+  rpc ListApiTokens(ListApiTokensRequest) returns (ListApiTokensResponse) {}
+  rpc RevokeApiToken(RevokeApiTokenRequest) returns (RevokeApiTokenResponse) {}
+  // Trusts OIDC tokens from a CI issuer (GitHub Actions by default) for some repositories.
+  rpc CreateTrustPolicy(CreateTrustPolicyRequest) returns (CreateTrustPolicyResponse) {}
+  rpc ListTrustPolicies(ListTrustPoliciesRequest) returns (ListTrustPoliciesResponse) {}
+  rpc DeleteTrustPolicy(DeleteTrustPolicyRequest) returns (DeleteTrustPolicyResponse) {}
+}
+
+// Request of AccessService.GetMe.
+message GetMeRequest {}
+
+// Response of AccessService.GetMe.
+message GetMeResponse {
+  // user, agent, ci, token or operator.
+  string kind = 1;
+  string id = 2;
+  string display_name = 3;
+  string email = 4;
+  // owner or member, for people.
+  string role = 5;
+  string team_id = 6;
+  string team_name = 7;
+  repeated string scopes = 8;
+  // Public origin of this deployment, e.g. https://prova.example.com.
+  string public_url = 9;
+  // URL agents connect to, e.g. https://prova.example.com/mcp.
+  string mcp_url = 10;
+  // URL to sign out with POST, empty when sessions are not used.
+  string sign_out_url = 11;
+}
+
+// An MCP client acting as a bot on behalf of its sponsor.
+message Agent {
+  string id = 1;
+  string name = 2;
+  // "token" (Add MCP client) or "oauth" (connected through OAuth).
+  string source = 3;
+  string client_id = 4;
+  string sponsor_email = 5;
+  google.protobuf.Timestamp create_time = 6;
+  google.protobuf.Timestamp last_seen_time = 7;
+  google.protobuf.Timestamp revoke_time = 8;
+}
+
+// Request of AccessService.CreateAgent.
+message CreateAgentRequest {
+  // For example "Claude".
+  string name = 1;
+}
+
+// Response of AccessService.CreateAgent.
+message CreateAgentResponse {
+  Agent agent = 1;
+  // prova_agt_..., shown once.
+  string token = 2;
+  // The setup prompt to paste into the coding agent.
+  string setup_prompt = 3;
+}
+
+// Request of AccessService.ListAgents.
+message ListAgentsRequest {}
+
+// Response of AccessService.ListAgents.
+message ListAgentsResponse {
+  repeated Agent agents = 1;
+}
+
+// Request of AccessService.RotateAgentToken.
+message RotateAgentTokenRequest {
+  string id = 1;
+}
+
+// Response of AccessService.RotateAgentToken.
+message RotateAgentTokenResponse {
+  string token = 1;
+  string setup_prompt = 2;
+}
+
+// Request of AccessService.RevokeAgent.
+message RevokeAgentRequest {
+  string id = 1;
+}
+
+// Response of AccessService.RevokeAgent.
+message RevokeAgentResponse {}
+
+// A long-lived token for CI systems that cannot use OIDC.
+message ApiToken {
+  string id = 1;
+  string name = 2;
+  // First characters of the token, to recognise it.
+  string prefix = 3;
+  repeated string scopes = 4;
+  // "owner/name"; empty means every repository.
+  repeated string repositories = 5;
+  google.protobuf.Timestamp create_time = 6;
+  google.protobuf.Timestamp expire_time = 7;
+  google.protobuf.Timestamp last_used_time = 8;
+}
+
+// Request of AccessService.CreateApiToken.
+message CreateApiTokenRequest {
+  string name = 1;
+  repeated string scopes = 2;
+  repeated string repositories = 3;
+  // 0 means 90 days.
+  int32 ttl_days = 4;
+}
+
+// Response of AccessService.CreateApiToken.
+message CreateApiTokenResponse {
+  ApiToken api_token = 1;
+  // prova_tok_..., shown once.
+  string token = 2;
+}
+
+// Request of AccessService.ListApiTokens.
+message ListApiTokensRequest {}
+
+// Response of AccessService.ListApiTokens.
+message ListApiTokensResponse {
+  repeated ApiToken api_tokens = 1;
+}
+
+// Request of AccessService.RevokeApiToken.
+message RevokeApiTokenRequest {
+  string id = 1;
+}
+
+// Response of AccessService.RevokeApiToken.
+message RevokeApiTokenResponse {}
+
+// Accepts OIDC tokens from a CI issuer whose claims match.
+message TrustPolicy {
+  string id = 1;
+  // Default https://token.actions.githubusercontent.com.
+  string issuer = 2;
+  // Expected aud claim; default is the deployment's public URL.
+  string audience = 3;
+  // "owner/name" values allowed in the repository claim.
+  repeated string repositories = 4;
+  // Optional ref glob, e.g. "refs/heads/*" or "refs/pull/*"; empty allows any ref.
+  string ref_pattern = 5;
+  repeated string scopes = 6;
+  google.protobuf.Timestamp create_time = 7;
+}
+
+// Request of AccessService.CreateTrustPolicy.
+message CreateTrustPolicyRequest {
+  TrustPolicy policy = 1;
+}
+
+// Response of AccessService.CreateTrustPolicy.
+message CreateTrustPolicyResponse {
+  TrustPolicy policy = 1;
+  // Workflow snippet that publishes proofs from GitHub Actions.
+  string workflow_snippet = 2;
+}
+
+// Request of AccessService.ListTrustPolicies.
+message ListTrustPoliciesRequest {}
+
+// Response of AccessService.ListTrustPolicies.
+message ListTrustPoliciesResponse {
+  repeated TrustPolicy policies = 1;
+}
+
+// Request of AccessService.DeleteTrustPolicy.
+message DeleteTrustPolicyRequest {
+  string id = 1;
+}
+
+// Response of AccessService.DeleteTrustPolicy.
+message DeleteTrustPolicyResponse {}

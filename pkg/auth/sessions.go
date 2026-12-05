@@ -1,0 +1,265 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/google/uuid"
+	"golang.org/x/oauth2"
+
+	"github.com/nomukaiki/prova-observer/pkg/store"
+	"github.com/nomukaiki/prova-observer/pkg/tokens"
+)
+
+// SessionsOptions configures browser sign-in through an OIDC provider (Google by default).
+type SessionsOptions struct {
+	Store *store.Store
+	// PublicURL is the origin people open, e.g. https://prova.example.com.
+	PublicURL string
+	// Issuer defaults to https://accounts.google.com.
+	Issuer       string
+	ClientID     string
+	ClientSecret string
+	// AllowedDomains limits sign-in to e-mail domains (empty: anyone the provider
+	// verified). Self-hosted teams usually set their company domain.
+	AllowedDomains []string
+	// OrgID resolves the team a request acts in.
+	OrgID func(r *http.Request) (uuid.UUID, error)
+	TTL   time.Duration // default 14 days
+	Log   *slog.Logger
+}
+
+// Sessions signs people in with OIDC and keeps them signed in with a cookie. The first
+// person to sign in becomes the team's owner; later people join as members.
+type Sessions struct {
+	o        SessionsOptions
+	provider *oidc.Provider
+	oauth    oauth2.Config
+	secure   bool
+}
+
+// NewSessions discovers the provider.
+func NewSessions(ctx context.Context, o SessionsOptions) (*Sessions, error) {
+	if o.ClientID == "" || o.ClientSecret == "" {
+		return nil, errors.New("auth: OIDC client id and secret are required")
+	}
+	if o.Issuer == "" {
+		o.Issuer = "https://accounts.google.com"
+	}
+	if o.TTL <= 0 {
+		o.TTL = 14 * 24 * time.Hour
+	}
+	if o.Log == nil {
+		o.Log = slog.Default()
+	}
+	p, err := oidc.NewProvider(ctx, o.Issuer)
+	if err != nil {
+		return nil, fmt.Errorf("auth: discover %s: %w", o.Issuer, err)
+	}
+	pub := strings.TrimSuffix(o.PublicURL, "/")
+	return &Sessions{
+		o: o, provider: p, secure: strings.HasPrefix(pub, "https://"),
+		oauth: oauth2.Config{
+			ClientID: o.ClientID, ClientSecret: o.ClientSecret, Endpoint: p.Endpoint(),
+			RedirectURL: pub + "/auth/callback", Scopes: []string{oidc.ScopeOpenID, "email", "profile"},
+		},
+	}, nil
+}
+
+// SignInPath is where the UI sends people who are not signed in.
+func (s *Sessions) SignInPath() string { return "/auth/login" }
+
+// SignOutPath accepts POST with the CSRF header.
+func (s *Sessions) SignOutPath() string { return "/auth/logout" }
+
+func (s *Sessions) name(base string) string {
+	if s.secure {
+		return "__Host-" + base
+	}
+	return base
+}
+
+func (s *Sessions) cookie(base, value string, maxAge int, httpOnly bool) *http.Cookie {
+	return &http.Cookie{Name: s.name(base), Value: value, Path: "/", MaxAge: maxAge, HttpOnly: httpOnly, Secure: s.secure, SameSite: http.SameSiteLaxMode}
+}
+
+// Principal returns the signed-in person of r in team org, or nil.
+func (s *Sessions) Principal(r *http.Request, org uuid.UUID) (*Principal, error) {
+	c, err := r.Cookie(s.name("prova_session"))
+	if err != nil || c.Value == "" {
+		return nil, nil
+	}
+	sess, err := s.o.Store.GetSession(r.Context(), tokens.Hash(c.Value))
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if sess.OrgID != org {
+		return nil, nil
+	}
+	role, err := s.o.Store.Role(r.Context(), org, sess.UserID)
+	if err != nil || role == "" {
+		return nil, err
+	}
+	u, err := s.o.Store.GetUser(r.Context(), sess.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return &Principal{Kind: KindUser, ID: u.ID.String(), UserID: u.ID, OrgID: org, Name: u.Name, Email: u.Email, Role: role, Scopes: AllScopes, SessionCSRF: sess.CSRF}, nil
+}
+
+// CurrentUser implements oauth.SignIn.
+func (s *Sessions) CurrentUser(r *http.Request) (*Principal, error) {
+	org, err := s.o.OrgID(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.Principal(r, org)
+}
+
+// StartSignIn implements oauth.SignIn.
+func (s *Sessions) StartSignIn(w http.ResponseWriter, r *http.Request, returnTo string) {
+	http.Redirect(w, r, "/auth/login?return="+url.QueryEscape(returnTo), http.StatusFound)
+}
+
+// RegisterRoutes adds /auth/login, /auth/callback and /auth/logout.
+func (s *Sessions) RegisterRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /auth/login", s.login)
+	mux.HandleFunc("GET /auth/callback", s.callback)
+	mux.HandleFunc("POST /auth/logout", s.logout)
+}
+
+type loginState struct {
+	State    string `json:"s"`
+	Nonce    string `json:"n"`
+	Verifier string `json:"v"`
+	Return   string `json:"r"`
+}
+
+func safeReturn(p string) string {
+	if p == "" || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") {
+		return "/"
+	}
+	return p
+}
+
+func (s *Sessions) login(w http.ResponseWriter, r *http.Request) {
+	st := loginState{State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier(), Return: safeReturn(r.URL.Query().Get("return"))}
+	b, _ := json.Marshal(st)
+	http.SetCookie(w, s.cookie("prova_login", base64.RawURLEncoding.EncodeToString(b), 600, true))
+	http.Redirect(w, r, s.oauth.AuthCodeURL(st.State, oidc.Nonce(st.Nonce), oauth2.S256ChallengeOption(st.Verifier), oauth2.SetAuthURLParam("prompt", "select_account")), http.StatusFound)
+}
+
+func (s *Sessions) fail(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><title>Sign-in failed</title><body style="font:15px system-ui;margin:3rem"><h1>Sign-in failed</h1><p>%s</p><p><a href="/auth/login">Try again</a></p>`, htmlEscape(msg))
+}
+
+func htmlEscape(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
+}
+
+func (s *Sessions) callback(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	c, err := r.Cookie(s.name("prova_login"))
+	if err != nil {
+		s.fail(w, http.StatusBadRequest, "The sign-in took too long or cookies are blocked.")
+		return
+	}
+	http.SetCookie(w, s.cookie("prova_login", "", -1, true))
+	var st loginState
+	if b, err := base64.RawURLEncoding.DecodeString(c.Value); err != nil || json.Unmarshal(b, &st) != nil {
+		s.fail(w, http.StatusBadRequest, "Invalid sign-in state.")
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(st.State), []byte(r.URL.Query().Get("state"))) != 1 {
+		s.fail(w, http.StatusBadRequest, "Invalid sign-in state.")
+		return
+	}
+	tok, err := s.oauth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(st.Verifier))
+	if err != nil {
+		s.o.Log.Info("auth: code exchange failed", "err", err)
+		s.fail(w, http.StatusBadRequest, "The identity provider rejected the sign-in.")
+		return
+	}
+	raw, _ := tok.Extra("id_token").(string)
+	idt, err := s.provider.Verifier(&oidc.Config{ClientID: s.o.ClientID}).Verify(ctx, raw)
+	if err != nil || idt.Nonce != st.Nonce {
+		s.fail(w, http.StatusBadRequest, "The identity token is invalid.")
+		return
+	}
+	var claims struct {
+		Email    string `json:"email"`
+		Verified bool   `json:"email_verified"`
+		Name     string `json:"name"`
+		Picture  string `json:"picture"`
+	}
+	if err := idt.Claims(&claims); err != nil || claims.Email == "" || !claims.Verified {
+		s.fail(w, http.StatusForbidden, "Your e-mail address is not verified by the identity provider.")
+		return
+	}
+	if len(s.o.AllowedDomains) > 0 {
+		_, domain, _ := strings.Cut(strings.ToLower(claims.Email), "@")
+		if !slices.Contains(s.o.AllowedDomains, domain) {
+			s.fail(w, http.StatusForbidden, "This Prova only accepts accounts from "+strings.Join(s.o.AllowedDomains, ", ")+".")
+			return
+		}
+	}
+	u, err := s.o.Store.UpsertUser(ctx, store.User{Issuer: idt.Issuer, Subject: idt.Subject, Email: claims.Email, EmailVerified: true, Name: claims.Name, AvatarURL: claims.Picture})
+	if err != nil {
+		s.o.Log.Error("auth: upsert user", "err", err)
+		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
+		return
+	}
+	org, err := s.o.OrgID(r)
+	if err != nil {
+		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
+		return
+	}
+	role, err := s.o.Store.JoinOrg(ctx, org, u.ID)
+	if err != nil {
+		s.o.Log.Error("auth: join team", "err", err)
+		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
+		return
+	}
+	value, csrf := rand.Text()+rand.Text(), rand.Text()
+	if err := s.o.Store.CreateSession(ctx, tokens.Hash(value), store.Session{UserID: u.ID, OrgID: org, CSRF: csrf}, s.o.TTL); err != nil {
+		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
+		return
+	}
+	s.o.Store.Audit(ctx, org, "user", u.ID.String(), "user.signed_in", u.Email, map[string]any{"role": role})
+	maxAge := int(s.o.TTL.Seconds())
+	http.SetCookie(w, s.cookie("prova_session", value, maxAge, true))
+	http.SetCookie(w, s.cookie("prova_csrf", csrf, maxAge, false))
+	http.Redirect(w, r, st.Return, http.StatusFound)
+}
+
+func (s *Sessions) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(s.name("prova_session")); err == nil {
+		sess, err := s.o.Store.GetSession(r.Context(), tokens.Hash(c.Value))
+		if err == nil && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Prova-CSRF")), []byte(sess.CSRF)) != 1 {
+			http.Error(w, "missing or invalid X-Prova-CSRF header", http.StatusForbidden)
+			return
+		}
+		_ = s.o.Store.DeleteSession(r.Context(), tokens.Hash(c.Value))
+	}
+	http.SetCookie(w, s.cookie("prova_session", "", -1, true))
+	http.SetCookie(w, s.cookie("prova_csrf", "", -1, false))
+	w.WriteHeader(http.StatusNoContent)
+}

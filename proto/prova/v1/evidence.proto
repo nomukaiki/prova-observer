@@ -1,0 +1,171 @@
+syntax = "proto3";
+
+// Evidence attached to proofs: screenshots, videos, API exchanges, logs, notes, files.
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// Adds and reads evidence. Large files are uploaded with the tus protocol at /uploads after
+// CreateUpload; small ones can be sent inline with AddEvidence.
+service EvidenceService {
+  // Adds inline evidence (notes, API exchanges, logs, or files up to 8 MiB).
+  rpc AddEvidence(AddEvidenceRequest) returns (AddEvidenceResponse) {}
+  // Creates an evidence item in state uploading and returns where to upload its bytes.
+  rpc CreateUpload(CreateUploadRequest) returns (CreateUploadResponse) {}
+  // Progress of an upload.
+  rpc GetUpload(GetUploadRequest) returns (GetUploadResponse) {}
+  // One evidence item with a fresh playback URL.
+  rpc GetEvidence(GetEvidenceRequest) returns (GetEvidenceResponse) {}
+  // Deletes an evidence item and its bytes.
+  rpc DeleteEvidence(DeleteEvidenceRequest) returns (DeleteEvidenceResponse) {}
+}
+
+// What an evidence item holds.
+enum EvidenceKind {
+  EVIDENCE_KIND_UNSPECIFIED = 0;
+  EVIDENCE_KIND_SCREENSHOT = 1;
+  EVIDENCE_KIND_VIDEO = 2;
+  // A structured API request and response (http_exchange).
+  EVIDENCE_KIND_HTTP_EXCHANGE = 3;
+  EVIDENCE_KIND_LOG = 4;
+  // A written explanation in Markdown.
+  EVIDENCE_KIND_NOTE = 5;
+  EVIDENCE_KIND_FILE = 6;
+}
+
+// Whether the data in an evidence item is real.
+enum DataSource {
+  // Not flagged: the proof is shown as possibly sensitive.
+  DATA_SOURCE_UNSPECIFIED = 0;
+  // Synthetic, seeded or test data (non-production).
+  DATA_SOURCE_SYNTHETIC = 1;
+  // Real or production data.
+  DATA_SOURCE_PRODUCTION = 2;
+}
+
+// Upload progress of an evidence item.
+enum EvidenceState {
+  EVIDENCE_STATE_UNSPECIFIED = 0;
+  EVIDENCE_STATE_UPLOADING = 1;
+  EVIDENCE_STATE_READY = 2;
+}
+
+// Key/value pair of an HTTP header.
+message HttpHeader {
+  string name = 1;
+  string value = 2;
+}
+
+// An API request with its response. Authorization, Cookie and Set-Cookie headers are
+// dropped when stored.
+message HttpExchange {
+  string method = 1;
+  string url = 2;
+  repeated HttpHeader request_headers = 3;
+  string request_body = 4;
+  int32 status = 5;
+  repeated HttpHeader response_headers = 6;
+  string response_body = 7;
+  int64 duration_ms = 8;
+}
+
+// A piece of evidence.
+message Evidence {
+  string id = 1;
+  string proof_id = 2;
+  // 1-based index of the step it illustrates; 0 for the whole proof.
+  int32 step = 3;
+  EvidenceKind kind = 4;
+  string title = 5;
+  string description = 6;
+  DataSource data_source = 7;
+  string content_type = 8;
+  int64 size_bytes = 9;
+  string sha256 = 10;
+  EvidenceState state = 11;
+  // Notes and logs.
+  string text = 12;
+  HttpExchange http_exchange = 13;
+  // Signed URL that serves the bytes (supports HTTP range requests). Valid for 15 minutes.
+  string url = 14;
+  google.protobuf.Timestamp create_time = 15;
+}
+
+// Request of EvidenceService.AddEvidence.
+message AddEvidenceRequest {
+  string proof_id = 1;
+  int32 step = 2;
+  EvidenceKind kind = 3;
+  string title = 4;
+  string description = 5;
+  DataSource data_source = 6;
+  // For notes (Markdown) and logs.
+  string text = 7;
+  HttpExchange http_exchange = 8;
+  // For screenshots and small files, at most 8 MiB.
+  bytes content = 9;
+  string content_type = 10;
+}
+
+// Response of EvidenceService.AddEvidence.
+message AddEvidenceResponse {
+  Evidence evidence = 1;
+}
+
+// Request of EvidenceService.CreateUpload.
+message CreateUploadRequest {
+  string proof_id = 1;
+  int32 step = 2;
+  EvidenceKind kind = 3;
+  string title = 4;
+  string description = 5;
+  DataSource data_source = 6;
+  string content_type = 7;
+  int64 size_bytes = 8;
+  string filename = 9;
+}
+
+// Response of EvidenceService.CreateUpload.
+message CreateUploadResponse {
+  Evidence evidence = 1;
+  string upload_id = 2;
+  // tus 1.0 upload URL: send PATCH requests with Upload-Offset; HEAD returns the offset.
+  string upload_url = 3;
+  // Send as "Authorization: Bearer <upload_token>" to upload_url. Valid for 24 hours.
+  string upload_token = 4;
+  google.protobuf.Timestamp expire_time = 5;
+}
+
+// Request of EvidenceService.GetUpload.
+message GetUploadRequest {
+  string upload_id = 1;
+}
+
+// Response of EvidenceService.GetUpload.
+message GetUploadResponse {
+  string upload_id = 1;
+  string evidence_id = 2;
+  int64 offset = 3;
+  int64 size_bytes = 4;
+  EvidenceState state = 5;
+}
+
+// Request of EvidenceService.GetEvidence.
+message GetEvidenceRequest {
+  string id = 1;
+}
+
+// Response of EvidenceService.GetEvidence.
+message GetEvidenceResponse {
+  Evidence evidence = 1;
+}
+
+// Request of EvidenceService.DeleteEvidence.
+message DeleteEvidenceRequest {
+  string id = 1;
+}
+
+// Response of EvidenceService.DeleteEvidence.
+message DeleteEvidenceResponse {}

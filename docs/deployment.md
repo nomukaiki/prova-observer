@@ -1,0 +1,41 @@
+# Deployment
+
+Prova needs Postgres 15+ and an object store (a directory, or Google Cloud Storage or a
+GCS-compatible server). Images are built from `deploy/docker/Dockerfile`, one target per
+service: `api`, `mcp`, `worker`, `migrate`, `seed`, `cli`.
+
+## Docker Compose
+
+`compose.yaml` runs Postgres, migrate, api, mcp and worker on one host with evidence on a
+volume. `make up` creates `.env` with fresh secrets. Put a TLS-terminating proxy in front of
+port 8080 and set `PROVA_PUBLIC_URL` to the public https origin.
+
+## Kubernetes (Helm)
+
+```bash
+helm install prova deploy/helm/prova \
+  --set publicURL=https://prova.example.com \
+  --set existingSecret=prova-secrets \
+  --set storage.gcs.bucket=my-prova-evidence \
+  --set ingress.enabled=true --set ingress.host=prova.example.com
+```
+
+The chart runs migrations as a pre-install/pre-upgrade hook and exposes only the api. Use
+`storage.type=gcs` for more than one api replica (with Workload Identity via
+`serviceAccount.annotations`), or `storage.type=local` with a volume.
+
+## Required settings for a reachable deployment
+
+| Variable | Why |
+|---|---|
+| `PROVA_PUBLIC_URL` | OAuth issuer, MCP resource URL, links in PR comments |
+| `PROVA_SIGNING_KEY` | Signs evidence links; same value on every api replica |
+| `PROVA_MCP_CLIENT_SECRET` | Token exchange between mcp and api |
+| `PROVA_OIDC_CLIENT_ID`, `PROVA_OIDC_CLIENT_SECRET` | Browser sign-in (redirect URI `<origin>/auth/callback`) |
+| `PROVA_ALLOWED_DOMAINS` | Recommended: limit sign-in to your company domain |
+
+Without sign-in and without `PROVA_ADMIN_TOKEN` the api only starts on localhost.
+
+Optional: the GitHub App ([github-app.md](github-app.md)) and MCP usage monitoring with
+Sancho (`SANCHO_TOKEN`, `SANCHO_ENDPOINT`; arguments and results are never sent, agent and
+team ids are hashed).

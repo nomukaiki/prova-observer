@@ -1,0 +1,91 @@
+# Architecture
+
+Prova has four processes, one database and one object store.
+
+| Process | Role | Exposed |
+|---|---|---|
+| `api` | Public origin: web UI, Connect API (`/api`), tus uploads (`/uploads`), signed evidence downloads (`/blobs`), OAuth (`/oauth`, `/.well-known`), browser sign-in (`/auth`), onboarding (`/setup`), GitHub webhook, reverse proxy to `mcp` at `/mcp` | yes |
+| `mcp` | MCP server (streamable HTTP, stateless). Exchanges the caller's token and calls the API | through `api` only |
+| `worker` | Jobs from the `jobs` table: PR metadata sync, PR comment, cleanup | no |
+| `migrate` | Applies the Postgres schema, then exits | no |
+
+```
+agent ─MCP─▶ api /mcp ─proxy─▶ mcp ─token exchange─▶ api /oauth/token
+                                 └─Connect (as the agent)─▶ api /api
+```
+
+## Data model
+
+```
+organizations (one per deployment in the engine; "team")
+├── memberships ── users (OIDC identities; first sign-in becomes owner)
+├── agents (MCP clients: token or OAuth; sponsored by a user)
+├── api_tokens, trust_policies (CI)
+├── repositories ── pull_requests ── pr_comments
+└── proofs ── proof_steps
+          ├── proof_links (repository, optional pull request, commit)
+          └── evidence (kind, data_source, storage key | text | HTTP JSON) ── uploads
+jobs, audit_log, sessions, oauth_clients, oauth_codes, oauth_tokens
+```
+
+- A **proof** is one test scenario: title, summary, preconditions, ordered steps (action,
+  expected, actual, status), expected and actual result, status (draft, passed, failed,
+  blocked), environment (local, preview with URL, CI), commit and author.
+- **Evidence** belongs to a proof and optionally a step: screenshot, video, HTTP exchange,
+  log, note or file. Binary evidence lives in the object store under
+  `<team>/<proof>/<evidence>`; notes, logs sent as text and HTTP exchanges live in Postgres.
+- `data_source` is `synthetic`, `production` or unspecified. A proof is
+  **non-production** only when it has evidence and all of it is synthetic; otherwise it
+  is **possibly sensitive**. This is computed on read, never stored.
+
+## API
+
+`proto/prova/v1` defines four Connect services served under `/api`, reachable with gRPC,
+gRPC-Web or JSON over HTTP:
+
+- `ProofService` — create, update, set status (returns warnings), get, list, delete.
+- `EvidenceService` — inline evidence up to 8 MiB, `CreateUpload` for resumable uploads,
+  get, delete.
+- `RepositoryService` — repositories, link/unlink pull requests, pull request views.
+- `AccessService` — current identity, agents (MCP clients), API tokens, CI trust policies.
+
+Every handler acts in the caller's team. A scope interceptor checks the method's scope
+(`proofs:read`, `proofs:write`, `evidence:write`, `admin`); unclassified methods need
+`admin`. Credentials limited to repositories (API tokens, CI policies) may only change
+proofs linked to those repositories.
+
+## Uploads and downloads
+
+- `CreateUpload` creates the evidence item in state `uploading` and returns a tus URL and a
+  single-purpose `prova_upl_` token. Clients send bytes with tus 1.0 core (`HEAD` for the
+  offset, `PATCH` to append). Each `PATCH` is stored as one part, written whole or not at
+  all, so an interrupted request is retried from the last offset. When the last byte
+  arrives the parts are joined (GCS compose, or a file concatenation on disk), hashed, and
+  the evidence becomes `ready`. The worker removes uploads that expire unfinished.
+- Downloads go through `/blobs/{id}?exp=…&sig=…`, an HMAC-signed link valid for 15 minutes
+  that the API mints whenever it returns evidence. The api streams the object with HTTP
+  range support, so videos seek. Only images, video, plain text, JSON and PDF are shown
+  inline; everything else downloads with a sandboxing CSP.
+
+## GitHub
+
+The GitHub App (optional) is told about installations and pull request changes by webhook.
+Linking a proof enqueues `sync_pr` (fetch title, state, head) and `pr_comment`. Comment jobs
+are debounced for 30 seconds per pull request, so an agent adding evidence produces one
+edit. The worker renders a table of the PR's proofs (status, environment, evidence count,
+data flag, link) behind the marker `<!-- prova:summary -->`, skips unchanged bodies, edits
+the existing comment or creates a new one. Comments never embed evidence.
+
+## Single origin
+
+Everything a person or agent needs is on one origin (`PROVA_PUBLIC_URL`): the MCP endpoint
+is `<origin>/mcp`, its OAuth metadata is `<origin>/.well-known/oauth-protected-resource/mcp`,
+the API is `<origin>/api`. The api proxies `/mcp` to the mcp process and keeps the `Host`
+header, so distributions can serve several teams on different hosts.
+
+## Extension points
+
+`pkg/api.Options` (`ResolveOrganization`, `PublicURLFor`, `InstallationOrg`, `Register`,
+`Middleware`, `Interceptors`), `pkg/mcpserver.Options.PublicURLFor`,
+`pkg/worker.Options.PublicURLFor`, `pkg/migrations.PostgresSet` for extra schemas, and the
+`blob.Store` interface. See [open-core.md](open-core.md).

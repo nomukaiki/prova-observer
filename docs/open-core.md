@@ -1,0 +1,29 @@
+# Open core: engine and hosted service
+
+This repository is the **engine**: everything a team needs to run Prova for itself. It
+serves **one team per deployment**: there is no sign-up, no team names or subdomains and no
+team switcher. The team is created on first start (`PROVA_TEAM_NAME`); the first person to
+sign in becomes its owner. `org_id` exists in every table so the same code can serve many
+teams in a distribution.
+
+The hosted service at prova.observer is built from the private **prova-cloud** repository,
+which imports this module and adds:
+
+- the website, sign-up and onboarding of new teams;
+- team names that become subdomains (`acme.prova.observer`, MCP at
+  `acme.prova.observer/mcp`), all teams on one shared deployment;
+- plan limits and billing.
+
+## Extension points it uses
+
+| Hook | Engine default | Distribution |
+|---|---|---|
+| `api.Options.ResolveOrganization` | the deployment's team | team from the `Host` subdomain |
+| `api.Options.PublicURLFor`, `mcpserver.Options.PublicURLFor`, `worker.Options.PublicURLFor` | `PROVA_PUBLIC_URL` | `https://<team>.prova.observer` |
+| `api.Options.InstallationOrg` | the deployment's team | team chosen during GitHub App setup |
+| `api.Options.Register`, `Middleware`, `Interceptors` | none | sign-up routes, plan limits |
+| `migrations.PostgresSet` | — | the distribution's own tables, namespaced |
+| `blob.Store` | local disk, GCS | any |
+
+Changes that only a hosted service needs belong in prova-cloud. If prova-cloud needs a new
+hook, add it here as an additive, documented option.

@@ -1,0 +1,25 @@
+# Applies the schema before every install and upgrade.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "prova.fullname" . }}-migrate-{{ .Release.Revision }}
+  labels: {{- include "prova.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels: {{- include "prova.selector" (dict "root" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "prova.serviceAccountName" . }}
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "prova.image" (dict "root" . "service" "migrate") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          env: {{- include "prova.env" . | nindent 12 }}

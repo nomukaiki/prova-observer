@@ -1,0 +1,11 @@
+Prova is starting at {{ .Values.publicURL }} (MCP endpoint: {{ .Values.publicURL }}/mcp).
+
+{{- if not (or .Values.existingSecret .Values.secrets.PROVA_POSTGRES_URL) }}
+WARNING: no PROVA_POSTGRES_URL set; the pods cannot start until you provide a database.
+{{- end }}
+{{- if and (eq .Values.storage.type "local") (gt (int .Values.api.replicas) 1) }}
+WARNING: local storage with several api replicas needs a ReadWriteMany volume.
+{{- end }}
+{{- if not .Values.config.PROVA_OIDC_CLIENT_ID }}
+Sign-in is not configured: set config.PROVA_OIDC_CLIENT_ID and secrets.PROVA_OIDC_CLIENT_SECRET.
+{{- end }}

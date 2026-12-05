@@ -1,0 +1,25 @@
+# Publish a proof from GitHub Actions without storing a secret.
+# 1. In Prova: Settings → GitHub Actions → trust this repository.
+# 2. Add a job like this one. The job's OIDC token proves which repository and ref it runs for.
+name: prove
+on: pull_request
+
+permissions:
+  id-token: write   # lets the job prove its identity to Prova
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: "1.26" }
+      # ... run your end-to-end tests, writing proof.json, screenshots and videos ...
+      - name: Publish proof to Prova
+        env:
+          PROVA_URL: https://prova.example.com
+        run: |
+          go run github.com/nomukaiki/prova-observer/cmd/prova@latest login --github-oidc
+          sed -i "s|\"links\": \[.*\]|\"links\": [{\"url\": \"${{ github.event.pull_request.html_url }}\"}]|" proof.json
+          go run github.com/nomukaiki/prova-observer/cmd/prova@latest proof create --file proof.json

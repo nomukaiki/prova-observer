@@ -1,0 +1,86 @@
+import { proofs, repos } from "../api";
+import { useAsync } from "../useAsync";
+import { date } from "../api";
+import { ago, shortSha } from "../format";
+import { Empty, ErrorBox, Link, Loading } from "../components/ui";
+import { ProofTable } from "../components/ProofTable";
+
+export function PullRequests() {
+  const list = useAsync(() => repos.listPullRequests({ pageSize: 100 }), []);
+  if (list.error) return <ErrorBox error={list.error} retry={list.reload} />;
+  if (!list.data) return <Loading />;
+  return (
+    <>
+      <div className="page-head">
+        <h1>Pull requests</h1>
+      </div>
+      {list.data.pullRequests.length === 0 ? (
+        <Empty title="No pull requests with proofs yet" />
+      ) : (
+        <div className="card flush">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Pull request</th>
+                <th>State</th>
+                <th className="num">Proofs</th>
+                <th className="num">Passed</th>
+                <th className="num">Failed</th>
+                <th>Updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.pullRequests.map((pr) => (
+                <tr key={`${pr.repository}#${pr.number}`}>
+                  <td>
+                    <Link to={`/pulls/${pr.repository}/${pr.number}`} className="strong">
+                      {pr.title || `${pr.repository}#${pr.number}`}
+                    </Link>
+                    <div className="muted small">
+                      {pr.repository}#{pr.number}
+                      {pr.authorLogin && ` · ${pr.authorLogin}`}
+                    </div>
+                  </td>
+                  <td>{pr.state || "unknown"}</td>
+                  <td className="num">{pr.proofCount}</td>
+                  <td className="num">{pr.passedCount}</td>
+                  <td className="num">{pr.failedCount}</td>
+                  <td className="muted nowrap">{ago(date(pr.updateTime))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function PullRequestDetail({ owner, name, number }: { owner: string; name: string; number: number }) {
+  const repository = `${owner}/${name}`;
+  const pr = useAsync(() => repos.getPullRequest({ pullRequest: { repository, number } }), [repository, number]);
+  const list = useAsync(() => proofs.listProofs({ repository, pullRequestNumber: number, pageSize: 100 }), [repository, number]);
+  const err = pr.error ?? list.error;
+  if (err) return <ErrorBox error={err} />;
+  if (!pr.data || !list.data) return <Loading />;
+  const p = pr.data.pullRequest!;
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <div className="crumbs">
+            <Link to="/pulls">Pull requests</Link> / {repository}#{number}
+          </div>
+          <h1>{p.title || `${repository}#${number}`}</h1>
+          <div className="muted">
+            {p.state && <span className="pill">{p.state}</span>} {p.headRef && <code>{p.headRef}</code>} {p.headSha && <>at {shortSha(p.headSha)} </>}·{" "}
+            <a href={p.url} target="_blank" rel="noreferrer">
+              Open on GitHub ↗
+            </a>
+          </div>
+        </div>
+      </div>
+      <ProofTable proofs={list.data.proofs} showLinks={false} />
+    </>
+  );
+}

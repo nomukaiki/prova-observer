@@ -1,0 +1,160 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/nomukaiki/prova-observer/pkg/store"
+)
+
+type ghRepo struct {
+	ID            int64  `json:"id"`
+	FullName      string `json:"full_name"`
+	DefaultBranch string `json:"default_branch"`
+}
+
+type ghEvent struct {
+	Action       string `json:"action"`
+	Installation struct {
+		ID      int64 `json:"id"`
+		Account struct {
+			Login string `json:"login"`
+		} `json:"account"`
+	} `json:"installation"`
+	Repositories        []ghRepo `json:"repositories"`
+	RepositoriesAdded   []ghRepo `json:"repositories_added"`
+	RepositoriesRemoved []ghRepo `json:"repositories_removed"`
+	Repository          ghRepo   `json:"repository"`
+	PullRequest         struct {
+		Number int    `json:"number"`
+		Title  string `json:"title"`
+		State  string `json:"state"`
+		URL    string `json:"html_url"`
+		User   struct {
+			Login string `json:"login"`
+		} `json:"user"`
+		Head struct {
+			Ref string `json:"ref"`
+			SHA string `json:"sha"`
+		} `json:"head"`
+		Base struct {
+			Ref string `json:"ref"`
+		} `json:"base"`
+		MergedAt *time.Time `json:"merged_at"`
+	} `json:"pull_request"`
+}
+
+// webhook receives GitHub App events: installations (which repositories the App covers)
+// and pull request changes (title, state, head commit) for pull requests with proofs.
+func (s *Server) webhook(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 25<<20))
+	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if !s.o.GitHub.VerifySignature(body, r.Header.Get("X-Hub-Signature-256")) {
+		http.Error(w, "invalid signature", http.StatusUnauthorized)
+		return
+	}
+	var ev ghEvent
+	if err := json.Unmarshal(body, &ev); err != nil {
+		http.Error(w, "bad payload", http.StatusBadRequest)
+		return
+	}
+	if err := s.handleEvent(r, r.Header.Get("X-GitHub-Event"), &ev); err != nil {
+		s.log.Error("github webhook", "event", r.Header.Get("X-GitHub-Event"), "err", err)
+		http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) installationOrg(r *http.Request, ev *ghEvent, create bool) (uuid.UUID, error) {
+	ctx := r.Context()
+	org, err := s.st.InstallationOrg(ctx, ev.Installation.ID)
+	if err == nil || !create || !errors.Is(err, store.ErrNotFound) {
+		return org, err
+	}
+	if s.o.InstallationOrg != nil {
+		org, err = s.o.InstallationOrg(ctx, r, ev.Installation.ID, ev.Installation.Account.Login)
+	} else {
+		org, err = s.o.ResolveOrganization(r)
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return org, s.st.SaveInstallation(ctx, org, ev.Installation.ID, ev.Installation.Account.Login)
+}
+
+func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
+	ctx := r.Context()
+	switch event {
+	case "installation":
+		if ev.Action == "deleted" || ev.Action == "suspend" {
+			return s.st.DeleteInstallation(ctx, ev.Installation.ID)
+		}
+		org, err := s.installationOrg(r, ev, true)
+		if err != nil {
+			return err
+		}
+		return s.saveRepos(r, org, ev.Installation.ID, ev.Repositories)
+	case "installation_repositories":
+		org, err := s.installationOrg(r, ev, true)
+		if err != nil {
+			return err
+		}
+		return s.saveRepos(r, org, ev.Installation.ID, ev.RepositoriesAdded)
+	case "pull_request":
+		org, err := s.installationOrg(r, ev, false)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		owner, name, err := store.SplitRepo(ev.Repository.FullName)
+		if err != nil {
+			return nil
+		}
+		pr, err := s.st.GetPullRequest(ctx, org, owner, name, ev.PullRequest.Number)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil // no proofs on this pull request
+		}
+		if err != nil {
+			return err
+		}
+		state := ev.PullRequest.State
+		if ev.PullRequest.MergedAt != nil {
+			state = "merged"
+		}
+		if err := s.st.UpdatePullRequestMeta(ctx, pr.ID, store.PullRequestMeta{
+			Title: ev.PullRequest.Title, State: state, AuthorLogin: ev.PullRequest.User.Login, HeadRef: ev.PullRequest.Head.Ref,
+			HeadSHA: ev.PullRequest.Head.SHA, BaseRef: ev.PullRequest.Base.Ref, URL: ev.PullRequest.URL, MergedAt: ev.PullRequest.MergedAt,
+		}); err != nil {
+			return err
+		}
+		if ev.Action == "synchronize" {
+			s.enqueueComment(ctx, pr.ID) // the comment shows which proofs ran on an older commit
+		}
+	}
+	return nil
+}
+
+func (s *Server) saveRepos(r *http.Request, org uuid.UUID, installationID int64, repos []ghRepo) error {
+	for _, repo := range repos {
+		owner, name, ok := strings.Cut(repo.FullName, "/")
+		if !ok {
+			continue
+		}
+		if err := s.st.SetRepositoryInstallation(r.Context(), org, owner, name, repo.ID, installationID, repo.DefaultBranch); err != nil {
+			return err
+		}
+	}
+	return nil
+}

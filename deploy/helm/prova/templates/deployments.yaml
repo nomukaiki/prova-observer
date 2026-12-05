@@ -1,0 +1,66 @@
+{{- $root := . -}}
+{{- $local := eq .Values.storage.type "local" -}}
+{{- range $svc := list "api" "mcp" "worker" }}
+{{- $cfg := index $root.Values $svc }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "prova.fullname" $root }}-{{ $svc }}
+  labels: {{- include "prova.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $svc }}
+spec:
+  replicas: {{ $cfg.replicas }}
+  {{- if and $local (ne $svc "mcp") }}
+  strategy: { type: Recreate }
+  {{- end }}
+  selector:
+    matchLabels: {{- include "prova.selector" (dict "root" $root "component" $svc) | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "prova.selector" (dict "root" $root "component" $svc) | nindent 8 }}
+      annotations:
+        checksum/secret: {{ toJson $root.Values.secrets | sha256sum }}
+        checksum/config: {{ toJson $root.Values.config | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "prova.serviceAccountName" $root }}
+      securityContext: {{- toYaml $root.Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ $svc }}
+          image: {{ include "prova.image" (dict "root" $root "service" $svc) }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          securityContext: {{- toYaml $root.Values.securityContext | nindent 12 }}
+          env:
+            {{- include "prova.env" $root | nindent 12 }}
+            {{- if eq $svc "api" }}
+            - name: PROVA_MCP_UPSTREAM
+              value: http://{{ include "prova.fullname" $root }}-mcp:8081
+            {{- end }}
+            {{- if eq $svc "mcp" }}
+            - name: PROVA_API_URL
+              value: http://{{ include "prova.fullname" $root }}-api:8080
+            {{- end }}
+          {{- if ne $svc "worker" }}
+          ports:
+            - name: http
+              containerPort: {{ if eq $svc "api" }}8080{{ else }}8081{{ end }}
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          {{- end }}
+          resources: {{- toYaml $cfg.resources | nindent 12 }}
+          {{- if and $local (ne $svc "mcp") }}
+          volumeMounts:
+            - name: blobs
+              mountPath: /data
+          {{- end }}
+      {{- if and $local (ne $svc "mcp") }}
+      volumes:
+        - name: blobs
+          persistentVolumeClaim:
+            claimName: {{ include "prova.fullname" $root }}-blobs
+      {{- end }}
+{{- end }}

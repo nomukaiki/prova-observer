@@ -1,0 +1,508 @@
+package mcpserver
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"connectrpc.com/connect"
+	"github.com/modelcontextprotocol/go-sdk/auth"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
+)
+
+const instructions = `Prova stores proofs that a change works: a test scenario (steps, expected and actual result, pass/fail) with evidence such as screenshots, videos, HTTP exchanges and logs, linked to the pull request it verifies.
+Typical flow: create_proof (with the pull request in pull_requests) -> add_evidence for each step (start_upload for files over 8 MiB) -> set_proof_status. Reviewers see a summary comment on the pull request and the full proof at its url.
+Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.`
+
+func ptr[T any](v T) *T { return &v }
+
+// apiErr turns API errors into messages an agent can act on.
+func apiErr(err error) error {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		switch ce.Code() {
+		case connect.CodeUnauthenticated:
+			return errors.New("Prova did not accept this agent's credentials; ask the user to reconnect the Prova MCP server")
+		case connect.CodePermissionDenied, connect.CodeInvalidArgument, connect.CodeNotFound, connect.CodeFailedPrecondition, connect.CodeResourceExhausted:
+			return errors.New(ce.Message())
+		}
+		return fmt.Errorf("Prova is temporarily unavailable (%s); try again shortly", ce.Code())
+	}
+	return fmt.Errorf("Prova is temporarily unavailable: %v", err)
+}
+
+// --- inputs ---
+
+type StepIn struct {
+	Action   string `json:"action" jsonschema:"what was done, e.g. 'Open /settings and click Save'"`
+	Expected string `json:"expected,omitempty" jsonschema:"what should happen"`
+	Actual   string `json:"actual,omitempty" jsonschema:"what happened"`
+	Status   string `json:"status,omitempty" jsonschema:"passed, failed or blocked"`
+}
+
+type EnvironmentIn struct {
+	Kind  string `json:"kind" jsonschema:"local, preview or ci"`
+	URL   string `json:"url,omitempty" jsonschema:"URL the scenario ran against, e.g. a preview deployment"`
+	Label string `json:"label,omitempty" jsonschema:"free text such as 'Chrome 131 on macOS'"`
+}
+
+type PullRequestIn struct {
+	URL        string `json:"url,omitempty" jsonschema:"pull request URL, e.g. https://github.com/acme/web/pull/42 (alternative to repository + number)"`
+	Repository string `json:"repository,omitempty" jsonschema:"OWNER/REPO"`
+	Number     int    `json:"number,omitempty" jsonschema:"pull request number"`
+}
+
+func (p PullRequestIn) ref() *provav1.PullRequestRef {
+	return &provav1.PullRequestRef{Url: p.URL, Repository: p.Repository, Number: int32(p.Number)}
+}
+
+func steps(in []StepIn) ([]*provav1.ProofStep, error) {
+	out := make([]*provav1.ProofStep, 0, len(in))
+	for i, s := range in {
+		st, ok := statuses[strings.ToLower(s.Status)]
+		if s.Status != "" && !ok {
+			return nil, fmt.Errorf("steps[%d].status must be passed, failed or blocked", i)
+		}
+		out = append(out, &provav1.ProofStep{Action: s.Action, Expected: s.Expected, Actual: s.Actual, Status: st})
+	}
+	return out, nil
+}
+
+func environment(e *EnvironmentIn) (*provav1.Environment, error) {
+	if e == nil {
+		return nil, nil
+	}
+	k, ok := envKinds[strings.ToLower(e.Kind)]
+	if !ok {
+		return nil, errors.New("environment.kind must be local, preview or ci")
+	}
+	return &provav1.Environment{Kind: k, Url: e.URL, Label: e.Label}, nil
+}
+
+type CreateProofIn struct {
+	Title          string          `json:"title" jsonschema:"the scenario in one line, e.g. 'Saving settings shows a confirmation'"`
+	Summary        string          `json:"summary,omitempty" jsonschema:"what the change does and what this proof covers (markdown)"`
+	Preconditions  string          `json:"preconditions,omitempty" jsonschema:"setup needed before the steps, e.g. seeded test user"`
+	Steps          []StepIn        `json:"steps,omitempty" jsonschema:"ordered steps; evidence can point at a step by its number (1-based)"`
+	ExpectedResult string          `json:"expected_result,omitempty"`
+	ActualResult   string          `json:"actual_result,omitempty"`
+	Status         string          `json:"status,omitempty" jsonschema:"draft (default), passed, failed or blocked"`
+	Environment    *EnvironmentIn  `json:"environment,omitempty"`
+	CommitSHA      string          `json:"commit_sha,omitempty" jsonschema:"commit the scenario ran on"`
+	PullRequests   []PullRequestIn `json:"pull_requests,omitempty" jsonschema:"pull requests this proof verifies"`
+}
+
+type UpdateProofIn struct {
+	ID             string         `json:"id" jsonschema:"proof id"`
+	Title          string         `json:"title,omitempty"`
+	Summary        string         `json:"summary,omitempty"`
+	Preconditions  string         `json:"preconditions,omitempty"`
+	Steps          []StepIn       `json:"steps,omitempty" jsonschema:"replaces all steps when given"`
+	ExpectedResult string         `json:"expected_result,omitempty"`
+	ActualResult   string         `json:"actual_result,omitempty"`
+	Environment    *EnvironmentIn `json:"environment,omitempty"`
+	CommitSHA      string         `json:"commit_sha,omitempty"`
+}
+
+type SetStatusIn struct {
+	ID           string `json:"id" jsonschema:"proof id"`
+	Status       string `json:"status" jsonschema:"passed, failed, blocked or draft"`
+	ActualResult string `json:"actual_result,omitempty" jsonschema:"what actually happened, in a sentence or two"`
+}
+
+type HTTPHeaderIn struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+type HTTPExchangeIn struct {
+	Method          string         `json:"method"`
+	URL             string         `json:"url"`
+	RequestHeaders  []HTTPHeaderIn `json:"request_headers,omitempty" jsonschema:"leave out secrets such as Authorization and cookies"`
+	RequestBody     string         `json:"request_body,omitempty"`
+	Status          int            `json:"status"`
+	ResponseHeaders []HTTPHeaderIn `json:"response_headers,omitempty"`
+	ResponseBody    string         `json:"response_body,omitempty"`
+	DurationMS      int64          `json:"duration_ms,omitempty"`
+}
+
+type AddEvidenceIn struct {
+	ProofID       string          `json:"proof_id"`
+	Kind          string          `json:"kind" jsonschema:"screenshot, video, http_exchange, log, note or file"`
+	DataSource    string          `json:"data_source" jsonschema:"synthetic (test or seeded data only), production (real user data) or unknown; anything but synthetic marks the proof possibly sensitive"`
+	Step          int             `json:"step,omitempty" jsonschema:"step number this evidence belongs to (1-based); 0 for the whole proof"`
+	Title         string          `json:"title,omitempty"`
+	Description   string          `json:"description,omitempty"`
+	Text          string          `json:"text,omitempty" jsonschema:"note (markdown) or log text"`
+	HTTPExchange  *HTTPExchangeIn `json:"http_exchange,omitempty" jsonschema:"for kind http_exchange"`
+	ContentBase64 string          `json:"content_base64,omitempty" jsonschema:"file content, base64, at most 8 MiB decoded; use start_upload for larger files"`
+	ContentType   string          `json:"content_type,omitempty" jsonschema:"e.g. image/png; detected when empty"`
+}
+
+type StartUploadIn struct {
+	ProofID     string `json:"proof_id"`
+	Kind        string `json:"kind" jsonschema:"screenshot, video, log or file"`
+	DataSource  string `json:"data_source" jsonschema:"synthetic, production or unknown"`
+	Filename    string `json:"filename" jsonschema:"local file name, used for the content type and title"`
+	SizeBytes   int64  `json:"size_bytes" jsonschema:"exact file size in bytes"`
+	ContentType string `json:"content_type,omitempty"`
+	Step        int    `json:"step,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+type UploadStatusIn struct {
+	UploadID string `json:"upload_id"`
+}
+
+type LinkIn struct {
+	ProofID string `json:"proof_id"`
+	PullRequestIn
+	CommitSHA string `json:"commit_sha,omitempty"`
+	Remove    bool   `json:"remove,omitempty" jsonschema:"true removes the link instead"`
+}
+
+type ListProofsIn struct {
+	Repository        string `json:"repository,omitempty" jsonschema:"OWNER/REPO"`
+	PullRequestNumber int    `json:"pull_request_number,omitempty" jsonschema:"needs repository"`
+	Status            string `json:"status,omitempty" jsonschema:"draft, passed, failed or blocked"`
+	PageSize          int    `json:"page_size,omitempty" jsonschema:"default 20, at most 100"`
+	PageToken         string `json:"page_token,omitempty" jsonschema:"next_page_token from the previous call"`
+}
+
+type GetProofIn struct {
+	ID string `json:"id" jsonschema:"proof id"`
+}
+
+type Empty struct{}
+
+// --- outputs ---
+
+type ProofOut struct {
+	Proof    proofView `json:"proof"`
+	Warnings []string  `json:"warnings,omitempty"`
+}
+
+type EvidenceOut struct {
+	Evidence evidenceView `json:"evidence"`
+}
+
+type UploadOut struct {
+	Evidence    evidenceView `json:"evidence"`
+	UploadID    string       `json:"upload_id"`
+	UploadURL   string       `json:"upload_url"`
+	UploadToken string       `json:"upload_token"`
+	ExpiresAt   string       `json:"expires_at"`
+	HowTo       string       `json:"how_to"`
+}
+
+type UploadStatusOut struct {
+	UploadID   string `json:"upload_id"`
+	EvidenceID string `json:"evidence_id"`
+	Offset     int64  `json:"offset"`
+	SizeBytes  int64  `json:"size_bytes"`
+	State      string `json:"state"`
+}
+
+type LinkOut struct {
+	Linked      bool   `json:"linked"`
+	Repository  string `json:"repository"`
+	Number      int    `json:"number"`
+	URL         string `json:"url,omitempty"`
+	Title       string `json:"title,omitempty"`
+	ProofCount  int    `json:"proof_count,omitempty"`
+	PassedCount int    `json:"passed_count,omitempty"`
+	FailedCount int    `json:"failed_count,omitempty"`
+}
+
+type ProofListOut struct {
+	Proofs        []proofView `json:"proofs"`
+	NextPageToken string      `json:"next_page_token,omitempty"`
+}
+
+type RepoOut struct {
+	FullName     string `json:"full_name"`
+	AppInstalled bool   `json:"github_app_installed"`
+	ProofCount   int    `json:"proof_count"`
+}
+
+type RepoListOut struct {
+	Repositories []RepoOut `json:"repositories"`
+}
+
+// newServer builds the MCP server for one request, bound to the caller's API token.
+func (s *Server) newServer(origin string, ti *auth.TokenInfo) *mcp.Server {
+	srv := mcp.NewServer(&mcp.Implementation{Name: "prova", Title: "Prova", Version: s.o.Version}, &mcp.ServerOptions{Instructions: instructions})
+	if s.o.Sancho != nil {
+		srv.AddReceivingMiddleware(s.o.Sancho.Middleware())
+	}
+	token := ""
+	if ti != nil {
+		token, _ = ti.Extra["api_token"].(string)
+	}
+	c := s.client(origin, token)
+	addTools(srv, c)
+	addResources(srv, c)
+	return srv
+}
+
+func addTools(srv *mcp.Server, c *apiClient) {
+	mcp.AddTool(srv, &mcp.Tool{Name: "create_proof", Title: "Create proof",
+		Description: "Create a proof: a test scenario showing that a change works, optionally linked to the pull requests it verifies. Returns the proof with its id and url. Add evidence next, then set the status.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CreateProofIn) (*mcp.CallToolResult, ProofOut, error) {
+		st, err := steps(in.Steps)
+		if err != nil {
+			return nil, ProofOut{}, err
+		}
+		env, err := environment(in.Environment)
+		if err != nil {
+			return nil, ProofOut{}, err
+		}
+		status, ok := statuses[strings.ToLower(in.Status)]
+		if in.Status != "" && !ok {
+			return nil, ProofOut{}, errors.New("status must be draft, passed, failed or blocked")
+		}
+		req := &provav1.CreateProofRequest{Title: in.Title, Summary: in.Summary, Preconditions: in.Preconditions, Steps: st,
+			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Status: status, Environment: env, CommitSha: in.CommitSHA}
+		for _, pr := range in.PullRequests {
+			req.Links = append(req.Links, pr.ref())
+		}
+		res, err := c.proofs.CreateProof(ctx, connect.NewRequest(req))
+		if err != nil {
+			return nil, ProofOut{}, apiErr(err)
+		}
+		return nil, ProofOut{Proof: viewProof(res.Msg.GetProof())}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "update_proof", Title: "Update proof",
+		Description: "Change a proof's text, steps, environment or commit. Fields you leave out stay as they are; steps, when given, replace all steps.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in UpdateProofIn) (*mcp.CallToolResult, ProofOut, error) {
+		env, err := environment(in.Environment)
+		if err != nil {
+			return nil, ProofOut{}, err
+		}
+		req := &provav1.UpdateProofRequest{Id: in.ID, Title: in.Title, Summary: in.Summary, Preconditions: in.Preconditions,
+			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Environment: env, CommitSha: in.CommitSHA}
+		if in.Steps != nil {
+			if req.Steps, err = steps(in.Steps); err != nil {
+				return nil, ProofOut{}, err
+			}
+			req.StepsSet = true
+		}
+		res, err := c.proofs.UpdateProof(ctx, connect.NewRequest(req))
+		if err != nil {
+			return nil, ProofOut{}, apiErr(err)
+		}
+		return nil, ProofOut{Proof: viewProof(res.Msg.GetProof())}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "set_proof_status", Title: "Set proof status",
+		Description: "Mark a proof passed, failed or blocked (or back to draft) once its evidence is attached. Returns warnings about anything a reviewer will miss, such as missing evidence or an unlinked proof.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SetStatusIn) (*mcp.CallToolResult, ProofOut, error) {
+		st, ok := statuses[strings.ToLower(in.Status)]
+		if !ok {
+			return nil, ProofOut{}, errors.New("status must be passed, failed, blocked or draft")
+		}
+		res, err := c.proofs.SetProofStatus(ctx, connect.NewRequest(&provav1.SetProofStatusRequest{Id: in.ID, Status: st, ActualResult: in.ActualResult}))
+		if err != nil {
+			return nil, ProofOut{}, apiErr(err)
+		}
+		return nil, ProofOut{Proof: viewProof(res.Msg.GetProof()), Warnings: res.Msg.GetWarnings()}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "add_evidence", Title: "Add evidence",
+		Description: "Attach evidence to a proof: a note or log as text, an HTTP request/response as http_exchange, or a screenshot, video or file as content_base64 (at most 8 MiB; use start_upload for larger files). Always set data_source.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in AddEvidenceIn) (*mcp.CallToolResult, EvidenceOut, error) {
+		kind, ok := evidenceKinds[strings.ToLower(in.Kind)]
+		if !ok {
+			return nil, EvidenceOut{}, errors.New("kind must be screenshot, video, http_exchange, log, note or file")
+		}
+		ds, ok := dataSources[strings.ToLower(in.DataSource)]
+		if !ok {
+			return nil, EvidenceOut{}, errors.New("data_source must be synthetic, production or unknown")
+		}
+		req := &provav1.AddEvidenceRequest{ProofId: in.ProofID, Step: int32(in.Step), Kind: kind, Title: in.Title, Description: in.Description,
+			DataSource: ds, Text: in.Text, ContentType: in.ContentType}
+		if in.ContentBase64 != "" {
+			b, err := base64.StdEncoding.DecodeString(in.ContentBase64)
+			if err != nil {
+				return nil, EvidenceOut{}, errors.New("content_base64 is not valid base64")
+			}
+			req.Content = b
+		}
+		if x := in.HTTPExchange; x != nil {
+			h := &provav1.HttpExchange{Method: x.Method, Url: x.URL, RequestBody: x.RequestBody, Status: int32(x.Status), ResponseBody: x.ResponseBody, DurationMs: x.DurationMS}
+			for _, kv := range x.RequestHeaders {
+				h.RequestHeaders = append(h.RequestHeaders, &provav1.HttpHeader{Name: kv.Name, Value: kv.Value})
+			}
+			for _, kv := range x.ResponseHeaders {
+				h.ResponseHeaders = append(h.ResponseHeaders, &provav1.HttpHeader{Name: kv.Name, Value: kv.Value})
+			}
+			req.HttpExchange = h
+		}
+		res, err := c.evidence.AddEvidence(ctx, connect.NewRequest(req))
+		if err != nil {
+			return nil, EvidenceOut{}, apiErr(err)
+		}
+		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence())}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "start_upload", Title: "Start upload",
+		Description: "Start a resumable upload for a large screenshot, video, log or file. Returns an upload URL and token; send the bytes with the tus protocol (the how_to field shows a ready command). The evidence becomes ready when the last byte arrives.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in StartUploadIn) (*mcp.CallToolResult, UploadOut, error) {
+		kind, ok := evidenceKinds[strings.ToLower(in.Kind)]
+		if !ok {
+			return nil, UploadOut{}, errors.New("kind must be screenshot, video, log or file")
+		}
+		ds, ok := dataSources[strings.ToLower(in.DataSource)]
+		if !ok {
+			return nil, UploadOut{}, errors.New("data_source must be synthetic, production or unknown")
+		}
+		res, err := c.evidence.CreateUpload(ctx, connect.NewRequest(&provav1.CreateUploadRequest{ProofId: in.ProofID, Step: int32(in.Step), Kind: kind,
+			Title: in.Title, Description: in.Description, DataSource: ds, ContentType: in.ContentType, SizeBytes: in.SizeBytes, Filename: in.Filename}))
+		if err != nil {
+			return nil, UploadOut{}, apiErr(err)
+		}
+		m := res.Msg
+		name := in.Filename
+		if name == "" {
+			name = "FILE"
+		}
+		return nil, UploadOut{
+			Evidence: viewEvidence(m.GetEvidence()), UploadID: m.GetUploadId(), UploadURL: m.GetUploadUrl(), UploadToken: m.GetUploadToken(),
+			ExpiresAt: m.GetExpireTime().AsTime().UTC().Format("2006-01-02T15:04:05Z"),
+			HowTo: "Run: PROVA_UPLOAD_TOKEN=" + m.GetUploadToken() + " go run github.com/nomukaiki/prova-observer/cmd/prova@latest upload " + m.GetUploadUrl() + " " + shellQuote(name) + "\n" +
+				"Or send it in one request: curl -X PATCH -H 'Tus-Resumable: 1.0.0' -H 'Upload-Offset: 0' -H 'Content-Type: application/offset+octet-stream' -H 'Authorization: Bearer " + m.GetUploadToken() + "' --data-binary @" + shellQuote(name) + " " + m.GetUploadUrl() + "\n" +
+				"If it is interrupted, call get_upload_status for the offset and resume from there.",
+		}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "get_upload_status", Title: "Get upload status",
+		Description: "Show how many bytes of an upload have arrived and whether its evidence is ready.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in UploadStatusIn) (*mcp.CallToolResult, UploadStatusOut, error) {
+		res, err := c.evidence.GetUpload(ctx, connect.NewRequest(&provav1.GetUploadRequest{UploadId: in.UploadID}))
+		if err != nil {
+			return nil, UploadStatusOut{}, apiErr(err)
+		}
+		m := res.Msg
+		return nil, UploadStatusOut{UploadID: m.GetUploadId(), EvidenceID: m.GetEvidenceId(), Offset: m.GetOffset(), SizeBytes: m.GetSizeBytes(), State: enumName(m.GetState().String(), "EVIDENCE_STATE_")}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "link_pull_request", Title: "Link pull request",
+		Description: "Link a proof to a GitHub pull request (by url, or repository and number), or remove the link with remove: true. Linked proofs appear in the pull request's Prova comment.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in LinkIn) (*mcp.CallToolResult, LinkOut, error) {
+		if in.Remove {
+			if _, err := c.repos.UnlinkPullRequest(ctx, connect.NewRequest(&provav1.UnlinkPullRequestRequest{ProofId: in.ProofID, PullRequest: in.ref()})); err != nil {
+				return nil, LinkOut{}, apiErr(err)
+			}
+			return nil, LinkOut{Linked: false, Repository: in.Repository, Number: in.Number, URL: in.URL}, nil
+		}
+		res, err := c.repos.LinkPullRequest(ctx, connect.NewRequest(&provav1.LinkPullRequestRequest{ProofId: in.ProofID, PullRequest: in.ref(), CommitSha: in.CommitSHA}))
+		if err != nil {
+			return nil, LinkOut{}, apiErr(err)
+		}
+		pr := res.Msg.GetPullRequest()
+		return nil, LinkOut{Linked: true, Repository: pr.GetRepository(), Number: int(pr.GetNumber()), URL: pr.GetUrl(), Title: pr.GetTitle(),
+			ProofCount: int(pr.GetProofCount()), PassedCount: int(pr.GetPassedCount()), FailedCount: int(pr.GetFailedCount())}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "list_proofs", Title: "List proofs",
+		Description: "List proofs, newest first, optionally for one repository or pull request or with one status. Evidence is not included; use get_proof for that.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ListProofsIn) (*mcp.CallToolResult, ProofListOut, error) {
+		st, ok := statuses[strings.ToLower(in.Status)]
+		if in.Status != "" && !ok {
+			return nil, ProofListOut{}, errors.New("status must be draft, passed, failed or blocked")
+		}
+		res, err := c.proofs.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: in.Repository, PullRequestNumber: int32(in.PullRequestNumber),
+			Status: st, PageSize: int32(in.PageSize), PageToken: in.PageToken}))
+		if err != nil {
+			return nil, ProofListOut{}, apiErr(err)
+		}
+		out := ProofListOut{Proofs: []proofView{}, NextPageToken: res.Msg.GetNextPageToken()}
+		for _, p := range res.Msg.GetProofs() {
+			out.Proofs = append(out.Proofs, viewProof(p))
+		}
+		return nil, out, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "get_proof", Title: "Get proof",
+		Description: "Read one proof with its steps, links and evidence. Evidence urls download the files for 15 minutes.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in GetProofIn) (*mcp.CallToolResult, ProofOut, error) {
+		res, err := c.proofs.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: in.ID}))
+		if err != nil {
+			return nil, ProofOut{}, apiErr(err)
+		}
+		return nil, ProofOut{Proof: viewProof(res.Msg.GetProof())}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "list_repositories", Title: "List repositories",
+		Description: "List the repositories this team has proofs for, and whether the Prova GitHub App can comment on their pull requests.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ Empty) (*mcp.CallToolResult, RepoListOut, error) {
+		res, err := c.repos.ListRepositories(ctx, connect.NewRequest(&provav1.ListRepositoriesRequest{}))
+		if err != nil {
+			return nil, RepoListOut{}, apiErr(err)
+		}
+		out := RepoListOut{Repositories: []RepoOut{}}
+		for _, r := range res.Msg.GetRepositories() {
+			out.Repositories = append(out.Repositories, RepoOut{FullName: r.GetFullName(), AppInstalled: r.GetAppInstalled(), ProofCount: int(r.GetProofCount())})
+		}
+		return nil, out, nil
+	})
+}
+
+func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+const proveChange = `Prove that the change in %s works, and publish the proof to Prova.
+
+1. Read the change and decide the scenarios a reviewer would want to see working (usually one to three). One proof per scenario.
+2. For each scenario, call create_proof with a one-line title, the steps you will follow, the expected result, the environment (local, preview or ci) and the pull request in pull_requests.
+3. Run the scenario for real. Capture evidence as you go: screenshots or a short video for UI, http_exchange for API calls (leave out Authorization headers and cookies), logs for background work. Attach each with add_evidence (start_upload for files over 8 MiB), pointing at the step it shows. Set data_source to synthetic only if every value in it is test data.
+4. Call set_proof_status with passed, failed or blocked and a one-sentence actual_result. Read the warnings it returns and fix what you can.
+5. Reply with the proof urls.
+
+Do not mark a proof passed without evidence, and report failures as failed rather than leaving them out.`
+
+func addResources(srv *mcp.Server, c *apiClient) {
+	srv.AddResourceTemplate(&mcp.ResourceTemplate{URITemplate: "prova://proofs/{id}", Name: "proof", Title: "Prova proof", MIMEType: "application/json",
+		Description: "A proof with its steps, links and evidence."},
+		func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			id := strings.TrimPrefix(req.Params.URI, "prova://proofs/")
+			res, err := c.proofs.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: id}))
+			if err != nil {
+				var ce *connect.Error
+				if errors.As(err, &ce) && (ce.Code() == connect.CodeNotFound || ce.Code() == connect.CodeInvalidArgument) {
+					return nil, mcp.ResourceNotFoundError(req.Params.URI)
+				}
+				return nil, apiErr(err)
+			}
+			b, _ := json.MarshalIndent(viewProof(res.Msg.GetProof()), "", "  ")
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: req.Params.URI, MIMEType: "application/json", Text: string(b)}}}, nil
+		})
+	srv.AddPrompt(&mcp.Prompt{Name: "prove_change", Title: "Prove a change",
+		Description: "Test a pull request's change and publish proofs with evidence to Prova.",
+		Arguments:   []*mcp.PromptArgument{{Name: "pull_request", Description: "pull request URL, e.g. https://github.com/acme/web/pull/42", Required: false}},
+	}, func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		target := req.Params.Arguments["pull_request"]
+		if target == "" {
+			target = "the current branch's pull request"
+		}
+		return &mcp.GetPromptResult{Description: "Prove a change with Prova", Messages: []*mcp.PromptMessage{
+			{Role: "user", Content: &mcp.TextContent{Text: fmt.Sprintf(proveChange, target)}},
+		}}, nil
+	})
+}

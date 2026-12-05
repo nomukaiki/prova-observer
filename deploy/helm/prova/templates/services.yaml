@@ -1,0 +1,14 @@
+{{- range $svc, $port := dict "api" 8080 "mcp" 8081 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "prova.fullname" $ }}-{{ $svc }}
+  labels: {{- include "prova.labels" $ | nindent 4 }}
+spec:
+  selector: {{- include "prova.selector" (dict "root" $ "component" $svc) | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $port }}
+      targetPort: http
+{{- end }}

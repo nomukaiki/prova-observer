@@ -1,0 +1,9 @@
+apiVersion: v2
+name: prova
+description: Prova - proofs that AI agents' changes work, linked to pull requests
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/nomukaiki/prova-observer
+sources:
+  - https://github.com/nomukaiki/prova-observer

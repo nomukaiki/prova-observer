@@ -1,0 +1,93 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  proto-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install generators
+        run: make tools
+      - name: Lint protos
+        run: $(go env GOPATH)/bin/buf lint
+      - name: Wire compatibility with the base branch
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
+          if git cat-file -e FETCH_HEAD:proto 2>/dev/null; then
+            $(go env GOPATH)/bin/buf breaking --against ".git#ref=FETCH_HEAD"
+          fi
+      - name: Generated code is up to date
+        run: make check-generated
+      - name: Format, vet and test
+        run: |
+          test -z "$(gofmt -l cmd pkg web/embed.go)" || { gofmt -l cmd pkg web/embed.go; exit 1; }
+          go vet ./...
+          go test ./...
+
+  # Database-backed tests: team isolation, scopes, uploads, proofs, PR comments.
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: prova, POSTGRES_PASSWORD: prova, POSTGRES_DB: prova }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U prova" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make test-integration
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - name: Typecheck and build
+        run: npm run build
+        working-directory: web
+
+  deploy-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compose file resolves
+        run: PROVA_SIGNING_KEY=x PROVA_MCP_CLIENT_SECRET=x docker compose config -q
+      - name: Helm chart lints and renders
+        run: |
+          helm lint deploy/helm/prova
+          helm template prova deploy/helm/prova --set storage.type=local > /dev/null
+          helm template prova deploy/helm/prova --set ingress.enabled=true --set existingSecret=prova > /dev/null
+
+  images:
+    runs-on: ubuntu-latest
+    needs: [proto-go, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build all images
+        run: |
+          for t in api mcp worker migrate seed cli; do
+            docker build -f deploy/docker/Dockerfile --target "$t" -t "prova/$t:ci" .
+          done

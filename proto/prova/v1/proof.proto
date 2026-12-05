@@ -1,0 +1,216 @@
+syntax = "proto3";
+
+// Proofs: test scenarios with evidence that show a change works.
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+import "prova/v1/evidence.proto";
+import "prova/v1/repository.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// Creates, changes and reads proofs in the caller's team.
+service ProofService {
+  // Creates a proof (status draft unless given) and optionally links it to pull requests.
+  rpc CreateProof(CreateProofRequest) returns (CreateProofResponse) {}
+  // Changes the fields that are set in the request; steps are replaced when steps_set is true.
+  rpc UpdateProof(UpdateProofRequest) returns (UpdateProofResponse) {}
+  // Sets passed, failed or blocked, with the actual result.
+  rpc SetProofStatus(SetProofStatusRequest) returns (SetProofStatusResponse) {}
+  // Returns one proof with its steps, evidence and links.
+  rpc GetProof(GetProofRequest) returns (GetProofResponse) {}
+  // Lists proofs, newest first.
+  rpc ListProofs(ListProofsRequest) returns (ListProofsResponse) {}
+  // Deletes a proof and its evidence.
+  rpc DeleteProof(DeleteProofRequest) returns (DeleteProofResponse) {}
+}
+
+// Outcome of a proof or of one step.
+enum ProofStatus {
+  PROOF_STATUS_UNSPECIFIED = 0;
+  PROOF_STATUS_DRAFT = 1;
+  PROOF_STATUS_PASSED = 2;
+  PROOF_STATUS_FAILED = 3;
+  PROOF_STATUS_BLOCKED = 4;
+}
+
+// Where a proof ran.
+enum EnvironmentKind {
+  ENVIRONMENT_KIND_UNSPECIFIED = 0;
+  // The agent's or developer's machine.
+  ENVIRONMENT_KIND_LOCAL = 1;
+  // A preview or ephemeral environment people can open (url is set).
+  ENVIRONMENT_KIND_PREVIEW = 2;
+  // A CI job.
+  ENVIRONMENT_KIND_CI = 3;
+}
+
+// Whether the evidence may contain real data.
+enum Sensitivity {
+  SENSITIVITY_UNSPECIFIED = 0;
+  // Every evidence item was flagged as synthetic (non-production) data.
+  SENSITIVITY_NON_PRODUCTION = 1;
+  // At least one item was not flagged as synthetic, or uses production data.
+  SENSITIVITY_POSSIBLY_SENSITIVE = 2;
+}
+
+// Kind of principal that authored something.
+enum AuthorKind {
+  AUTHOR_KIND_UNSPECIFIED = 0;
+  AUTHOR_KIND_USER = 1;
+  AUTHOR_KIND_AGENT = 2;
+  AUTHOR_KIND_CI = 3;
+  AUTHOR_KIND_TOKEN = 4;
+}
+
+// Where a proof ran.
+message Environment {
+  EnvironmentKind kind = 1;
+  // Preview environment URL people can open and test.
+  string url = 2;
+  // Free text such as "macOS, Chrome 131" or "preview-pr-42".
+  string label = 3;
+}
+
+// One step of the scenario.
+message ProofStep {
+  string action = 1;
+  string expected = 2;
+  string actual = 3;
+  ProofStatus status = 4;
+}
+
+// Who created a proof.
+message Author {
+  AuthorKind kind = 1;
+  string id = 2;
+  // For example "Claude (for joao@example.com)".
+  string display_name = 3;
+}
+
+// A test scenario with evidence.
+message Proof {
+  string id = 1;
+  string title = 2;
+  string summary = 3;
+  string preconditions = 4;
+  repeated ProofStep steps = 5;
+  string expected_result = 6;
+  string actual_result = 7;
+  ProofStatus status = 8;
+  Environment environment = 9;
+  string commit_sha = 10;
+  Sensitivity sensitivity = 11;
+  Author author = 12;
+  repeated ProofLink links = 13;
+  repeated Evidence evidence = 14;
+  // Number of evidence items (set in lists, where evidence is omitted).
+  int32 evidence_count = 15;
+  // Web UI link.
+  string url = 16;
+  google.protobuf.Timestamp create_time = 17;
+  google.protobuf.Timestamp update_time = 18;
+}
+
+// A link from a proof to a repository and optionally a pull request.
+message ProofLink {
+  // "owner/name".
+  string repository = 1;
+  // 0 when the link names only the repository.
+  int32 pull_request_number = 2;
+  string pull_request_title = 3;
+  string pull_request_url = 4;
+  string commit_sha = 5;
+}
+
+// Request of ProofService.CreateProof.
+message CreateProofRequest {
+  string title = 1;
+  string summary = 2;
+  string preconditions = 3;
+  repeated ProofStep steps = 4;
+  string expected_result = 5;
+  string actual_result = 6;
+  // Defaults to draft.
+  ProofStatus status = 7;
+  Environment environment = 8;
+  string commit_sha = 9;
+  // Pull requests or repositories to link.
+  repeated PullRequestRef links = 10;
+}
+
+// Response of ProofService.CreateProof.
+message CreateProofResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.UpdateProof. Empty strings leave fields unchanged.
+message UpdateProofRequest {
+  string id = 1;
+  string title = 2;
+  string summary = 3;
+  string preconditions = 4;
+  // Replaces all steps when steps_set is true.
+  repeated ProofStep steps = 5;
+  bool steps_set = 6;
+  string expected_result = 7;
+  string actual_result = 8;
+  Environment environment = 9;
+  string commit_sha = 10;
+}
+
+// Response of ProofService.UpdateProof.
+message UpdateProofResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.SetProofStatus.
+message SetProofStatusRequest {
+  string id = 1;
+  ProofStatus status = 2;
+  string actual_result = 3;
+}
+
+// Response of ProofService.SetProofStatus.
+message SetProofStatusResponse {
+  Proof proof = 1;
+  // Hints such as "a passed proof without evidence is hard to trust".
+  repeated string warnings = 2;
+}
+
+// Request of ProofService.GetProof.
+message GetProofRequest {
+  string id = 1;
+}
+
+// Response of ProofService.GetProof.
+message GetProofResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.ListProofs.
+message ListProofsRequest {
+  // "owner/name".
+  string repository = 1;
+  int32 pull_request_number = 2;
+  ProofStatus status = 3;
+  AuthorKind author_kind = 4;
+  Sensitivity sensitivity = 5;
+  // Default 50, at most 200.
+  int32 page_size = 6;
+  string page_token = 7;
+}
+
+// Response of ProofService.ListProofs.
+message ListProofsResponse {
+  repeated Proof proofs = 1;
+  string next_page_token = 2;
+}
+
+// Request of ProofService.DeleteProof.
+message DeleteProofRequest {
+  string id = 1;
+}
+
+// Response of ProofService.DeleteProof.
+message DeleteProofResponse {}

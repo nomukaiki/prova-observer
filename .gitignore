@@ -1,0 +1,16 @@
+node_modules/
+web/dist/*
+!web/dist/.gitkeep
+bin/
+data/
+coverage/
+*.log
+.DS_Store
+.idea/
+.vscode/
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*-sa-key.json

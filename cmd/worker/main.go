@@ -1,0 +1,65 @@
+// Command worker runs background jobs: GitHub pull request sync, the Prova PR comment,
+// and cleanup of abandoned uploads, sessions and OAuth tokens. Run one or more replicas;
+// jobs are claimed with SKIP LOCKED.
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/nomukaiki/prova-observer/pkg/blob"
+	"github.com/nomukaiki/prova-observer/pkg/config"
+	"github.com/nomukaiki/prova-observer/pkg/db"
+	"github.com/nomukaiki/prova-observer/pkg/github"
+	"github.com/nomukaiki/prova-observer/pkg/oauth"
+	"github.com/nomukaiki/prova-observer/pkg/store"
+	"github.com/nomukaiki/prova-observer/pkg/worker"
+)
+
+func main() {
+	log := config.Logger("worker")
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	pg, err := db.Postgres(ctx)
+	if err != nil {
+		log.Error("postgres", "err", err)
+		os.Exit(1)
+	}
+	defer pg.Close()
+	var blobs blob.Store
+	switch config.String("PROVA_STORAGE", "local") {
+	case "local":
+		blobs, err = blob.NewLocal(config.String("PROVA_STORAGE_DIR", "./data/blobs"))
+	case "gcs":
+		blobs, err = blob.NewGCS(ctx, blob.GCSOptions{Bucket: os.Getenv("PROVA_GCS_BUCKET"), Prefix: os.Getenv("PROVA_GCS_PREFIX"), Endpoint: os.Getenv("PROVA_GCS_ENDPOINT")})
+	default:
+		err = errors.New("PROVA_STORAGE must be local or gcs")
+	}
+	if err != nil {
+		log.Error("storage", "err", err)
+		os.Exit(1)
+	}
+	var gh *github.App
+	if id := config.Int("PROVA_GITHUB_APP_ID", 0); id != 0 {
+		if gh, err = github.NewApp(int64(id), os.Getenv("PROVA_GITHUB_PRIVATE_KEY"), os.Getenv("PROVA_GITHUB_WEBHOOK_SECRET")); err != nil {
+			log.Error("github app", "err", err)
+			os.Exit(1)
+		}
+	} else {
+		log.Warn("PROVA_GITHUB_APP_ID not set: pull request comments are off")
+	}
+	w := worker.New(worker.Options{
+		Store: store.New(pg), Blob: blobs, GitHub: gh,
+		PublicURL: config.String("PROVA_PUBLIC_URL", "http://localhost:8080"),
+		Cleanups:  []func(context.Context) error{oauth.NewStore(pg).Cleanup},
+		Logger:    log,
+	})
+	log.Info("worker started")
+	if err := w.Run(ctx); err != nil {
+		log.Error("worker", "err", err)
+		os.Exit(1)
+	}
+}

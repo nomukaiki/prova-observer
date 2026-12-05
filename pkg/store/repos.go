@@ -1,0 +1,248 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// Repository is a tracked repository.
+type Repository struct {
+	ID             uuid.UUID
+	Provider       string
+	Owner, Name    string
+	ExternalID     int64
+	InstallationID int64
+	DefaultBranch  string
+	ProofCount     int
+}
+
+// FullName is "owner/name".
+func (r Repository) FullName() string { return r.Owner + "/" + r.Name }
+
+// EnsureRepository returns the team's repository owner/name, creating it.
+func (s *Store) EnsureRepository(ctx context.Context, org uuid.UUID, owner, name string) (Repository, error) {
+	var r Repository
+	var ext, inst *int64
+	err := s.PG.QueryRow(ctx, `INSERT INTO repositories (id, org_id, owner, name) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (org_id, provider, owner, name) DO UPDATE SET owner = repositories.owner
+		RETURNING id, provider, owner, name, external_id, installation_id, default_branch`, newID(), org, owner, name).
+		Scan(&r.ID, &r.Provider, &r.Owner, &r.Name, &ext, &inst, &r.DefaultBranch)
+	if ext != nil {
+		r.ExternalID = *ext
+	}
+	if inst != nil {
+		r.InstallationID = *inst
+	}
+	return r, err
+}
+
+// FindRepository returns the team's repository owner/name (case-insensitive).
+func (s *Store) FindRepository(ctx context.Context, org uuid.UUID, owner, name string) (Repository, error) {
+	var r Repository
+	var ext, inst *int64
+	err := s.PG.QueryRow(ctx, `SELECT id, provider, owner, name, external_id, installation_id, default_branch FROM repositories
+		WHERE org_id = $1 AND lower(owner) = lower($2) AND lower(name) = lower($3)`, org, owner, name).
+		Scan(&r.ID, &r.Provider, &r.Owner, &r.Name, &ext, &inst, &r.DefaultBranch)
+	if ext != nil {
+		r.ExternalID = *ext
+	}
+	if inst != nil {
+		r.InstallationID = *inst
+	}
+	return r, notFound(err)
+}
+
+// SetRepositoryInstallation records the GitHub App installation that covers a repository
+// in every team that tracks it under that installation's team.
+func (s *Store) SetRepositoryInstallation(ctx context.Context, org uuid.UUID, owner, name string, externalID, installationID int64, defaultBranch string) error {
+	r, err := s.EnsureRepository(ctx, org, owner, name)
+	if err != nil {
+		return err
+	}
+	_, err = s.PG.Exec(ctx, `UPDATE repositories SET external_id = $2, installation_id = $3, default_branch = COALESCE(NULLIF($4, ''), default_branch) WHERE id = $1`,
+		r.ID, externalID, installationID, defaultBranch)
+	return err
+}
+
+// ListRepositories lists the team's repositories with proof counts.
+func (s *Store) ListRepositories(ctx context.Context, org uuid.UUID) ([]Repository, error) {
+	rows, err := s.PG.Query(ctx, `SELECT r.id, r.provider, r.owner, r.name, COALESCE(r.external_id, 0), COALESCE(r.installation_id, 0), r.default_branch,
+			(SELECT count(DISTINCT l.proof_id) FROM proof_links l WHERE l.repository_id = r.id)
+		FROM repositories r WHERE r.org_id = $1 ORDER BY r.owner, r.name`, org)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Repository
+	for rows.Next() {
+		var r Repository
+		if err := rows.Scan(&r.ID, &r.Provider, &r.Owner, &r.Name, &r.ExternalID, &r.InstallationID, &r.DefaultBranch, &r.ProofCount); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// PullRequest is a pull request with proof counts.
+type PullRequest struct {
+	ID           uuid.UUID
+	RepositoryID uuid.UUID
+	Repository   string // owner/name
+	Number       int
+	Title        string
+	State        string
+	AuthorLogin  string
+	HeadRef      string
+	HeadSHA      string
+	BaseRef      string
+	URL          string
+	UpdatedAt    time.Time
+	ProofCount   int
+	PassedCount  int
+	FailedCount  int
+}
+
+// PullRequestMeta is what GitHub tells us about a pull request.
+type PullRequestMeta struct {
+	Title, State, AuthorLogin, HeadRef, HeadSHA, BaseRef, URL string
+	MergedAt                                                  *time.Time
+}
+
+// EnsurePullRequest returns the pull request, creating a placeholder row.
+func (s *Store) EnsurePullRequest(ctx context.Context, org uuid.UUID, repo Repository, number int) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := s.PG.QueryRow(ctx, `INSERT INTO pull_requests (id, org_id, repository_id, number, url) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (repository_id, number) DO UPDATE SET number = pull_requests.number RETURNING id`,
+		newID(), org, repo.ID, number, "https://github.com/"+repo.FullName()+"/pull/"+itoa(number)).Scan(&id)
+	return id, err
+}
+
+// UpdatePullRequestMeta stores metadata fetched from GitHub.
+func (s *Store) UpdatePullRequestMeta(ctx context.Context, id uuid.UUID, m PullRequestMeta) error {
+	_, err := s.PG.Exec(ctx, `UPDATE pull_requests SET title = $2, state = $3, author_login = $4, head_ref = $5, head_sha = $6, base_ref = $7,
+		url = COALESCE(NULLIF($8, ''), url), merged_at = $9, synced_at = now(), updated_at = now() WHERE id = $1`,
+		id, m.Title, m.State, m.AuthorLogin, m.HeadRef, m.HeadSHA, m.BaseRef, m.URL, m.MergedAt)
+	return err
+}
+
+const prCols = `p.id, p.repository_id, r.owner || '/' || r.name, p.number, p.title, p.state, p.author_login, p.head_ref, p.head_sha, p.base_ref, p.url, p.updated_at,
+	(SELECT count(*) FROM proof_links l WHERE l.pull_request_id = p.id),
+	(SELECT count(*) FROM proof_links l JOIN proofs pr ON pr.id = l.proof_id WHERE l.pull_request_id = p.id AND pr.status = 'passed'),
+	(SELECT count(*) FROM proof_links l JOIN proofs pr ON pr.id = l.proof_id WHERE l.pull_request_id = p.id AND pr.status = 'failed')`
+
+func scanPR(row pgx.Row) (PullRequest, error) {
+	var p PullRequest
+	err := row.Scan(&p.ID, &p.RepositoryID, &p.Repository, &p.Number, &p.Title, &p.State, &p.AuthorLogin, &p.HeadRef, &p.HeadSHA, &p.BaseRef, &p.URL, &p.UpdatedAt,
+		&p.ProofCount, &p.PassedCount, &p.FailedCount)
+	return p, notFound(err)
+}
+
+// GetPullRequest returns a pull request of the team by repository and number.
+func (s *Store) GetPullRequest(ctx context.Context, org uuid.UUID, owner, name string, number int) (PullRequest, error) {
+	return scanPR(s.PG.QueryRow(ctx, `SELECT `+prCols+` FROM pull_requests p JOIN repositories r ON r.id = p.repository_id
+		WHERE p.org_id = $1 AND lower(r.owner) = lower($2) AND lower(r.name) = lower($3) AND p.number = $4`, org, owner, name, number))
+}
+
+// GetPullRequestByID returns a pull request with its team and GitHub App installation
+// (worker use; no team filter).
+func (s *Store) GetPullRequestByID(ctx context.Context, id uuid.UUID) (PullRequest, uuid.UUID, int64, error) {
+	var p PullRequest
+	var org uuid.UUID
+	var inst int64
+	err := s.PG.QueryRow(ctx, `SELECT `+prCols+`, p.org_id, COALESCE(r.installation_id, 0) FROM pull_requests p JOIN repositories r ON r.id = p.repository_id WHERE p.id = $1`, id).
+		Scan(&p.ID, &p.RepositoryID, &p.Repository, &p.Number, &p.Title, &p.State, &p.AuthorLogin, &p.HeadRef, &p.HeadSHA, &p.BaseRef, &p.URL, &p.UpdatedAt,
+			&p.ProofCount, &p.PassedCount, &p.FailedCount, &org, &inst)
+	return p, org, inst, notFound(err)
+}
+
+// ListPullRequests lists pull requests that have proofs, most recently updated first.
+func (s *Store) ListPullRequests(ctx context.Context, org uuid.UUID, owner, name string, pageSize int32) ([]PullRequest, error) {
+	q := `SELECT ` + prCols + ` FROM pull_requests p JOIN repositories r ON r.id = p.repository_id
+		WHERE p.org_id = $1 AND EXISTS (SELECT 1 FROM proof_links l WHERE l.pull_request_id = p.id)`
+	args := []any{org}
+	if owner != "" {
+		q += ` AND lower(r.owner) = lower($2) AND lower(r.name) = lower($3)`
+		args = append(args, owner, name)
+	}
+	q += ` ORDER BY p.updated_at DESC LIMIT ` + itoa(clampPage(pageSize))
+	rows, err := s.PG.Query(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PullRequest
+	for rows.Next() {
+		p, err := scanPR(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// PullRequestsOfProof returns the ids of pull requests a proof links to.
+func (s *Store) PullRequestsOfProof(ctx context.Context, proofID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.PG.Query(ctx, `SELECT pull_request_id FROM proof_links WHERE proof_id = $1 AND pull_request_id IS NOT NULL`, proofID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+}
+
+// Link links a proof to a repository and optionally a pull request.
+func (s *Store) Link(ctx context.Context, proofID, repoID uuid.UUID, prID *uuid.UUID, commit string) error {
+	_, err := s.PG.Exec(ctx, `INSERT INTO proof_links (id, proof_id, repository_id, pull_request_id, commit_sha) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (proof_id, repository_id, COALESCE(pull_request_id, '00000000-0000-0000-0000-000000000000')) DO UPDATE SET commit_sha = COALESCE(NULLIF(EXCLUDED.commit_sha, ''), proof_links.commit_sha)`,
+		newID(), proofID, repoID, prID, commit)
+	if err == nil && prID != nil {
+		_, err = s.PG.Exec(ctx, `UPDATE pull_requests SET updated_at = now() WHERE id = $1`, *prID)
+	}
+	return err
+}
+
+// Unlink removes a link.
+func (s *Store) Unlink(ctx context.Context, proofID, repoID uuid.UUID, prID *uuid.UUID) error {
+	_, err := s.PG.Exec(ctx, `DELETE FROM proof_links WHERE proof_id = $1 AND repository_id = $2 AND pull_request_id IS NOT DISTINCT FROM $3`, proofID, repoID, prID)
+	return err
+}
+
+// Installation links a GitHub App installation to a team.
+func (s *Store) SaveInstallation(ctx context.Context, org uuid.UUID, installationID int64, account string) error {
+	_, err := s.PG.Exec(ctx, `INSERT INTO github_installations (installation_id, org_id, account_login) VALUES ($1, $2, $3)
+		ON CONFLICT (installation_id) DO UPDATE SET account_login = EXCLUDED.account_login, suspended_at = NULL`, installationID, org, account)
+	return err
+}
+
+// InstallationOrg returns the team of an installation.
+func (s *Store) InstallationOrg(ctx context.Context, installationID int64) (uuid.UUID, error) {
+	var org uuid.UUID
+	err := s.PG.QueryRow(ctx, `SELECT org_id FROM github_installations WHERE installation_id = $1 AND suspended_at IS NULL`, installationID).Scan(&org)
+	return org, notFound(err)
+}
+
+// DeleteInstallation forgets an installation.
+func (s *Store) DeleteInstallation(ctx context.Context, installationID int64) error {
+	_, err := s.PG.Exec(ctx, `DELETE FROM github_installations WHERE installation_id = $1`, installationID)
+	if err == nil {
+		_, err = s.PG.Exec(ctx, `UPDATE repositories SET installation_id = NULL WHERE installation_id = $1`, installationID)
+	}
+	return err
+}
+
+// PRComment is the stored summary comment of a pull request.
+func (s *Store) PRComment(ctx context.Context, prID uuid.UUID) (commentID int64, bodyHash string, err error) {
+	err = s.PG.QueryRow(ctx, `SELECT comment_id, body_hash FROM pr_comments WHERE pull_request_id = $1`, prID).Scan(&commentID, &bodyHash)
+	return commentID, bodyHash, notFound(err)
+}
+
+// SavePRComment records the summary comment.
+func (s *Store) SavePRComment(ctx context.Context, prID uuid.UUID, commentID int64, bodyHash string) error {
+	_, err := s.PG.Exec(ctx, `INSERT INTO pr_comments (pull_request_id, comment_id, body_hash) VALUES ($1, $2, $3)
+		ON CONFLICT (pull_request_id) DO UPDATE SET comment_id = EXCLUDED.comment_id, body_hash = EXCLUDED.body_hash, updated_at = now()`, prID, commentID, bodyHash)
+	return err
+}
