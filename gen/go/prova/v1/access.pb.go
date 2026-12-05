@@ -80,7 +80,10 @@ type GetMeResponse struct {
 	// URL agents connect to, e.g. https://prova.example.com/mcp.
 	McpUrl string `protobuf:"bytes,10,opt,name=mcp_url,json=mcpUrl,proto3" json:"mcp_url,omitempty"`
 	// URL to sign out with POST, empty when sessions are not used.
-	SignOutUrl    string `protobuf:"bytes,11,opt,name=sign_out_url,json=signOutUrl,proto3" json:"sign_out_url,omitempty"`
+	SignOutUrl string `protobuf:"bytes,11,opt,name=sign_out_url,json=signOutUrl,proto3" json:"sign_out_url,omitempty"`
+	// Account service of a distribution that hosts many teams (switch team, invite people),
+	// empty on a single-team deployment.
+	AccountUrl    string `protobuf:"bytes,12,opt,name=account_url,json=accountUrl,proto3" json:"account_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -188,6 +191,13 @@ func (x *GetMeResponse) GetMcpUrl() string {
 func (x *GetMeResponse) GetSignOutUrl() string {
 	if x != nil {
 		return x.SignOutUrl
+	}
+	return ""
+}
+
+func (x *GetMeResponse) GetAccountUrl() string {
+	if x != nil {
+		return x.AccountUrl
 	}
 	return ""
 }
@@ -1421,7 +1431,7 @@ var File_prova_v1_access_proto protoreflect.FileDescriptor
 const file_prova_v1_access_proto_rawDesc = "" +
 	"\n" +
 	"\x15prova/v1/access.proto\x12\bprova.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x0e\n" +
-	"\fGetMeRequest\"\xa8\x02\n" +
+	"\fGetMeRequest\"\xc9\x02\n" +
 	"\rGetMeResponse\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -1436,7 +1446,9 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\amcp_url\x18\n" +
 	" \x01(\tR\x06mcpUrl\x12 \n" +
 	"\fsign_out_url\x18\v \x01(\tR\n" +
-	"signOutUrl\"\xc1\x02\n" +
+	"signOutUrl\x12\x1f\n" +
+	"\vaccount_url\x18\f \x01(\tR\n" +
+	"accountUrl\"\xc1\x02\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +

@@ -128,7 +128,8 @@ func NewServer(o Options) (*Server, error) {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
 		return nil, errors.New("oauth: Issuer must be an origin such as https://app.example.com")
 	}
-	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
+	// *.localhost (RFC 6761) lets a distribution serving teams on subdomains run locally.
+	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) && !strings.HasSuffix(u.Hostname(), ".localhost") {
 		return nil, errors.New("oauth: Issuer must use https (http is allowed for localhost only)")
 	}
 	u.Path = ""

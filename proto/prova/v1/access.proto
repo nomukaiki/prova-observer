@@ -51,6 +51,9 @@ message GetMeResponse {
   string mcp_url = 10;
   // URL to sign out with POST, empty when sessions are not used.
   string sign_out_url = 11;
+  // Account service of a distribution that hosts many teams (switch team, invite people),
+  // empty on a single-team deployment.
+  string account_url = 12;
 }
 
 // An MCP client acting as a bot on behalf of its sponsor.

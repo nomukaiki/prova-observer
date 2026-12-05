@@ -1,0 +1,86 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// These methods serve distributions that host many teams on one deployment (prova-cloud).
+// The single-team engine itself only uses EnsureDefaultOrg and JoinOrg.
+
+// ErrSlugTaken is returned by CreateOrg when another team already has the slug.
+var ErrSlugTaken = errors.New("slug taken")
+
+// GetOrgBySlug returns a team by its slug.
+func (s *Store) GetOrgBySlug(ctx context.Context, slug string) (Org, error) {
+	var o Org
+	err := s.PG.QueryRow(ctx, `SELECT id, name, slug, created_at FROM organizations WHERE slug = $1`, slug).Scan(&o.ID, &o.Name, &o.Slug, &o.CreatedAt)
+	return o, notFound(err)
+}
+
+// CreateOrg creates a team with owner as its owner. The slug must match the organizations
+// check constraint; a slug already in use returns ErrSlugTaken.
+func (s *Store) CreateOrg(ctx context.Context, name, slug string, owner uuid.UUID) (Org, error) {
+	o := Org{ID: newID(), Name: name, Slug: slug}
+	tx, err := s.PG.Begin(ctx)
+	if err != nil {
+		return o, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	err = tx.QueryRow(ctx, `INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3) RETURNING created_at`, o.ID, o.Name, o.Slug).Scan(&o.CreatedAt)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return o, ErrSlugTaken
+	}
+	if err != nil {
+		return o, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, 'owner')`, o.ID, owner); err != nil {
+		return o, err
+	}
+	return o, tx.Commit(ctx)
+}
+
+// AddMember adds the user to the team with role (owner or member). An existing membership
+// keeps its role. It returns the role the user has.
+func (s *Store) AddMember(ctx context.Context, org, user uuid.UUID, role string) (string, error) {
+	err := s.PG.QueryRow(ctx, `INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, $3)
+		ON CONFLICT (org_id, user_id) DO UPDATE SET role = memberships.role RETURNING role`, org, user, role).Scan(&role)
+	return role, err
+}
+
+// Membership is one of a user's teams.
+type Membership struct {
+	Org      Org
+	Role     string
+	JoinedAt time.Time
+}
+
+// ListUserOrgs returns the user's teams, by name.
+func (s *Store) ListUserOrgs(ctx context.Context, user uuid.UUID) ([]Membership, error) {
+	rows, err := s.PG.Query(ctx, `SELECT o.id, o.name, o.slug, o.created_at, m.role, m.created_at
+		FROM memberships m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = $1 ORDER BY lower(o.name), o.slug`, user)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Membership
+	for rows.Next() {
+		var m Membership
+		if err := rows.Scan(&m.Org.ID, &m.Org.Name, &m.Org.Slug, &m.Org.CreatedAt, &m.Role, &m.JoinedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// DeleteUserSessions signs the user out of every team.
+func (s *Store) DeleteUserSessions(ctx context.Context, user uuid.UUID) error {
+	_, err := s.PG.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, user)
+	return err
+}

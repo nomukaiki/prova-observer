@@ -78,6 +78,9 @@ type Options struct {
 	Middleware []func(http.Handler) http.Handler
 	// Register adds routes to the mux before the web UI fallback.
 	Register func(mux *http.ServeMux)
+	// AccountURL is the account service of a distribution hosting many teams; the web UI
+	// links to it to switch teams and invite people. Empty hides those links.
+	AccountURL string
 
 	Logger *slog.Logger
 }
