@@ -45,6 +45,12 @@ variable "address_name" {
   default     = ""
 }
 
+variable "address_description" {
+  description = "Description of the static IP. Match the existing one when adopting an address (a change replaces it)."
+  type        = string
+  default     = ""
+}
+
 variable "evidence_retention_days" {
   description = "Evidence objects older than this are deleted from the bucket (0 keeps them forever)."
   type        = number

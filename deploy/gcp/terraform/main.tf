@@ -229,8 +229,12 @@ resource "google_compute_firewall" "ssh" {
 }
 
 resource "google_compute_address" "public" {
-  name       = var.address_name != "" ? var.address_name : var.name
-  region     = var.region
+  name        = var.address_name != "" ? var.address_name : var.name
+  description = var.address_description
+  region      = var.region
+  lifecycle {
+    prevent_destroy = true # DNS points at it
+  }
   depends_on = [google_project_service.enabled]
 }
 

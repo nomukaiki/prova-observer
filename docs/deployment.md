@@ -50,7 +50,7 @@ eval "$(terraform -chdir=deploy/gcp/terraform output -raw admin_token_command)" 
 To change settings (OIDC client, GitHub App, Sancho token), add a new version of the
 `env_secret` secret with the full `.env` and run `deploy/gcp/deploy.sh` again. Roll back with
 `SKIP_BUILD=1 VERSION=<earlier version> deploy/gcp/deploy.sh`. To adopt a static IP reserved
-earlier, set `address_name` and `terraform import google_compute_address.public
+earlier, set `address_name` (and `address_description` to its current description) and `terraform import google_compute_address.public
 projects/<project>/regions/<region>/addresses/<name>` before the first apply.
 
 ## Kubernetes (Helm)
