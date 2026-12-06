@@ -79,7 +79,6 @@ function Agents({ me }: { me: GetMeResponse }) {
       {adding && <AddClientDialog mcpUrl={me.mcpUrl} onClose={() => setAdding(false)} onCreated={list.reload} />}
       {rotated && (
         <Dialog title={`New token for ${rotated.name}`} onClose={() => setRotated(undefined)} done wide>
-          <p className="muted">The previous token has stopped working. If {rotated.name} is already connected, replacing PROVA_TOKEN is all it needs.</p>
           <AgentReady {...rotated} mcpUrl={me.mcpUrl} />
           <div className="dialog-actions">
             <button className="button primary" onClick={() => setRotated(undefined)}>

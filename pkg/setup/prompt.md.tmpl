@@ -1,33 +1,20 @@
-Prova is set up for this project: connect it and start publishing proofs for your changes.
+Set up Prova in this project so you publish proofs for your changes.
 
-MCP URL: {{.MCPURL}}
+MCP server: {{.MCPURL}} (HTTP)
 {{- if .Token}}
-Token: in the PROVA_TOKEN environment variable. The person sets it; never ask them to paste it into this conversation, and never write its value into a file or commit it.
+Auth: bearer token from the PROVA_TOKEN environment variable. If it is not set, help me set it; never ask me to paste it here or write its value to a file.
+{{- else}}
+Auth: OAuth, you sign in the first time.
 {{- end}}
 
-Do this now:
-{{if .Token}}
-1. Check that PROVA_TOKEN is set in your environment (test that it is non-empty; do not print it). If it is not, stop and ask the person to set it and restart you.
-2. Add the Prova MCP server to your MCP configuration (HTTP transport), sending "Authorization: Bearer <PROVA_TOKEN>" and referring to the variable, not its value.
-{{- if eq .Client "claude-code"}} Run:
-   claude mcp add --transport http --scope project prova {{.MCPURL}} --header 'Authorization: Bearer ${PROVA_TOKEN}'
-   Keep the single quotes: .mcp.json stores the reference and Claude Code expands it at start-up, so the file holds no secret and can be committed.
-{{- else if eq .Client "codex"}} Run:
-   codex mcp add prova --url {{.MCPURL}} --bearer-token-env-var PROVA_TOKEN
-{{- else if eq .Client "cursor"}} Add to ~/.cursor/mcp.json under "mcpServers":
-   "prova": { "url": "{{.MCPURL}}", "headers": { "Authorization": "Bearer ${env:PROVA_TOKEN}" } }
-{{- else}} Use your client's own syntax for an environment variable reference.
+1. Add the MCP server{{if .Token}}, referencing the variable{{end}}:
+{{- if eq .Client "claude-code"}}
+   claude mcp add --transport http --scope project prova {{.MCPURL}}{{if .Token}} --header 'Authorization: Bearer ${PROVA_TOKEN}'{{end}}
+{{- else if eq .Client "codex"}}
+   codex mcp add prova --url {{.MCPURL}}{{if .Token}} --bearer-token-env-var PROVA_TOKEN{{else}} && codex mcp login prova{{end}}
+{{- else if eq .Client "cursor"}}
+   ~/.cursor/mcp.json: "prova": { "url": "{{.MCPURL}}"{{if .Token}}, "headers": { "Authorization": "Bearer ${env:PROVA_TOKEN}" }{{end}} }
+{{- else}} use your client's configuration{{if .Token}} and its syntax for environment variables{{end}}.
 {{- end}}
-{{- else}}
-1. Add the Prova MCP server to your MCP configuration (HTTP transport). It signs you in with OAuth the first time.
-{{- if eq .Client "codex"}} Run:
-   codex mcp add prova --url {{.MCPURL}} && codex mcp login prova
-{{- else if eq .Client "cursor"}} Add to ~/.cursor/mcp.json under "mcpServers":
-   "prova": { "url": "{{.MCPURL}}" }
-{{- else}} For Claude Code:
-   claude mcp add --transport http prova {{.MCPURL}}
-{{- end}}
-{{- end}}
-{{call .N 2}}. Save the Prova skill in this repository so you use it on every change: download {{.PublicURL}}/setup/skill.md to skills/prova/SKILL.md (or add its contents to AGENTS.md under a "Proving changes with Prova" heading).
-{{call .N 3}}. Call the list_repositories tool to check the connection.
-{{call .N 4}}. If the current branch has an open pull request, follow the skill and publish a first proof for it.
+2. Save {{.PublicURL}}/setup/skill.md as skills/prova/SKILL.md.
+3. Call list_repositories to check the connection, then follow the skill.

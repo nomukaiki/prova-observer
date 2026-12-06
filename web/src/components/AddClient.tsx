@@ -21,9 +21,7 @@ export function AddClientDialog({ mcpUrl, onClose, onCreated }: { mcpUrl: string
 
   return (
     <Dialog title="Add MCP client" onClose={onClose} wide>
-      <p className="muted">
-        Which coding agent should publish proofs? It acts as its own agent, sponsored by you: its proofs show its name, and you can revoke it at any time.
-      </p>
+      <p className="muted">Which coding agent should publish proofs?</p>
       <AgentForm
         onCancel={onClose}
         onCreated={(c) => {
@@ -31,9 +29,6 @@ export function AddClientDialog({ mcpUrl, onClose, onCreated }: { mcpUrl: string
           onCreated();
         }}
       />
-      <p className="muted small">
-        Clients that support OAuth can also connect to <code>{mcpUrl}</code> directly and sign in, without a token.
-      </p>
     </Dialog>
   );
 }

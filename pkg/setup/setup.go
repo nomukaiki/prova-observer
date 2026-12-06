@@ -59,17 +59,8 @@ func ClientFromName(name string) string {
 // variable, so it does not end up in the agent's transcript.
 func Render(o Options) string {
 	var b strings.Builder
-	data := struct {
-		Options
-		N func(int) int
-	}{o, func(n int) int {
-		if o.Token {
-			return n + 1 // the token variant has an extra first step
-		}
-		return n
-	}}
-	data.PublicURL = strings.TrimSuffix(o.PublicURL, "/")
-	_ = promptTmpl.Execute(&b, data)
+	o.PublicURL = strings.TrimSuffix(o.PublicURL, "/")
+	_ = promptTmpl.Execute(&b, o)
 	return b.String()
 }
 

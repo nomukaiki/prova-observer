@@ -4,11 +4,11 @@ import { CopyField, SecretField } from "./ui";
 
 /** Coding agents with exact setup steps in the prompt; anything else is "Other agent". */
 const agents = [
-  { name: "Claude Code", mono: "CC", hint: "Terminal and IDE" },
-  { name: "Codex", mono: "Cx", hint: "CLI and IDE" },
-  { name: "Cursor", mono: "Cu", hint: "Editor" },
-  { name: "GitHub Copilot", mono: "GH", hint: "VS Code agent mode" },
-  { name: "Gemini CLI", mono: "Ge", hint: "Terminal" },
+  { name: "Claude Code", mono: "CC" },
+  { name: "Codex", mono: "Cx" },
+  { name: "Cursor", mono: "Cu" },
+  { name: "GitHub Copilot", mono: "GH" },
+  { name: "Gemini CLI", mono: "Ge" },
 ] as const;
 
 const OTHER = "other";
@@ -24,7 +24,6 @@ function AgentPicker({ choice, setChoice, custom, setCustom }: { choice: string;
               {a.mono}
             </span>
             <span className="agent-name">{a.name}</span>
-            <span className="agent-hint">{a.hint}</span>
           </button>
         ))}
         <button type="button" role="radio" aria-checked={choice === OTHER} className={`agent-tile ${choice === OTHER ? "on" : ""}`} onClick={() => setChoice(OTHER)}>
@@ -32,7 +31,6 @@ function AgentPicker({ choice, setChoice, custom, setCustom }: { choice: string;
             +
           </span>
           <span className="agent-name">Other agent</span>
-          <span className="agent-hint">Any MCP client</span>
         </button>
       </div>
       {choice === OTHER && (
@@ -45,25 +43,16 @@ function AgentPicker({ choice, setChoice, custom, setCustom }: { choice: string;
   );
 }
 
-/** What the person needs once the agent exists: the token on its own, and a prompt without it. */
-export function AgentReady({ name, token, prompt, mcpUrl, start = 1 }: { name: string; token: string; prompt: string; mcpUrl: string; start?: number }) {
+/** Once the agent exists: its token and the MCP URL side by side, and a prompt without the token. */
+export function AgentReady({ token, prompt, mcpUrl }: { token: string; prompt: string; mcpUrl: string }) {
   return (
     <div className="agent-ready">
-      <ol className="setup-steps" start={start}>
-        <li>
-          <strong>Give {name} its token.</strong> Save it as <code>PROVA_TOKEN</code> in the environment your agent starts from, for example in your shell
-          profile, then restart the agent. It is shown only once.
-          <div className="field-row">
-            <SecretField label="PROVA_TOKEN" value={token} />
-            <CopyField label="MCP server URL" value={mcpUrl} />
-          </div>
-        </li>
-        <li>
-          <strong>Paste this prompt into {name}.</strong> It connects the Prova MCP server and learns how to publish proofs. The prompt has no secret in it,
-          so it is safe in your agent's history.
-          <CopyField label="Prompt" value={prompt} multiline />
-        </li>
-      </ol>
+      <p className="muted">Copy the prompt into your coding agent to finish setup. The token is shown only once.</p>
+      <div className="field-row">
+        <SecretField label="PROVA_TOKEN" value={token} />
+        <CopyField label="MCP server" value={mcpUrl} />
+      </div>
+      <CopyField label="Prompt" value={prompt} multiline />
     </div>
   );
 }

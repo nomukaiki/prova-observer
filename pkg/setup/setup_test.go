@@ -18,7 +18,7 @@ func TestSkillMatchesRepositoryCopy(t *testing.T) {
 
 func TestPrompt(t *testing.T) {
 	p := Prompt("https://acme.example.com/", "https://acme.example.com/mcp", "prova_agt_secret")
-	for _, want := range []string{"MCP URL: https://acme.example.com/mcp", "PROVA_TOKEN", "https://acme.example.com/setup/skill.md", "5. If the current branch"} {
+	for _, want := range []string{"MCP server: https://acme.example.com/mcp", "PROVA_TOKEN", "https://acme.example.com/setup/skill.md", "3. Call list_repositories"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt lacks %q:\n%s", want, p)
 		}
@@ -27,7 +27,7 @@ func TestPrompt(t *testing.T) {
 		t.Error("prompt contains the token")
 	}
 	oauth := Prompt("https://x", "https://x/mcp", "")
-	if strings.Contains(oauth, "PROVA_TOKEN") || !strings.Contains(oauth, "OAuth") || !strings.Contains(oauth, "4. If the current branch") {
+	if strings.Contains(oauth, "PROVA_TOKEN") || !strings.Contains(oauth, "OAuth") {
 		t.Errorf("OAuth prompt:\n%s", oauth)
 	}
 }
@@ -37,7 +37,7 @@ func TestPromptPerClient(t *testing.T) {
 		ClientClaudeCode: "claude mcp add --transport http --scope project prova https://x/mcp --header 'Authorization: Bearer ${PROVA_TOKEN}'",
 		ClientCodex:      "codex mcp add prova --url https://x/mcp --bearer-token-env-var PROVA_TOKEN",
 		ClientCursor:     `"Authorization": "Bearer ${env:PROVA_TOKEN}"`,
-		"":               "your client's own syntax",
+		"":               "use your client's configuration and its syntax for environment variables",
 	} {
 		p := Render(Options{PublicURL: "https://x", MCPURL: "https://x/mcp", Token: true, Client: client})
 		if !strings.Contains(p, want) {
