@@ -55,8 +55,8 @@ Rules that keep the project healthy:
 `main` is the only long-lived branch and must always be releasable. Work in short-lived
 branches, open a pull request early, and merge once CI is green. CI runs again on every
 commit to `main`; when it passes, `.github/workflows/downstream.yml` can notify a distribution
-(set `DOWNSTREAM_REPOSITORY` and `DOWNSTREAM_DISPATCH_TOKEN`) so it can pin and deploy that
-commit.
+so it can pin and deploy that commit (set `DOWNSTREAM_REPOSITORY`, plus a GitHub App installed
+there in `DOWNSTREAM_APP_ID` and `DOWNSTREAM_APP_PRIVATE_KEY`).
 
 ## Sign-off (DCO)
 
