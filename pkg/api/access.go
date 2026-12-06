@@ -48,9 +48,11 @@ func agentName(n string) (string, error) {
 	return n, nil
 }
 
-func (s *Server) setupPrompt(ctx context.Context, token string) string {
+// setupPrompt is the prompt for a token agent named name. It holds no secret: the token is
+// returned in its own field and reaches the agent through PROVA_TOKEN.
+func (s *Server) setupPrompt(ctx context.Context, name string) string {
 	origin := s.publicURL(ctx)
-	return setup.Prompt(origin, origin+"/mcp", token)
+	return setup.Render(setup.Options{PublicURL: origin, MCPURL: origin + "/mcp", Token: true, Client: setup.ClientFromName(name)})
 }
 
 // CreateAgent implements AccessService: "Add MCP client" in the dashboard.
@@ -69,7 +71,7 @@ func (s *Server) CreateAgent(ctx context.Context, req *connect.Request[provav1.C
 		return nil, storeErr(err, "agent")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.create", a.ID.String(), map[string]any{"name": name})
-	return connect.NewResponse(&provav1.CreateAgentResponse{Agent: toAgent(a), Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, tok.String())}), nil
+	return connect.NewResponse(&provav1.CreateAgentResponse{Agent: toAgent(a), Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, name)}), nil
 }
 
 // ListAgents implements AccessService.
@@ -100,7 +102,11 @@ func (s *Server) RotateAgentToken(ctx context.Context, req *connect.Request[prov
 		return nil, storeErr(err, "agent")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.rotate", id.String(), nil)
-	return connect.NewResponse(&provav1.RotateAgentTokenResponse{Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, tok.String())}), nil
+	var name string
+	if a, err := s.st.GetAgent(ctx, p.OrgID, id); err == nil {
+		name = a.Name
+	}
+	return connect.NewResponse(&provav1.RotateAgentTokenResponse{Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, name)}), nil
 }
 
 // RevokeAgent implements AccessService.

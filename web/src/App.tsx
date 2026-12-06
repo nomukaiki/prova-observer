@@ -29,7 +29,7 @@ export function App() {
   else if (section === "pulls" && parts.length === 4) page = <PullRequestDetail owner={parts[1]} name={parts[2]} number={Number(parts[3])} />;
   else if (section === "pulls") page = <PullRequests />;
   else if (section === "settings") page = <Settings me={me.data} />;
-  else page = <Proofs />;
+  else page = <Proofs me={me.data} />;
 
   const nav = [
     ["", "Proofs"],

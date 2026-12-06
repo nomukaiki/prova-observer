@@ -356,7 +356,8 @@ type CreateAgentResponse struct {
 	Agent *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
 	// prova_agt_..., shown once.
 	Token string `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
-	// The setup prompt to paste into the coding agent.
+	// The setup prompt to paste into the coding agent, tailored to the client the name
+	// suggests. It holds no secret: the agent reads the token from PROVA_TOKEN.
 	SetupPrompt   string `protobuf:"bytes,3,opt,name=setup_prompt,json=setupPrompt,proto3" json:"setup_prompt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -542,9 +543,11 @@ func (x *RotateAgentTokenRequest) GetId() string {
 
 // Response of AccessService.RotateAgentToken.
 type RotateAgentTokenResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	SetupPrompt   string                 `protobuf:"bytes,2,opt,name=setup_prompt,json=setupPrompt,proto3" json:"setup_prompt,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// prova_agt_..., shown once.
+	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// As in CreateAgentResponse; holds no secret.
+	SetupPrompt   string `protobuf:"bytes,2,opt,name=setup_prompt,json=setupPrompt,proto3" json:"setup_prompt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

@@ -173,7 +173,8 @@ func run(ctx context.Context, agentName string) error {
 			return err
 		}
 		public := config.String("PROVA_PUBLIC_URL", "http://localhost:8080")
-		fmt.Printf("\nAgent %q created. Give this prompt to the agent (the token is shown only once):\n\n%s\n", agentName, setup.Prompt(public, public+"/mcp", tok.String()))
+		prompt := setup.Render(setup.Options{PublicURL: public, MCPURL: public + "/mcp", Token: true, Client: setup.ClientFromName(agentName)})
+		fmt.Printf("\nAgent %q created. Set its token in the agent's environment (shown only once):\n\n  export PROVA_TOKEN=%s\n\nThen give it this prompt:\n\n%s\n", agentName, tok.String(), prompt)
 	}
 	return nil
 }

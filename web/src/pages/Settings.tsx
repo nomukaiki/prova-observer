@@ -3,13 +3,14 @@ import { access, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
 import { AddClientDialog } from "../components/AddClient";
-import { CopyField, Dialog, Empty, ErrorBox, Loading } from "../components/ui";
+import { CopyField, Dialog, Empty, ErrorBox, Loading, SecretField } from "../components/ui";
+import { AgentReady } from "../components/AgentSetup";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 function Agents({ me }: { me: GetMeResponse }) {
   const list = useAsync(() => access.listAgents({}), []);
   const [adding, setAdding] = useState(false);
-  const [rotated, setRotated] = useState<{ name: string; prompt: string }>();
+  const [rotated, setRotated] = useState<{ name: string; token: string; prompt: string }>();
   const revoke = async (id: string, name: string) => {
     if (!confirm(`Revoke ${name}? It stops working immediately.`)) return;
     await access.revokeAgent({ id });
@@ -18,7 +19,7 @@ function Agents({ me }: { me: GetMeResponse }) {
   const rotate = async (id: string, name: string) => {
     if (!confirm(`Create a new token for ${name}? The current token stops working.`)) return;
     const res = await access.rotateAgentToken({ id });
-    setRotated({ name, prompt: res.setupPrompt });
+    setRotated({ name, token: res.token, prompt: res.setupPrompt });
   };
   const active = list.data?.agents.filter((a) => !a.revokeTime) ?? [];
   return (
@@ -38,7 +39,7 @@ function Agents({ me }: { me: GetMeResponse }) {
         <Loading />
       ) : active.length === 0 ? (
         <Empty title="No MCP clients yet">
-          <p className="muted">Add one, give it a name such as Claude, and paste the prompt into your agent.</p>
+          <p className="muted">Add your coding agent, give it its token and paste the prompt into it.</p>
         </Empty>
       ) : (
         <div className="card flush">
@@ -77,9 +78,14 @@ function Agents({ me }: { me: GetMeResponse }) {
       )}
       {adding && <AddClientDialog mcpUrl={me.mcpUrl} onClose={() => setAdding(false)} onCreated={list.reload} />}
       {rotated && (
-        <Dialog title={`New token for ${rotated.name}`} onClose={() => setRotated(undefined)}>
-          <p>Paste this prompt into {rotated.name}. The token is shown only once.</p>
-          <CopyField label="Prompt for your agent" value={rotated.prompt} multiline secret />
+        <Dialog title={`New token for ${rotated.name}`} onClose={() => setRotated(undefined)} done wide>
+          <p className="muted">The previous token has stopped working. If {rotated.name} is already connected, replacing PROVA_TOKEN is all it needs.</p>
+          <AgentReady {...rotated} mcpUrl={me.mcpUrl} />
+          <div className="dialog-actions">
+            <button className="button primary" onClick={() => setRotated(undefined)}>
+              Done
+            </button>
+          </div>
         </Dialog>
       )}
     </section>
@@ -116,7 +122,7 @@ function ApiTokens() {
         <button className="button">Create token</button>
       </form>
       {error && <p className="error-text">{error}</p>}
-      {token && <CopyField label="New token (shown only once)" value={token} secret />}
+      {token && <SecretField label="New token (shown only once)" value={token} />}
       {list.data && list.data.apiTokens.length > 0 && (
         <div className="card flush">
           <table className="table">

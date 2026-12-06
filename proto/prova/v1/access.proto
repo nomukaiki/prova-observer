@@ -80,7 +80,8 @@ message CreateAgentResponse {
   Agent agent = 1;
   // prova_agt_..., shown once.
   string token = 2;
-  // The setup prompt to paste into the coding agent.
+  // The setup prompt to paste into the coding agent, tailored to the client the name
+  // suggests. It holds no secret: the agent reads the token from PROVA_TOKEN.
   string setup_prompt = 3;
 }
 
@@ -99,7 +100,9 @@ message RotateAgentTokenRequest {
 
 // Response of AccessService.RotateAgentToken.
 message RotateAgentTokenResponse {
+  // prova_agt_..., shown once.
   string token = 1;
+  // As in CreateAgentResponse; holds no secret.
   string setup_prompt = 2;
 }
 
