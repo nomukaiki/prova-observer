@@ -1,23 +1,20 @@
-Prova is set up for this project: connect it and start publishing proofs for your changes.
+Set up Prova in this project so you publish proofs for your changes.
 
-MCP URL: {{.MCPURL}}
+MCP server: {{.MCPURL}} (HTTP)
 {{- if .Token}}
-Token: {{.Token}}  (store it as the PROVA_TOKEN environment variable; never commit it)
-{{- end}}
-
-Do this now:
-
-1. Add the Prova MCP server to your MCP client configuration (HTTP transport).
-{{- if .Token}}
-   Send the token as a bearer header, read from PROVA_TOKEN. For Claude Code:
-   claude mcp add --transport http prova {{.MCPURL}} --header "Authorization: Bearer ${PROVA_TOKEN}"
+Auth: bearer token from the PROVA_TOKEN environment variable. If it is not set, help me set it; never ask me to paste it here or write its value to a file.
 {{- else}}
-   It signs you in with OAuth the first time. For Claude Code:
-   claude mcp add --transport http prova {{.MCPURL}}
+Auth: OAuth, you sign in the first time.
 {{- end}}
-2. Save the Prova skill in this repository so you use it on every change:
-   download {{.PublicURL}}/setup/skill.md to skills/prova/SKILL.md (or add its contents to
-   AGENTS.md under a "Proving changes with Prova" heading).
-3. Call the list_repositories tool to check the connection.
-4. If the current branch has an open pull request, follow the skill and publish a first
-   proof for it.
+
+1. Add the MCP server{{if .Token}}, referencing the variable{{end}}:
+{{- if eq .Client "claude-code"}}
+   claude mcp add --transport http --scope project prova {{.MCPURL}}{{if .Token}} --header 'Authorization: Bearer ${PROVA_TOKEN}'{{end}}
+{{- else if eq .Client "codex"}}
+   codex mcp add prova --url {{.MCPURL}}{{if .Token}} --bearer-token-env-var PROVA_TOKEN{{else}} && codex mcp login prova{{end}}
+{{- else if eq .Client "cursor"}}
+   ~/.cursor/mcp.json: "prova": { "url": "{{.MCPURL}}"{{if .Token}}, "headers": { "Authorization": "Bearer ${env:PROVA_TOKEN}" }{{end}} }
+{{- else}} use your client's configuration{{if .Token}} and its syntax for environment variables{{end}}.
+{{- end}}
+2. Save {{.PublicURL}}/setup/skill.md as skills/prova/SKILL.md.
+3. Call list_repositories to check the connection, then follow the skill.

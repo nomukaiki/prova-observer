@@ -215,7 +215,8 @@ export type CreateAgentResponse = Message<"prova.v1.CreateAgentResponse"> & {
   token: string;
 
   /**
-   * The setup prompt to paste into the coding agent.
+   * The setup prompt to paste into the coding agent, tailored to the client the name
+   * suggests. It holds no secret: the agent reads the token from PROVA_TOKEN.
    *
    * @generated from field: string setup_prompt = 3;
    */
@@ -289,11 +290,15 @@ export const RotateAgentTokenRequestSchema: GenMessage<RotateAgentTokenRequest> 
  */
 export type RotateAgentTokenResponse = Message<"prova.v1.RotateAgentTokenResponse"> & {
   /**
+   * prova_agt_..., shown once.
+   *
    * @generated from field: string token = 1;
    */
   token: string;
 
   /**
+   * As in CreateAgentResponse; holds no secret.
+   *
    * @generated from field: string setup_prompt = 2;
    */
   setupPrompt: string;

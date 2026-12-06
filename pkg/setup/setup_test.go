@@ -17,13 +17,39 @@ func TestSkillMatchesRepositoryCopy(t *testing.T) {
 }
 
 func TestPrompt(t *testing.T) {
-	p := Prompt("https://acme.example.com/", "https://acme.example.com/mcp", "prova_agt_x")
-	for _, want := range []string{"MCP URL: https://acme.example.com/mcp", "Token: prova_agt_x", "https://acme.example.com/setup/skill.md", "Authorization: Bearer ${PROVA_TOKEN}"} {
+	p := Prompt("https://acme.example.com/", "https://acme.example.com/mcp", "prova_agt_secret")
+	for _, want := range []string{"MCP server: https://acme.example.com/mcp", "PROVA_TOKEN", "https://acme.example.com/setup/skill.md", "3. Call list_repositories"} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt lacks %q:\n%s", want, p)
 		}
 	}
-	if strings.Contains(Prompt("https://x", "https://x/mcp", ""), "Token:") {
-		t.Error("prompt without token mentions a token")
+	if strings.Contains(p, "prova_agt_secret") {
+		t.Error("prompt contains the token")
+	}
+	oauth := Prompt("https://x", "https://x/mcp", "")
+	if strings.Contains(oauth, "PROVA_TOKEN") || !strings.Contains(oauth, "OAuth") {
+		t.Errorf("OAuth prompt:\n%s", oauth)
+	}
+}
+
+func TestPromptPerClient(t *testing.T) {
+	for client, want := range map[string]string{
+		ClientClaudeCode: "claude mcp add --transport http --scope project prova https://x/mcp --header 'Authorization: Bearer ${PROVA_TOKEN}'",
+		ClientCodex:      "codex mcp add prova --url https://x/mcp --bearer-token-env-var PROVA_TOKEN",
+		ClientCursor:     `"Authorization": "Bearer ${env:PROVA_TOKEN}"`,
+		"":               "use your client's configuration and its syntax for environment variables",
+	} {
+		p := Render(Options{PublicURL: "https://x", MCPURL: "https://x/mcp", Token: true, Client: client})
+		if !strings.Contains(p, want) {
+			t.Errorf("client %q: prompt lacks %q:\n%s", client, want, p)
+		}
+	}
+}
+
+func TestClientFromName(t *testing.T) {
+	for name, want := range map[string]string{"Claude Code": ClientClaudeCode, "claude": ClientClaudeCode, "Codex CLI": ClientCodex, "Cursor (laptop)": ClientCursor, "Aider": ""} {
+		if got := ClientFromName(name); got != want {
+			t.Errorf("ClientFromName(%q) = %q, want %q", name, got, want)
+		}
 	}
 }

@@ -34,12 +34,13 @@ make seed AGENT=Claude        # demo proofs + an agent token and setup prompt
 ```
 
 Open http://localhost:8080. Without sign-in configured Prova runs in open local mode (only
-allowed on localhost). Paste the printed prompt into your agent, or add the MCP server by
-hand:
+allowed on localhost). Set the token in your agent's environment and paste the printed
+prompt into it; the prompt never contains the token. Or add the MCP server by hand:
 
 ```bash
 export PROVA_TOKEN=prova_agt_...      # from make seed or Settings → Add MCP client
-claude mcp add --transport http prova http://localhost:8080/mcp --header "Authorization: Bearer ${PROVA_TOKEN}"
+# single quotes: .mcp.json keeps the variable reference and Claude Code expands it at start-up
+claude mcp add --transport http --scope project prova http://localhost:8080/mcp --header 'Authorization: Bearer ${PROVA_TOKEN}'
 ```
 
 Then ask the agent to *prove the change in this branch's pull request*. The `prove_change`

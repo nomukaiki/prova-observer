@@ -20,12 +20,54 @@ var promptTmpl = template.Must(template.New("prompt").Parse(promptSrc))
 // Skill returns the drop-in agent skill.
 func Skill() string { return skill }
 
-// Prompt returns the setup prompt for a deployment. token is optional: without it the
-// prompt tells the agent to sign in with OAuth.
-func Prompt(publicURL, mcpURL, token string) string {
+// Options select the setup prompt's variant.
+type Options struct {
+	PublicURL string
+	MCPURL    string
+	// Token: the agent authenticates with an agent token read from the PROVA_TOKEN
+	// environment variable. Without it the prompt tells the agent to sign in with OAuth.
+	Token bool
+	// Client tailors the configuration step: one of the Client* values, or "" for any
+	// MCP client. Use ClientFromName to pick it from an agent's name.
+	Client string
+}
+
+// MCP clients the prompt has exact configuration steps for.
+const (
+	ClientClaudeCode = "claude-code"
+	ClientCodex      = "codex"
+	ClientCursor     = "cursor"
+)
+
+// ClientFromName guesses the MCP client from the name a person gave the agent, such as
+// "Claude Code" or "Cursor (laptop)". It returns "" when the name names none it knows.
+func ClientFromName(name string) string {
+	n := strings.ToLower(name)
+	switch {
+	case strings.Contains(n, "claude"):
+		return ClientClaudeCode
+	case strings.Contains(n, "codex"):
+		return ClientCodex
+	case strings.Contains(n, "cursor"):
+		return ClientCursor
+	}
+	return ""
+}
+
+// Render returns the setup prompt. It never contains a secret: an agent token is shown to
+// the person separately and reaches the agent through the PROVA_TOKEN environment
+// variable, so it does not end up in the agent's transcript.
+func Render(o Options) string {
 	var b strings.Builder
-	_ = promptTmpl.Execute(&b, struct{ PublicURL, MCPURL, Token string }{strings.TrimSuffix(publicURL, "/"), mcpURL, token})
+	o.PublicURL = strings.TrimSuffix(o.PublicURL, "/")
+	_ = promptTmpl.Execute(&b, o)
 	return b.String()
+}
+
+// Prompt returns the setup prompt for any MCP client. A non-empty token selects the
+// token variant; the token itself is never included (see Render).
+func Prompt(publicURL, mcpURL, token string) string {
+	return Render(Options{PublicURL: publicURL, MCPURL: mcpURL, Token: token != ""})
 }
 
 // WorkflowSnippet is a GitHub Actions job step that signs in with the job's OIDC token.

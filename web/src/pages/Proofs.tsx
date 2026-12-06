@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { ProofStatus, Sensitivity, type Proof } from "../gen/prova/v1/proof_pb";
-import { proofs, repos } from "../api";
+import { access, proofs, repos } from "../api";
+import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { useAsync } from "../useAsync";
 import { navigate, useLocation } from "../router";
 import { Empty, ErrorBox, Loading } from "../components/ui";
 import { ProofTable } from "../components/ProofTable";
+import { Welcome } from "../components/Welcome";
 
-export function Proofs() {
+export function Proofs({ me }: { me: GetMeResponse }) {
   const { query } = useLocation();
   const repo = query.get("repo") ?? "";
   const status = Number(query.get("status") ?? 0) as ProofStatus;
@@ -30,7 +32,15 @@ export function Proofs() {
     const res = await proofs.listProofs({ repository: repo, status, sensitivity, pageSize: 50, pageToken: token });
     setMore((m) => ({ items: [...m.items, ...res.proofs], token: res.nextPageToken || "end" }));
   };
+  // People who can add agents and have neither agents nor proofs see the welcome instead.
+  const canSetUp = (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
+  const agents = useAsync(async () => (canSetUp ? access.listAgents({}) : undefined), [canSetUp]);
   const items = [...(list.data?.proofs ?? []), ...more.items];
+  const filtered = !!(repo || status || sensitivity);
+  const activeAgents = agents.data?.agents.filter((a) => !a.revokeTime) ?? [];
+  const firstRun = canSetUp && !filtered && list.data?.proofs.length === 0 && agents.data && activeAgents.length === 0;
+
+  if (firstRun) return <Welcome mcpUrl={me.mcpUrl} onDone={agents.reload} />;
   const hasMore = more.token ? more.token !== "end" : !!list.data?.nextPageToken;
 
   return (
@@ -62,13 +72,20 @@ export function Proofs() {
       </div>
       {list.error ? (
         <ErrorBox error={list.error} retry={list.reload} />
-      ) : list.loading && !list.data ? (
+      ) : (list.loading && !list.data) || (canSetUp && !agents.data && !agents.error) ? (
         <Loading />
       ) : items.length === 0 ? (
-        <Empty title={repo || status || sensitivity ? "No proofs match these filters" : "No proofs yet"}>
+        <Empty title={filtered ? "No proofs match these filters" : activeAgents.length ? "Waiting for the first proof" : "No proofs yet"}>
           <p className="muted">
-            Connect an AI agent in <a href="/settings" onClick={(e) => (e.preventDefault(), navigate("/settings"))}>Settings</a> and ask it to prove a
-            change. Its proofs appear here and on the pull request.
+            {activeAgents.length ? (
+              <>Ask {activeAgents.map((a) => a.name).join(" or ")} to prove a change on a pull request. </>
+            ) : (
+              <>
+                Connect an AI agent in <a href="/settings" onClick={(e) => (e.preventDefault(), navigate("/settings"))}>Settings</a> and ask it to prove a
+                change.{" "}
+              </>
+            )}
+            Its proofs appear here and on the pull request.
           </p>
         </Empty>
       ) : (
