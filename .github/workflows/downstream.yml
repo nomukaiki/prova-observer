@@ -2,9 +2,10 @@ name: downstream
 
 # Tells a distribution built on this engine that main has a new commit that passed CI, so it
 # can pin and ship it (repository dispatch "engine-main" with the commit in the payload).
-# Does nothing unless the repository variable DOWNSTREAM_REPOSITORY (owner/name) and the
-# secret DOWNSTREAM_DISPATCH_TOKEN (a token allowed to write that repository's contents) are
-# set, so forks are unaffected.
+# Sends it as a GitHub App installed on the distribution's repository (Contents read and
+# write), with a one-hour installation token minted here with openssl and curl.
+# Does nothing unless the repository variables DOWNSTREAM_REPOSITORY (owner/name) and
+# DOWNSTREAM_APP_ID and the secret DOWNSTREAM_APP_PRIVATE_KEY are set, so forks are unaffected.
 on:
   workflow_run:
     workflows: [ci]
@@ -24,19 +25,35 @@ jobs:
     steps:
       - name: Send the dispatch
         env:
-          TOKEN: ${{ secrets.DOWNSTREAM_DISPATCH_TOKEN }}
+          APP_ID: ${{ vars.DOWNSTREAM_APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.DOWNSTREAM_APP_PRIVATE_KEY }}
           REPOSITORY: ${{ vars.DOWNSTREAM_REPOSITORY }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          if [[ -z $TOKEN ]]; then
-            echo "::warning::DOWNSTREAM_DISPATCH_TOKEN is not set; not notifying $REPOSITORY"
+          if [[ -z $APP_ID || -z $APP_PRIVATE_KEY ]]; then
+            echo "::warning::DOWNSTREAM_APP_ID or DOWNSTREAM_APP_PRIVATE_KEY is not set; not notifying $REPOSITORY"
             exit 0
           fi
           [[ $REPOSITORY =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::invalid DOWNSTREAM_REPOSITORY"; exit 1; }
+          [[ $APP_ID =~ ^[0-9]+$ ]] || { echo "::error::DOWNSTREAM_APP_ID must be the app's numeric id"; exit 1; }
+
+          b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+          now=$(date +%s)
+          header=$(printf '{"alg":"RS256","typ":"JWT"}' | b64url)
+          payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now - 60)) $((now + 540)) "$APP_ID" | b64url)
+          key=$(mktemp)
+          printf '%s\n' "$APP_PRIVATE_KEY" > "$key"
+          sig=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -sign "$key" | b64url)
+          rm -f "$key"
+          jwt="$header.$payload.$sig"
+
+          api() { curl -fsS -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$@"; }
+          installation=$(api -H "Authorization: Bearer $jwt" "https://api.github.com/repos/$REPOSITORY/installation" | jq -r .id)
+          token=$(api -H "Authorization: Bearer $jwt" -X POST "https://api.github.com/app/installations/$installation/access_tokens" \
+            --data "$(jq -n --arg repo "${REPOSITORY#*/}" '{repositories: [$repo], permissions: {contents: "write"}}')" | jq -r .token)
+          echo "::add-mask::$token"
+
           jq -n --arg sha "$SHA" '{event_type: "engine-main", client_payload: {sha: $sha}}' |
-            curl -fsS -X POST "https://api.github.com/repos/$REPOSITORY/dispatches" \
-              -H "Authorization: Bearer $TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              -H "X-GitHub-Api-Version: 2022-11-28" \
-              --data-binary @-
+            api -X POST "https://api.github.com/repos/$REPOSITORY/dispatches" \
+              -H "Authorization: Bearer $token" --data-binary @-
           echo "Notified $REPOSITORY of $SHA" >> "$GITHUB_STEP_SUMMARY"
