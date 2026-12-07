@@ -52,6 +52,7 @@ type proofView struct {
 	EnvironmentURL   string         `json:"environment_url,omitempty"`
 	EnvironmentLabel string         `json:"environment_label,omitempty"`
 	CommitSHA        string         `json:"commit_sha,omitempty"`
+	App              string         `json:"app,omitempty"`
 	Author           string         `json:"author,omitempty"`
 	Steps            []stepView     `json:"steps,omitempty"`
 	Links            []linkView     `json:"links,omitempty"`
@@ -86,7 +87,7 @@ func viewProof(p *provav1.Proof) proofView {
 		Sensitivity: enumName(p.GetSensitivity().String(), "SENSITIVITY_"), URL: p.GetUrl(), Summary: p.GetSummary(),
 		Preconditions: p.GetPreconditions(), ExpectedResult: p.GetExpectedResult(), ActualResult: p.GetActualResult(),
 		Environment: enumName(p.GetEnvironment().GetKind().String(), "ENVIRONMENT_KIND_"), EnvironmentURL: p.GetEnvironment().GetUrl(),
-		EnvironmentLabel: p.GetEnvironment().GetLabel(), CommitSHA: p.GetCommitSha(), Author: p.GetAuthor().GetDisplayName(),
+		EnvironmentLabel: p.GetEnvironment().GetLabel(), CommitSHA: p.GetCommitSha(), App: p.GetApp(), Author: p.GetAuthor().GetDisplayName(),
 		EvidenceCount: int(p.GetEvidenceCount()),
 	}
 	if t := p.GetUpdateTime(); t != nil {

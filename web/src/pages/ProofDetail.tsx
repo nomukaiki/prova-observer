@@ -1,7 +1,7 @@
 import { proofs, date } from "../api";
 import { useAsync } from "../useAsync";
 import { ago, envLabel, isSensitive, shortSha } from "../format";
-import { ErrorBox, Link, Loading, SensitivityBadge, StatusBadge } from "../components/ui";
+import { ErrorBox, Link, Loading, RepoLinks, SensitivityBadge, StatusBadge } from "../components/ui";
 import { EvidenceCard } from "../components/Evidence";
 import { ProofStatus } from "../gen/prova/v1/proof_pb";
 
@@ -15,16 +15,10 @@ export function ProofDetail({ id }: { id: string }) {
 
   return (
     <article className="proof">
-      <div className="crumbs">
+      <div className="crumbs proof-crumbs">
         <Link to="/">Proofs</Link>
-        {p.links.map((l) => (
-          <span key={`${l.repository}#${l.pullRequestNumber}`}>
-            {" / "}
-            <Link to={`/pulls/${l.repository}/${l.pullRequestNumber}`}>
-              {l.repository}#{l.pullRequestNumber}
-            </Link>
-          </span>
-        ))}
+        <span aria-hidden>/</span>
+        <RepoLinks links={p.links} app={p.app} prTitles />
       </div>
       <header className="proof-head">
         <h1>{p.title}</h1>

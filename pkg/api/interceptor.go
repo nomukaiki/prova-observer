@@ -20,6 +20,7 @@ var procedureScopes = map[string]string{
 	"GetEvidence":      auth.ScopeProofsRead,
 	"GetUpload":        auth.ScopeProofsRead,
 	"ListRepositories": auth.ScopeProofsRead,
+	"ListApps":         auth.ScopeProofsRead,
 	"GetPullRequest":   auth.ScopeProofsRead,
 	"ListPullRequests": auth.ScopeProofsRead,
 

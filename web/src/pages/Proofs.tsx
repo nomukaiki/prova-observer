@@ -13,13 +13,15 @@ export function Proofs({ me }: { me: GetMeResponse }) {
   const repo = query.get("repo") ?? "";
   const status = Number(query.get("status") ?? 0) as ProofStatus;
   const sensitivity = Number(query.get("data") ?? 0) as Sensitivity;
+  const app = query.get("app") ?? "";
   const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
 
   const repoList = useAsync(() => repos.listRepositories({}), []);
+  const appList = useAsync(() => proofs.listApps({ repository: repo }), [repo]);
   const list = useAsync(async () => {
     setMore({ items: [], token: "" });
-    return proofs.listProofs({ repository: repo, status, sensitivity, pageSize: 50 });
-  }, [repo, status, sensitivity]);
+    return proofs.listProofs({ repository: repo, app, status, sensitivity, pageSize: 50 });
+  }, [repo, app, status, sensitivity]);
 
   const setFilter = (k: string, v: string) => {
     const q = new URLSearchParams(query);
@@ -29,14 +31,14 @@ export function Proofs({ me }: { me: GetMeResponse }) {
   };
   const loadMore = async () => {
     const token = more.token || list.data?.nextPageToken || "";
-    const res = await proofs.listProofs({ repository: repo, status, sensitivity, pageSize: 50, pageToken: token });
+    const res = await proofs.listProofs({ repository: repo, app, status, sensitivity, pageSize: 50, pageToken: token });
     setMore((m) => ({ items: [...m.items, ...res.proofs], token: res.nextPageToken || "end" }));
   };
   // People who can add agents and have neither agents nor proofs see the welcome instead.
   const canSetUp = (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
   const agents = useAsync(async () => (canSetUp ? access.listAgents({}) : undefined), [canSetUp]);
   const items = [...(list.data?.proofs ?? []), ...more.items];
-  const filtered = !!(repo || status || sensitivity);
+  const filtered = !!(repo || app || status || sensitivity);
   const activeAgents = agents.data?.agents.filter((a) => !a.revokeTime) ?? [];
   const firstRun = canSetUp && !filtered && list.data?.proofs.length === 0 && agents.data && activeAgents.length === 0;
 
@@ -52,10 +54,22 @@ export function Proofs({ me }: { me: GetMeResponse }) {
             <option value="">All repositories</option>
             {repoList.data?.repositories.map((r) => (
               <option key={r.id} value={r.fullName}>
-                {r.fullName}
+                {r.fullName} ({r.proofCount})
               </option>
             ))}
+            {repo && repoList.data && !repoList.data.repositories.some((r) => r.fullName === repo) && <option value={repo}>{repo}</option>}
           </select>
+          {(app || (appList.data?.apps.length ?? 0) > 0) && (
+            <select value={app} onChange={(e) => setFilter("app", e.target.value)} aria-label="App">
+              <option value="">All apps</option>
+              {appList.data?.apps.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {a.name} ({a.proofCount})
+                </option>
+              ))}
+              {app && !appList.data?.apps.some((a) => a.name.toLowerCase() === app.toLowerCase()) && <option value={app}>{app}</option>}
+            </select>
+          )}
           <select value={status} onChange={(e) => setFilter("status", e.target.value)} aria-label="Status">
             <option value={0}>Any status</option>
             <option value={ProofStatus.PASSED}>Passed</option>
