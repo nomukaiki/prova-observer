@@ -60,13 +60,13 @@ export function App() {
         </nav>
         <div className="spacer" />
         {me.data?.accountUrl && me.data.kind === "user" && (
-          <a className="small" href={`${me.data.accountUrl}/invite`}>
+          <a className="small invite" href={`${me.data.accountUrl}/invite`}>
             Invite people
           </a>
         )}
-        {me.data && <span className="muted small">{me.data.email || me.data.displayName}</span>}
+        {me.data && <span className="muted small who">{me.data.email || me.data.displayName}</span>}
         {me.data?.signOutUrl && (
-          <button className="link" onClick={() => signOut(me.data!.signOutUrl)}>
+          <button className="link nowrap" onClick={() => signOut(me.data!.signOutUrl)}>
             Sign out
           </button>
         )}

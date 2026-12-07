@@ -6,7 +6,7 @@ import { Link, SensitivityBadge, StatusBadge } from "./ui";
 export function ProofTable({ proofs, showLinks = true }: { proofs: Proof[]; showLinks?: boolean }) {
   return (
     <div className="card flush">
-      <table className="table">
+      <table className="table stack">
         <thead>
           <tr>
             <th>Status</th>
@@ -24,7 +24,7 @@ export function ProofTable({ proofs, showLinks = true }: { proofs: Proof[]; show
               <td>
                 <StatusBadge status={p.status} />
               </td>
-              <td>
+              <td className="primary">
                 <Link to={`/proofs/${p.id}`} className="strong">
                   {p.title}
                 </Link>
@@ -41,8 +41,8 @@ export function ProofTable({ proofs, showLinks = true }: { proofs: Proof[]; show
                   ))}
                 </td>
               )}
-              <td>{envLabel[p.environment?.kind ?? 0]}</td>
-              <td className="num">{p.evidenceCount}</td>
+              <td data-label="Ran in">{envLabel[p.environment?.kind ?? 0]}</td>
+              <td className="num" data-label="Evidence">{p.evidenceCount}</td>
               <td>
                 <SensitivityBadge sensitivity={p.sensitivity} />
               </td>
