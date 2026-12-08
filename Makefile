@@ -2,7 +2,7 @@
 GOBIN ?= $(shell go env GOPATH)/bin
 BUF   := $(GOBIN)/buf
 
-.PHONY: help tools generate lint test test-integration breaking build web up down logs seed dev check-generated
+.PHONY: help tools generate lint test test-integration e2e breaking build web up down logs seed dev check-generated
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -28,6 +28,9 @@ test: ## Run Go unit tests
 test-integration: ## Go tests incl. database-backed ones (needs postgres on localhost:5432)
 	PROVA_TEST_POSTGRES_URL=$${PROVA_TEST_POSTGRES_URL:-postgres://prova:prova@localhost:5432/prova?sslmode=disable} \
 	go test -count=1 ./...
+
+e2e: ## Simulate an agent end to end against a deployment: make e2e PROVA_URL=https://... PR=owner/repo#1 (needs PROVA_TOKEN)
+	go run ./cmd/e2e -pr "$(PR)" -commit "$(shell git rev-parse HEAD)" -out e2e-report.json
 
 breaking: ## Check protos for wire-incompatible changes against main
 	PATH="$(GOBIN):$$PATH" $(BUF) breaking --against '.git#branch=main'
