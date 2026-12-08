@@ -1,5 +1,6 @@
 # Single public origin for Prova (ADR 0006):
-#   https://{$PROVA_DOMAIN}/*  -> api (UI, /api, uploads, downloads, OAuth, sign-in, /mcp)
+#   https://{$PROVA_DOMAIN}/*  -> api (UI, /api, uploads, downloads, OAuth, sign-in, /mcp,
+#                                /healthz with the deployed version)
 {
 	servers {
 		protocols h1 h2 h3
@@ -12,10 +13,6 @@
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		-Server
-	}
-
-	handle /healthz {
-		respond "ok" 200
 	}
 
 	handle {

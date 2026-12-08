@@ -21,12 +21,11 @@ import (
 
 	sancho "github.com/nomukaiki/sancho-observer/sdk/go"
 
+	"github.com/nomukaiki/prova-observer/pkg/buildinfo"
 	"github.com/nomukaiki/prova-observer/pkg/config"
 	"github.com/nomukaiki/prova-observer/pkg/httpserver"
 	"github.com/nomukaiki/prova-observer/pkg/mcpserver"
 )
-
-var version = "dev"
 
 func main() {
 	log := config.Logger("mcp")
@@ -35,7 +34,7 @@ func main() {
 
 	monitor := sancho.NewClient(&sancho.Options{
 		ServerName:      "prova",
-		ServerVersion:   version,
+		ServerVersion:   buildinfo.Version,
 		CapturePayloads: sancho.Bool(false), // evidence may be sensitive: never send arguments or results
 		Identify:        mcpserver.Identify,
 		HashIdentities:  sancho.Bool(true),
@@ -54,7 +53,7 @@ func main() {
 		PublicURL:    config.String("PROVA_PUBLIC_URL", "http://localhost:8080"),
 		ClientSecret: os.Getenv("PROVA_MCP_CLIENT_SECRET"),
 		Sancho:       monitor,
-		Version:      version,
+		Version:      buildinfo.Version,
 		Logger:       log,
 	})
 	if err != nil {
