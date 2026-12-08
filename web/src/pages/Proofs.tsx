@@ -5,7 +5,8 @@ import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { useAsync } from "../useAsync";
 import { navigate, useLocation } from "../router";
 import { Empty, ErrorBox, Loading } from "../components/ui";
-import { ProofTable } from "../components/ProofTable";
+import { ProofList } from "../components/ProofList";
+import { DeleteDialog, MoveDialog } from "../components/ProofActions";
 import { Welcome } from "../components/Welcome";
 
 export function Proofs({ me }: { me: GetMeResponse }) {
@@ -15,11 +16,14 @@ export function Proofs({ me }: { me: GetMeResponse }) {
   const sensitivity = Number(query.get("data") ?? 0) as Sensitivity;
   const app = query.get("app") ?? "";
   const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [action, setAction] = useState<"" | "move" | "delete">("");
 
   const repoList = useAsync(() => repos.listRepositories({}), []);
   const appList = useAsync(() => proofs.listApps({ repository: repo }), [repo]);
   const list = useAsync(async () => {
     setMore({ items: [], token: "" });
+    setSelected(new Set());
     return proofs.listProofs({ repository: repo, app, status, sensitivity, pageSize: 50 });
   }, [repo, app, status, sensitivity]);
 
@@ -44,6 +48,23 @@ export function Proofs({ me }: { me: GetMeResponse }) {
 
   if (firstRun) return <Welcome mcpUrl={me.mcpUrl} onDone={agents.reload} />;
   const hasMore = more.token ? more.token !== "end" : !!list.data?.nextPageToken;
+  const picked = items.filter((p) => selected.has(p.id));
+  const selection = {
+    ids: selected,
+    set: (ids: string[], on: boolean) =>
+      setSelected((s) => {
+        const n = new Set(s);
+        for (const id of ids) on ? n.add(id) : n.delete(id);
+        return n;
+      }),
+  };
+  // Group by app when the list is not already one app and some proofs have an app.
+  const grouped = !app && items.some((p) => p.app);
+  const done = () => {
+    setAction("");
+    list.reload();
+    appList.reload();
+  };
 
   return (
     <>
@@ -104,12 +125,28 @@ export function Proofs({ me }: { me: GetMeResponse }) {
         </Empty>
       ) : (
         <>
-          <ProofTable proofs={items} />
+          {picked.length > 0 && (
+            <div className="selection-bar" role="region" aria-label="Selected proofs">
+              <span className="strong">{picked.length} selected</span>
+              <button className="button small" onClick={() => setAction("move")}>
+                Move to app…
+              </button>
+              <button className="button small" onClick={() => setAction("delete")}>
+                Delete…
+              </button>
+              <button className="link" onClick={() => setSelected(new Set())}>
+                Clear
+              </button>
+            </div>
+          )}
+          <ProofList proofs={items} grouped={grouped} selection={selection} />
           {hasMore && (
             <button className="button" onClick={loadMore}>
               Load more
             </button>
           )}
+          {action === "move" && <MoveDialog proofs={picked} onClose={() => setAction("")} onDone={done} />}
+          {action === "delete" && <DeleteDialog proofs={picked} onClose={() => setAction("")} onDone={done} />}
         </>
       )}
     </>

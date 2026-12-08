@@ -71,7 +71,7 @@ export function App() {
           </button>
         )}
       </header>
-      <main className="content">{page}</main>
+      <main className={`content ${section === "" ? "wide" : ""}`}>{page}</main>
     </div>
   );
 }

@@ -108,7 +108,25 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 	if err != nil {
 		return nil, storeErr(err, "proof")
 	}
-	return s.toProof(s.publicURL(ctx), pr), nil
+	out := s.toProof(s.publicURL(ctx), pr)
+	out.CanDelete = canDelete(p, pr)
+	return out, nil
+}
+
+// canDelete reports whether p may delete the proof: team admins (and the operator) may
+// delete any proof of the team; otherwise only its author, or the person who sponsors the
+// agent that authored it.
+func canDelete(p *auth.Principal, pr store.Proof) bool {
+	if p == nil || !p.Can(auth.ScopeProofsWrite) {
+		return false
+	}
+	if p.Kind == auth.KindOperator || (p.Kind == auth.KindUser && p.Role == store.RoleOwner) {
+		return true
+	}
+	if pr.AuthorKind == p.AuthorKind() && pr.AuthorID == p.ID {
+		return true
+	}
+	return p.Kind == auth.KindUser && p.UserID != uuid.Nil && pr.AuthorKind == "agent" && pr.AuthorSponsorID == p.UserID
 }
 
 // CreateProof implements ProofService.
@@ -327,7 +345,9 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	origin := s.publicURL(ctx)
 	out := &provav1.ListProofsResponse{NextPageToken: next}
 	for _, pr := range proofs {
-		out.Proofs = append(out.Proofs, s.toProof(origin, pr))
+		v := s.toProof(origin, pr)
+		v.CanDelete = canDelete(p, pr)
+		out.Proofs = append(out.Proofs, v)
 	}
 	return connect.NewResponse(out), nil
 }
@@ -358,6 +378,9 @@ func (s *Server) DeleteProof(ctx context.Context, req *connect.Request[provav1.D
 	if err != nil {
 		return nil, err
 	}
+	if !canDelete(principal(ctx), pr) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the proof's author, the person whose agent created it, or a team admin can delete it"))
+	}
 	prs, _ := s.st.PullRequestsOfProof(ctx, pr.ID)
 	keys, err := s.st.DeleteProof(ctx, pr.OrgID, pr.ID)
 	if err != nil {
@@ -374,4 +397,44 @@ func (s *Server) DeleteProof(ctx context.Context, req *connect.Request[provav1.D
 	p := principal(ctx)
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.delete", pr.ID.String(), nil)
 	return connect.NewResponse(&provav1.DeleteProofResponse{}), nil
+}
+
+// maxMove is how many proofs one MoveProofs call may change.
+const maxMove = 200
+
+// MoveProofs implements ProofService. Every proof must be one the caller may change;
+// otherwise none move.
+func (s *Server) MoveProofs(ctx context.Context, req *connect.Request[provav1.MoveProofsRequest]) (*connect.Response[provav1.MoveProofsResponse], error) {
+	m := req.Msg
+	if len(m.GetIds()) == 0 {
+		return nil, invalid("ids is required")
+	}
+	if len(m.GetIds()) > maxMove {
+		return nil, invalid("at most %d proofs can move at once", maxMove)
+	}
+	app, err := normalizeApp(m.GetApp())
+	if err != nil {
+		return nil, err
+	}
+	seen := map[uuid.UUID]bool{}
+	var ids []uuid.UUID
+	for _, raw := range m.GetIds() {
+		pr, err := s.loadWritable(ctx, raw)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[pr.ID] {
+			seen[pr.ID] = true
+			ids = append(ids, pr.ID)
+		}
+	}
+	p := principal(ctx)
+	if err := s.st.MoveProofs(ctx, p.OrgID, ids, app); err != nil {
+		return nil, storeErr(err, "proofs")
+	}
+	for _, id := range ids {
+		s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.move", id.String(), map[string]any{"app": app})
+		s.touch(ctx, id)
+	}
+	return connect.NewResponse(&provav1.MoveProofsResponse{Moved: int32(len(ids))}), nil
 }

@@ -44,20 +44,25 @@ type Proof struct {
 	AuthorKind string
 	AuthorID   string
 	AuthorName string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// AuthorSponsorID is the person who sponsors the authoring agent (agents only).
+	AuthorSponsorID uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 	// Sensitivity is non_production when every evidence item is synthetic.
 	Sensitivity   string
 	EvidenceCount int
 	Steps         []Step
 	Links         []Link
 	Evidence      []Evidence
+	// Previews are up to three ready screenshots, set by ListProofs.
+	Previews []Evidence
 }
 
 const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expected_result, p.actual_result, p.status, p.environment_kind,
 	p.environment_url, p.environment_label, p.commit_sha, p.app, p.author_kind, p.author_id, p.author_name, p.created_at, p.updated_at,
 	(SELECT count(*) FROM evidence e WHERE e.proof_id = p.id),
-	CASE WHEN ` + nonProduction + ` THEN 'non_production' ELSE 'possibly_sensitive' END`
+	CASE WHEN ` + nonProduction + ` THEN 'non_production' ELSE 'possibly_sensitive' END,
+	COALESCE((SELECT a.sponsor_user_id FROM agents a WHERE p.author_kind = 'agent' AND a.org_id = p.org_id AND a.id::text = p.author_id), '00000000-0000-0000-0000-000000000000'::uuid)`
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
 const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id)
@@ -67,7 +72,7 @@ func scanProof(row pgx.Row) (Proof, error) {
 	var p Proof
 	err := row.Scan(&p.ID, &p.OrgID, &p.Title, &p.Summary, &p.Preconditions, &p.ExpectedResult, &p.ActualResult, &p.Status, &p.EnvironmentKind,
 		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.App, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
-		&p.EvidenceCount, &p.Sensitivity)
+		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID)
 	return p, notFound(err)
 }
 
@@ -288,8 +293,13 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 	if err != nil {
 		return nil, "", err
 	}
+	previews, err := s.previewsOf(ctx, org, ids)
+	if err != nil {
+		return nil, "", err
+	}
 	for i := range out {
 		out[i].Links = links[out[i].ID]
+		out[i].Previews = previews[out[i].ID]
 	}
 	return out, next, nil
 }
@@ -333,6 +343,36 @@ func (s *Store) DeleteProof(ctx context.Context, org, id uuid.UUID) ([]string, e
 		return nil, ErrNotFound
 	}
 	return keys, nil
+}
+
+// previewsOf returns up to three ready screenshots per proof, in step order.
+func (s *Store) previewsOf(ctx context.Context, org uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]Evidence, error) {
+	out := map[uuid.UUID][]Evidence{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.PG.Query(ctx, `SELECT `+evidenceCols+` FROM (
+			SELECT *, row_number() OVER (PARTITION BY proof_id ORDER BY CASE WHEN step = 0 THEN 1 ELSE 0 END, step, created_at, id) AS n
+			FROM evidence WHERE org_id = $1 AND proof_id = ANY($2) AND kind = 'screenshot' AND state = 'ready' AND storage_key <> ''
+		) e WHERE n <= 3 ORDER BY proof_id, n`, org, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		e, err := scanEvidence(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[e.ProofID] = append(out[e.ProofID], e)
+	}
+	return out, rows.Err()
+}
+
+// MoveProofs sets the app of the team's proofs ids. It changes all of them or none.
+func (s *Store) MoveProofs(ctx context.Context, org uuid.UUID, ids []uuid.UUID, app string) error {
+	_, err := s.PG.Exec(ctx, `UPDATE proofs SET app = $3, updated_at = now() WHERE org_id = $1 AND id = ANY($2) AND app <> $3`, org, ids, app)
+	return err
 }
 
 // ProofsOfPullRequest returns the proofs linked to a pull request (for its comment).

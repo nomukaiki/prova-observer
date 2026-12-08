@@ -235,6 +235,48 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus
 }
 .app-label { display: inline-flex; align-items: center; font-size: 0.85em; font-weight: 600; line-height: 1.5; padding: 0 0.5rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
 .app-label:hover { color: var(--text); text-decoration: none; border-color: var(--muted); }
+/* Proofs list: full width, grouped by app, one row per proof with its screenshots. */
+.content.wide { max-width: none; padding-left: 2rem; padding-right: 2rem; }
+.proof-group { margin-bottom: 1.25rem; }
+.group-head { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.5rem; }
+.group-head h2 { margin: 0; font-size: 1rem; }
+.group-name { color: var(--text); }
+.group-name.none { color: var(--muted); font-weight: 500; }
+.proof-rows { list-style: none; margin: 0; }
+.proof-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem 1.25rem; align-items: start; padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--border); }
+.proof-row.selectable { grid-template-columns: auto minmax(0, 1fr) auto; }
+.proof-row:last-child { border-bottom: none; }
+.proof-row.selected { background: var(--accent-soft); }
+.row-check { margin: 0.3rem 0 0; }
+.row-main { min-width: 0; display: grid; gap: 0.2rem; }
+.row-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.7rem; font-size: 0.85rem; }
+.row-title { font-weight: 600; font-size: 1.02rem; color: var(--text); overflow-wrap: anywhere; }
+.row-title:hover { color: var(--accent-ink); }
+.row-summary { margin: 0; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 60rem; }
+.row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; color: var(--muted); font-size: 0.82rem; margin-top: 0.15rem; }
+.row-shots { display: flex; gap: 0.4rem; align-items: center; }
+.row-shots img { width: 132px; height: 82px; object-fit: cover; object-position: top left; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); display: block; }
+.row-shots:hover img { border-color: var(--muted); }
+.shots-more { color: var(--muted); font-size: 0.85rem; padding: 0 0.2rem; }
+.selection-bar { position: sticky; top: 3.4rem; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.55rem 1rem; margin-bottom: 0.75rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--surface); }
+.button.danger { background: var(--bad); border-color: var(--bad); color: var(--surface); font-weight: 600; }
+.button.danger:hover { background: var(--bad); filter: brightness(0.92); }
+.title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem 1rem; flex-wrap: wrap; }
+.title-actions { display: flex; gap: 0.5rem; flex: none; padding-top: 0.25rem; }
+@media (min-width: 1400px) {
+  .row-shots img { width: 168px; height: 105px; }
+}
+@media (max-width: 1000px) {
+  .row-shots img { width: 104px; height: 66px; }
+}
+@media (max-width: 760px) {
+  .proof-row, .proof-row.selectable { grid-template-columns: minmax(0, 1fr); }
+  .proof-row.selectable { grid-template-columns: auto minmax(0, 1fr); }
+  .proof-row.selectable .row-shots { grid-column: 2; }
+  .row-shots { overflow-x: auto; scrollbar-width: none; }
+  .row-shots img { width: 30%; min-width: 88px; max-width: 140px; height: auto; aspect-ratio: 16 / 10; }
+}
+
 /* Phones and narrow windows. The top bar becomes two rows (brand and account, then the
    sections as a scrollable strip), tables become one card per row with labelled values, and
    side-by-side groups stack. Nothing may be wider than the screen. */
@@ -248,7 +290,9 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus
 
 @media (max-width: 640px) {
   :root { font-size: 15px; }
-  .content { padding: 1rem; }
+  .content, .content.wide { padding: 1rem; }
+  .proof-row { padding: 0.8rem 1rem; gap: 0.4rem 0.75rem; }
+  .selection-bar { top: 5.6rem; }
   h1 { font-size: 1.4rem; overflow-wrap: anywhere; }
   h2 { margin-top: 1.5rem; }
   .section-head { flex-wrap: wrap; align-items: flex-start; }

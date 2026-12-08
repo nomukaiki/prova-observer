@@ -21,8 +21,11 @@ service ProofService {
   rpc GetProof(GetProofRequest) returns (GetProofResponse) {}
   // Lists proofs, newest first.
   rpc ListProofs(ListProofsRequest) returns (ListProofsResponse) {}
-  // Deletes a proof and its evidence.
+  // Deletes a proof and its evidence. Allowed for the proof's author, the person whose
+  // agent created it, and team admins (can_delete on the proof says which applies).
   rpc DeleteProof(DeleteProofRequest) returns (DeleteProofResponse) {}
+  // Moves proofs to another app (sets their app label); an empty app removes the label.
+  rpc MoveProofs(MoveProofsRequest) returns (MoveProofsResponse) {}
   // Lists the app names set on the team's proofs, with how many proofs each has.
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {}
 }
@@ -115,6 +118,11 @@ message Proof {
   // The application or component the proof tests, such as "web", "api" or "checkout",
   // for repositories that hold more than one. Empty when not set.
   string app = 19;
+  // In lists only: up to three screenshots of the proof (step order), each with a signed url.
+  repeated Evidence previews = 20;
+  // Whether the caller may delete the proof: they authored it, their agent did, or they
+  // are a team admin.
+  bool can_delete = 21;
 }
 
 // A link from a proof to a repository and optionally a pull request.
@@ -224,6 +232,20 @@ message DeleteProofRequest {
 
 // Response of ProofService.DeleteProof.
 message DeleteProofResponse {}
+
+// Request of ProofService.MoveProofs.
+message MoveProofsRequest {
+  // At most 200 proof ids. Either all move or none do.
+  repeated string ids = 1;
+  // The app to move them to, such as "web"; empty removes the app label.
+  string app = 2;
+}
+
+// Response of ProofService.MoveProofs.
+message MoveProofsResponse {
+  // Number of proofs moved.
+  int32 moved = 1;
+}
 
 // Request of ProofService.ListApps.
 message ListAppsRequest {

@@ -30,6 +30,7 @@ import (
 type env struct {
 	srv          *httptest.Server
 	st           *store.Store
+	blobs        blob.Store
 	orgA, orgB   uuid.UUID
 	agentA       string
 	agentB       string
@@ -85,6 +86,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.blobs = blobs
 	// Sign-in happens elsewhere (like prova-cloud); tests create sessions directly.
 	sessions, err := auth.NewSessions(ctx, auth.SessionsOptions{
 		Store: st, PublicURL: "http://a.test", OrgID: orgOf,

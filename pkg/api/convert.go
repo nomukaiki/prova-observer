@@ -142,6 +142,9 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 	for _, e := range p.Evidence {
 		out.Evidence = append(out.Evidence, s.toEvidence(origin, e))
 	}
+	for _, e := range p.Previews {
+		out.Previews = append(out.Previews, s.toEvidence(origin, e))
+	}
 	return out
 }
 
