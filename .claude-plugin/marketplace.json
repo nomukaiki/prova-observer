@@ -1,0 +1,12 @@
+{
+  "name": "prova",
+  "owner": { "name": "Prova", "url": "https://prova.observer" },
+  "description": "Prova plugins for coding agents.",
+  "plugins": [
+    {
+      "name": "prova",
+      "source": "./plugins/prova",
+      "description": "Publish proof that a change works (scenario plus evidence) and link it in the pull request."
+    }
+  ]
+}

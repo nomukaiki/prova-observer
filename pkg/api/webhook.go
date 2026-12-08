@@ -11,7 +11,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nomukaiki/prova-observer/pkg/store"
+	"github.com/nomukaiki/prova-observer/pkg/worker"
 )
+
+// checkDelay lets a burst of pushes settle before the proof check reads the pull request.
+const checkDelay = 15 * time.Second
 
 type ghRepo struct {
 	ID            int64  `json:"id"`
@@ -50,8 +54,9 @@ type ghEvent struct {
 	} `json:"pull_request"`
 }
 
-// webhook receives GitHub App events: installations (which repositories the App covers)
-// and pull request changes (title, state, head commit) for pull requests with proofs.
+// webhook receives GitHub App events: installations (which repositories the App covers),
+// pull request changes (title, state, head commit) for pull requests with proofs, and
+// pushes to any pull request, which schedule its proof check.
 func (s *Server) webhook(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 25<<20))
 	if err != nil {
@@ -121,6 +126,13 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		owner, name, err := store.SplitRepo(ev.Repository.FullName)
 		if err != nil {
 			return nil
+		}
+		switch ev.Action {
+		case "opened", "reopened", "synchronize", "ready_for_review":
+			// Every pull request in an installed repository gets the proof check, with or
+			// without proofs: it is what reminds people about the ones without.
+			worker.EnqueueCheck(ctx, s.st, worker.CheckPayload{OrgID: org, InstallationID: ev.Installation.ID,
+				Repository: ev.Repository.FullName, Number: ev.PullRequest.Number, HeadSHA: ev.PullRequest.Head.SHA}, checkDelay)
 		}
 		pr, err := s.st.GetPullRequest(ctx, org, owner, name, ev.PullRequest.Number)
 		if errors.Is(err, store.ErrNotFound) {

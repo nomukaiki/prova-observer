@@ -177,12 +177,19 @@ func (a *App) GetPullRequest(ctx context.Context, installationID int64, repo str
 	return &pr, a.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/pulls/%d", repo, number), tok, nil, &pr)
 }
 
-// UpsertComment edits commentID when it still exists, otherwise creates a comment. It
-// returns the comment's id.
+// UpsertComment edits commentID when it still exists, otherwise creates a comment. With
+// commentID 0 it first looks for an earlier Prova comment (one starting with Marker), so a
+// pull request keeps one Prova comment whichever job wrote it first. It returns the
+// comment's id.
 func (a *App) UpsertComment(ctx context.Context, installationID int64, repo string, number int, commentID int64, body string) (int64, error) {
 	tok, err := a.InstallationToken(ctx, installationID)
 	if err != nil {
 		return 0, err
+	}
+	if commentID == 0 {
+		if commentID, err = a.findComment(ctx, tok, repo, number); err != nil {
+			return 0, err
+		}
 	}
 	var out struct {
 		ID int64 `json:"id"`

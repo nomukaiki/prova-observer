@@ -13,6 +13,7 @@ import (
 const (
 	JobPRComment = "pr_comment"
 	JobSyncPR    = "sync_pr"
+	JobPRCheck   = "pr_check"
 )
 
 // Job is a background task.

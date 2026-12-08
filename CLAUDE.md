@@ -13,8 +13,13 @@ prova-cloud repository — never add them here; add an extension point in `pkg/`
   `gen/go` and `web/src/gen`. Keep `buf lint` clean and changes wire-compatible.
 - `cmd/<binary>` + `pkg/<package>` — api, mcp, worker, migrate, seed, prova (CLI).
 - `pkg/migrations/postgres/NNNN_*.sql` — append new files, never edit applied ones.
-- `pkg/setup/SKILL.md` — the agent skill; `skills/prova/SKILL.md` must stay identical
-  (a test checks it). Describe only current behaviour.
+- `pkg/setup/SKILL.md` — the agent skill; `skills/prova/SKILL.md` and
+  `plugins/prova/skills/prova/SKILL.md` must stay identical (a test checks it). Describe
+  only current behaviour.
+- `plugins/prova/` — the Claude Code plugin (marketplace: `.claude-plugin/marketplace.json`).
+  Its hook is a POSIX shell script that must match `pkg/proofcheck` (default UI paths, glob
+  rules; tests run it). Check with `claude plugin validate --strict plugins/prova`; bump
+  `version` in its `plugin.json` on every change.
 - `web/` — React UI (Vite), talks only to `/api`. Built into `web/dist` and embedded in api.
 - `deploy/` — Dockerfile, Helm chart; `compose.yaml` at the root.
 
@@ -33,3 +38,9 @@ prova-cloud repository — never add them here; add an extension point in `pkg/`
 - Target MCP spec 2026-07-28 (stateless) and 2025-11-25.
 - Dependencies: pin exact versions released at least two weeks earlier.
 - Contributions use DCO sign-off (`git commit -s`).
+
+<!-- prova:rule -->
+## Proofs
+
+Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR. Use the prova skill.
+<!-- /prova:rule -->

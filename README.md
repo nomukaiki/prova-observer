@@ -46,6 +46,30 @@ claude mcp add --transport http --scope project prova http://localhost:8080/mcp 
 Then ask the agent to *prove the change in this branch's pull request*. The `prove_change`
 MCP prompt and the [agent skill](skills/prova/SKILL.md) describe the flow.
 
+### Make it automatic
+
+Agents only publish proofs unprompted when something triggers them. Three layers do that:
+
+- **The Claude Code plugin** ([plugins/prova](plugins/prova/README.md)): the skill, the MCP
+  server, a session-start reminder and a hook that, before `gh pr create` or a GitHub MCP
+  `create_pull_request`, checks whether UI paths changed without a proof at HEAD and
+  reminds the agent (or blocks, if you choose).
+
+  ```
+  claude plugin marketplace add nomukaiki/prova-observer
+  claude plugin install prova@prova --scope project   # commit .claude/settings.json
+  ```
+
+- **A standing rule** in `CLAUDE.md` / `AGENTS.md`: *Any change that affects UI or
+  user-visible behaviour is not ready until a Prova proof is published and linked in the
+  PR.* The setup prompt adds it; so does `prova init`.
+- **The GitHub App's check**: a *Prova proofs* check and a comment on pull requests that
+  change UI paths without a proof ([docs/github-app.md](docs/github-app.md)).
+
+UI paths default to common framework layouts; override them in `.prova.yml` at the
+repository root (`proof_check: remind | block | off`, `ui_paths`, `extra_ui_paths`). See
+[ADR 0014](docs/adr/0014-automatic-proofs.md).
+
 For a real deployment, set `PROVA_PUBLIC_URL`, Google sign-in (`PROVA_OIDC_*`) and,
 optionally, the GitHub App; see [.env.example](.env.example) and
 [docs/deployment.md](docs/deployment.md). The first person to sign in becomes the team's
@@ -89,9 +113,10 @@ Also a `prova://proofs/{id}` resource and a `prove_change` prompt.
 |---|---|
 | `proto/` | API definition (protobuf, Connect/gRPC) — source of truth |
 | `cmd/` | `api`, `mcp`, `worker`, `migrate`, `seed`, `prova` (CLI) |
-| `pkg/` | Importable packages: store, api, mcpserver, auth, oauth, blob, github, worker, setup |
+| `pkg/` | Importable packages: store, api, mcpserver, auth, oauth, blob, github, worker, setup, proofcheck |
 | `web/` | React + TypeScript UI |
 | `skills/prova/` | Drop-in agent skill (also served at `/setup/skill.md`) |
+| `plugins/prova/` | Claude Code plugin: skill, MCP server, proof-check hook (marketplace in `.claude-plugin/`) |
 | `deploy/` | Dockerfile and Helm chart; `compose.yaml` at the root |
 | `docs/` | Architecture, auth, deployment, GitHub App, ADRs |
 | `examples/` | Example agent session, proof file and CI workflow |

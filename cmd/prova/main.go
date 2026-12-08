@@ -4,6 +4,7 @@
 //	prova whoami                       show who the token acts as
 //	prova proof create --file F.json   create a proof (and its evidence) from a JSON file
 //	prova upload URL FILE              send a file to an upload from start_upload / CreateUpload
+//	prova init [DIR]                   add the Prova standing rule to CLAUDE.md (and AGENTS.md)
 //
 // Environment: PROVA_URL (the deployment, e.g. https://prova.example.com), PROVA_TOKEN
 // (an API token or agent token; `login` stores a CI token instead), PROVA_UPLOAD_TOKEN for
@@ -31,13 +32,15 @@ import (
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 	"github.com/nomukaiki/prova-observer/gen/go/prova/v1/provav1connect"
 	"github.com/nomukaiki/prova-observer/pkg/blob"
+	"github.com/nomukaiki/prova-observer/pkg/setup"
 )
 
 const usage = `usage:
   prova login --github-oidc
   prova whoami
   prova proof create --file proof.json
-  prova upload UPLOAD_URL FILE`
+  prova upload UPLOAD_URL FILE
+  prova init [DIR]`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -64,6 +67,8 @@ func main() {
 		} else {
 			err = upload(ctx, os.Args[2], os.Args[3], os.Getenv("PROVA_UPLOAD_TOKEN"), nil)
 		}
+	case "init":
+		err = initRepo(os.Args[2:])
 	default:
 		err = errors.New(usage)
 	}
@@ -350,4 +355,26 @@ func upload(ctx context.Context, uploadURL, path, tok string, progress io.Writer
 		}
 		time.Sleep(time.Duration(failures) * 2 * time.Second)
 	}
+}
+
+// initRepo adds the standing rule to a repository's agent instructions. It needs no
+// token and changes nothing when the rule is already there.
+func initRepo(args []string) error {
+	dir := "."
+	if len(args) > 1 {
+		return errors.New(usage)
+	}
+	if len(args) == 1 {
+		dir = args[0]
+	}
+	wrote, err := setup.WriteRule(dir)
+	if err != nil {
+		return err
+	}
+	if len(wrote) == 0 {
+		fmt.Println("The Prova rule is already in place.")
+		return nil
+	}
+	fmt.Println("Added the Prova rule to " + strings.Join(wrote, " and ") + ".")
+	return nil
 }

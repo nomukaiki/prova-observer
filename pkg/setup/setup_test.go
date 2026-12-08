@@ -6,13 +6,54 @@ import (
 	"testing"
 )
 
-func TestSkillMatchesRepositoryCopy(t *testing.T) {
-	b, err := os.ReadFile("../../skills/prova/SKILL.md")
-	if err != nil {
-		t.Fatal(err)
+func TestSkillMatchesRepositoryCopies(t *testing.T) {
+	for _, path := range []string{"skills/prova/SKILL.md", "plugins/prova/skills/prova/SKILL.md"} {
+		b, err := os.ReadFile("../../" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(b) != Skill() {
+			t.Errorf("%s differs from pkg/setup/SKILL.md; copy pkg/setup/SKILL.md over it", path)
+		}
 	}
-	if string(b) != Skill() {
-		t.Fatal("skills/prova/SKILL.md differs from pkg/setup/SKILL.md; copy one over the other")
+}
+
+func TestSkillTriggersOnWork(t *testing.T) {
+	desc := strings.SplitN(strings.SplitN(Skill(), "description: ", 2)[1], "\n", 2)[0]
+	for _, want := range []string{"UI", "pages", "routes", "screens", "user-visible", "before opening or reporting a PR as ready"} {
+		if !strings.Contains(desc, want) {
+			t.Errorf("skill description lacks %q: %s", want, desc)
+		}
+	}
+	for _, want := range []string{"tools/call", "MCP-Protocol-Version", "PROVA_TOKEN", "Never ask for the token"} {
+		if !strings.Contains(Skill(), want) {
+			t.Errorf("skill lacks the HTTP fallback (%q)", want)
+		}
+	}
+}
+
+func TestPromptClaudeCodePlugin(t *testing.T) {
+	p := Render(Options{PublicURL: "https://app.prova.observer", MCPURL: DefaultPluginMCPURL, Token: true, Client: ClientClaudeCode})
+	for _, want := range []string{
+		"claude plugin marketplace add nomukaiki/prova-observer",
+		"claude plugin install prova@prova --scope project",
+		".claude/skills/prova/SKILL.md",
+		RuleStart, Rule, RuleEnd, "AGENTS.md",
+	} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt lacks %q:\n%s", want, p)
+		}
+	}
+	if strings.Contains(p, "Configure options") || strings.Contains(p, " skills/prova/SKILL.md") {
+		t.Errorf("default deployment prompt:\n%s", p)
+	}
+	self := Render(Options{PublicURL: "https://prova.example.com", MCPURL: "https://prova.example.com/mcp", Token: true, Client: ClientClaudeCode})
+	if !strings.Contains(self, `"Prova MCP server" option to https://prova.example.com/mcp`) {
+		t.Errorf("self-hosted prompt does not set the plugin's MCP URL:\n%s", self)
+	}
+	other := Render(Options{PublicURL: "https://x", MCPURL: "https://x/mcp", Token: true})
+	if strings.Contains(other, "claude plugin") || !strings.Contains(other, ".agents/skills/prova/SKILL.md") || !strings.Contains(other, Rule) {
+		t.Errorf("generic prompt:\n%s", other)
 	}
 }
 

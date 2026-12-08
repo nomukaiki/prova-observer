@@ -1,6 +1,7 @@
 // Package worker runs Prova's background jobs from the Postgres jobs table: syncing pull
 // request metadata from GitHub, keeping the one Prova comment per pull request up to
-// date, and removing abandoned uploads and expired sessions.
+// date, checking that pull requests which change UI paths have a proof, and removing
+// abandoned uploads and expired sessions.
 package worker
 
 import (
@@ -89,7 +90,12 @@ type prPayload struct {
 // Handle runs one job. An error makes the store retry it with backoff.
 func (w *Worker) Handle(ctx context.Context, j store.Job) error {
 	var p prPayload
-	if err := json.Unmarshal(j.Payload, &p); err != nil {
+	var c CheckPayload
+	target := any(&p)
+	if j.Kind == store.JobPRCheck {
+		target = &c
+	}
+	if err := json.Unmarshal(j.Payload, target); err != nil {
 		w.log.Warn("drop malformed job", "kind", j.Kind, "id", j.ID)
 		return nil
 	}
@@ -99,6 +105,8 @@ func (w *Worker) Handle(ctx context.Context, j store.Job) error {
 		err = w.syncPR(ctx, p.PullRequestID)
 	case store.JobPRComment:
 		err = w.comment(ctx, p.PullRequestID)
+	case store.JobPRCheck:
+		err = w.check(ctx, c)
 	default:
 		w.log.Warn("drop unknown job", "kind", j.Kind)
 	}
@@ -159,6 +167,8 @@ func (w *Worker) comment(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
+	// The proof check depends on the proofs, so it follows every change to them.
+	EnqueueCheck(ctx, w.o.Store, CheckPayload{OrgID: org, InstallationID: inst, Repository: pr.Repository, Number: pr.Number, HeadSHA: pr.HeadSHA}, 0)
 	if len(proofs) == 0 && commentID == 0 {
 		return nil
 	}

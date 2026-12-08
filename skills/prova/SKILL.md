@@ -1,19 +1,22 @@
 ---
 name: prova
-description: Prove that a code change works by publishing a Prova proof (test scenario plus evidence) linked to its pull request. Use after implementing or fixing something, before asking for review.
+description: Use after any change to UI, pages, routes, screens or user-visible behaviour, before opening or reporting a PR as ready. Capture and publish a Prova proof (scenario run for real, screenshots and evidence) and link it in the PR.
 ---
 
 # Prove your change with Prova
 
 Prova is where you publish proof that a change works: a test scenario with evidence,
 linked to the pull request. Reviewers read the proofs instead of re-running your checks.
-You use it through the `prova` MCP server.
+You use it through the `prova` MCP server (or over HTTP, see the end).
 
 ## When
 
-After you change behaviour that someone could check by hand (UI, API, CLI, data), and
-before you ask for review. Publish one proof per scenario; a pull request usually has 1–5.
-Skip pure refactors with no observable change and say so in the pull request.
+Any change that affects UI or user-visible behaviour is not ready until a Prova proof is
+published and linked in the PR. That covers components, pages, routes, screens, styles,
+copy, and API, CLI or data behaviour someone could check by hand. Publish the proof
+before you open the pull request or report it as ready, not when someone asks for one.
+Publish one proof per scenario; a pull request usually has 1–5. Skip pure refactors with
+no observable change and say so in the pull request.
 
 ## How
 
@@ -36,8 +39,9 @@ Skip pure refactors with no observable change and say so in the pull request.
    synthetic data.
 5. **Set the result** with `set_proof_status`: `passed`, `failed` (say what broke) or
    `blocked` (say what stopped you). A failed proof is useful: publish it and fix the bug.
-6. **Share the link.** Every tool result includes the proof's URL. Prova keeps one comment
-   on the pull request with all its proofs, so you don't need to post your own.
+6. **Link it in the pull request.** Every tool result includes the proof's URL. Put it in
+   the pull request description (or a comment when the PR already exists). Prova also
+   keeps one summary comment on the pull request with all its proofs.
 
 ## Rules
 
@@ -46,3 +50,30 @@ Skip pure refactors with no observable change and say so in the pull request.
   "Tests").
 - Prefer a preview environment URL when the project has one, so reviewers can try it.
 - Use `list_proofs` with the pull request to see what is already proven before adding more.
+- Set `commit_sha` to the commit you tested (`git rev-parse HEAD`), so the proof check before
+  pull requests and the reviewer can see it matches the code.
+
+## Without the MCP tools
+
+If the `prova` tools are not loaded (for example a cloud session whose working directory
+is outside the repository), call the same server over HTTP. Each request stands alone: no
+`initialize`, no session. `PROVA_URL` is the deployment (`https://app.prova.observer` for
+Prova Cloud) and `PROVA_TOKEN` is the agent token, both from the environment.
+
+```sh
+prova_call() {  # prova_call TOOL 'JSON arguments'
+  curl -sS "${PROVA_URL:-https://app.prova.observer}/mcp" \
+    -H "Authorization: Bearer $PROVA_TOKEN" \
+    -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+    -H 'MCP-Protocol-Version: 2025-11-25' \
+    -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"
+}
+prova_call list_proofs '{"repository":"owner/name","pull_request_number":123}'
+```
+
+Use `"method":"tools/list"` once to read the tools' parameters. For large screenshots,
+write the JSON body to a file and pass `-d @body.json`. The `prova` command-line client
+(`prova proof create --file proof.json`, `prova upload`) uses the same two variables.
+
+Never ask for the token, print it, or write it to a file. If `PROVA_TOKEN` is not set, tell
+the person to set it in their environment and stop.

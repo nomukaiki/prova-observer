@@ -1,0 +1,53 @@
+# Paths that count as UI or user-visible behaviour when a repository's .prova.yml sets no
+# ui_paths. One glob per line: * stays within a folder, ** crosses folders, a leading !
+# excludes. Keep plugins/prova/hooks/proof-check.sh in step (a test checks it).
+# Components and pages: React, Next.js, Vue, Nuxt, Svelte, SvelteKit, Astro, Angular, Solid
+**/*.tsx
+**/*.jsx
+**/*.vue
+**/*.svelte
+**/*.astro
+**/*.component.ts
+**/*.component.html
+**/pages/**
+**/app/**/page.*
+**/app/**/layout.*
+**/routes/**
+**/components/**
+**/screens/**
+**/views/**
+# Styles and markup
+**/*.css
+**/*.scss
+**/*.sass
+**/*.less
+**/*.html
+# Server-rendered templates: Rails, Django, Laravel, Phoenix, Express
+**/*.erb
+**/*.haml
+**/*.slim
+**/templates/**
+**/*.blade.php
+**/*.heex
+**/*.hbs
+**/*.ejs
+**/*.pug
+# Mobile: SwiftUI, Jetpack Compose, Flutter
+**/*View.swift
+**/*Screen.kt
+**/lib/**/*.dart
+# Static assets and copy
+**/public/**
+**/static/**
+**/locales/**
+**/i18n/**
+# Not UI: tests, stories, snapshots, generated code
+!**/*.test.*
+!**/*.spec.*
+!**/__tests__/**
+!**/__snapshots__/**
+!**/*.stories.*
+!**/gen/**
+!**/generated/**
+!**/node_modules/**
+!**/dist/**
