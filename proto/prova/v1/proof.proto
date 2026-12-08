@@ -23,6 +23,8 @@ service ProofService {
   rpc ListProofs(ListProofsRequest) returns (ListProofsResponse) {}
   // Deletes a proof and its evidence.
   rpc DeleteProof(DeleteProofRequest) returns (DeleteProofResponse) {}
+  // Lists the app names set on the team's proofs, with how many proofs each has.
+  rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {}
 }
 
 // Outcome of a proof or of one step.
@@ -110,6 +112,9 @@ message Proof {
   string url = 16;
   google.protobuf.Timestamp create_time = 17;
   google.protobuf.Timestamp update_time = 18;
+  // The application or component the proof tests, such as "web", "api" or "checkout",
+  // for repositories that hold more than one. Empty when not set.
+  string app = 19;
 }
 
 // A link from a proof to a repository and optionally a pull request.
@@ -137,6 +142,8 @@ message CreateProofRequest {
   string commit_sha = 9;
   // Pull requests or repositories to link.
   repeated PullRequestRef links = 10;
+  // The application or component tested, such as "web" or "api". Optional.
+  string app = 11;
 }
 
 // Response of ProofService.CreateProof.
@@ -157,6 +164,7 @@ message UpdateProofRequest {
   string actual_result = 8;
   Environment environment = 9;
   string commit_sha = 10;
+  string app = 11;
 }
 
 // Response of ProofService.UpdateProof.
@@ -199,6 +207,8 @@ message ListProofsRequest {
   // Default 50, at most 200.
   int32 page_size = 6;
   string page_token = 7;
+  // Only proofs with this app.
+  string app = 8;
 }
 
 // Response of ProofService.ListProofs.
@@ -214,3 +224,21 @@ message DeleteProofRequest {
 
 // Response of ProofService.DeleteProof.
 message DeleteProofResponse {}
+
+// Request of ProofService.ListApps.
+message ListAppsRequest {
+  // "owner/name"; empty for all repositories.
+  string repository = 1;
+}
+
+// An app name used on proofs.
+message App {
+  string name = 1;
+  int32 proof_count = 2;
+}
+
+// Response of ProofService.ListApps.
+message ListAppsResponse {
+  // Sorted by name.
+  repeated App apps = 1;
+}

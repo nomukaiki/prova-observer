@@ -39,6 +39,18 @@ func toSteps(in []*provav1.ProofStep) ([]store.Step, error) {
 	return out, nil
 }
 
+// normalizeApp trims an app name and checks it is a short single-line label.
+func normalizeApp(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if len(v) > 64 {
+		return "", invalid("app is longer than 64 bytes")
+	}
+	if strings.ContainsFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return "", invalid("app must be a single line")
+	}
+	return v, nil
+}
+
 func validateProofText(title, summary, pre, expected, actual string) error {
 	if err := validateText("title", title, 300); err != nil {
 		return err
@@ -130,8 +142,13 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 		}
 		links = append(links, link{owner, name, n})
 	}
+	app, err := normalizeApp(m.GetApp())
+	if err != nil {
+		return nil, err
+	}
 	env := m.GetEnvironment()
 	id, err := s.st.CreateProof(ctx, store.Proof{
+		App:   app,
 		OrgID: p.OrgID, Title: m.GetTitle(), Summary: m.GetSummary(), Preconditions: m.GetPreconditions(),
 		ExpectedResult: m.GetExpectedResult(), ActualResult: m.GetActualResult(), Status: statusNames[m.GetStatus()],
 		EnvironmentKind: envNames[env.GetKind()], EnvironmentURL: env.GetUrl(), EnvironmentLabel: env.GetLabel(),
@@ -173,6 +190,13 @@ func (s *Server) UpdateProof(ctx context.Context, req *connect.Request[provav1.U
 	u := store.ProofUpdate{
 		Title: strp(m.GetTitle()), Summary: strp(m.GetSummary()), Preconditions: strp(m.GetPreconditions()),
 		ExpectedResult: strp(m.GetExpectedResult()), ActualResult: strp(m.GetActualResult()), CommitSHA: strp(m.GetCommitSha()),
+	}
+	if m.GetApp() != "" {
+		app, err := normalizeApp(m.GetApp())
+		if err != nil {
+			return nil, err
+		}
+		u.App = &app
 	}
 	if env := m.GetEnvironment(); env != nil {
 		u.EnvironmentKind = strp(envNames[env.GetKind()])
@@ -276,7 +300,7 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	p, m := principal(ctx), req.Msg
 	f := store.ProofFilter{
 		PRNumber: int(m.GetPullRequestNumber()), Status: statusNames[m.GetStatus()], AuthorKind: authorNames[m.GetAuthorKind()],
-		PageSize: m.GetPageSize(), PageToken: m.GetPageToken(),
+		PageSize: m.GetPageSize(), PageToken: m.GetPageToken(), App: strings.TrimSpace(m.GetApp()),
 	}
 	switch m.GetSensitivity() {
 	case provav1.Sensitivity_SENSITIVITY_NON_PRODUCTION:
@@ -304,6 +328,26 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	out := &provav1.ListProofsResponse{NextPageToken: next}
 	for _, pr := range proofs {
 		out.Proofs = append(out.Proofs, s.toProof(origin, pr))
+	}
+	return connect.NewResponse(out), nil
+}
+
+// ListApps implements ProofService.
+func (s *Server) ListApps(ctx context.Context, req *connect.Request[provav1.ListAppsRequest]) (*connect.Response[provav1.ListAppsResponse], error) {
+	var owner, name string
+	if r := req.Msg.GetRepository(); r != "" {
+		var err error
+		if owner, name, err = store.SplitRepo(r); err != nil {
+			return nil, invalid("repository must be OWNER/REPO")
+		}
+	}
+	apps, err := s.st.ListApps(ctx, principal(ctx).OrgID, owner, name)
+	if err != nil {
+		return nil, storeErr(err, "apps")
+	}
+	out := &provav1.ListAppsResponse{}
+	for _, a := range apps {
+		out.Apps = append(out.Apps, &provav1.App{Name: a.Name, ProofCount: int32(a.ProofCount)})
 	}
 	return connect.NewResponse(out), nil
 }

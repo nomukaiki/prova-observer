@@ -50,6 +50,8 @@ const (
 	// ProofServiceDeleteProofProcedure is the fully-qualified name of the ProofService's DeleteProof
 	// RPC.
 	ProofServiceDeleteProofProcedure = "/prova.v1.ProofService/DeleteProof"
+	// ProofServiceListAppsProcedure is the fully-qualified name of the ProofService's ListApps RPC.
+	ProofServiceListAppsProcedure = "/prova.v1.ProofService/ListApps"
 )
 
 // ProofServiceClient is a client for the prova.v1.ProofService service.
@@ -66,6 +68,8 @@ type ProofServiceClient interface {
 	ListProofs(context.Context, *connect.Request[v1.ListProofsRequest]) (*connect.Response[v1.ListProofsResponse], error)
 	// Deletes a proof and its evidence.
 	DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error)
+	// Lists the app names set on the team's proofs, with how many proofs each has.
+	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
 }
 
 // NewProofServiceClient constructs a client for the prova.v1.ProofService service. By default, it
@@ -115,6 +119,12 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("DeleteProof")),
 			connect.WithClientOptions(opts...),
 		),
+		listApps: connect.NewClient[v1.ListAppsRequest, v1.ListAppsResponse](
+			httpClient,
+			baseURL+ProofServiceListAppsProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("ListApps")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -126,6 +136,7 @@ type proofServiceClient struct {
 	getProof       *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
 	listProofs     *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
 	deleteProof    *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
+	listApps       *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
 }
 
 // CreateProof calls prova.v1.ProofService.CreateProof.
@@ -158,6 +169,11 @@ func (c *proofServiceClient) DeleteProof(ctx context.Context, req *connect.Reque
 	return c.deleteProof.CallUnary(ctx, req)
 }
 
+// ListApps calls prova.v1.ProofService.ListApps.
+func (c *proofServiceClient) ListApps(ctx context.Context, req *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error) {
+	return c.listApps.CallUnary(ctx, req)
+}
+
 // ProofServiceHandler is an implementation of the prova.v1.ProofService service.
 type ProofServiceHandler interface {
 	// Creates a proof (status draft unless given) and optionally links it to pull requests.
@@ -172,6 +188,8 @@ type ProofServiceHandler interface {
 	ListProofs(context.Context, *connect.Request[v1.ListProofsRequest]) (*connect.Response[v1.ListProofsResponse], error)
 	// Deletes a proof and its evidence.
 	DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error)
+	// Lists the app names set on the team's proofs, with how many proofs each has.
+	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
 }
 
 // NewProofServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -217,6 +235,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("DeleteProof")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceListAppsHandler := connect.NewUnaryHandler(
+		ProofServiceListAppsProcedure,
+		svc.ListApps,
+		connect.WithSchema(proofServiceMethods.ByName("ListApps")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ProofService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProofServiceCreateProofProcedure:
@@ -231,6 +255,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceListProofsHandler.ServeHTTP(w, r)
 		case ProofServiceDeleteProofProcedure:
 			proofServiceDeleteProofHandler.ServeHTTP(w, r)
+		case ProofServiceListAppsProcedure:
+			proofServiceListAppsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -262,4 +288,8 @@ func (UnimplementedProofServiceHandler) ListProofs(context.Context, *connect.Req
 
 func (UnimplementedProofServiceHandler) DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.DeleteProof is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.ListApps is not implemented"))
 }

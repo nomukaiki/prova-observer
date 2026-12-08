@@ -121,6 +121,7 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 			Label: p.EnvironmentLabel,
 		},
 		CommitSha:     p.CommitSHA,
+		App:           p.App,
 		Author:        &provav1.Author{Kind: reverse(authorNames, p.AuthorKind), Id: p.AuthorID, DisplayName: p.AuthorName},
 		EvidenceCount: int32(p.EvidenceCount),
 		Url:           s.proofURL(origin, p.ID),

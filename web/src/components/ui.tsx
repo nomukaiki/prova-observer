@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ProofStatus, type Sensitivity } from "../gen/prova/v1/proof_pb";
+import { ProofStatus, type ProofLink, type Sensitivity } from "../gen/prova/v1/proof_pb";
 import { statusLabel, isSensitive } from "../format";
 import { errorMessage, signInPath } from "../api";
 import { linkTo } from "../router";
@@ -166,5 +166,65 @@ export function Dialog({ title, onClose, children, done, wide }: { title: string
       </div>
       {children}
     </dialog>
+  );
+}
+
+/** Repository (and pull request) labels of a proof, grouped by repository. The repository
+ * filters the proofs list; each pull request opens its page. */
+export function RepoLinks({ links, app, prTitles = false }: { links: ProofLink[]; app?: string; prTitles?: boolean }) {
+  const appLabel = app ? (
+    <a href={`/?app=${encodeURIComponent(app)}`} onClick={linkTo(`/?app=${encodeURIComponent(app)}`)} className="app-label" title={`Proofs of the ${app} app`}>
+      {app}
+    </a>
+  ) : null;
+  const byRepo = new Map<string, ProofLink[]>();
+  for (const l of links) byRepo.set(l.repository, [...(byRepo.get(l.repository) ?? []), l]);
+  if (byRepo.size === 0)
+    return (
+      <span className="repo-links">
+        <span className="repo-none">No repository</span>
+        {appLabel}
+      </span>
+    );
+  return (
+    <span className="repo-links">
+      {[...byRepo].map(([repo, ls]) => {
+        const slash = repo.indexOf("/");
+        return (
+          <span className="repo-line" key={repo}>
+            <a href={`/?repo=${repo}`} onClick={linkTo(`/?repo=${repo}`)} className="repo" title={`Proofs in ${repo}`}>
+              <RepoIcon />
+              <span>
+                {slash > 0 && <span className="repo-owner">{repo.slice(0, slash + 1)}</span>}
+                <span className="repo-name">{repo.slice(slash + 1)}</span>
+              </span>
+            </a>
+            {ls
+              .filter((l) => l.pullRequestNumber > 0)
+              .map((l) => (
+                <a
+                  key={l.pullRequestNumber}
+                  href={`/pulls/${repo}/${l.pullRequestNumber}`}
+                  onClick={linkTo(`/pulls/${repo}/${l.pullRequestNumber}`)}
+                  className="repo-pr"
+                  title={l.pullRequestTitle || undefined}
+                >
+                  #{l.pullRequestNumber}
+                  {prTitles && l.pullRequestTitle && <span className="repo-pr-title"> {l.pullRequestTitle}</span>}
+                </a>
+              ))}
+          </span>
+        );
+      })}
+      {appLabel}
+    </span>
+  );
+}
+
+function RepoIcon() {
+  return (
+    <svg className="repo-icon" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden>
+      <path d="M3.5 12.5v-9a1.5 1.5 0 0 1 1.5-1.5h7.5v9H5a1.5 1.5 0 0 0-1.5 1.5Zm0 0A1.5 1.5 0 0 0 5 14h1.5M9.5 14h3v-3" />
+    </svg>
   );
 }

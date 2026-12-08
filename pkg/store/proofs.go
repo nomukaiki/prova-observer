@@ -39,11 +39,13 @@ type Proof struct {
 	EnvironmentURL   string
 	EnvironmentLabel string
 	CommitSHA        string
-	AuthorKind       string
-	AuthorID         string
-	AuthorName       string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	// App is the application or component tested ("web", "api"); empty when not set.
+	App        string
+	AuthorKind string
+	AuthorID   string
+	AuthorName string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 	// Sensitivity is non_production when every evidence item is synthetic.
 	Sensitivity   string
 	EvidenceCount int
@@ -53,7 +55,7 @@ type Proof struct {
 }
 
 const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expected_result, p.actual_result, p.status, p.environment_kind,
-	p.environment_url, p.environment_label, p.commit_sha, p.author_kind, p.author_id, p.author_name, p.created_at, p.updated_at,
+	p.environment_url, p.environment_label, p.commit_sha, p.app, p.author_kind, p.author_id, p.author_name, p.created_at, p.updated_at,
 	(SELECT count(*) FROM evidence e WHERE e.proof_id = p.id),
 	CASE WHEN ` + nonProduction + ` THEN 'non_production' ELSE 'possibly_sensitive' END`
 
@@ -64,7 +66,7 @@ const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id
 func scanProof(row pgx.Row) (Proof, error) {
 	var p Proof
 	err := row.Scan(&p.ID, &p.OrgID, &p.Title, &p.Summary, &p.Preconditions, &p.ExpectedResult, &p.ActualResult, &p.Status, &p.EnvironmentKind,
-		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
+		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.App, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
 		&p.EvidenceCount, &p.Sensitivity)
 	return p, notFound(err)
 }
@@ -84,10 +86,10 @@ func (s *Store) CreateProof(ctx context.Context, p Proof) (uuid.UUID, error) {
 		p.EnvironmentKind = "local"
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO proofs (id, org_id, title, summary, preconditions, expected_result, actual_result, status,
-		environment_kind, environment_url, environment_label, commit_sha, author_kind, author_id, author_name)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+		environment_kind, environment_url, environment_label, commit_sha, author_kind, author_id, author_name, app)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
 		p.ID, p.OrgID, p.Title, p.Summary, p.Preconditions, p.ExpectedResult, p.ActualResult, p.Status,
-		p.EnvironmentKind, p.EnvironmentURL, p.EnvironmentLabel, p.CommitSHA, p.AuthorKind, p.AuthorID, p.AuthorName)
+		p.EnvironmentKind, p.EnvironmentURL, p.EnvironmentLabel, p.CommitSHA, p.AuthorKind, p.AuthorID, p.AuthorName, p.App)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -113,6 +115,7 @@ type ProofUpdate struct {
 	Status                                                      *string
 	EnvironmentKind, EnvironmentURL, EnvironmentLabel           *string
 	CommitSHA                                                   *string
+	App                                                         *string
 	Steps                                                       *[]Step
 }
 
@@ -141,6 +144,7 @@ func (s *Store) UpdateProof(ctx context.Context, org, id uuid.UUID, u ProofUpdat
 	add("environment_url", u.EnvironmentURL)
 	add("environment_label", u.EnvironmentLabel)
 	add("commit_sha", u.CommitSHA)
+	add("app", u.App)
 	tag, err := tx.Exec(ctx, `UPDATE proofs SET `+strings.Join(sets, ", ")+` WHERE org_id = $1 AND id = $2`, args...)
 	if err != nil {
 		return err
@@ -212,6 +216,7 @@ type ProofFilter struct {
 	Status      string
 	AuthorKind  string
 	Sensitivity string
+	App         string
 	PageSize    int32
 	PageToken   string
 }
@@ -234,6 +239,9 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 	}
 	if f.AuthorKind != "" {
 		where = append(where, "p.author_kind = "+arg(f.AuthorKind))
+	}
+	if f.App != "" {
+		where = append(where, "lower(p.app) = lower("+arg(f.App)+")")
 	}
 	switch f.Sensitivity {
 	case "non_production":
@@ -341,6 +349,38 @@ func (s *Store) ProofsOfPullRequest(ctx context.Context, prID uuid.UUID) ([]Proo
 			return nil, err
 		}
 		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// AppCount is an app name used on proofs and how many proofs carry it.
+type AppCount struct {
+	Name       string
+	ProofCount int
+}
+
+// ListApps returns the app names set on the team's proofs, sorted by name. With owner and
+// name set, only proofs linked to that repository count.
+func (s *Store) ListApps(ctx context.Context, org uuid.UUID, owner, name string) ([]AppCount, error) {
+	q := `SELECT min(p.app), count(*) FROM proofs p WHERE p.org_id = $1 AND p.app <> ''`
+	args := []any{org}
+	if owner != "" {
+		q += ` AND EXISTS (SELECT 1 FROM proof_links l JOIN repositories r ON r.id = l.repository_id
+			WHERE l.proof_id = p.id AND lower(r.owner) = lower($2) AND lower(r.name) = lower($3))`
+		args = append(args, owner, name)
+	}
+	rows, err := s.PG.Query(ctx, q+` GROUP BY lower(p.app) ORDER BY lower(p.app)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []AppCount
+	for rows.Next() {
+		var a AppCount
+		if err := rows.Scan(&a.Name, &a.ProofCount); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
 	}
 	return out, rows.Err()
 }
