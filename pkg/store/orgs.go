@@ -10,7 +10,7 @@ import (
 )
 
 // These methods serve distributions that host many teams on one deployment (prova-cloud).
-// The single-team engine itself only uses EnsureDefaultOrg and JoinOrg.
+// The single-team engine itself only uses EnsureDefaultOrg, and members.go for sign-in.
 
 // ErrSlugTaken is returned by CreateOrg when another team already has the slug.
 var ErrSlugTaken = errors.New("slug taken")

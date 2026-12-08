@@ -49,7 +49,7 @@ The chart runs migrations as a pre-install/pre-upgrade hook and exposes only the
 | `PROVA_SIGNING_KEY` | Signs evidence links; same value on every api replica |
 | `PROVA_MCP_CLIENT_SECRET` | Token exchange between mcp and api |
 | `PROVA_OIDC_CLIENT_ID`, `PROVA_OIDC_CLIENT_SECRET` | Browser sign-in (redirect URI `<origin>/auth/callback`) |
-| `PROVA_ALLOWED_DOMAINS` | Recommended: limit sign-in to your company domain |
+| `PROVA_ALLOWED_DOMAINS` | E-mail domains whose people join without an invitation (empty: admins invite everyone after the first person) |
 
 Without sign-in and without `PROVA_ADMIN_TOKEN` the api only starts on localhost.
 

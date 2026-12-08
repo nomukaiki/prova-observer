@@ -125,7 +125,8 @@ func (s *Store) Role(ctx context.Context, org, user uuid.UUID) (string, error) {
 }
 
 // JoinOrg adds the user to the team: the first member becomes owner, later ones members.
-// It returns the role.
+// It returns the role. Only for open local development (auth.LocalSignIn); real sign-in
+// goes through Admit, which needs an invitation.
 func (s *Store) JoinOrg(ctx context.Context, org, user uuid.UUID) (string, error) {
 	var role string
 	err := s.PG.QueryRow(ctx, `INSERT INTO memberships (org_id, user_id, role)

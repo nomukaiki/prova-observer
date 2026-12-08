@@ -48,7 +48,8 @@ MCP prompt and the [agent skill](skills/prova/SKILL.md) describe the flow.
 
 For a real deployment, set `PROVA_PUBLIC_URL`, Google sign-in (`PROVA_OIDC_*`) and,
 optionally, the GitHub App; see [.env.example](.env.example) and
-[docs/deployment.md](docs/deployment.md).
+[docs/deployment.md](docs/deployment.md). The first person to sign in becomes the team's
+admin and invites everyone else from Settings → People.
 
 ## How it fits together
 

@@ -33,6 +33,14 @@ var procedureScopes = map[string]string{
 	"AddEvidence":    auth.ScopeEvidenceWrite,
 	"CreateUpload":   auth.ScopeEvidenceWrite,
 	"DeleteEvidence": auth.ScopeEvidenceWrite,
+
+	// People only (agents and tokens never have admin); changes also need the owner role
+	// (members.go).
+	"ListMembers":      auth.ScopeAdmin,
+	"CreateInvitation": auth.ScopeAdmin,
+	"RevokeInvitation": auth.ScopeAdmin,
+	"RemoveMember":     auth.ScopeAdmin,
+	"SetMemberRole":    auth.ScopeAdmin,
 }
 
 func requiredScope(procedure string) string {

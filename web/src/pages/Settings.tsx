@@ -238,6 +238,144 @@ function TrustPolicies() {
   );
 }
 
+function Members({ me }: { me: GetMeResponse }) {
+  const list = useAsync(() => access.listMembers({}), []);
+  const [email, setEmail] = useState("");
+  const [admin, setAdmin] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const isAdmin = me.kind === "operator" || (me.kind === "user" && me.role === "owner");
+  const hosted = !!me.accountUrl;
+  const run = async (f: () => Promise<unknown>, done?: () => void) => {
+    setError("");
+    setNotice("");
+    try {
+      await f();
+      done?.();
+      list.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  const invite = (e: React.FormEvent) => {
+    e.preventDefault();
+    const to = email.trim();
+    run(
+      () => access.createInvitation({ email: to, role: admin ? "owner" : "member" }),
+      () => {
+        setEmail("");
+        setAdmin(false);
+        setNotice(`Invited ${to}. They join when they sign in to ${me.publicUrl} with that Google account.`);
+      },
+    );
+  };
+  const remove = (id: string, label: string, self: boolean) => {
+    const q = self
+      ? "Leave this team? You lose access to its proofs straight away."
+      : `Remove ${label} from the team? They are signed out now, and the MCP clients and API tokens they created stop working.`;
+    if (confirm(q)) run(() => access.removeMember({ userId: id }), self ? () => window.location.assign("/") : undefined);
+  };
+  const owners = list.data?.members.filter((m) => m.role === "owner").length ?? 0;
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>People</h2>
+          <p className="muted">
+            Everyone here can see and publish this team's proofs. {isAdmin ? "As an admin you" : "Team admins"} invite, remove and
+            promote people.
+          </p>
+        </div>
+        {hosted && isAdmin && (
+          <a className="button primary" href={`${me.accountUrl}/invite`}>
+            Invite people
+          </a>
+        )}
+      </div>
+      {isAdmin && !hosted && (
+        <form className="inline-form" onSubmit={invite}>
+          <input type="email" placeholder="E-mail address to invite" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={320} />
+          <label className="check">
+            <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} /> Admin
+          </label>
+          <button className="button">Invite</button>
+        </form>
+      )}
+      {error && <p className="error-text">{error}</p>}
+      {notice && <p className="muted">{notice}</p>}
+      {list.error ? (
+        <ErrorBox error={list.error} />
+      ) : !list.data ? (
+        <Loading />
+      ) : (
+        <div className="card flush">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Person</th>
+                <th>Role</th>
+                <th>Last sign-in</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.members.map((m) => {
+                const self = me.kind === "user" && m.userId === me.id;
+                const lastOwner = m.role === "owner" && owners <= 1;
+                return (
+                  <tr key={m.userId}>
+                    <td>
+                      <span className="strong">{m.displayName || m.email}</span>
+                      {m.displayName && <div className="muted small">{m.email}</div>}
+                    </td>
+                    <td>{m.role === "owner" ? "Admin" : "Member"}</td>
+                    <td className="muted">{ago(date(m.lastSignInTime)) || "never"}</td>
+                    <td className="actions">
+                      {isAdmin && !lastOwner && (
+                        <button
+                          className="link"
+                          onClick={() => run(() => access.setMemberRole({ userId: m.userId, role: m.role === "owner" ? "member" : "owner" }))}
+                        >
+                          {m.role === "owner" ? "Make member" : "Make admin"}
+                        </button>
+                      )}
+                      {(isAdmin || self) && !lastOwner && (
+                        <button className="link danger" onClick={() => remove(m.userId, m.email, self)}>
+                          {self ? "Leave" : "Remove"}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {list.data.invitations.map((i) => (
+                <tr key={i.id}>
+                  <td>
+                    <span className="strong">{i.email}</span>
+                    <div className="muted small">Invited by {i.invitedBy || "the operator"}</div>
+                  </td>
+                  <td>{i.role === "owner" ? "Admin" : "Member"} (invited)</td>
+                  <td className="muted">expires {date(i.expireTime)?.toLocaleDateString()}</td>
+                  <td className="actions">
+                    {isAdmin && (
+                      <button
+                        className="link danger"
+                        onClick={() => confirm(`Withdraw the invitation for ${i.email}?`) && run(() => access.revokeInvitation({ id: i.id }))}
+                      >
+                        Withdraw
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Settings({ me }: { me: GetMeResponse }) {
   if (!me.scopes.includes("admin")) {
     return <Empty title="Settings are for people">Agents and CI tokens cannot manage this team.</Empty>;
@@ -247,6 +385,7 @@ export function Settings({ me }: { me: GetMeResponse }) {
       <div className="page-head">
         <h1>Settings</h1>
       </div>
+      <Members me={me} />
       <Agents me={me} />
       <TrustPolicies />
       <ApiTokens />

@@ -18,7 +18,8 @@ agent ─MCP─▶ api /mcp ─proxy─▶ mcp ─token exchange─▶ api /oaut
 
 ```
 organizations (one per deployment in the engine; "team")
-├── memberships ── users (OIDC identities; first sign-in becomes owner)
+├── memberships ── users (OIDC identities; first sign-in becomes owner, others are invited)
+├── team_invitations (by e-mail address, sent by owners)
 ├── agents (MCP clients: token or OAuth; sponsored by a user)
 ├── api_tokens, trust_policies (CI)
 ├── repositories ── pull_requests ── pr_comments

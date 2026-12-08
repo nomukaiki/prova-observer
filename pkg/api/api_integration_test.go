@@ -84,11 +84,19 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Sign-in happens elsewhere (like prova-cloud); tests create sessions directly.
+	sessions, err := auth.NewSessions(ctx, auth.SessionsOptions{
+		Store: st, PublicURL: "http://a.test", OrgID: orgOf,
+		SignInURL: func(*http.Request, string) string { return "http://account.test/" },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	h, err := api.NewHandler(api.Options{
 		Store: st, Blob: blobs, PublicURL: "http://a.test", ResolveOrganization: orgOf,
 		PublicURLFor: func(r *http.Request) string { return "http://" + r.Host },
 		SigningKey:   bytes.Repeat([]byte("k"), 32),
-		Auth:         &auth.Authenticator{Store: st, OrgID: orgOf},
+		Auth:         &auth.Authenticator{Store: st, OrgID: orgOf, Sessions: sessions},
 	})
 	if err != nil {
 		t.Fatal(err)
