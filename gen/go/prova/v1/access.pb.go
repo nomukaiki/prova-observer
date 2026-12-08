@@ -83,7 +83,9 @@ type GetMeResponse struct {
 	SignOutUrl string `protobuf:"bytes,11,opt,name=sign_out_url,json=signOutUrl,proto3" json:"sign_out_url,omitempty"`
 	// Account service of a distribution that hosts many teams (switch team, invite people),
 	// empty on a single-team deployment.
-	AccountUrl    string `protobuf:"bytes,12,opt,name=account_url,json=accountUrl,proto3" json:"account_url,omitempty"`
+	AccountUrl string `protobuf:"bytes,12,opt,name=account_url,json=accountUrl,proto3" json:"account_url,omitempty"`
+	// Version of the server, e.g. a release tag or commit (also on /healthz).
+	Version       string `protobuf:"bytes,13,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -198,6 +200,13 @@ func (x *GetMeResponse) GetSignOutUrl() string {
 func (x *GetMeResponse) GetAccountUrl() string {
 	if x != nil {
 		return x.AccountUrl
+	}
+	return ""
+}
+
+func (x *GetMeResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
 	}
 	return ""
 }
@@ -2059,7 +2068,7 @@ var File_prova_v1_access_proto protoreflect.FileDescriptor
 const file_prova_v1_access_proto_rawDesc = "" +
 	"\n" +
 	"\x15prova/v1/access.proto\x12\bprova.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x0e\n" +
-	"\fGetMeRequest\"\xc9\x02\n" +
+	"\fGetMeRequest\"\xe3\x02\n" +
 	"\rGetMeResponse\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -2076,7 +2085,8 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\fsign_out_url\x18\v \x01(\tR\n" +
 	"signOutUrl\x12\x1f\n" +
 	"\vaccount_url\x18\f \x01(\tR\n" +
-	"accountUrl\"\xc1\x02\n" +
+	"accountUrl\x12\x18\n" +
+	"\aversion\x18\r \x01(\tR\aversion\"\xc1\x02\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +

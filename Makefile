@@ -4,6 +4,9 @@ BUF   := $(GOBIN)/buf
 
 .PHONY: help tools generate lint test test-integration e2e breaking build web up down logs seed dev check-generated
 
+# Shown on /healthz and in the UI; Docker builds take it as --build-arg VERSION.
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
@@ -36,7 +39,7 @@ breaking: ## Check protos for wire-incompatible changes against main
 	PATH="$(GOBIN):$$PATH" $(BUF) breaking --against '.git#branch=main'
 
 build: web ## Build all Go binaries into ./bin (with the web UI embedded in api)
-	CGO_ENABLED=0 go build -o bin/ ./cmd/...
+	CGO_ENABLED=0 go build -ldflags="-X github.com/nomukaiki/prova-observer/pkg/buildinfo.Version=$(VERSION)" -o bin/ ./cmd/...
 
 web: ## Build the web UI into web/dist
 	cd web && npm ci --no-audit --no-fund && npm run build

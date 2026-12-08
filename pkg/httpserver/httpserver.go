@@ -4,19 +4,29 @@ package httpserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/nomukaiki/prova-observer/pkg/buildinfo"
 )
 
-// Run serves h on addr until ctx is cancelled. /healthz always answers 200; /readyz
-// answers 200 when ready() returns nil.
+type health struct {
+	Status  string `json:"status"`
+	Version string `json:"version"`
+}
+
+// Run serves h on addr until ctx is cancelled. /healthz always answers 200 with the build
+// version as JSON ({"status":"ok","version":"..."}); /readyz answers 200 when ready()
+// returns nil.
 func Run(ctx context.Context, addr string, h http.Handler, ready func(context.Context) error) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok\n"))
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(health{Status: "ok", Version: buildinfo.Version})
 	})
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if ready != nil {
