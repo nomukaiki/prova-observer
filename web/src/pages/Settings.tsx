@@ -43,7 +43,7 @@ function Agents({ me }: { me: GetMeResponse }) {
         </Empty>
       ) : (
         <div className="card flush">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>Name</th>
@@ -56,10 +56,10 @@ function Agents({ me }: { me: GetMeResponse }) {
             <tbody>
               {active.map((a) => (
                 <tr key={a.id}>
-                  <td className="strong">{a.name}</td>
-                  <td>{a.source === "oauth" ? "OAuth sign-in" : "token"}</td>
-                  <td>{a.sponsorEmail || "operator"}</td>
-                  <td className="muted">{ago(date(a.lastSeenTime)) || "never"}</td>
+                  <td className="strong primary">{a.name}</td>
+                  <td data-label="Connected with">{a.source === "oauth" ? "OAuth sign-in" : "token"}</td>
+                  <td data-label="Sponsor">{a.sponsorEmail || "operator"}</td>
+                  <td className="muted" data-label="Last used">{ago(date(a.lastSeenTime)) || "never"}</td>
                   <td className="actions">
                     {a.source === "token" && (
                       <button className="link" onClick={() => rotate(a.id, a.name)}>
@@ -124,7 +124,7 @@ function ApiTokens() {
       {token && <SecretField label="New token (shown only once)" value={token} />}
       {list.data && list.data.apiTokens.length > 0 && (
         <div className="card flush">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>Name</th>
@@ -137,12 +137,12 @@ function ApiTokens() {
             <tbody>
               {list.data.apiTokens.map((t) => (
                 <tr key={t.id}>
-                  <td className="strong">{t.name}</td>
+                  <td className="strong primary">{t.name}</td>
                   <td>
                     <code>{t.prefix}…</code>
                   </td>
-                  <td>{t.repositories.join(", ") || "all"}</td>
-                  <td className="muted">{date(t.expireTime)?.toLocaleDateString()}</td>
+                  <td data-label="Repositories">{t.repositories.join(", ") || "all"}</td>
+                  <td className="muted" data-label="Expires">{date(t.expireTime)?.toLocaleDateString()}</td>
                   <td className="actions">
                     <button
                       className="link danger"
@@ -198,7 +198,7 @@ function TrustPolicies() {
       {snippet && <CopyField label="Add to your workflow" value={snippet} multiline />}
       {list.data && list.data.policies.length > 0 && (
         <div className="card flush">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>Repositories</th>
@@ -210,8 +210,8 @@ function TrustPolicies() {
             <tbody>
               {list.data.policies.map((p) => (
                 <tr key={p.id}>
-                  <td className="strong">{p.repositories.join(", ")}</td>
-                  <td>{p.refPattern || "any"}</td>
+                  <td className="strong primary">{p.repositories.join(", ")}</td>
+                  <td data-label="Ref">{p.refPattern || "any"}</td>
                   <td>
                     <code>{p.audience}</code>
                   </td>
@@ -309,7 +309,7 @@ function Members({ me }: { me: GetMeResponse }) {
         <Loading />
       ) : (
         <div className="card flush">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>Person</th>
@@ -324,12 +324,12 @@ function Members({ me }: { me: GetMeResponse }) {
                 const lastOwner = m.role === "owner" && owners <= 1;
                 return (
                   <tr key={m.userId}>
-                    <td>
+                    <td className="primary">
                       <span className="strong">{m.displayName || m.email}</span>
                       {m.displayName && <div className="muted small">{m.email}</div>}
                     </td>
-                    <td>{m.role === "owner" ? "Admin" : "Member"}</td>
-                    <td className="muted">{ago(date(m.lastSignInTime)) || "never"}</td>
+                    <td data-label="Role">{m.role === "owner" ? "Admin" : "Member"}</td>
+                    <td className="muted" data-label="Last sign-in">{ago(date(m.lastSignInTime)) || "never"}</td>
                     <td className="actions">
                       {isAdmin && !lastOwner && (
                         <button
@@ -350,11 +350,11 @@ function Members({ me }: { me: GetMeResponse }) {
               })}
               {list.data.invitations.map((i) => (
                 <tr key={i.id}>
-                  <td>
+                  <td className="primary">
                     <span className="strong">{i.email}</span>
                     <div className="muted small">Invited by {i.invitedBy || "the operator"}</div>
                   </td>
-                  <td>{i.role === "owner" ? "Admin" : "Member"} (invited)</td>
+                  <td data-label="Role">{i.role === "owner" ? "Admin" : "Member"} (invited)</td>
                   <td className="muted">expires {date(i.expireTime)?.toLocaleDateString()}</td>
                   <td className="actions">
                     {isAdmin && (

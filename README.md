@@ -102,7 +102,14 @@ Also a `prova://proofs/{id}` resource and a `prove_change` prompt.
 make tools && make dev          # api, mcp and worker against a local Postgres
 make test lint                  # unit tests, go vet, buf lint, tsc
 make test-integration           # Postgres-backed tests
+make e2e PROVA_URL=https://... PR=owner/repo#1   # simulated agent run against a deployment
 ```
+
+`make e2e` plays a coding agent against a running Prova with `PROVA_TOKEN`: it connects
+over MCP, publishes a proof linked to the pull request with every kind of evidence
+(including a resumable upload it interrupts and resumes), marks it passed, then checks the
+signed downloads, `list_proofs` and the proof page. It writes `e2e-report.json` and uses
+synthetic data only.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
 

@@ -18,7 +18,7 @@ export function PullRequests() {
         <Empty title="No pull requests with proofs yet" />
       ) : (
         <div className="card flush">
-          <table className="table">
+          <table className="table stack">
             <thead>
               <tr>
                 <th>Pull request</th>
@@ -32,7 +32,7 @@ export function PullRequests() {
             <tbody>
               {list.data.pullRequests.map((pr) => (
                 <tr key={`${pr.repository}#${pr.number}`}>
-                  <td>
+                  <td className="primary">
                     <Link to={`/pulls/${pr.repository}/${pr.number}`} className="strong">
                       {pr.title || `${pr.repository}#${pr.number}`}
                     </Link>
@@ -41,10 +41,10 @@ export function PullRequests() {
                       {pr.authorLogin && ` · ${pr.authorLogin}`}
                     </div>
                   </td>
-                  <td>{pr.state || "unknown"}</td>
-                  <td className="num">{pr.proofCount}</td>
-                  <td className="num">{pr.passedCount}</td>
-                  <td className="num">{pr.failedCount}</td>
+                  <td data-label="State">{pr.state || "unknown"}</td>
+                  <td className="num" data-label="Proofs">{pr.proofCount}</td>
+                  <td className="num" data-label="Passed">{pr.passedCount}</td>
+                  <td className="num" data-label="Failed">{pr.failedCount}</td>
                   <td className="muted nowrap">{ago(date(pr.updateTime))}</td>
                 </tr>
               ))}
