@@ -73,9 +73,7 @@ export function App() {
       </header>
       <main className="content">{page}</main>
       {me.data?.version && (
-        <footer className="version" title="Version of Prova serving this page">
-          Prova <span className="mono">{me.data.version}</span>
-        </footer>
+        <footer className="version">{me.data.version}</footer>
       )}
     </div>
   );
