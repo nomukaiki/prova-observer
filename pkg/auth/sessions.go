@@ -32,8 +32,9 @@ type SessionsOptions struct {
 	Issuer       string
 	ClientID     string
 	ClientSecret string
-	// AllowedDomains limits sign-in to e-mail domains (empty: anyone the provider
-	// verified). Self-hosted teams usually set their company domain.
+	// AllowedDomains are e-mail domains whose people may join the team without an
+	// invitation. Everyone else needs an invitation from a team owner (store.Admit); the
+	// first person to sign in to an empty team becomes its owner.
 	AllowedDomains []string
 	// OrgID resolves the team a request acts in.
 	OrgID func(r *http.Request) (uuid.UUID, error)
@@ -48,7 +49,8 @@ type SessionsOptions struct {
 }
 
 // Sessions signs people in with OIDC and keeps them signed in with a cookie. The first
-// person to sign in becomes the team's owner; later people join as members. With
+// person to sign in becomes the team's owner; later people need an invitation or an
+// allowed e-mail domain (store.Admit). With
 // SessionsOptions.SignInURL, sign-in happens elsewhere and Sessions only keeps the cookie.
 type Sessions struct {
 	o        SessionsOptions
@@ -235,27 +237,21 @@ func (s *Sessions) callback(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusForbidden, "Your e-mail address is not verified by the identity provider.")
 		return
 	}
-	if len(s.o.AllowedDomains) > 0 {
-		_, domain, _ := strings.Cut(strings.ToLower(claims.Email), "@")
-		if !slices.Contains(s.o.AllowedDomains, domain) {
-			s.fail(w, http.StatusForbidden, "This Prova only accepts accounts from "+strings.Join(s.o.AllowedDomains, ", ")+".")
-			return
-		}
-	}
-	u, err := s.o.Store.UpsertUser(ctx, store.User{Issuer: idt.Issuer, Subject: idt.Subject, Email: claims.Email, EmailVerified: true, Name: claims.Name, AvatarURL: claims.Picture})
-	if err != nil {
-		s.o.Log.Error("auth: upsert user", "err", err)
-		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
-		return
-	}
+	_, domain, _ := strings.Cut(strings.ToLower(claims.Email), "@")
 	org, err := s.o.OrgID(r)
 	if err != nil {
 		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
 		return
 	}
-	role, err := s.o.Store.JoinOrg(ctx, org, u.ID)
+	u, role, err := s.o.Store.Admit(ctx, org, store.User{Issuer: idt.Issuer, Subject: idt.Subject, Email: claims.Email, EmailVerified: true, Name: claims.Name, AvatarURL: claims.Picture},
+		store.Admission{DomainAllowed: slices.Contains(s.o.AllowedDomains, domain)})
+	if errors.Is(err, store.ErrNotInvited) {
+		s.o.Log.Info("auth: sign-in refused, not invited", "domain", domain)
+		s.fail(w, http.StatusForbidden, "You are not a member of this Prova team. Ask a team admin to invite "+claims.Email+", then sign in again.")
+		return
+	}
 	if err != nil {
-		s.o.Log.Error("auth: join team", "err", err)
+		s.o.Log.Error("auth: admit", "err", err)
 		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
 		return
 	}

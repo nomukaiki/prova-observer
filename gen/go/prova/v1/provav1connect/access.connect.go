@@ -67,6 +67,21 @@ const (
 	// AccessServiceDeleteTrustPolicyProcedure is the fully-qualified name of the AccessService's
 	// DeleteTrustPolicy RPC.
 	AccessServiceDeleteTrustPolicyProcedure = "/prova.v1.AccessService/DeleteTrustPolicy"
+	// AccessServiceListMembersProcedure is the fully-qualified name of the AccessService's ListMembers
+	// RPC.
+	AccessServiceListMembersProcedure = "/prova.v1.AccessService/ListMembers"
+	// AccessServiceCreateInvitationProcedure is the fully-qualified name of the AccessService's
+	// CreateInvitation RPC.
+	AccessServiceCreateInvitationProcedure = "/prova.v1.AccessService/CreateInvitation"
+	// AccessServiceRevokeInvitationProcedure is the fully-qualified name of the AccessService's
+	// RevokeInvitation RPC.
+	AccessServiceRevokeInvitationProcedure = "/prova.v1.AccessService/RevokeInvitation"
+	// AccessServiceRemoveMemberProcedure is the fully-qualified name of the AccessService's
+	// RemoveMember RPC.
+	AccessServiceRemoveMemberProcedure = "/prova.v1.AccessService/RemoveMember"
+	// AccessServiceSetMemberRoleProcedure is the fully-qualified name of the AccessService's
+	// SetMemberRole RPC.
+	AccessServiceSetMemberRoleProcedure = "/prova.v1.AccessService/SetMemberRole"
 )
 
 // AccessServiceClient is a client for the prova.v1.AccessService service.
@@ -89,6 +104,20 @@ type AccessServiceClient interface {
 	CreateTrustPolicy(context.Context, *connect.Request[v1.CreateTrustPolicyRequest]) (*connect.Response[v1.CreateTrustPolicyResponse], error)
 	ListTrustPolicies(context.Context, *connect.Request[v1.ListTrustPoliciesRequest]) (*connect.Response[v1.ListTrustPoliciesResponse], error)
 	DeleteTrustPolicy(context.Context, *connect.Request[v1.DeleteTrustPolicyRequest]) (*connect.Response[v1.DeleteTrustPolicyResponse], error)
+	// People in the team and its open invitations. Any person in the team can see them.
+	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
+	// Invites an e-mail address to the team. Team owners (admins) only. The person joins
+	// when they sign in with that verified address.
+	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
+	// Withdraws an open invitation. Team owners only.
+	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
+	// Takes a person out of the team: their sessions end and the MCP clients and API tokens
+	// they created are revoked. Owners remove anyone; members can only leave themselves. The
+	// last owner cannot be removed.
+	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
+	// Makes a person an owner (admin) or a member. Team owners only; the last owner cannot
+	// be demoted.
+	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 }
 
 // NewAccessServiceClient constructs a client for the prova.v1.AccessService service. By default, it
@@ -168,6 +197,36 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(accessServiceMethods.ByName("DeleteTrustPolicy")),
 			connect.WithClientOptions(opts...),
 		),
+		listMembers: connect.NewClient[v1.ListMembersRequest, v1.ListMembersResponse](
+			httpClient,
+			baseURL+AccessServiceListMembersProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("ListMembers")),
+			connect.WithClientOptions(opts...),
+		),
+		createInvitation: connect.NewClient[v1.CreateInvitationRequest, v1.CreateInvitationResponse](
+			httpClient,
+			baseURL+AccessServiceCreateInvitationProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("CreateInvitation")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeInvitation: connect.NewClient[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse](
+			httpClient,
+			baseURL+AccessServiceRevokeInvitationProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("RevokeInvitation")),
+			connect.WithClientOptions(opts...),
+		),
+		removeMember: connect.NewClient[v1.RemoveMemberRequest, v1.RemoveMemberResponse](
+			httpClient,
+			baseURL+AccessServiceRemoveMemberProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("RemoveMember")),
+			connect.WithClientOptions(opts...),
+		),
+		setMemberRole: connect.NewClient[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse](
+			httpClient,
+			baseURL+AccessServiceSetMemberRoleProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("SetMemberRole")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -184,6 +243,11 @@ type accessServiceClient struct {
 	createTrustPolicy *connect.Client[v1.CreateTrustPolicyRequest, v1.CreateTrustPolicyResponse]
 	listTrustPolicies *connect.Client[v1.ListTrustPoliciesRequest, v1.ListTrustPoliciesResponse]
 	deleteTrustPolicy *connect.Client[v1.DeleteTrustPolicyRequest, v1.DeleteTrustPolicyResponse]
+	listMembers       *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	createInvitation  *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
+	revokeInvitation  *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
+	removeMember      *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
+	setMemberRole     *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
 }
 
 // GetMe calls prova.v1.AccessService.GetMe.
@@ -241,6 +305,31 @@ func (c *accessServiceClient) DeleteTrustPolicy(ctx context.Context, req *connec
 	return c.deleteTrustPolicy.CallUnary(ctx, req)
 }
 
+// ListMembers calls prova.v1.AccessService.ListMembers.
+func (c *accessServiceClient) ListMembers(ctx context.Context, req *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error) {
+	return c.listMembers.CallUnary(ctx, req)
+}
+
+// CreateInvitation calls prova.v1.AccessService.CreateInvitation.
+func (c *accessServiceClient) CreateInvitation(ctx context.Context, req *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {
+	return c.createInvitation.CallUnary(ctx, req)
+}
+
+// RevokeInvitation calls prova.v1.AccessService.RevokeInvitation.
+func (c *accessServiceClient) RevokeInvitation(ctx context.Context, req *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error) {
+	return c.revokeInvitation.CallUnary(ctx, req)
+}
+
+// RemoveMember calls prova.v1.AccessService.RemoveMember.
+func (c *accessServiceClient) RemoveMember(ctx context.Context, req *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error) {
+	return c.removeMember.CallUnary(ctx, req)
+}
+
+// SetMemberRole calls prova.v1.AccessService.SetMemberRole.
+func (c *accessServiceClient) SetMemberRole(ctx context.Context, req *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error) {
+	return c.setMemberRole.CallUnary(ctx, req)
+}
+
 // AccessServiceHandler is an implementation of the prova.v1.AccessService service.
 type AccessServiceHandler interface {
 	// The caller and their team.
@@ -261,6 +350,20 @@ type AccessServiceHandler interface {
 	CreateTrustPolicy(context.Context, *connect.Request[v1.CreateTrustPolicyRequest]) (*connect.Response[v1.CreateTrustPolicyResponse], error)
 	ListTrustPolicies(context.Context, *connect.Request[v1.ListTrustPoliciesRequest]) (*connect.Response[v1.ListTrustPoliciesResponse], error)
 	DeleteTrustPolicy(context.Context, *connect.Request[v1.DeleteTrustPolicyRequest]) (*connect.Response[v1.DeleteTrustPolicyResponse], error)
+	// People in the team and its open invitations. Any person in the team can see them.
+	ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error)
+	// Invites an e-mail address to the team. Team owners (admins) only. The person joins
+	// when they sign in with that verified address.
+	CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error)
+	// Withdraws an open invitation. Team owners only.
+	RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error)
+	// Takes a person out of the team: their sessions end and the MCP clients and API tokens
+	// they created are revoked. Owners remove anyone; members can only leave themselves. The
+	// last owner cannot be removed.
+	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
+	// Makes a person an owner (admin) or a member. Team owners only; the last owner cannot
+	// be demoted.
+	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 }
 
 // NewAccessServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -336,6 +439,36 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(accessServiceMethods.ByName("DeleteTrustPolicy")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accessServiceListMembersHandler := connect.NewUnaryHandler(
+		AccessServiceListMembersProcedure,
+		svc.ListMembers,
+		connect.WithSchema(accessServiceMethods.ByName("ListMembers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceCreateInvitationHandler := connect.NewUnaryHandler(
+		AccessServiceCreateInvitationProcedure,
+		svc.CreateInvitation,
+		connect.WithSchema(accessServiceMethods.ByName("CreateInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceRevokeInvitationHandler := connect.NewUnaryHandler(
+		AccessServiceRevokeInvitationProcedure,
+		svc.RevokeInvitation,
+		connect.WithSchema(accessServiceMethods.ByName("RevokeInvitation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceRemoveMemberHandler := connect.NewUnaryHandler(
+		AccessServiceRemoveMemberProcedure,
+		svc.RemoveMember,
+		connect.WithSchema(accessServiceMethods.ByName("RemoveMember")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceSetMemberRoleHandler := connect.NewUnaryHandler(
+		AccessServiceSetMemberRoleProcedure,
+		svc.SetMemberRole,
+		connect.WithSchema(accessServiceMethods.ByName("SetMemberRole")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.AccessService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AccessServiceGetMeProcedure:
@@ -360,6 +493,16 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 			accessServiceListTrustPoliciesHandler.ServeHTTP(w, r)
 		case AccessServiceDeleteTrustPolicyProcedure:
 			accessServiceDeleteTrustPolicyHandler.ServeHTTP(w, r)
+		case AccessServiceListMembersProcedure:
+			accessServiceListMembersHandler.ServeHTTP(w, r)
+		case AccessServiceCreateInvitationProcedure:
+			accessServiceCreateInvitationHandler.ServeHTTP(w, r)
+		case AccessServiceRevokeInvitationProcedure:
+			accessServiceRevokeInvitationHandler.ServeHTTP(w, r)
+		case AccessServiceRemoveMemberProcedure:
+			accessServiceRemoveMemberHandler.ServeHTTP(w, r)
+		case AccessServiceSetMemberRoleProcedure:
+			accessServiceSetMemberRoleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -411,4 +554,24 @@ func (UnimplementedAccessServiceHandler) ListTrustPolicies(context.Context, *con
 
 func (UnimplementedAccessServiceHandler) DeleteTrustPolicy(context.Context, *connect.Request[v1.DeleteTrustPolicyRequest]) (*connect.Response[v1.DeleteTrustPolicyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.DeleteTrustPolicy is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) ListMembers(context.Context, *connect.Request[v1.ListMembersRequest]) (*connect.Response[v1.ListMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.ListMembers is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) CreateInvitation(context.Context, *connect.Request[v1.CreateInvitationRequest]) (*connect.Response[v1.CreateInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.CreateInvitation is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) RevokeInvitation(context.Context, *connect.Request[v1.RevokeInvitationRequest]) (*connect.Response[v1.RevokeInvitationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.RevokeInvitation is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.RemoveMember is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.SetMemberRole is not implemented"))
 }

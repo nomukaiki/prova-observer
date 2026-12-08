@@ -214,6 +214,8 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus
 .http-status.ok { background: var(--good-bg); color: var(--good); }
 .http-status.bad { background: var(--bad-bg); color: var(--bad); }
 .headers { color: var(--text-2); }
+.inline-form .check { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.inline-form .check input { flex: none; }
 
 /* Phones and narrow windows. The top bar becomes two rows (brand and account, then the
    sections as a scrollable strip), tables become one card per row with labelled values, and

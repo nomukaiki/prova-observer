@@ -4,13 +4,22 @@ Every request resolves to one principal acting in one team.
 
 | Principal | How it signs in | Scopes |
 |---|---|---|
-| **Person** | Browser sign-in with OIDC (Google by default). The first person to sign in becomes owner, later people join as members. Session cookie `__Host-prova_session`; unsafe requests echo the `prova_csrf` cookie in `X-Prova-CSRF`. | all |
+| **Person** | Browser sign-in with OIDC (Google by default). The first person to sign in becomes owner (team admin); later people need an invitation from an admin or an e-mail domain in `PROVA_ALLOWED_DOMAINS` (ADR 0012). Session cookie `__Host-prova_session`; unsafe requests echo the `prova_csrf` cookie in `X-Prova-CSRF`. | all |
 | **Agent** (MCP client) | An agent token `prova_agt_…` created in Settings → *Add MCP client*, or OAuth from an MCP client. | `proofs:read`, `proofs:write`, `evidence:write` |
 | **CI workload** | A GitHub Actions OIDC token matched against a trust policy (issuer, audience, repositories, ref pattern). | the policy's scopes |
 | **API token** | `prova_tok_…`, optionally limited to repositories, expires (default 90 days). | the token's scopes |
 | **Operator** | `PROVA_ADMIN_TOKEN`, or every request in open local mode. | all |
 
 Agents never get `admin`: they cannot create tokens or manage the team.
+
+## People and admins
+
+Settings → People lists the team. Admins (role `owner`) invite people by e-mail address,
+remove them and make others admins; members can only leave. An invitation is for one
+verified address and one team and lasts 14 days. Removing someone signs them out of the
+team at once and revokes the MCP clients and API tokens they created. The last admin
+cannot be removed or demoted. Every check runs on the server (`pkg/api/members.go`,
+`store.Admit`).
 
 ## People never act through MCP
 

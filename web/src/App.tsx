@@ -59,7 +59,7 @@ export function App() {
           ))}
         </nav>
         <div className="spacer" />
-        {me.data?.accountUrl && me.data.kind === "user" && (
+        {me.data?.accountUrl && me.data.kind === "user" && me.data.role === "owner" && (
           <a className="small invite" href={`${me.data.accountUrl}/invite`}>
             Invite people
           </a>

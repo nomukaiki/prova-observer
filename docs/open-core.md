@@ -3,7 +3,7 @@
 This repository is the **engine**: everything a team needs to run Prova for itself. It
 serves **one team per deployment**: there is no sign-up, no team names or subdomains and no
 team switcher. The team is created on first start (`PROVA_TEAM_NAME`); the first person to
-sign in becomes its owner. `org_id` exists in every table so the same code can serve many
+sign in becomes its owner, and admins invite everyone else (ADR 0012). `org_id` exists in every table so the same code can serve many
 teams in a distribution.
 
 The hosted service at prova.observer is built from the private **prova-cloud** repository,

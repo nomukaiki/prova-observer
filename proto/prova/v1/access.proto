@@ -28,6 +28,20 @@ service AccessService {
   rpc CreateTrustPolicy(CreateTrustPolicyRequest) returns (CreateTrustPolicyResponse) {}
   rpc ListTrustPolicies(ListTrustPoliciesRequest) returns (ListTrustPoliciesResponse) {}
   rpc DeleteTrustPolicy(DeleteTrustPolicyRequest) returns (DeleteTrustPolicyResponse) {}
+  // People in the team and its open invitations. Any person in the team can see them.
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {}
+  // Invites an e-mail address to the team. Team owners (admins) only. The person joins
+  // when they sign in with that verified address.
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse) {}
+  // Withdraws an open invitation. Team owners only.
+  rpc RevokeInvitation(RevokeInvitationRequest) returns (RevokeInvitationResponse) {}
+  // Takes a person out of the team: their sessions end and the MCP clients and API tokens
+  // they created are revoked. Owners remove anyone; members can only leave themselves. The
+  // last owner cannot be removed.
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {}
+  // Makes a person an owner (admin) or a member. Team owners only; the last owner cannot
+  // be demoted.
+  rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse) {}
 }
 
 // Request of AccessService.GetMe.
@@ -202,3 +216,74 @@ message DeleteTrustPolicyRequest {
 
 // Response of AccessService.DeleteTrustPolicy.
 message DeleteTrustPolicyResponse {}
+
+// A person in the team.
+message Member {
+  string user_id = 1;
+  string email = 2;
+  string display_name = 3;
+  string avatar_url = 4;
+  // owner (team admin) or member.
+  string role = 5;
+  google.protobuf.Timestamp join_time = 6;
+  google.protobuf.Timestamp last_sign_in_time = 7;
+}
+
+// An open invitation to join the team.
+message Invitation {
+  string id = 1;
+  string email = 2;
+  // owner or member: the role the person gets when they join.
+  string role = 3;
+  // E-mail address of the person who sent it.
+  string invited_by = 4;
+  google.protobuf.Timestamp create_time = 5;
+  google.protobuf.Timestamp expire_time = 6;
+}
+
+// Request of AccessService.ListMembers.
+message ListMembersRequest {}
+
+// Response of AccessService.ListMembers.
+message ListMembersResponse {
+  repeated Member members = 1;
+  repeated Invitation invitations = 2;
+}
+
+// Request of AccessService.CreateInvitation.
+message CreateInvitationRequest {
+  string email = 1;
+  // owner or member (default member).
+  string role = 2;
+}
+
+// Response of AccessService.CreateInvitation.
+message CreateInvitationResponse {
+  Invitation invitation = 1;
+}
+
+// Request of AccessService.RevokeInvitation.
+message RevokeInvitationRequest {
+  string id = 1;
+}
+
+// Response of AccessService.RevokeInvitation.
+message RevokeInvitationResponse {}
+
+// Request of AccessService.RemoveMember.
+message RemoveMemberRequest {
+  string user_id = 1;
+}
+
+// Response of AccessService.RemoveMember.
+message RemoveMemberResponse {}
+
+// Request of AccessService.SetMemberRole.
+message SetMemberRoleRequest {
+  string user_id = 1;
+  // owner or member.
+  string role = 2;
+}
+
+// Response of AccessService.SetMemberRole.
+message SetMemberRoleResponse {}
