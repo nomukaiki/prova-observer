@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/nomukaiki/prova-observer/pkg/github"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 	"github.com/nomukaiki/prova-observer/pkg/worker"
 )
@@ -51,6 +52,7 @@ type ghEvent struct {
 			Ref string `json:"ref"`
 		} `json:"base"`
 		MergedAt *time.Time `json:"merged_at"`
+		Draft    bool       `json:"draft"`
 	} `json:"pull_request"`
 }
 
@@ -141,10 +143,9 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		if err != nil {
 			return err
 		}
-		state := ev.PullRequest.State
-		if ev.PullRequest.MergedAt != nil {
-			state = "merged"
-		}
+		// closed (merged or not), converted_to_draft, ready_for_review and the rest all carry
+		// the current state, which moves the pull request's proofs between folders.
+		state := github.PullRequestState(ev.PullRequest.State, ev.PullRequest.Draft, ev.PullRequest.MergedAt)
 		if err := s.st.UpdatePullRequestMeta(ctx, pr.ID, store.PullRequestMeta{
 			Title: ev.PullRequest.Title, State: state, AuthorLogin: ev.PullRequest.User.Login, HeadRef: ev.PullRequest.Head.Ref,
 			HeadSHA: ev.PullRequest.Head.SHA, BaseRef: ev.PullRequest.Base.Ref, URL: ev.PullRequest.URL, MergedAt: ev.PullRequest.MergedAt,

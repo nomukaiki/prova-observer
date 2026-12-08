@@ -96,7 +96,9 @@ func (a *App) do(ctx context.Context, method, path, token string, body, out any)
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	req.Header.Set("Authorization", "Bearer "+token)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -165,6 +167,34 @@ type PullRequest struct {
 		Ref string `json:"ref"`
 	} `json:"base"`
 	MergedAt *time.Time `json:"merged_at"`
+	Draft    bool       `json:"draft"`
+}
+
+// PullRequestState is the state Prova stores for a pull request: "merged" once merged,
+// "draft" for an open draft, otherwise GitHub's "open" or "closed".
+func PullRequestState(state string, draft bool, mergedAt *time.Time) string {
+	switch {
+	case mergedAt != nil:
+		return "merged"
+	case state == "open" && draft:
+		return "draft"
+	}
+	return state
+}
+
+// GetPublicPullRequest fetches a pull request of a public repository without credentials,
+// for repositories the App does not cover. GitHub allows 60 such requests an hour per IP
+// address. apiURL defaults to https://api.github.com.
+func GetPublicPullRequest(ctx context.Context, hc *http.Client, apiURL, repo string, number int) (*PullRequest, error) {
+	if apiURL == "" {
+		apiURL = "https://api.github.com"
+	}
+	if hc == nil {
+		hc = &http.Client{Timeout: 20 * time.Second}
+	}
+	a := &App{APIURL: apiURL, HTTP: hc}
+	var pr PullRequest
+	return &pr, a.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/pulls/%d", repo, number), "", nil, &pr)
 }
 
 // GetPullRequest fetches a pull request.

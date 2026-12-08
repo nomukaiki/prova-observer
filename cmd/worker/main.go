@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/nomukaiki/prova-observer/pkg/blob"
 	"github.com/nomukaiki/prova-observer/pkg/config"
@@ -55,7 +56,11 @@ func main() {
 		Store: store.New(pg), Blob: blobs, GitHub: gh,
 		PublicURL: config.String("PROVA_PUBLIC_URL", "http://localhost:8080"),
 		Cleanups:  []func(context.Context) error{oauth.NewStore(pg).Cleanup},
-		Logger:    log,
+		// Pull request states (merged, closed) for repositories without the App come from
+		// GitHub's anonymous API: public repositories only, at most this many per refresh.
+		RefreshInterval:    config.Duration("PROVA_PR_REFRESH_INTERVAL", 10*time.Minute),
+		PublicRefreshLimit: config.Int("PROVA_PR_REFRESH_PUBLIC", 8),
+		Logger:             log,
 	})
 	log.Info("worker started")
 	if err := w.Run(ctx); err != nil {

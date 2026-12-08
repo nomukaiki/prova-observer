@@ -29,6 +29,16 @@ An existing App needs the Checks and Contents permissions added (GitHub → the 
 Permissions & events); each installation's owner then accepts the new permissions. Until
 then Prova skips the check run and uses the default UI paths, and still posts the comment.
 
+## Pull request state
+
+Prova stores whether each pull request with proofs is open, a draft, merged or closed, and
+the proofs list moves proofs to *Merged* or *Closed* once all their pull requests are
+(ADR 0015). The *Pull request* webhook keeps the state current. In case a webhook is missed,
+the worker also re-syncs unmerged pull requests every 10 minutes
+(`PROVA_PR_REFRESH_INTERVAL`). Without the App, public repositories are synced through
+GitHub's anonymous API, up to 8 pull requests per refresh (`PROVA_PR_REFRESH_PUBLIC`;
+`-1` turns this off); private repositories need the App.
+
 ## The comment
 
 ```

@@ -121,6 +121,8 @@ export type PullRequest = Message<"prova.v1.PullRequest"> & {
   title: string;
 
   /**
+   * "open", "draft", "merged" or "closed"; empty until synced from GitHub.
+   *
    * @generated from field: string state = 4;
    */
   state: string;

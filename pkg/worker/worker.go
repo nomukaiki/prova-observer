@@ -1,5 +1,6 @@
 // Package worker runs Prova's background jobs from the Postgres jobs table: syncing pull
-// request metadata from GitHub, keeping the one Prova comment per pull request up to
+// request metadata from GitHub (on link, and every RefreshInterval for pull requests that
+// are not merged or closed, in case a webhook was missed or the App is not installed), keeping the one Prova comment per pull request up to
 // date, checking that pull requests which change UI paths have a proof, and removing
 // abandoned uploads and expired sessions.
 package worker
@@ -33,7 +34,16 @@ type Options struct {
 	Cleanups        []func(context.Context) error
 	CleanupInterval time.Duration // default 10 minutes
 	PollInterval    time.Duration // default 2 seconds
-	Logger          *slog.Logger
+	// RefreshInterval is how often pull requests that are not merged or closed are synced
+	// again (default 10 minutes); each is synced at most every RefreshInterval*3.
+	RefreshInterval time.Duration
+	// PublicRefreshLimit is how many pull requests outside the App's repositories are
+	// synced per refresh without credentials (public repositories only; GitHub allows 60
+	// anonymous requests an hour). 0 means 8; negative turns it off.
+	PublicRefreshLimit int
+	// GitHubAPIURL is the API used for anonymous syncs (default https://api.github.com).
+	GitHubAPIURL string
+	Logger       *slog.Logger
 }
 
 // Worker processes jobs.
@@ -50,6 +60,12 @@ func New(o Options) *Worker {
 	if o.PollInterval <= 0 {
 		o.PollInterval = 2 * time.Second
 	}
+	if o.RefreshInterval <= 0 {
+		o.RefreshInterval = 10 * time.Minute
+	}
+	if o.PublicRefreshLimit == 0 {
+		o.PublicRefreshLimit = 8
+	}
 	if o.Logger == nil {
 		o.Logger = slog.Default()
 	}
@@ -62,7 +78,10 @@ func (w *Worker) Run(ctx context.Context) error {
 	defer poll.Stop()
 	clean := time.NewTicker(w.o.CleanupInterval)
 	defer clean.Stop()
+	refresh := time.NewTicker(w.o.RefreshInterval)
+	defer refresh.Stop()
 	w.cleanup(ctx)
+	w.Refresh(ctx)
 	for {
 		for {
 			ran, err := w.o.Store.ClaimJob(ctx, w.Handle)
@@ -79,6 +98,8 @@ func (w *Worker) Run(ctx context.Context) error {
 		case <-poll.C:
 		case <-clean.C:
 			w.cleanup(ctx)
+		case <-refresh.C:
+			w.Refresh(ctx)
 		}
 	}
 }
@@ -125,28 +146,60 @@ func (w *Worker) publicURL(ctx context.Context, org uuid.UUID) string {
 	return w.o.PublicURL
 }
 
+// Refresh schedules a sync of pull requests that are not merged or closed and were not
+// synced for a while, so their proofs move to the Merged or Closed folder even when a
+// webhook was missed or the GitHub App is not installed.
+func (w *Worker) Refresh(ctx context.Context) {
+	limit := 0
+	if w.o.GitHub != nil {
+		limit = 50
+	}
+	public := max(w.o.PublicRefreshLimit, 0)
+	if limit == 0 && public == 0 {
+		return
+	}
+	stale, err := w.o.Store.StalePullRequests(ctx, time.Now().Add(-3*w.o.RefreshInterval), limit, public)
+	if err != nil {
+		w.log.Warn("list pull requests to refresh", "err", err)
+		return
+	}
+	for i, p := range stale {
+		// Spread the requests over the interval's first minute.
+		delay := time.Duration(i) * time.Minute / time.Duration(len(stale))
+		if err := w.o.Store.Enqueue(ctx, store.JobSyncPR, p.ID.String(), prPayload{PullRequestID: p.ID}, delay); err != nil {
+			w.log.Warn("enqueue pull request sync", "err", err)
+		}
+	}
+}
+
 func (w *Worker) syncPR(ctx context.Context, id uuid.UUID) error {
 	pr, _, inst, err := w.o.Store.GetPullRequestByID(ctx, id)
-	if errors.Is(err, store.ErrNotFound) || w.o.GitHub == nil || inst == 0 {
+	if errors.Is(err, store.ErrNotFound) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	gh, err := w.o.GitHub.GetPullRequest(ctx, inst, pr.Repository, pr.Number)
+	var gh *github.PullRequest
+	switch {
+	case inst != 0 && w.o.GitHub != nil:
+		gh, err = w.o.GitHub.GetPullRequest(ctx, inst, pr.Repository, pr.Number)
+	case w.o.PublicRefreshLimit > 0:
+		gh, err = github.GetPublicPullRequest(ctx, nil, w.o.GitHubAPIURL, pr.Repository, pr.Number)
+	default:
+		return nil
+	}
 	var apiErr *github.APIError
-	if errors.As(err, &apiErr) && (apiErr.Status == 404 || apiErr.Status == 403) {
-		return nil // not visible to the App; the placeholder stays
+	if errors.As(err, &apiErr) && (apiErr.Status == 404 || apiErr.Status == 403 || apiErr.Status == 429) {
+		// Not visible (private without the App) or rate limited: the placeholder stays and
+		// the next refresh tries other pull requests first.
+		return w.o.Store.MarkPullRequestSynced(ctx, id)
 	}
 	if err != nil {
 		return err
 	}
-	state := gh.State
-	if gh.MergedAt != nil {
-		state = "merged"
-	}
 	return w.o.Store.UpdatePullRequestMeta(ctx, id, store.PullRequestMeta{
-		Title: gh.Title, State: state, AuthorLogin: gh.User.Login, HeadRef: gh.Head.Ref, HeadSHA: gh.Head.SHA,
+		Title: gh.Title, State: github.PullRequestState(gh.State, gh.Draft, gh.MergedAt), AuthorLogin: gh.User.Login, HeadRef: gh.Head.Ref, HeadSHA: gh.Head.SHA,
 		BaseRef: gh.Base.Ref, URL: gh.HTMLURL, MergedAt: gh.MergedAt,
 	})
 }

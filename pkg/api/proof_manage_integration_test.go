@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -179,5 +180,112 @@ func TestMoveProofs(t *testing.T) {
 	}
 	if _, err := a.MoveProofs(ctx, connect.NewRequest(&provav1.MoveProofsRequest{Ids: []string{p1.GetId()}, App: "a\nb"})); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("multi-line app: %v", err)
+	}
+}
+
+// TestFoldersAndViews: proofs sit in the inbox until every pull request is merged or
+// closed; each person has their own viewed state, which agents cannot set and other teams
+// cannot touch.
+func TestFoldersAndViews(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	repo := "acme/fold" + e.suffix
+	alice, bob := e.join(t, e.orgA, store.RoleMember), e.join(t, e.orgA, store.RoleMember)
+	create := func(links ...*provav1.PullRequestRef) string {
+		res, err := e.proofs("a.test", alice.agent).CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{
+			Title: "Folders", Links: links, App: "fold" + e.suffix,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetProof().GetId()
+	}
+	ref := func(n int32) *provav1.PullRequestRef { return &provav1.PullRequestRef{Repository: repo, Number: n} }
+	open, merged, closed, mixed, none := create(ref(1)), create(ref(2)), create(ref(3)), create(ref(2), ref(3)), create()
+	owner, name, _ := strings.Cut(repo, "/")
+	setState := func(n int, state string) {
+		pr, err := e.st.GetPullRequest(ctx, e.orgA, owner, name, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.st.UpdatePullRequestMeta(ctx, pr.ID, store.PullRequestMeta{State: state}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setState(1, "draft")
+	setState(2, "merged")
+	setState(3, "closed")
+
+	list := func(p *person, folder provav1.ProofFolder, unviewed bool) (map[string]*provav1.Proof, *provav1.ProofCounts) {
+		t.Helper()
+		res, err := e.personProofs("a.test", p).ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{App: "fold" + e.suffix, Folder: folder, UnviewedOnly: unviewed}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]*provav1.Proof{}
+		for _, pr := range res.Msg.GetProofs() {
+			out[pr.GetId()] = pr
+		}
+		return out, res.Msg.GetCounts()
+	}
+	inbox, counts := list(alice, provav1.ProofFolder_PROOF_FOLDER_INBOX, false)
+	if len(inbox) != 2 || inbox[open] == nil || inbox[none] == nil {
+		t.Fatalf("inbox: %v", inbox)
+	}
+	if inbox[open].GetLinks()[0].GetPullRequestState() != "draft" || inbox[open].GetFolder() != provav1.ProofFolder_PROOF_FOLDER_INBOX {
+		t.Fatalf("open proof: %v", inbox[open])
+	}
+	if counts.GetInbox() != 2 || counts.GetInboxUnviewed() != 2 || counts.GetMerged() != 2 || counts.GetClosed() != 1 {
+		t.Fatalf("counts: %v", counts)
+	}
+	if m, _ := list(alice, provav1.ProofFolder_PROOF_FOLDER_MERGED, false); len(m) != 2 || m[merged] == nil || m[mixed] == nil {
+		t.Fatalf("merged: %v", m)
+	}
+	if c, _ := list(alice, provav1.ProofFolder_PROOF_FOLDER_CLOSED, false); len(c) != 1 || c[closed] == nil {
+		t.Fatalf("closed: %v", c)
+	}
+
+	// Alice opens one: viewed for her, still new for Bob.
+	view := func(c interface {
+		SetProofsViewed(context.Context, *connect.Request[provav1.SetProofsViewedRequest]) (*connect.Response[provav1.SetProofsViewedResponse], error)
+	}, viewed bool, ids ...string) error {
+		_, err := c.SetProofsViewed(ctx, connect.NewRequest(&provav1.SetProofsViewedRequest{Ids: ids, Viewed: viewed}))
+		return err
+	}
+	if err := view(e.personProofs("a.test", alice), true, open); err != nil {
+		t.Fatal(err)
+	}
+	inbox, counts = list(alice, provav1.ProofFolder_PROOF_FOLDER_INBOX, false)
+	if !inbox[open].GetViewed() || inbox[open].GetViewTime() == nil || inbox[none].GetViewed() || counts.GetInboxUnviewed() != 1 {
+		t.Fatalf("after viewing: %v %v", inbox, counts)
+	}
+	if u, _ := list(alice, provav1.ProofFolder_PROOF_FOLDER_INBOX, true); len(u) != 1 || u[none] == nil {
+		t.Fatalf("unviewed only: %v", u)
+	}
+	if b, _ := list(bob, provav1.ProofFolder_PROOF_FOLDER_INBOX, false); b[open].GetViewed() {
+		t.Fatal("bob sees alice's viewed state")
+	}
+	got, err := e.personProofs("a.test", alice).GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: open}))
+	if err != nil || !got.Msg.GetProof().GetViewed() {
+		t.Fatalf("get proof viewed: %v %v", got, err)
+	}
+	if err := view(e.personProofs("a.test", alice), false, open); err != nil {
+		t.Fatal(err)
+	}
+	if inbox, _ = list(alice, provav1.ProofFolder_PROOF_FOLDER_INBOX, false); inbox[open].GetViewed() {
+		t.Fatal("mark as not viewed did not stick")
+	}
+
+	// Agents have no viewed state; other teams get not_found.
+	if err := view(e.proofs("a.test", alice.agent), true, open); code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("agent marking viewed: %v", err)
+	}
+	other := e.join(t, e.orgB, store.RoleOwner)
+	if err := view(e.personProofs("b.test", other), true, open); code(err) != connect.CodeNotFound {
+		t.Fatalf("team B marking team A's proof: %v", err)
+	}
+	var n int
+	if err := e.st.PG.QueryRow(ctx, `SELECT count(*) FROM proof_views WHERE proof_id = $1`, uuid.MustParse(open)).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("views of the proof after team B's attempt: %d %v", n, err)
 	}
 }

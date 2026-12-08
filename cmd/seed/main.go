@@ -1,6 +1,6 @@
-// Command seed loads a demo dataset: two repositories, pull requests with passed and
-// failed proofs, screenshots, HTTP exchanges, logs and notes. All data is synthetic. With
-// -agent it also creates an agent and prints its token, so an MCP client can connect.
+// Command seed loads a demo dataset: two repositories, open, draft, merged and closed pull
+// requests with passed and failed proofs, screenshots, HTTP exchanges, logs and notes. All
+// data is synthetic. With -agent it also creates an agent and prints its token, so an MCP client can connect.
 //
 //	go run ./cmd/seed            # uses PROVA_POSTGRES_URL and PROVA_STORAGE*
 //	go run ./cmd/seed -agent Claude
@@ -59,6 +59,9 @@ var (
 
 func demo() []proof {
 	checkout := store.PullRequestMeta{Title: "Add discount codes at checkout", State: "open", AuthorLogin: "demo-dev", HeadRef: "feat/discount-codes", HeadSHA: "4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39", BaseRef: "main", URL: "https://github.com/acme/shop/pull/42"}
+	stock := store.PullRequestMeta{Title: "Show stock levels on product pages", State: "merged", AuthorLogin: "demo-dev", HeadRef: "feat/stock", HeadSHA: "7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b", BaseRef: "main", URL: "https://github.com/acme/shop/pull/38"}
+	drawer := store.PullRequestMeta{Title: "Try a slide-in cart drawer", State: "closed", AuthorLogin: "demo-dev", HeadRef: "spike/cart-drawer", HeadSHA: "2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f", BaseRef: "main", URL: "https://github.com/acme/shop/pull/40"}
+	search := store.PullRequestMeta{Title: "Search suggestions while typing", State: "draft", AuthorLogin: "demo-dev", HeadRef: "feat/suggest", HeadSHA: "5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c", BaseRef: "main", URL: "https://github.com/acme/shop/pull/44"}
 	api := store.PullRequestMeta{Title: "Return 422 for invalid order quantities", State: "open", AuthorLogin: "demo-dev", HeadRef: "fix/order-validation", HeadSHA: "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c", BaseRef: "main", URL: "https://github.com/acme/orders-api/pull/7"}
 	return []proof{
 		{repo: "acme/shop", pr: 42, prMeta: checkout, p: store.Proof{App: "storefront",
@@ -98,6 +101,24 @@ func demo() []proof {
 				{kind: "log", title: "Browser console after reload", source: "synthetic", step: 2, text: "[cart] restoring session cart 8f1c\n[cart] discount not found in session (key cart.discount)\n[cart] total recalculated: 49.00"},
 				{kind: "note", title: "Likely cause", source: "synthetic", text: "The discount is kept in component state only. Persist it with the cart session (`cart.discount`) so reloads keep it."},
 			}},
+		{repo: "acme/shop", pr: 44, prMeta: search, p: store.Proof{App: "storefront",
+			Title: "Typing three letters shows up to five suggestions", Status: "draft", EnvironmentKind: "local", EnvironmentLabel: "make dev, Chrome 131",
+			CommitSHA: search.HeadSHA, AuthorKind: "agent", AuthorID: "demo", AuthorName: "Demo agent (for demo@example.com)",
+			Steps: []store.Step{{Action: "Type “shi” in the search box", Expected: "Up to five suggestions"}}},
+			ev: []evidence{{kind: "screenshot", title: "Suggestions under the search box", source: "synthetic", step: 1, png: blue}},
+		},
+		{repo: "acme/shop", pr: 38, prMeta: stock, p: store.Proof{App: "storefront",
+			Title: "Product pages show “Only 3 left” under five items", Status: "passed", EnvironmentKind: "preview",
+			EnvironmentURL: "https://pr-38.shop-preview.example.com", CommitSHA: stock.HeadSHA, AuthorKind: "agent", AuthorID: "demo", AuthorName: "Demo agent (for demo@example.com)",
+			Steps: []store.Step{{Action: "Open a product with stock 3", Expected: "“Only 3 left”", Actual: "“Only 3 left”", Status: "passed"}}},
+			ev: []evidence{{kind: "screenshot", title: "Low stock label", source: "synthetic", step: 1, png: green}},
+		},
+		{repo: "acme/shop", pr: 40, prMeta: drawer, p: store.Proof{App: "storefront",
+			Title: "The cart drawer opens from every page", Status: "blocked", EnvironmentKind: "local",
+			ActualResult: "Blocked: the drawer overlaps the cookie banner on mobile.", CommitSHA: drawer.HeadSHA, AuthorKind: "agent", AuthorID: "demo", AuthorName: "Demo agent (for demo@example.com)",
+			Steps: []store.Step{{Action: "Add an item on the home page", Expected: "The drawer slides in", Actual: "Hidden behind the banner", Status: "blocked"}}},
+			ev: []evidence{{kind: "screenshot", title: "Drawer behind the banner", source: "synthetic", step: 1, png: red}},
+		},
 		{repo: "acme/orders-api", pr: 7, prMeta: api, p: store.Proof{
 			Title: "Quantity 0 is rejected with 422", Status: "passed", EnvironmentKind: "ci", EnvironmentLabel: "GitHub Actions, ubuntu-24.04",
 			ExpectedResult: "422 with a field error for quantity.", ActualResult: "422 {\"errors\":{\"quantity\":\"must be at least 1\"}}",
@@ -162,7 +183,7 @@ func run(ctx context.Context, agentName string) error {
 				return err
 			}
 		}
-		fmt.Println("seeded 4 demo proofs on acme/shop#42 and acme/orders-api#7")
+		fmt.Printf("seeded %d demo proofs in acme/shop and acme/orders-api\n", len(demo()))
 	}
 	if agentName != "" {
 		tok, err := tokens.New(tokens.Agent)

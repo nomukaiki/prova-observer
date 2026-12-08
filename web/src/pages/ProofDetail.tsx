@@ -6,11 +6,22 @@ import { EvidenceCard } from "../components/Evidence";
 import { ProofStatus } from "../gen/prova/v1/proof_pb";
 import { DeleteDialog, MoveDialog } from "../components/ProofActions";
 import { navigate } from "../router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
-export function ProofDetail({ id }: { id: string }) {
+export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const res = useAsync(() => proofs.getProof({ id }), [id]);
   const [action, setAction] = useState<"" | "move" | "delete">("");
+  // Opening a proof marks it viewed for this person; "Mark as new" undoes it.
+  const person = me.kind === "user" || me.kind === "operator";
+  const loaded = res.data?.proof;
+  useEffect(() => {
+    if (person && loaded && !loaded.viewed) proofs.setProofsViewed({ ids: [loaded.id], viewed: true }).catch(() => {});
+  }, [person, loaded]);
+  const markNew = async () => {
+    await proofs.setProofsViewed({ ids: [id], viewed: false });
+    navigate("/");
+  };
   if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
   if (!res.data?.proof) return <Loading />;
   const p = res.data.proof;
@@ -28,6 +39,11 @@ export function ProofDetail({ id }: { id: string }) {
         <div className="title-row">
           <h1>{p.title}</h1>
           <div className="title-actions">
+            {person && (
+              <button className="button small" onClick={markNew} title="Show it as new in the inbox again">
+                Mark as new
+              </button>
+            )}
             <button className="button small" onClick={() => setAction("move")}>
               {p.app ? "Move to app…" : "Add to app…"}
             </button>

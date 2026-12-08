@@ -108,9 +108,26 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 	if err != nil {
 		return nil, storeErr(err, "proof")
 	}
+	if pr.ViewedAt, err = s.st.ProofViewedAt(ctx, viewer(p), id); err != nil {
+		return nil, storeErr(err, "proof")
+	}
 	out := s.toProof(s.publicURL(ctx), pr)
 	out.CanDelete = canDelete(p, pr)
 	return out, nil
+}
+
+// viewer is whose viewed state the caller sees: people and the operator have one; agents,
+// CI and tokens do not ("").
+func viewer(p *auth.Principal) string {
+	switch {
+	case p == nil:
+		return ""
+	case p.Kind == auth.KindOperator:
+		return "operator"
+	case p.Kind == auth.KindUser && p.UserID != uuid.Nil:
+		return "user:" + p.UserID.String()
+	}
+	return ""
 }
 
 // canDelete reports whether p may delete the proof: team admins (and the operator) may
@@ -319,6 +336,7 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	f := store.ProofFilter{
 		PRNumber: int(m.GetPullRequestNumber()), Status: statusNames[m.GetStatus()], AuthorKind: authorNames[m.GetAuthorKind()],
 		PageSize: m.GetPageSize(), PageToken: m.GetPageToken(), App: strings.TrimSpace(m.GetApp()),
+		Folder: folderNames[m.GetFolder()], Viewer: viewer(p), UnviewedOnly: m.GetUnviewedOnly(),
 	}
 	switch m.GetSensitivity() {
 	case provav1.Sensitivity_SENSITIVITY_NON_PRODUCTION:
@@ -344,6 +362,13 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	}
 	origin := s.publicURL(ctx)
 	out := &provav1.ListProofsResponse{NextPageToken: next}
+	if f.PageToken == "" {
+		c, err := s.st.CountProofs(ctx, p.OrgID, f)
+		if err != nil {
+			return nil, storeErr(err, "proofs")
+		}
+		out.Counts = &provav1.ProofCounts{Inbox: int32(c.Inbox), InboxUnviewed: int32(c.InboxUnviewed), Merged: int32(c.Merged), Closed: int32(c.Closed)}
+	}
 	for _, pr := range proofs {
 		v := s.toProof(origin, pr)
 		v.CanDelete = canDelete(p, pr)
@@ -437,4 +462,40 @@ func (s *Server) MoveProofs(ctx context.Context, req *connect.Request[provav1.Mo
 		s.touch(ctx, id)
 	}
 	return connect.NewResponse(&provav1.MoveProofsResponse{Moved: int32(len(ids))}), nil
+}
+
+// SetProofsViewed implements ProofService. Only people (and the operator) have a viewed
+// state; other teams' proofs are not_found.
+func (s *Server) SetProofsViewed(ctx context.Context, req *connect.Request[provav1.SetProofsViewedRequest]) (*connect.Response[provav1.SetProofsViewedResponse], error) {
+	p, m := principal(ctx), req.Msg
+	who := viewer(p)
+	if who == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("only people have a viewed state"))
+	}
+	if len(m.GetIds()) == 0 {
+		return nil, invalid("ids is required")
+	}
+	if len(m.GetIds()) > maxMove {
+		return nil, invalid("at most %d proofs at once", maxMove)
+	}
+	seen := map[uuid.UUID]bool{}
+	var ids []uuid.UUID
+	for _, raw := range m.GetIds() {
+		id, err := parseID("ids", raw)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	n, err := s.st.SetProofsViewed(ctx, p.OrgID, who, ids, m.GetViewed())
+	if err != nil {
+		return nil, storeErr(err, "proofs")
+	}
+	if m.GetViewed() && n < len(ids) {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("proof not found"))
+	}
+	return connect.NewResponse(&provav1.SetProofsViewedResponse{}), nil
 }

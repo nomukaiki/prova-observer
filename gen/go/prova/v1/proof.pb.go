@@ -24,6 +24,64 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Where a proof sits in the review workflow, from the state of its pull requests.
+type ProofFolder int32
+
+const (
+	// Every proof (no filter).
+	ProofFolder_PROOF_FOLDER_UNSPECIFIED ProofFolder = 0
+	// Proofs without a pull request, or with at least one pull request that is open, a
+	// draft, or not yet synced from GitHub.
+	ProofFolder_PROOF_FOLDER_INBOX ProofFolder = 1
+	// Every linked pull request is merged or closed, and at least one is merged.
+	ProofFolder_PROOF_FOLDER_MERGED ProofFolder = 2
+	// Every linked pull request is closed without merging.
+	ProofFolder_PROOF_FOLDER_CLOSED ProofFolder = 3
+)
+
+// Enum value maps for ProofFolder.
+var (
+	ProofFolder_name = map[int32]string{
+		0: "PROOF_FOLDER_UNSPECIFIED",
+		1: "PROOF_FOLDER_INBOX",
+		2: "PROOF_FOLDER_MERGED",
+		3: "PROOF_FOLDER_CLOSED",
+	}
+	ProofFolder_value = map[string]int32{
+		"PROOF_FOLDER_UNSPECIFIED": 0,
+		"PROOF_FOLDER_INBOX":       1,
+		"PROOF_FOLDER_MERGED":      2,
+		"PROOF_FOLDER_CLOSED":      3,
+	}
+)
+
+func (x ProofFolder) Enum() *ProofFolder {
+	p := new(ProofFolder)
+	*p = x
+	return p
+}
+
+func (x ProofFolder) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProofFolder) Descriptor() protoreflect.EnumDescriptor {
+	return file_prova_v1_proof_proto_enumTypes[0].Descriptor()
+}
+
+func (ProofFolder) Type() protoreflect.EnumType {
+	return &file_prova_v1_proof_proto_enumTypes[0]
+}
+
+func (x ProofFolder) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProofFolder.Descriptor instead.
+func (ProofFolder) EnumDescriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{0}
+}
+
 // Outcome of a proof or of one step.
 type ProofStatus int32
 
@@ -64,11 +122,11 @@ func (x ProofStatus) String() string {
 }
 
 func (ProofStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[0].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[1].Descriptor()
 }
 
 func (ProofStatus) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[0]
+	return &file_prova_v1_proof_proto_enumTypes[1]
 }
 
 func (x ProofStatus) Number() protoreflect.EnumNumber {
@@ -77,7 +135,7 @@ func (x ProofStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProofStatus.Descriptor instead.
 func (ProofStatus) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{0}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{1}
 }
 
 // Where a proof ran.
@@ -120,11 +178,11 @@ func (x EnvironmentKind) String() string {
 }
 
 func (EnvironmentKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[1].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[2].Descriptor()
 }
 
 func (EnvironmentKind) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[1]
+	return &file_prova_v1_proof_proto_enumTypes[2]
 }
 
 func (x EnvironmentKind) Number() protoreflect.EnumNumber {
@@ -133,7 +191,7 @@ func (x EnvironmentKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EnvironmentKind.Descriptor instead.
 func (EnvironmentKind) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{1}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{2}
 }
 
 // Whether the evidence may contain real data.
@@ -172,11 +230,11 @@ func (x Sensitivity) String() string {
 }
 
 func (Sensitivity) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[2].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[3].Descriptor()
 }
 
 func (Sensitivity) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[2]
+	return &file_prova_v1_proof_proto_enumTypes[3]
 }
 
 func (x Sensitivity) Number() protoreflect.EnumNumber {
@@ -185,7 +243,7 @@ func (x Sensitivity) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Sensitivity.Descriptor instead.
 func (Sensitivity) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{2}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{3}
 }
 
 // Kind of principal that authored something.
@@ -228,11 +286,11 @@ func (x AuthorKind) String() string {
 }
 
 func (AuthorKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[3].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[4].Descriptor()
 }
 
 func (AuthorKind) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[3]
+	return &file_prova_v1_proof_proto_enumTypes[4]
 }
 
 func (x AuthorKind) Number() protoreflect.EnumNumber {
@@ -241,7 +299,7 @@ func (x AuthorKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuthorKind.Descriptor instead.
 func (AuthorKind) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{3}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{4}
 }
 
 // Where a proof ran.
@@ -468,7 +526,13 @@ type Proof struct {
 	Previews []*Evidence `protobuf:"bytes,20,rep,name=previews,proto3" json:"previews,omitempty"`
 	// Whether the caller may delete the proof: they authored it, their agent did, or they
 	// are a team admin.
-	CanDelete     bool `protobuf:"varint,21,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	CanDelete bool `protobuf:"varint,21,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	// Whether the calling person has opened the proof (always false for agents and tokens).
+	Viewed bool `protobuf:"varint,22,opt,name=viewed,proto3" json:"viewed,omitempty"`
+	// When the calling person last opened the proof; unset when not viewed.
+	ViewTime *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=view_time,json=viewTime,proto3" json:"view_time,omitempty"`
+	// Where the proof sits, from the state of its pull requests.
+	Folder        ProofFolder `protobuf:"varint,24,opt,name=folder,proto3,enum=prova.v1.ProofFolder" json:"folder,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -650,6 +714,27 @@ func (x *Proof) GetCanDelete() bool {
 	return false
 }
 
+func (x *Proof) GetViewed() bool {
+	if x != nil {
+		return x.Viewed
+	}
+	return false
+}
+
+func (x *Proof) GetViewTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ViewTime
+	}
+	return nil
+}
+
+func (x *Proof) GetFolder() ProofFolder {
+	if x != nil {
+		return x.Folder
+	}
+	return ProofFolder_PROOF_FOLDER_UNSPECIFIED
+}
+
 // A link from a proof to a repository and optionally a pull request.
 type ProofLink struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -660,8 +745,11 @@ type ProofLink struct {
 	PullRequestTitle  string `protobuf:"bytes,3,opt,name=pull_request_title,json=pullRequestTitle,proto3" json:"pull_request_title,omitempty"`
 	PullRequestUrl    string `protobuf:"bytes,4,opt,name=pull_request_url,json=pullRequestUrl,proto3" json:"pull_request_url,omitempty"`
 	CommitSha         string `protobuf:"bytes,5,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// "open", "draft", "merged" or "closed"; empty when not yet synced from GitHub or when
+	// the link names only the repository.
+	PullRequestState string `protobuf:"bytes,6,opt,name=pull_request_state,json=pullRequestState,proto3" json:"pull_request_state,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ProofLink) Reset() {
@@ -725,6 +813,13 @@ func (x *ProofLink) GetPullRequestUrl() string {
 func (x *ProofLink) GetCommitSha() string {
 	if x != nil {
 		return x.CommitSha
+	}
+	return ""
+}
+
+func (x *ProofLink) GetPullRequestState() string {
+	if x != nil {
+		return x.PullRequestState
 	}
 	return ""
 }
@@ -1291,7 +1386,11 @@ type ListProofsRequest struct {
 	PageSize  int32  `protobuf:"varint,6,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken string `protobuf:"bytes,7,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	// Only proofs with this app.
-	App           string `protobuf:"bytes,8,opt,name=app,proto3" json:"app,omitempty"`
+	App string `protobuf:"bytes,8,opt,name=app,proto3" json:"app,omitempty"`
+	// Only proofs in this folder; unspecified lists all.
+	Folder ProofFolder `protobuf:"varint,9,opt,name=folder,proto3,enum=prova.v1.ProofFolder" json:"folder,omitempty"`
+	// Only proofs the calling person has not opened yet.
+	UnviewedOnly  bool `protobuf:"varint,10,opt,name=unviewed_only,json=unviewedOnly,proto3" json:"unviewed_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1382,18 +1481,105 @@ func (x *ListProofsRequest) GetApp() string {
 	return ""
 }
 
+func (x *ListProofsRequest) GetFolder() ProofFolder {
+	if x != nil {
+		return x.Folder
+	}
+	return ProofFolder_PROOF_FOLDER_UNSPECIFIED
+}
+
+func (x *ListProofsRequest) GetUnviewedOnly() bool {
+	if x != nil {
+		return x.UnviewedOnly
+	}
+	return false
+}
+
+// How many proofs each folder holds, with the same filters as the list except folder and
+// unviewed_only.
+type ProofCounts struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Inbox int32                  `protobuf:"varint,1,opt,name=inbox,proto3" json:"inbox,omitempty"`
+	// Inbox proofs the calling person has not opened yet.
+	InboxUnviewed int32 `protobuf:"varint,2,opt,name=inbox_unviewed,json=inboxUnviewed,proto3" json:"inbox_unviewed,omitempty"`
+	Merged        int32 `protobuf:"varint,3,opt,name=merged,proto3" json:"merged,omitempty"`
+	Closed        int32 `protobuf:"varint,4,opt,name=closed,proto3" json:"closed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProofCounts) Reset() {
+	*x = ProofCounts{}
+	mi := &file_prova_v1_proof_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProofCounts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProofCounts) ProtoMessage() {}
+
+func (x *ProofCounts) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProofCounts.ProtoReflect.Descriptor instead.
+func (*ProofCounts) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ProofCounts) GetInbox() int32 {
+	if x != nil {
+		return x.Inbox
+	}
+	return 0
+}
+
+func (x *ProofCounts) GetInboxUnviewed() int32 {
+	if x != nil {
+		return x.InboxUnviewed
+	}
+	return 0
+}
+
+func (x *ProofCounts) GetMerged() int32 {
+	if x != nil {
+		return x.Merged
+	}
+	return 0
+}
+
+func (x *ProofCounts) GetClosed() int32 {
+	if x != nil {
+		return x.Closed
+	}
+	return 0
+}
+
 // Response of ProofService.ListProofs.
 type ListProofsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Proofs        []*Proof               `protobuf:"bytes,1,rep,name=proofs,proto3" json:"proofs,omitempty"`
 	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// Set on the first page only (no page_token).
+	Counts        *ProofCounts `protobuf:"bytes,3,opt,name=counts,proto3" json:"counts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListProofsResponse) Reset() {
 	*x = ListProofsResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[14]
+	mi := &file_prova_v1_proof_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1405,7 +1591,7 @@ func (x *ListProofsResponse) String() string {
 func (*ListProofsResponse) ProtoMessage() {}
 
 func (x *ListProofsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[14]
+	mi := &file_prova_v1_proof_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1418,7 +1604,7 @@ func (x *ListProofsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProofsResponse.ProtoReflect.Descriptor instead.
 func (*ListProofsResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{14}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListProofsResponse) GetProofs() []*Proof {
@@ -1435,6 +1621,13 @@ func (x *ListProofsResponse) GetNextPageToken() string {
 	return ""
 }
 
+func (x *ListProofsResponse) GetCounts() *ProofCounts {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
 // Request of ProofService.DeleteProof.
 type DeleteProofRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1445,7 +1638,7 @@ type DeleteProofRequest struct {
 
 func (x *DeleteProofRequest) Reset() {
 	*x = DeleteProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[15]
+	mi := &file_prova_v1_proof_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1457,7 +1650,7 @@ func (x *DeleteProofRequest) String() string {
 func (*DeleteProofRequest) ProtoMessage() {}
 
 func (x *DeleteProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[15]
+	mi := &file_prova_v1_proof_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1470,7 +1663,7 @@ func (x *DeleteProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProofRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{15}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeleteProofRequest) GetId() string {
@@ -1489,7 +1682,7 @@ type DeleteProofResponse struct {
 
 func (x *DeleteProofResponse) Reset() {
 	*x = DeleteProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[16]
+	mi := &file_prova_v1_proof_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1501,7 +1694,7 @@ func (x *DeleteProofResponse) String() string {
 func (*DeleteProofResponse) ProtoMessage() {}
 
 func (x *DeleteProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[16]
+	mi := &file_prova_v1_proof_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1514,7 +1707,7 @@ func (x *DeleteProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProofResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{16}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{17}
 }
 
 // Request of ProofService.MoveProofs.
@@ -1530,7 +1723,7 @@ type MoveProofsRequest struct {
 
 func (x *MoveProofsRequest) Reset() {
 	*x = MoveProofsRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[17]
+	mi := &file_prova_v1_proof_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1542,7 +1735,7 @@ func (x *MoveProofsRequest) String() string {
 func (*MoveProofsRequest) ProtoMessage() {}
 
 func (x *MoveProofsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[17]
+	mi := &file_prova_v1_proof_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1555,7 +1748,7 @@ func (x *MoveProofsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveProofsRequest.ProtoReflect.Descriptor instead.
 func (*MoveProofsRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{17}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MoveProofsRequest) GetIds() []string {
@@ -1583,7 +1776,7 @@ type MoveProofsResponse struct {
 
 func (x *MoveProofsResponse) Reset() {
 	*x = MoveProofsResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[18]
+	mi := &file_prova_v1_proof_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1595,7 +1788,7 @@ func (x *MoveProofsResponse) String() string {
 func (*MoveProofsResponse) ProtoMessage() {}
 
 func (x *MoveProofsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[18]
+	mi := &file_prova_v1_proof_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1608,7 +1801,7 @@ func (x *MoveProofsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveProofsResponse.ProtoReflect.Descriptor instead.
 func (*MoveProofsResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{18}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MoveProofsResponse) GetMoved() int32 {
@@ -1629,7 +1822,7 @@ type ListAppsRequest struct {
 
 func (x *ListAppsRequest) Reset() {
 	*x = ListAppsRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[19]
+	mi := &file_prova_v1_proof_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1641,7 +1834,7 @@ func (x *ListAppsRequest) String() string {
 func (*ListAppsRequest) ProtoMessage() {}
 
 func (x *ListAppsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[19]
+	mi := &file_prova_v1_proof_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1654,7 +1847,7 @@ func (x *ListAppsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppsRequest.ProtoReflect.Descriptor instead.
 func (*ListAppsRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{19}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListAppsRequest) GetRepository() string {
@@ -1675,7 +1868,7 @@ type App struct {
 
 func (x *App) Reset() {
 	*x = App{}
-	mi := &file_prova_v1_proof_proto_msgTypes[20]
+	mi := &file_prova_v1_proof_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1687,7 +1880,7 @@ func (x *App) String() string {
 func (*App) ProtoMessage() {}
 
 func (x *App) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[20]
+	mi := &file_prova_v1_proof_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1700,7 +1893,7 @@ func (x *App) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use App.ProtoReflect.Descriptor instead.
 func (*App) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{20}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *App) GetName() string {
@@ -1728,7 +1921,7 @@ type ListAppsResponse struct {
 
 func (x *ListAppsResponse) Reset() {
 	*x = ListAppsResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[21]
+	mi := &file_prova_v1_proof_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1740,7 +1933,7 @@ func (x *ListAppsResponse) String() string {
 func (*ListAppsResponse) ProtoMessage() {}
 
 func (x *ListAppsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[21]
+	mi := &file_prova_v1_proof_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1753,7 +1946,7 @@ func (x *ListAppsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppsResponse.ProtoReflect.Descriptor instead.
 func (*ListAppsResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{21}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListAppsResponse) GetApps() []*App {
@@ -1761,6 +1954,98 @@ func (x *ListAppsResponse) GetApps() []*App {
 		return x.Apps
 	}
 	return nil
+}
+
+// Request of ProofService.SetProofsViewed.
+type SetProofsViewedRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 200 proof ids of the caller's team.
+	Ids []string `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	// True marks them viewed now, false marks them not viewed.
+	Viewed        bool `protobuf:"varint,2,opt,name=viewed,proto3" json:"viewed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetProofsViewedRequest) Reset() {
+	*x = SetProofsViewedRequest{}
+	mi := &file_prova_v1_proof_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetProofsViewedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetProofsViewedRequest) ProtoMessage() {}
+
+func (x *SetProofsViewedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetProofsViewedRequest.ProtoReflect.Descriptor instead.
+func (*SetProofsViewedRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *SetProofsViewedRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *SetProofsViewedRequest) GetViewed() bool {
+	if x != nil {
+		return x.Viewed
+	}
+	return false
+}
+
+// Response of ProofService.SetProofsViewed.
+type SetProofsViewedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetProofsViewedResponse) Reset() {
+	*x = SetProofsViewedResponse{}
+	mi := &file_prova_v1_proof_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetProofsViewedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetProofsViewedResponse) ProtoMessage() {}
+
+func (x *SetProofsViewedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetProofsViewedResponse.ProtoReflect.Descriptor instead.
+func (*SetProofsViewedResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{24}
 }
 
 var File_prova_v1_proof_proto protoreflect.FileDescriptor
@@ -1780,7 +2065,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06Author\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.prova.v1.AuthorKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xbf\x06\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xbf\a\n" +
 	"\x05Proof\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -1807,7 +2092,10 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x03app\x18\x13 \x01(\tR\x03app\x12.\n" +
 	"\bpreviews\x18\x14 \x03(\v2\x12.prova.v1.EvidenceR\bpreviews\x12\x1d\n" +
 	"\n" +
-	"can_delete\x18\x15 \x01(\bR\tcanDelete\"\xd2\x01\n" +
+	"can_delete\x18\x15 \x01(\bR\tcanDelete\x12\x16\n" +
+	"\x06viewed\x18\x16 \x01(\bR\x06viewed\x127\n" +
+	"\tview_time\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\bviewTime\x12-\n" +
+	"\x06folder\x18\x18 \x01(\x0e2\x15.prova.v1.ProofFolderR\x06folder\"\x80\x02\n" +
 	"\tProofLink\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1816,7 +2104,8 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x12pull_request_title\x18\x03 \x01(\tR\x10pullRequestTitle\x12(\n" +
 	"\x10pull_request_url\x18\x04 \x01(\tR\x0epullRequestUrl\x12\x1d\n" +
 	"\n" +
-	"commit_sha\x18\x05 \x01(\tR\tcommitSha\"\xac\x03\n" +
+	"commit_sha\x18\x05 \x01(\tR\tcommitSha\x12,\n" +
+	"\x12pull_request_state\x18\x06 \x01(\tR\x10pullRequestState\"\xac\x03\n" +
 	"\x12CreateProofRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12$\n" +
@@ -1859,7 +2148,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x0fGetProofRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"9\n" +
 	"\x10GetProofResponse\x12%\n" +
-	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"\xd0\x02\n" +
+	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"\xa4\x03\n" +
 	"\x11ListProofsRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1872,10 +2161,19 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\tpage_size\x18\x06 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\a \x01(\tR\tpageToken\x12\x10\n" +
-	"\x03app\x18\b \x01(\tR\x03app\"e\n" +
+	"\x03app\x18\b \x01(\tR\x03app\x12-\n" +
+	"\x06folder\x18\t \x01(\x0e2\x15.prova.v1.ProofFolderR\x06folder\x12#\n" +
+	"\runviewed_only\x18\n" +
+	" \x01(\bR\funviewedOnly\"z\n" +
+	"\vProofCounts\x12\x14\n" +
+	"\x05inbox\x18\x01 \x01(\x05R\x05inbox\x12%\n" +
+	"\x0einbox_unviewed\x18\x02 \x01(\x05R\rinboxUnviewed\x12\x16\n" +
+	"\x06merged\x18\x03 \x01(\x05R\x06merged\x12\x16\n" +
+	"\x06closed\x18\x04 \x01(\x05R\x06closed\"\x94\x01\n" +
 	"\x12ListProofsResponse\x12'\n" +
 	"\x06proofs\x18\x01 \x03(\v2\x0f.prova.v1.ProofR\x06proofs\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"$\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12-\n" +
+	"\x06counts\x18\x03 \x01(\v2\x15.prova.v1.ProofCountsR\x06counts\"$\n" +
 	"\x12DeleteProofRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
 	"\x13DeleteProofResponse\"7\n" +
@@ -1893,7 +2191,16 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\vproof_count\x18\x02 \x01(\x05R\n" +
 	"proofCount\"5\n" +
 	"\x10ListAppsResponse\x12!\n" +
-	"\x04apps\x18\x01 \x03(\v2\r.prova.v1.AppR\x04apps*\x8f\x01\n" +
+	"\x04apps\x18\x01 \x03(\v2\r.prova.v1.AppR\x04apps\"B\n" +
+	"\x16SetProofsViewedRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x16\n" +
+	"\x06viewed\x18\x02 \x01(\bR\x06viewed\"\x19\n" +
+	"\x17SetProofsViewedResponse*u\n" +
+	"\vProofFolder\x12\x1c\n" +
+	"\x18PROOF_FOLDER_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12PROOF_FOLDER_INBOX\x10\x01\x12\x17\n" +
+	"\x13PROOF_FOLDER_MERGED\x10\x02\x12\x17\n" +
+	"\x13PROOF_FOLDER_CLOSED\x10\x03*\x8f\x01\n" +
 	"\vProofStatus\x12\x1c\n" +
 	"\x18PROOF_STATUS_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12PROOF_STATUS_DRAFT\x10\x01\x12\x17\n" +
@@ -1915,7 +2222,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x10AUTHOR_KIND_USER\x10\x01\x12\x15\n" +
 	"\x11AUTHOR_KIND_AGENT\x10\x02\x12\x12\n" +
 	"\x0eAUTHOR_KIND_CI\x10\x03\x12\x15\n" +
-	"\x11AUTHOR_KIND_TOKEN\x10\x042\xef\x04\n" +
+	"\x11AUTHOR_KIND_TOKEN\x10\x042\xc9\x05\n" +
 	"\fProofService\x12L\n" +
 	"\vCreateProof\x12\x1c.prova.v1.CreateProofRequest\x1a\x1d.prova.v1.CreateProofResponse\"\x00\x12L\n" +
 	"\vUpdateProof\x12\x1c.prova.v1.UpdateProofRequest\x1a\x1d.prova.v1.UpdateProofResponse\"\x00\x12U\n" +
@@ -1926,7 +2233,8 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\vDeleteProof\x12\x1c.prova.v1.DeleteProofRequest\x1a\x1d.prova.v1.DeleteProofResponse\"\x00\x12I\n" +
 	"\n" +
 	"MoveProofs\x12\x1b.prova.v1.MoveProofsRequest\x1a\x1c.prova.v1.MoveProofsResponse\"\x00\x12C\n" +
-	"\bListApps\x12\x19.prova.v1.ListAppsRequest\x1a\x1a.prova.v1.ListAppsResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
+	"\bListApps\x12\x19.prova.v1.ListAppsRequest\x1a\x1a.prova.v1.ListAppsResponse\"\x00\x12X\n" +
+	"\x0fSetProofsViewed\x12 .prova.v1.SetProofsViewedRequest\x1a!.prova.v1.SetProofsViewedResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
 	file_prova_v1_proof_proto_rawDescOnce sync.Once
@@ -1940,90 +2248,100 @@ func file_prova_v1_proof_proto_rawDescGZIP() []byte {
 	return file_prova_v1_proof_proto_rawDescData
 }
 
-var file_prova_v1_proof_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_prova_v1_proof_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_prova_v1_proof_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_prova_v1_proof_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_prova_v1_proof_proto_goTypes = []any{
-	(ProofStatus)(0),               // 0: prova.v1.ProofStatus
-	(EnvironmentKind)(0),           // 1: prova.v1.EnvironmentKind
-	(Sensitivity)(0),               // 2: prova.v1.Sensitivity
-	(AuthorKind)(0),                // 3: prova.v1.AuthorKind
-	(*Environment)(nil),            // 4: prova.v1.Environment
-	(*ProofStep)(nil),              // 5: prova.v1.ProofStep
-	(*Author)(nil),                 // 6: prova.v1.Author
-	(*Proof)(nil),                  // 7: prova.v1.Proof
-	(*ProofLink)(nil),              // 8: prova.v1.ProofLink
-	(*CreateProofRequest)(nil),     // 9: prova.v1.CreateProofRequest
-	(*CreateProofResponse)(nil),    // 10: prova.v1.CreateProofResponse
-	(*UpdateProofRequest)(nil),     // 11: prova.v1.UpdateProofRequest
-	(*UpdateProofResponse)(nil),    // 12: prova.v1.UpdateProofResponse
-	(*SetProofStatusRequest)(nil),  // 13: prova.v1.SetProofStatusRequest
-	(*SetProofStatusResponse)(nil), // 14: prova.v1.SetProofStatusResponse
-	(*GetProofRequest)(nil),        // 15: prova.v1.GetProofRequest
-	(*GetProofResponse)(nil),       // 16: prova.v1.GetProofResponse
-	(*ListProofsRequest)(nil),      // 17: prova.v1.ListProofsRequest
-	(*ListProofsResponse)(nil),     // 18: prova.v1.ListProofsResponse
-	(*DeleteProofRequest)(nil),     // 19: prova.v1.DeleteProofRequest
-	(*DeleteProofResponse)(nil),    // 20: prova.v1.DeleteProofResponse
-	(*MoveProofsRequest)(nil),      // 21: prova.v1.MoveProofsRequest
-	(*MoveProofsResponse)(nil),     // 22: prova.v1.MoveProofsResponse
-	(*ListAppsRequest)(nil),        // 23: prova.v1.ListAppsRequest
-	(*App)(nil),                    // 24: prova.v1.App
-	(*ListAppsResponse)(nil),       // 25: prova.v1.ListAppsResponse
-	(*Evidence)(nil),               // 26: prova.v1.Evidence
-	(*timestamppb.Timestamp)(nil),  // 27: google.protobuf.Timestamp
-	(*PullRequestRef)(nil),         // 28: prova.v1.PullRequestRef
+	(ProofFolder)(0),                // 0: prova.v1.ProofFolder
+	(ProofStatus)(0),                // 1: prova.v1.ProofStatus
+	(EnvironmentKind)(0),            // 2: prova.v1.EnvironmentKind
+	(Sensitivity)(0),                // 3: prova.v1.Sensitivity
+	(AuthorKind)(0),                 // 4: prova.v1.AuthorKind
+	(*Environment)(nil),             // 5: prova.v1.Environment
+	(*ProofStep)(nil),               // 6: prova.v1.ProofStep
+	(*Author)(nil),                  // 7: prova.v1.Author
+	(*Proof)(nil),                   // 8: prova.v1.Proof
+	(*ProofLink)(nil),               // 9: prova.v1.ProofLink
+	(*CreateProofRequest)(nil),      // 10: prova.v1.CreateProofRequest
+	(*CreateProofResponse)(nil),     // 11: prova.v1.CreateProofResponse
+	(*UpdateProofRequest)(nil),      // 12: prova.v1.UpdateProofRequest
+	(*UpdateProofResponse)(nil),     // 13: prova.v1.UpdateProofResponse
+	(*SetProofStatusRequest)(nil),   // 14: prova.v1.SetProofStatusRequest
+	(*SetProofStatusResponse)(nil),  // 15: prova.v1.SetProofStatusResponse
+	(*GetProofRequest)(nil),         // 16: prova.v1.GetProofRequest
+	(*GetProofResponse)(nil),        // 17: prova.v1.GetProofResponse
+	(*ListProofsRequest)(nil),       // 18: prova.v1.ListProofsRequest
+	(*ProofCounts)(nil),             // 19: prova.v1.ProofCounts
+	(*ListProofsResponse)(nil),      // 20: prova.v1.ListProofsResponse
+	(*DeleteProofRequest)(nil),      // 21: prova.v1.DeleteProofRequest
+	(*DeleteProofResponse)(nil),     // 22: prova.v1.DeleteProofResponse
+	(*MoveProofsRequest)(nil),       // 23: prova.v1.MoveProofsRequest
+	(*MoveProofsResponse)(nil),      // 24: prova.v1.MoveProofsResponse
+	(*ListAppsRequest)(nil),         // 25: prova.v1.ListAppsRequest
+	(*App)(nil),                     // 26: prova.v1.App
+	(*ListAppsResponse)(nil),        // 27: prova.v1.ListAppsResponse
+	(*SetProofsViewedRequest)(nil),  // 28: prova.v1.SetProofsViewedRequest
+	(*SetProofsViewedResponse)(nil), // 29: prova.v1.SetProofsViewedResponse
+	(*Evidence)(nil),                // 30: prova.v1.Evidence
+	(*timestamppb.Timestamp)(nil),   // 31: google.protobuf.Timestamp
+	(*PullRequestRef)(nil),          // 32: prova.v1.PullRequestRef
 }
 var file_prova_v1_proof_proto_depIdxs = []int32{
-	1,  // 0: prova.v1.Environment.kind:type_name -> prova.v1.EnvironmentKind
-	0,  // 1: prova.v1.ProofStep.status:type_name -> prova.v1.ProofStatus
-	3,  // 2: prova.v1.Author.kind:type_name -> prova.v1.AuthorKind
-	5,  // 3: prova.v1.Proof.steps:type_name -> prova.v1.ProofStep
-	0,  // 4: prova.v1.Proof.status:type_name -> prova.v1.ProofStatus
-	4,  // 5: prova.v1.Proof.environment:type_name -> prova.v1.Environment
-	2,  // 6: prova.v1.Proof.sensitivity:type_name -> prova.v1.Sensitivity
-	6,  // 7: prova.v1.Proof.author:type_name -> prova.v1.Author
-	8,  // 8: prova.v1.Proof.links:type_name -> prova.v1.ProofLink
-	26, // 9: prova.v1.Proof.evidence:type_name -> prova.v1.Evidence
-	27, // 10: prova.v1.Proof.create_time:type_name -> google.protobuf.Timestamp
-	27, // 11: prova.v1.Proof.update_time:type_name -> google.protobuf.Timestamp
-	26, // 12: prova.v1.Proof.previews:type_name -> prova.v1.Evidence
-	5,  // 13: prova.v1.CreateProofRequest.steps:type_name -> prova.v1.ProofStep
-	0,  // 14: prova.v1.CreateProofRequest.status:type_name -> prova.v1.ProofStatus
-	4,  // 15: prova.v1.CreateProofRequest.environment:type_name -> prova.v1.Environment
-	28, // 16: prova.v1.CreateProofRequest.links:type_name -> prova.v1.PullRequestRef
-	7,  // 17: prova.v1.CreateProofResponse.proof:type_name -> prova.v1.Proof
-	5,  // 18: prova.v1.UpdateProofRequest.steps:type_name -> prova.v1.ProofStep
-	4,  // 19: prova.v1.UpdateProofRequest.environment:type_name -> prova.v1.Environment
-	7,  // 20: prova.v1.UpdateProofResponse.proof:type_name -> prova.v1.Proof
-	0,  // 21: prova.v1.SetProofStatusRequest.status:type_name -> prova.v1.ProofStatus
-	7,  // 22: prova.v1.SetProofStatusResponse.proof:type_name -> prova.v1.Proof
-	7,  // 23: prova.v1.GetProofResponse.proof:type_name -> prova.v1.Proof
-	0,  // 24: prova.v1.ListProofsRequest.status:type_name -> prova.v1.ProofStatus
-	3,  // 25: prova.v1.ListProofsRequest.author_kind:type_name -> prova.v1.AuthorKind
-	2,  // 26: prova.v1.ListProofsRequest.sensitivity:type_name -> prova.v1.Sensitivity
-	7,  // 27: prova.v1.ListProofsResponse.proofs:type_name -> prova.v1.Proof
-	24, // 28: prova.v1.ListAppsResponse.apps:type_name -> prova.v1.App
-	9,  // 29: prova.v1.ProofService.CreateProof:input_type -> prova.v1.CreateProofRequest
-	11, // 30: prova.v1.ProofService.UpdateProof:input_type -> prova.v1.UpdateProofRequest
-	13, // 31: prova.v1.ProofService.SetProofStatus:input_type -> prova.v1.SetProofStatusRequest
-	15, // 32: prova.v1.ProofService.GetProof:input_type -> prova.v1.GetProofRequest
-	17, // 33: prova.v1.ProofService.ListProofs:input_type -> prova.v1.ListProofsRequest
-	19, // 34: prova.v1.ProofService.DeleteProof:input_type -> prova.v1.DeleteProofRequest
-	21, // 35: prova.v1.ProofService.MoveProofs:input_type -> prova.v1.MoveProofsRequest
-	23, // 36: prova.v1.ProofService.ListApps:input_type -> prova.v1.ListAppsRequest
-	10, // 37: prova.v1.ProofService.CreateProof:output_type -> prova.v1.CreateProofResponse
-	12, // 38: prova.v1.ProofService.UpdateProof:output_type -> prova.v1.UpdateProofResponse
-	14, // 39: prova.v1.ProofService.SetProofStatus:output_type -> prova.v1.SetProofStatusResponse
-	16, // 40: prova.v1.ProofService.GetProof:output_type -> prova.v1.GetProofResponse
-	18, // 41: prova.v1.ProofService.ListProofs:output_type -> prova.v1.ListProofsResponse
-	20, // 42: prova.v1.ProofService.DeleteProof:output_type -> prova.v1.DeleteProofResponse
-	22, // 43: prova.v1.ProofService.MoveProofs:output_type -> prova.v1.MoveProofsResponse
-	25, // 44: prova.v1.ProofService.ListApps:output_type -> prova.v1.ListAppsResponse
-	37, // [37:45] is the sub-list for method output_type
-	29, // [29:37] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	2,  // 0: prova.v1.Environment.kind:type_name -> prova.v1.EnvironmentKind
+	1,  // 1: prova.v1.ProofStep.status:type_name -> prova.v1.ProofStatus
+	4,  // 2: prova.v1.Author.kind:type_name -> prova.v1.AuthorKind
+	6,  // 3: prova.v1.Proof.steps:type_name -> prova.v1.ProofStep
+	1,  // 4: prova.v1.Proof.status:type_name -> prova.v1.ProofStatus
+	5,  // 5: prova.v1.Proof.environment:type_name -> prova.v1.Environment
+	3,  // 6: prova.v1.Proof.sensitivity:type_name -> prova.v1.Sensitivity
+	7,  // 7: prova.v1.Proof.author:type_name -> prova.v1.Author
+	9,  // 8: prova.v1.Proof.links:type_name -> prova.v1.ProofLink
+	30, // 9: prova.v1.Proof.evidence:type_name -> prova.v1.Evidence
+	31, // 10: prova.v1.Proof.create_time:type_name -> google.protobuf.Timestamp
+	31, // 11: prova.v1.Proof.update_time:type_name -> google.protobuf.Timestamp
+	30, // 12: prova.v1.Proof.previews:type_name -> prova.v1.Evidence
+	31, // 13: prova.v1.Proof.view_time:type_name -> google.protobuf.Timestamp
+	0,  // 14: prova.v1.Proof.folder:type_name -> prova.v1.ProofFolder
+	6,  // 15: prova.v1.CreateProofRequest.steps:type_name -> prova.v1.ProofStep
+	1,  // 16: prova.v1.CreateProofRequest.status:type_name -> prova.v1.ProofStatus
+	5,  // 17: prova.v1.CreateProofRequest.environment:type_name -> prova.v1.Environment
+	32, // 18: prova.v1.CreateProofRequest.links:type_name -> prova.v1.PullRequestRef
+	8,  // 19: prova.v1.CreateProofResponse.proof:type_name -> prova.v1.Proof
+	6,  // 20: prova.v1.UpdateProofRequest.steps:type_name -> prova.v1.ProofStep
+	5,  // 21: prova.v1.UpdateProofRequest.environment:type_name -> prova.v1.Environment
+	8,  // 22: prova.v1.UpdateProofResponse.proof:type_name -> prova.v1.Proof
+	1,  // 23: prova.v1.SetProofStatusRequest.status:type_name -> prova.v1.ProofStatus
+	8,  // 24: prova.v1.SetProofStatusResponse.proof:type_name -> prova.v1.Proof
+	8,  // 25: prova.v1.GetProofResponse.proof:type_name -> prova.v1.Proof
+	1,  // 26: prova.v1.ListProofsRequest.status:type_name -> prova.v1.ProofStatus
+	4,  // 27: prova.v1.ListProofsRequest.author_kind:type_name -> prova.v1.AuthorKind
+	3,  // 28: prova.v1.ListProofsRequest.sensitivity:type_name -> prova.v1.Sensitivity
+	0,  // 29: prova.v1.ListProofsRequest.folder:type_name -> prova.v1.ProofFolder
+	8,  // 30: prova.v1.ListProofsResponse.proofs:type_name -> prova.v1.Proof
+	19, // 31: prova.v1.ListProofsResponse.counts:type_name -> prova.v1.ProofCounts
+	26, // 32: prova.v1.ListAppsResponse.apps:type_name -> prova.v1.App
+	10, // 33: prova.v1.ProofService.CreateProof:input_type -> prova.v1.CreateProofRequest
+	12, // 34: prova.v1.ProofService.UpdateProof:input_type -> prova.v1.UpdateProofRequest
+	14, // 35: prova.v1.ProofService.SetProofStatus:input_type -> prova.v1.SetProofStatusRequest
+	16, // 36: prova.v1.ProofService.GetProof:input_type -> prova.v1.GetProofRequest
+	18, // 37: prova.v1.ProofService.ListProofs:input_type -> prova.v1.ListProofsRequest
+	21, // 38: prova.v1.ProofService.DeleteProof:input_type -> prova.v1.DeleteProofRequest
+	23, // 39: prova.v1.ProofService.MoveProofs:input_type -> prova.v1.MoveProofsRequest
+	25, // 40: prova.v1.ProofService.ListApps:input_type -> prova.v1.ListAppsRequest
+	28, // 41: prova.v1.ProofService.SetProofsViewed:input_type -> prova.v1.SetProofsViewedRequest
+	11, // 42: prova.v1.ProofService.CreateProof:output_type -> prova.v1.CreateProofResponse
+	13, // 43: prova.v1.ProofService.UpdateProof:output_type -> prova.v1.UpdateProofResponse
+	15, // 44: prova.v1.ProofService.SetProofStatus:output_type -> prova.v1.SetProofStatusResponse
+	17, // 45: prova.v1.ProofService.GetProof:output_type -> prova.v1.GetProofResponse
+	20, // 46: prova.v1.ProofService.ListProofs:output_type -> prova.v1.ListProofsResponse
+	22, // 47: prova.v1.ProofService.DeleteProof:output_type -> prova.v1.DeleteProofResponse
+	24, // 48: prova.v1.ProofService.MoveProofs:output_type -> prova.v1.MoveProofsResponse
+	27, // 49: prova.v1.ProofService.ListApps:output_type -> prova.v1.ListAppsResponse
+	29, // 50: prova.v1.ProofService.SetProofsViewed:output_type -> prova.v1.SetProofsViewedResponse
+	42, // [42:51] is the sub-list for method output_type
+	33, // [33:42] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_proof_proto_init() }
@@ -2038,8 +2356,8 @@ func file_prova_v1_proof_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_proof_proto_rawDesc), len(file_prova_v1_proof_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   22,
+			NumEnums:      5,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

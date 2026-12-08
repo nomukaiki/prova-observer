@@ -23,6 +23,8 @@ type Link struct {
 	PRTitle    string
 	PRURL      string
 	CommitSHA  string
+	// PRState is "open", "draft", "merged" or "closed"; empty until synced.
+	PRState string
 }
 
 // Proof is a test scenario.
@@ -56,13 +58,35 @@ type Proof struct {
 	Evidence      []Evidence
 	// Previews are up to three ready screenshots, set by ListProofs.
 	Previews []Evidence
+	// Folder is "inbox", "merged" or "closed", from the state of the linked pull requests.
+	Folder string
+	// ViewedAt is when the viewer last opened the proof (ListProofs with a viewer); nil
+	// when not viewed.
+	ViewedAt *time.Time
 }
+
+// Proof folders (ADR 0015).
+const (
+	FolderInbox  = "inbox"
+	FolderMerged = "merged"
+	FolderClosed = "closed"
+)
+
+// folderExpr puts a proof in a folder: inbox without pull requests or while any of them is
+// open, a draft or not yet synced; merged when all are merged or closed and one is merged;
+// closed when all are closed without merging.
+const folderExpr = `(CASE
+	WHEN NOT EXISTS (SELECT 1 FROM proof_links fl WHERE fl.proof_id = p.id AND fl.pull_request_id IS NOT NULL) THEN 'inbox'
+	WHEN EXISTS (SELECT 1 FROM proof_links fl JOIN pull_requests fq ON fq.id = fl.pull_request_id WHERE fl.proof_id = p.id AND fq.state NOT IN ('merged', 'closed')) THEN 'inbox'
+	WHEN EXISTS (SELECT 1 FROM proof_links fl JOIN pull_requests fq ON fq.id = fl.pull_request_id WHERE fl.proof_id = p.id AND fq.state = 'merged') THEN 'merged'
+	ELSE 'closed' END)`
 
 const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expected_result, p.actual_result, p.status, p.environment_kind,
 	p.environment_url, p.environment_label, p.commit_sha, p.app, p.author_kind, p.author_id, p.author_name, p.created_at, p.updated_at,
 	(SELECT count(*) FROM evidence e WHERE e.proof_id = p.id),
 	CASE WHEN ` + nonProduction + ` THEN 'non_production' ELSE 'possibly_sensitive' END,
-	COALESCE((SELECT a.sponsor_user_id FROM agents a WHERE p.author_kind = 'agent' AND a.org_id = p.org_id AND a.id::text = p.author_id), '00000000-0000-0000-0000-000000000000'::uuid)`
+	COALESCE((SELECT a.sponsor_user_id FROM agents a WHERE p.author_kind = 'agent' AND a.org_id = p.org_id AND a.id::text = p.author_id), '00000000-0000-0000-0000-000000000000'::uuid),
+	` + folderExpr
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
 const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id)
@@ -72,7 +96,7 @@ func scanProof(row pgx.Row) (Proof, error) {
 	var p Proof
 	err := row.Scan(&p.ID, &p.OrgID, &p.Title, &p.Summary, &p.Preconditions, &p.ExpectedResult, &p.ActualResult, &p.Status, &p.EnvironmentKind,
 		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.App, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
-		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID)
+		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder)
 	return p, notFound(err)
 }
 
@@ -195,7 +219,7 @@ func (s *Store) GetProof(ctx context.Context, org, id uuid.UUID) (Proof, error) 
 }
 
 func (s *Store) linksOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]Link, error) {
-	rows, err := s.PG.Query(ctx, `SELECT l.proof_id, r.owner || '/' || r.name, COALESCE(pr.number, 0), COALESCE(pr.title, ''), COALESCE(pr.url, ''), l.commit_sha
+	rows, err := s.PG.Query(ctx, `SELECT l.proof_id, r.owner || '/' || r.name, COALESCE(pr.number, 0), COALESCE(pr.title, ''), COALESCE(pr.url, ''), l.commit_sha, COALESCE(pr.state, '')
 		FROM proof_links l JOIN repositories r ON r.id = l.repository_id LEFT JOIN pull_requests pr ON pr.id = l.pull_request_id
 		WHERE l.proof_id = ANY($1) ORDER BY l.created_at`, ids)
 	if err != nil {
@@ -206,7 +230,7 @@ func (s *Store) linksOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]L
 	for rows.Next() {
 		var id uuid.UUID
 		var l Link
-		if err := rows.Scan(&id, &l.Repository, &l.PRNumber, &l.PRTitle, &l.PRURL, &l.CommitSHA); err != nil {
+		if err := rows.Scan(&id, &l.Repository, &l.PRNumber, &l.PRTitle, &l.PRURL, &l.CommitSHA, &l.PRState); err != nil {
 			return nil, err
 		}
 		out[id] = append(out[id], l)
@@ -222,12 +246,19 @@ type ProofFilter struct {
 	AuthorKind  string
 	Sensitivity string
 	App         string
-	PageSize    int32
-	PageToken   string
+	// Folder is FolderInbox, FolderMerged or FolderClosed; empty for all.
+	Folder string
+	// Viewer is whose viewed state to return ("user:<id>" or "operator"); empty for none.
+	Viewer string
+	// UnviewedOnly keeps proofs Viewer has not opened (needs Viewer).
+	UnviewedOnly bool
+	PageSize     int32
+	PageToken    string
 }
 
-// ListProofs lists the team's proofs, newest first, with links but without evidence.
-func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([]Proof, string, error) {
+// filterWhere returns the conditions shared by ListProofs and CountProofs: everything
+// but folder, viewed state and paging.
+func filterWhere(org uuid.UUID, f ProofFilter) ([]string, func(any) string, *[]any) {
 	where := []string{"p.org_id = $1"}
 	args := []any{org}
 	arg := func(v any) string { args = append(args, v); return fmt.Sprintf("$%d", len(args)) }
@@ -254,6 +285,23 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 	case "possibly_sensitive":
 		where = append(where, "NOT ("+nonProduction+")")
 	}
+	return where, arg, &args
+}
+
+// viewedExpr is true when the viewer bound at param has opened the proof.
+func viewedExpr(param string) string {
+	return `EXISTS (SELECT 1 FROM proof_views v WHERE v.proof_id = p.id AND v.viewer = ` + param + `)`
+}
+
+// ListProofs lists the team's proofs, newest first, with links but without evidence.
+func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([]Proof, string, error) {
+	where, arg, args := filterWhere(org, f)
+	if f.Folder != "" {
+		where = append(where, folderExpr+" = "+arg(f.Folder))
+	}
+	if f.UnviewedOnly && f.Viewer != "" {
+		where = append(where, "NOT "+viewedExpr(arg(f.Viewer)))
+	}
 	if f.PageToken != "" {
 		ts, id, err := decodeCursor(f.PageToken)
 		if err != nil {
@@ -263,7 +311,7 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 	}
 	limit := clampPage(f.PageSize)
 	q := `SELECT ` + proofCols + ` FROM proofs p WHERE ` + strings.Join(where, " AND ") + ` ORDER BY p.created_at DESC, p.id DESC LIMIT ` + itoa(limit+1)
-	rows, err := s.PG.Query(ctx, q, args...)
+	rows, err := s.PG.Query(ctx, q, *args...)
 	if err != nil {
 		return nil, "", err
 	}
@@ -297,11 +345,88 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 	if err != nil {
 		return nil, "", err
 	}
+	views, err := s.viewsOf(ctx, f.Viewer, ids)
+	if err != nil {
+		return nil, "", err
+	}
 	for i := range out {
 		out[i].Links = links[out[i].ID]
 		out[i].Previews = previews[out[i].ID]
+		if t, ok := views[out[i].ID]; ok {
+			out[i].ViewedAt = &t
+		}
 	}
 	return out, next, nil
+}
+
+// ProofCounts is how many proofs each folder holds.
+type ProofCounts struct {
+	Inbox, InboxUnviewed, Merged, Closed int
+}
+
+// CountProofs counts the proofs that match f's filters, by folder. InboxUnviewed counts
+// inbox proofs f.Viewer has not opened (all inbox proofs when Viewer is empty).
+func (s *Store) CountProofs(ctx context.Context, org uuid.UUID, f ProofFilter) (ProofCounts, error) {
+	where, arg, args := filterWhere(org, f)
+	viewed := "false"
+	if f.Viewer != "" {
+		viewed = viewedExpr(arg(f.Viewer))
+	}
+	var c ProofCounts
+	err := s.PG.QueryRow(ctx, `SELECT count(*) FILTER (WHERE folder = 'inbox'), count(*) FILTER (WHERE folder = 'inbox' AND NOT viewed),
+			count(*) FILTER (WHERE folder = 'merged'), count(*) FILTER (WHERE folder = 'closed')
+		FROM (SELECT `+folderExpr+` AS folder, `+viewed+` AS viewed FROM proofs p WHERE `+strings.Join(where, " AND ")+`) x`, *args...).
+		Scan(&c.Inbox, &c.InboxUnviewed, &c.Merged, &c.Closed)
+	return c, err
+}
+
+// viewsOf returns when viewer last opened each of the proofs.
+func (s *Store) viewsOf(ctx context.Context, viewer string, ids []uuid.UUID) (map[uuid.UUID]time.Time, error) {
+	out := map[uuid.UUID]time.Time{}
+	if viewer == "" || len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.PG.Query(ctx, `SELECT proof_id, viewed_at FROM proof_views WHERE viewer = $1 AND proof_id = ANY($2)`, viewer, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var t time.Time
+		if err := rows.Scan(&id, &t); err != nil {
+			return nil, err
+		}
+		out[id] = t
+	}
+	return out, rows.Err()
+}
+
+// ProofViewedAt returns when viewer last opened a proof; nil when never (or no viewer).
+func (s *Store) ProofViewedAt(ctx context.Context, viewer string, id uuid.UUID) (*time.Time, error) {
+	v, err := s.viewsOf(ctx, viewer, []uuid.UUID{id})
+	if t, ok := v[id]; ok {
+		return &t, err
+	}
+	return nil, err
+}
+
+// SetProofsViewed marks the team's proofs viewed now by viewer, or removes the mark. Ids of
+// other teams' proofs are ignored; it returns how many of the team's proofs changed.
+func (s *Store) SetProofsViewed(ctx context.Context, org uuid.UUID, viewer string, ids []uuid.UUID, viewed bool) (int, error) {
+	var n int
+	var err error
+	if viewed {
+		err = s.PG.QueryRow(ctx, `WITH up AS (INSERT INTO proof_views (proof_id, viewer)
+				SELECT id, $2 FROM proofs WHERE org_id = $1 AND id = ANY($3)
+				ON CONFLICT (proof_id, viewer) DO UPDATE SET viewed_at = now() RETURNING 1)
+			SELECT count(*) FROM up`, org, viewer, ids).Scan(&n)
+	} else {
+		err = s.PG.QueryRow(ctx, `WITH del AS (DELETE FROM proof_views WHERE viewer = $2 AND proof_id = ANY($3)
+				AND proof_id IN (SELECT id FROM proofs WHERE org_id = $1) RETURNING 1)
+			SELECT count(*) FROM del`, org, viewer, ids).Scan(&n)
+	}
+	return n, err
 }
 
 func encodeCursor(t time.Time, id uuid.UUID) string {

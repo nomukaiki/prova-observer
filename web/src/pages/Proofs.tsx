@@ -1,16 +1,28 @@
 import { useState } from "react";
-import { ProofStatus, Sensitivity, type Proof } from "../gen/prova/v1/proof_pb";
+import { ProofFolder, ProofStatus, Sensitivity, type Proof, type ProofCounts } from "../gen/prova/v1/proof_pb";
 import { access, proofs, repos } from "../api";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { useAsync } from "../useAsync";
 import { navigate, useLocation } from "../router";
-import { Empty, ErrorBox, Loading } from "../components/ui";
+import { Empty, ErrorBox, Link, Loading } from "../components/ui";
 import { ProofList } from "../components/ProofList";
 import { DeleteDialog, MoveDialog } from "../components/ProofActions";
 import { Welcome } from "../components/Welcome";
 
+const folders: { key: string; folder: ProofFolder; label: string }[] = [
+  { key: "", folder: ProofFolder.INBOX, label: "Inbox" },
+  { key: "merged", folder: ProofFolder.MERGED, label: "Merged" },
+  { key: "closed", folder: ProofFolder.CLOSED, label: "Closed" },
+];
+
 export function Proofs({ me }: { me: GetMeResponse }) {
   const { query } = useLocation();
+  // The inbox holds proofs whose pull requests are still open (or that have none); merged
+  // and closed ones move to their own folders. People see which proofs they have not opened.
+  const folderKey = query.get("folder") ?? "";
+  const folder = (folders.find((f) => f.key === folderKey) ?? folders[0]).folder;
+  const person = me.kind === "user" || me.kind === "operator";
+  const unviewedOnly = person && query.get("new") === "1";
   const repo = query.get("repo") ?? "";
   const status = Number(query.get("status") ?? 0) as ProofStatus;
   const sensitivity = Number(query.get("data") ?? 0) as Sensitivity;
@@ -21,11 +33,12 @@ export function Proofs({ me }: { me: GetMeResponse }) {
 
   const repoList = useAsync(() => repos.listRepositories({}), []);
   const appList = useAsync(() => proofs.listApps({ repository: repo }), [repo]);
+  const params = { repository: repo, app, status, sensitivity, folder, unviewedOnly };
   const list = useAsync(async () => {
     setMore({ items: [], token: "" });
     setSelected(new Set());
-    return proofs.listProofs({ repository: repo, app, status, sensitivity, pageSize: 50 });
-  }, [repo, app, status, sensitivity]);
+    return proofs.listProofs({ ...params, pageSize: 50 });
+  }, [repo, app, status, sensitivity, folder, unviewedOnly]);
 
   const setFilter = (k: string, v: string) => {
     const q = new URLSearchParams(query);
@@ -35,16 +48,18 @@ export function Proofs({ me }: { me: GetMeResponse }) {
   };
   const loadMore = async () => {
     const token = more.token || list.data?.nextPageToken || "";
-    const res = await proofs.listProofs({ repository: repo, app, status, sensitivity, pageSize: 50, pageToken: token });
+    const res = await proofs.listProofs({ ...params, pageSize: 50, pageToken: token });
     setMore((m) => ({ items: [...m.items, ...res.proofs], token: res.nextPageToken || "end" }));
   };
   // People who can add agents and have neither agents nor proofs see the welcome instead.
   const canSetUp = (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
   const agents = useAsync(async () => (canSetUp ? access.listAgents({}) : undefined), [canSetUp]);
   const items = [...(list.data?.proofs ?? []), ...more.items];
-  const filtered = !!(repo || app || status || sensitivity);
+  const filtered = !!(repo || app || status || sensitivity || unviewedOnly);
+  const counts = list.data?.counts;
+  const totalProofs = counts ? counts.inbox + counts.merged + counts.closed : undefined;
   const activeAgents = agents.data?.agents.filter((a) => !a.revokeTime) ?? [];
-  const firstRun = canSetUp && !filtered && list.data?.proofs.length === 0 && agents.data && activeAgents.length === 0;
+  const firstRun = canSetUp && !filtered && totalProofs === 0 && agents.data && activeAgents.length === 0;
 
   if (firstRun) return <Welcome mcpUrl={me.mcpUrl} onDone={agents.reload} />;
   const hasMore = more.token ? more.token !== "end" : !!list.data?.nextPageToken;
@@ -65,6 +80,20 @@ export function Proofs({ me }: { me: GetMeResponse }) {
     list.reload();
     appList.reload();
   };
+  const markViewed = async (ids: string[], viewed: boolean) => {
+    if (ids.length) await proofs.setProofsViewed({ ids, viewed });
+    setSelected(new Set());
+    list.reload();
+  };
+  // Every unviewed inbox proof that matches the filters, not only the loaded page.
+  const markAllViewed = async () => {
+    const res = await proofs.listProofs({ ...params, folder: ProofFolder.INBOX, unviewedOnly: true, pageSize: 200 });
+    await markViewed(
+      res.proofs.map((p) => p.id),
+      true,
+    );
+  };
+  const inbox = folder === ProofFolder.INBOX;
 
   return (
     <>
@@ -105,10 +134,22 @@ export function Proofs({ me }: { me: GetMeResponse }) {
           </select>
         </div>
       </div>
+      <FolderTabs
+        counts={counts}
+        current={folderKey}
+        query={query}
+        person={person}
+        unviewedOnly={unviewedOnly}
+        onMarkAll={inbox && person && (counts?.inboxUnviewed ?? 0) > 0 ? markAllViewed : undefined}
+      />
       {list.error ? (
         <ErrorBox error={list.error} retry={list.reload} />
       ) : (list.loading && !list.data) || (canSetUp && !agents.data && !agents.error) ? (
         <Loading />
+      ) : items.length === 0 && (totalProofs ?? 0) > 0 ? (
+        <Empty title={emptyTitle(folder, unviewedOnly, filtered)}>
+          <p className="muted">{emptyHint(folder, unviewedOnly)}</p>
+        </Empty>
       ) : items.length === 0 ? (
         <Empty title={filtered ? "No proofs match these filters" : activeAgents.length ? "Waiting for the first proof" : "No proofs yet"}>
           <p className="muted">
@@ -128,6 +169,16 @@ export function Proofs({ me }: { me: GetMeResponse }) {
           {picked.length > 0 && (
             <div className="selection-bar" role="region" aria-label="Selected proofs">
               <span className="strong">{picked.length} selected</span>
+              {person && picked.some((p) => !p.viewed) && (
+                <button className="button small" onClick={() => markViewed([...selected], true)}>
+                  Mark as viewed
+                </button>
+              )}
+              {person && picked.some((p) => p.viewed) && (
+                <button className="button small" onClick={() => markViewed([...selected], false)}>
+                  Mark as new
+                </button>
+              )}
               <button className="button small" onClick={() => setAction("move")}>
                 Move to app…
               </button>
@@ -139,7 +190,7 @@ export function Proofs({ me }: { me: GetMeResponse }) {
               </button>
             </div>
           )}
-          <ProofList proofs={items} grouped={grouped} selection={selection} />
+          <ProofList proofs={items} grouped={grouped} selection={selection} showViewed={person && inbox} />
           {hasMore && (
             <button className="button" onClick={loadMore}>
               Load more
@@ -150,5 +201,71 @@ export function Proofs({ me }: { me: GetMeResponse }) {
         </>
       )}
     </>
+  );
+}
+
+function emptyTitle(folder: ProofFolder, unviewedOnly: boolean, filtered: boolean): string {
+  if (folder === ProofFolder.MERGED) return filtered ? "No merged proofs match these filters" : "No merged proofs yet";
+  if (folder === ProofFolder.CLOSED) return filtered ? "No closed proofs match these filters" : "No closed proofs";
+  return unviewedOnly ? "Nothing new" : "Inbox zero";
+}
+
+function emptyHint(folder: ProofFolder, unviewedOnly: boolean): string {
+  if (folder === ProofFolder.MERGED) return "Proofs move here when every pull request they prove is merged.";
+  if (folder === ProofFolder.CLOSED) return "Proofs move here when their pull requests are closed without merging.";
+  if (unviewedOnly) return "You have opened every proof in the inbox.";
+  return "Every proof belongs to a merged or closed pull request.";
+}
+
+/** Inbox, Merged and Closed, with how many proofs each holds and how many in the inbox are
+ * new to this person. */
+function FolderTabs({
+  counts,
+  current,
+  query,
+  person,
+  unviewedOnly,
+  onMarkAll,
+}: {
+  counts?: ProofCounts;
+  current: string;
+  query: URLSearchParams;
+  person: boolean;
+  unviewedOnly: boolean;
+  onMarkAll?: () => void;
+}) {
+  const href = (k: string, v: string) => {
+    const q = new URLSearchParams(query);
+    if (v) q.set(k, v);
+    else q.delete(k);
+    if (k === "folder") q.delete("new");
+    return `/${q.size ? "?" + q : ""}`;
+  };
+  const n = (f: ProofFolder) => (counts ? (f === ProofFolder.INBOX ? counts.inbox : f === ProofFolder.MERGED ? counts.merged : counts.closed) : undefined);
+  const fresh = counts?.inboxUnviewed ?? 0;
+  return (
+    <div className="folder-bar">
+      <nav className="folders" aria-label="Folders">
+        {folders.map((f) => (
+          <Link key={f.key} to={href("folder", f.key)} className={`folder ${current === f.key ? "on" : ""}`}>
+            {f.label}
+            {n(f.folder) !== undefined && <span className="folder-count">{n(f.folder)}</span>}
+            {f.folder === ProofFolder.INBOX && person && fresh > 0 && <span className="folder-new">{fresh} new</span>}
+          </Link>
+        ))}
+      </nav>
+      {person && current === "" && (
+        <div className="folder-tools">
+          {onMarkAll && (
+            <button className="link small" onClick={onMarkAll}>
+              Mark all as viewed
+            </button>
+          )}
+          <Link to={href("new", unviewedOnly ? "" : "1")} className={`chip ${unviewedOnly ? "on" : ""}`}>
+            New only
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }

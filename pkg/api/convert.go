@@ -51,6 +51,12 @@ var authorNames = map[provav1.AuthorKind]string{
 	provav1.AuthorKind_AUTHOR_KIND_TOKEN: "token",
 }
 
+var folderNames = map[provav1.ProofFolder]string{
+	provav1.ProofFolder_PROOF_FOLDER_INBOX:  store.FolderInbox,
+	provav1.ProofFolder_PROOF_FOLDER_MERGED: store.FolderMerged,
+	provav1.ProofFolder_PROOF_FOLDER_CLOSED: store.FolderClosed,
+}
+
 func reverse[K comparable](m map[K]string, v string) K {
 	for k, name := range m {
 		if name == v {
@@ -127,6 +133,9 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 		Url:           s.proofURL(origin, p.ID),
 		CreateTime:    ts(p.CreatedAt),
 		UpdateTime:    ts(p.UpdatedAt),
+		Folder:        reverse(folderNames, p.Folder),
+		Viewed:        p.ViewedAt != nil,
+		ViewTime:      tsp(p.ViewedAt),
 	}
 	if p.Sensitivity == "non_production" {
 		out.Sensitivity = provav1.Sensitivity_SENSITIVITY_NON_PRODUCTION
@@ -137,7 +146,7 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 		out.Steps = append(out.Steps, &provav1.ProofStep{Action: st.Action, Expected: st.Expected, Actual: st.Actual, Status: reverse(statusNames, st.Status)})
 	}
 	for _, l := range p.Links {
-		out.Links = append(out.Links, &provav1.ProofLink{Repository: l.Repository, PullRequestNumber: int32(l.PRNumber), PullRequestTitle: l.PRTitle, PullRequestUrl: l.PRURL, CommitSha: l.CommitSHA})
+		out.Links = append(out.Links, &provav1.ProofLink{Repository: l.Repository, PullRequestNumber: int32(l.PRNumber), PullRequestTitle: l.PRTitle, PullRequestUrl: l.PRURL, CommitSha: l.CommitSHA, PullRequestState: l.PRState})
 	}
 	for _, e := range p.Evidence {
 		out.Evidence = append(out.Evidence, s.toEvidence(origin, e))

@@ -25,7 +25,7 @@ export function App() {
   let page;
   if (me.error) page = <ErrorBox error={me.error} retry={me.reload} />;
   else if (!me.data) page = <Loading />;
-  else if (section === "proofs" && parts[1]) page = <ProofDetail id={parts[1]} />;
+  else if (section === "proofs" && parts[1]) page = <ProofDetail id={parts[1]} me={me.data} />;
   else if (section === "pulls" && parts.length === 4) page = <PullRequestDetail owner={parts[1]} name={parts[2]} number={Number(parts[3])} />;
   else if (section === "pulls") page = <PullRequests />;
   else if (section === "settings") page = <Settings me={me.data} />;
