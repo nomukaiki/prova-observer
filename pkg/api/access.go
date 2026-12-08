@@ -10,6 +10,7 @@ import (
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 	"github.com/nomukaiki/prova-observer/pkg/auth"
+	"github.com/nomukaiki/prova-observer/pkg/buildinfo"
 	"github.com/nomukaiki/prova-observer/pkg/setup"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 	"github.com/nomukaiki/prova-observer/pkg/tokens"
@@ -22,7 +23,7 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequ
 	out := &provav1.GetMeResponse{
 		Kind: string(p.Kind), Id: p.ID, DisplayName: p.Name, Email: p.Email, Role: p.Role,
 		TeamId: p.OrgID.String(), Scopes: p.Scopes, PublicUrl: origin, McpUrl: origin + "/mcp",
-		AccountUrl: s.o.AccountURL,
+		AccountUrl: s.o.AccountURL, Version: buildinfo.Version,
 	}
 	if org, err := s.st.GetOrg(ctx, p.OrgID); err == nil {
 		out.TeamName = org.Name

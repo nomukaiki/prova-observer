@@ -84,6 +84,10 @@ pre { background: var(--code-bg); padding: 0.75rem; border-radius: 8px; overflow
 .topbar nav a:hover { text-decoration: none; background: var(--surface-2); }
 .spacer { flex: 1; }
 .content { max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
+.shell { display: flex; flex-direction: column; }
+.shell > .content { width: 100%; box-sizing: border-box; flex: 1; }
+/* Deployed version: just the string, barely darker than the page. */
+.version { max-width: 1120px; width: 100%; box-sizing: border-box; margin: 0 auto; padding: 0.5rem 1.5rem 1.25rem; color: color-mix(in srgb, var(--muted) 40%, var(--bg)); font-family: var(--mono); font-size: 0.7rem; text-align: right; overflow-wrap: anywhere; }
 
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }

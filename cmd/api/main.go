@@ -40,6 +40,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/api"
 	"github.com/nomukaiki/prova-observer/pkg/auth"
 	"github.com/nomukaiki/prova-observer/pkg/blob"
+	"github.com/nomukaiki/prova-observer/pkg/buildinfo"
 	"github.com/nomukaiki/prova-observer/pkg/config"
 	"github.com/nomukaiki/prova-observer/pkg/db"
 	"github.com/nomukaiki/prova-observer/pkg/github"
@@ -48,8 +49,6 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 	"github.com/nomukaiki/prova-observer/web"
 )
-
-var version = "dev"
 
 func main() {
 	log := config.Logger("api")
@@ -154,7 +153,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	log.Info("starting", "version", version, "public_url", publicURL, "team", org.Name, "sign_in", sessions != nil, "github_app", gh != nil)
+	log.Info("starting", "version", buildinfo.Version, "public_url", publicURL, "team", org.Name, "sign_in", sessions != nil, "github_app", gh != nil)
 	return httpserver.Run(ctx, config.String("PROVA_ADDR", ":8080"), h, func(ctx context.Context) error { return pg.Ping(ctx) })
 }
 
