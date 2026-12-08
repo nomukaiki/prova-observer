@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -334,5 +335,56 @@ func TestActiveContentDownloadsAsAttachment(t *testing.T) {
 	got, err := e.proofs("a.test", e.agentA).GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: p.GetId()}))
 	if err != nil || got.Msg.GetProof().GetSensitivity() != provav1.Sensitivity_SENSITIVITY_POSSIBLY_SENSITIVE {
 		t.Fatalf("unflagged evidence must make the proof possibly sensitive: %v", err)
+	}
+}
+
+// TestProofApp: the app label is trimmed, filters lists case-insensitively, is counted by
+// ListApps and stays within the team.
+func TestProofApp(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	repo := "acme/mono" + e.suffix
+	a := e.proofs("a.test", e.agentA)
+	res, err := a.CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{
+		Title: "Web login", App: "  web ", Links: []*provav1.PullRequestRef{{Repository: repo, Number: 1}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := res.Msg.GetProof()
+	if web.GetApp() != "web" {
+		t.Fatalf("app = %q", web.GetApp())
+	}
+	api := e.createProof(t, "a.test", e.agentA, repo)
+	if _, err := a.UpdateProof(ctx, connect.NewRequest(&provav1.UpdateProofRequest{Id: api.GetId(), App: "api"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{Title: "x", App: "two\nlines"})); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("multi-line app: %v", err)
+	}
+	list, err := a.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: repo, App: "WEB"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(list.Msg.GetProofs()); n != 1 || list.Msg.GetProofs()[0].GetId() != web.GetId() {
+		t.Fatalf("filter by app: %d proofs", n)
+	}
+	apps, err := a.ListApps(ctx, connect.NewRequest(&provav1.ListAppsRequest{Repository: repo}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, x := range apps.Msg.GetApps() {
+		got = append(got, fmt.Sprintf("%s:%d", x.GetName(), x.GetProofCount()))
+	}
+	if strings.Join(got, ",") != "api:1,web:1" {
+		t.Fatalf("apps = %v", got)
+	}
+	other, err := e.proofs("b.test", e.agentB).ListApps(ctx, connect.NewRequest(&provav1.ListAppsRequest{Repository: repo}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(other.Msg.GetApps()) != 0 {
+		t.Fatalf("team B sees team A's apps: %v", other.Msg.GetApps())
 	}
 }

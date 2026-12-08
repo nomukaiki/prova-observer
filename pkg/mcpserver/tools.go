@@ -94,6 +94,7 @@ type CreateProofIn struct {
 	Status         string          `json:"status,omitempty" jsonschema:"draft (default), passed, failed or blocked"`
 	Environment    *EnvironmentIn  `json:"environment,omitempty"`
 	CommitSHA      string          `json:"commit_sha,omitempty" jsonschema:"commit the scenario ran on"`
+	App            string          `json:"app,omitempty" jsonschema:"the application or component tested when the repository holds several, e.g. web, api or checkout"`
 	PullRequests   []PullRequestIn `json:"pull_requests,omitempty" jsonschema:"pull requests this proof verifies"`
 }
 
@@ -107,6 +108,7 @@ type UpdateProofIn struct {
 	ActualResult   string         `json:"actual_result,omitempty"`
 	Environment    *EnvironmentIn `json:"environment,omitempty"`
 	CommitSHA      string         `json:"commit_sha,omitempty"`
+	App            string         `json:"app,omitempty" jsonschema:"the application or component tested"`
 }
 
 type SetStatusIn struct {
@@ -171,6 +173,7 @@ type ListProofsIn struct {
 	Repository        string `json:"repository,omitempty" jsonschema:"OWNER/REPO"`
 	PullRequestNumber int    `json:"pull_request_number,omitempty" jsonschema:"needs repository"`
 	Status            string `json:"status,omitempty" jsonschema:"draft, passed, failed or blocked"`
+	App               string `json:"app,omitempty" jsonschema:"only proofs of this app"`
 	PageSize          int    `json:"page_size,omitempty" jsonschema:"default 20, at most 100"`
 	PageToken         string `json:"page_token,omitempty" jsonschema:"next_page_token from the previous call"`
 }
@@ -269,7 +272,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			return nil, ProofOut{}, errors.New("status must be draft, passed, failed or blocked")
 		}
 		req := &provav1.CreateProofRequest{Title: in.Title, Summary: in.Summary, Preconditions: in.Preconditions, Steps: st,
-			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Status: status, Environment: env, CommitSha: in.CommitSHA}
+			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Status: status, Environment: env, CommitSha: in.CommitSHA, App: in.App}
 		for _, pr := range in.PullRequests {
 			req.Links = append(req.Links, pr.ref())
 		}
@@ -281,7 +284,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "update_proof", Title: "Update proof",
-		Description: "Change a proof's text, steps, environment or commit. Fields you leave out stay as they are; steps, when given, replace all steps.",
+		Description: "Change a proof's text, steps, environment, commit or app. Fields you leave out stay as they are; steps, when given, replace all steps.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in UpdateProofIn) (*mcp.CallToolResult, ProofOut, error) {
 		env, err := environment(in.Environment)
@@ -289,7 +292,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			return nil, ProofOut{}, err
 		}
 		req := &provav1.UpdateProofRequest{Id: in.ID, Title: in.Title, Summary: in.Summary, Preconditions: in.Preconditions,
-			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Environment: env, CommitSha: in.CommitSHA}
+			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Environment: env, CommitSha: in.CommitSHA, App: in.App}
 		if in.Steps != nil {
 			if req.Steps, err = steps(in.Steps); err != nil {
 				return nil, ProofOut{}, err
@@ -419,7 +422,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_proofs", Title: "List proofs",
-		Description: "List proofs, newest first, optionally for one repository or pull request or with one status. Evidence is not included; use get_proof for that.",
+		Description: "List proofs, newest first, optionally for one repository, pull request or app, or with one status. Evidence is not included; use get_proof for that.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ListProofsIn) (*mcp.CallToolResult, ProofListOut, error) {
 		st, ok := statuses[strings.ToLower(in.Status)]
@@ -427,7 +430,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			return nil, ProofListOut{}, errors.New("status must be draft, passed, failed or blocked")
 		}
 		res, err := c.proofs.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: in.Repository, PullRequestNumber: int32(in.PullRequestNumber),
-			Status: st, PageSize: int32(in.PageSize), PageToken: in.PageToken}))
+			Status: st, App: in.App, PageSize: int32(in.PageSize), PageToken: in.PageToken}))
 		if err != nil {
 			return nil, ProofListOut{}, apiErr(err)
 		}

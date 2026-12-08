@@ -61,7 +61,7 @@ func demo() []proof {
 	checkout := store.PullRequestMeta{Title: "Add discount codes at checkout", State: "open", AuthorLogin: "demo-dev", HeadRef: "feat/discount-codes", HeadSHA: "4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39", BaseRef: "main", URL: "https://github.com/acme/shop/pull/42"}
 	api := store.PullRequestMeta{Title: "Return 422 for invalid order quantities", State: "open", AuthorLogin: "demo-dev", HeadRef: "fix/order-validation", HeadSHA: "9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c", BaseRef: "main", URL: "https://github.com/acme/orders-api/pull/7"}
 	return []proof{
-		{repo: "acme/shop", pr: 42, prMeta: checkout, p: store.Proof{
+		{repo: "acme/shop", pr: 42, prMeta: checkout, p: store.Proof{App: "storefront",
 			Title: "A valid discount code takes 10% off the order", Status: "passed", EnvironmentKind: "preview",
 			EnvironmentURL: "https://pr-42.shop-preview.example.com", EnvironmentLabel: "Chrome 131, seeded catalogue",
 			Summary: "Checkout accepts the code `SAVE10` and shows the reduced total before payment.", Preconditions: "Seeded test user demo@example.com with one item (49.00) in the cart.",
@@ -79,14 +79,14 @@ func demo() []proof {
 					RequestBody: `{"code":"SAVE10"}`, Status: 200, ResponseHeaders: [][2]string{{"Content-Type", "application/json"}},
 					ResponseBody: "{\n  \"subtotal\": \"49.00\",\n  \"discount\": {\"code\": \"SAVE10\", \"amount\": \"4.90\"},\n  \"total\": \"44.10\"\n}", DurationMS: 84}},
 			}},
-		{repo: "acme/shop", pr: 42, prMeta: checkout, p: store.Proof{
+		{repo: "acme/shop", pr: 42, prMeta: checkout, p: store.Proof{App: "storefront",
 			Title: "An expired code shows an error and keeps the total", Status: "passed", EnvironmentKind: "preview",
 			EnvironmentURL: "https://pr-42.shop-preview.example.com", ExpectedResult: "Message “This code has expired”, total unchanged.",
 			ActualResult: "Message shown, total stays 49.00.", CommitSHA: checkout.HeadSHA, AuthorKind: "agent", AuthorID: "demo", AuthorName: "Demo agent (for demo@example.com)",
 			Steps: []store.Step{{Action: "Apply code SPRING23 (expired)", Expected: "Error message, total 49.00", Actual: "Error message, total 49.00", Status: "passed"}}},
 			ev: []evidence{{kind: "screenshot", title: "Expired code error", source: "synthetic", step: 1, png: red}},
 		},
-		{repo: "acme/shop", pr: 42, prMeta: checkout, p: store.Proof{
+		{repo: "acme/shop", pr: 42, prMeta: checkout, p: store.Proof{App: "storefront",
 			Title: "The discount survives a page reload", Status: "failed", EnvironmentKind: "local", EnvironmentLabel: "make dev, Firefox 133",
 			ExpectedResult: "After reload the total is still 44.10.", ActualResult: "After reload the total is back to 49.00; the code is lost.",
 			CommitSHA: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b", AuthorKind: "agent", AuthorID: "demo", AuthorName: "Demo agent (for demo@example.com)",

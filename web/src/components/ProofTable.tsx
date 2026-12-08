@@ -1,7 +1,7 @@
 import type { Proof } from "../gen/prova/v1/proof_pb";
 import { date } from "../api";
 import { ago, envLabel } from "../format";
-import { Link, SensitivityBadge, StatusBadge } from "./ui";
+import { Link, RepoLinks, SensitivityBadge, StatusBadge } from "./ui";
 
 export function ProofTable({ proofs, showLinks = true }: { proofs: Proof[]; showLinks?: boolean }) {
   return (
@@ -11,7 +11,6 @@ export function ProofTable({ proofs, showLinks = true }: { proofs: Proof[]; show
           <tr>
             <th>Status</th>
             <th>Proof</th>
-            {showLinks && <th>Pull request</th>}
             <th>Ran in</th>
             <th className="num">Evidence</th>
             <th>Data</th>
@@ -25,22 +24,16 @@ export function ProofTable({ proofs, showLinks = true }: { proofs: Proof[]; show
                 <StatusBadge status={p.status} />
               </td>
               <td className="primary">
+                {showLinks && (
+                  <div className="small">
+                    <RepoLinks links={p.links} app={p.app} />
+                  </div>
+                )}
                 <Link to={`/proofs/${p.id}`} className="strong">
                   {p.title}
                 </Link>
                 <div className="muted small">{p.author?.displayName}</div>
               </td>
-              {showLinks && (
-                <td>
-                  {p.links.map((l) => (
-                    <div key={`${l.repository}#${l.pullRequestNumber}`}>
-                      <Link to={`/pulls/${l.repository}/${l.pullRequestNumber}`}>
-                        {l.repository}#{l.pullRequestNumber}
-                      </Link>
-                    </div>
-                  ))}
-                </td>
-              )}
               <td data-label="Ran in">{envLabel[p.environment?.kind ?? 0]}</td>
               <td className="num" data-label="Evidence">{p.evidenceCount}</td>
               <td>
