@@ -71,7 +71,7 @@ export function App() {
           </button>
         )}
       </header>
-      <main className="content">{page}</main>
+      <main className={`content ${section === "" ? "wide" : ""}`}>{page}</main>
       {me.data?.version && (
         <footer className="version">{me.data.version}</footer>
       )}

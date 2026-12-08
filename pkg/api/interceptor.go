@@ -28,6 +28,7 @@ var procedureScopes = map[string]string{
 	"UpdateProof":       auth.ScopeProofsWrite,
 	"SetProofStatus":    auth.ScopeProofsWrite,
 	"DeleteProof":       auth.ScopeProofsWrite,
+	"MoveProofs":        auth.ScopeProofsWrite,
 	"LinkPullRequest":   auth.ScopeProofsWrite,
 	"UnlinkPullRequest": auth.ScopeProofsWrite,
 

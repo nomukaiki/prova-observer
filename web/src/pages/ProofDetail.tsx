@@ -4,9 +4,13 @@ import { ago, envLabel, isSensitive, shortSha } from "../format";
 import { ErrorBox, Link, Loading, RepoLinks, SensitivityBadge, StatusBadge } from "../components/ui";
 import { EvidenceCard } from "../components/Evidence";
 import { ProofStatus } from "../gen/prova/v1/proof_pb";
+import { DeleteDialog, MoveDialog } from "../components/ProofActions";
+import { navigate } from "../router";
+import { useState } from "react";
 
 export function ProofDetail({ id }: { id: string }) {
   const res = useAsync(() => proofs.getProof({ id }), [id]);
+  const [action, setAction] = useState<"" | "move" | "delete">("");
   if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
   if (!res.data?.proof) return <Loading />;
   const p = res.data.proof;
@@ -21,7 +25,21 @@ export function ProofDetail({ id }: { id: string }) {
         <RepoLinks links={p.links} app={p.app} prTitles />
       </div>
       <header className="proof-head">
-        <h1>{p.title}</h1>
+        <div className="title-row">
+          <h1>{p.title}</h1>
+          <div className="title-actions">
+            <button className="button small" onClick={() => setAction("move")}>
+              {p.app ? "Move to app…" : "Add to app…"}
+            </button>
+            {p.canDelete && (
+              <button className="button small" onClick={() => setAction("delete")}>
+                Delete…
+              </button>
+            )}
+          </div>
+        </div>
+        {action === "move" && <MoveDialog proofs={[p]} onClose={() => setAction("")} onDone={() => (setAction(""), res.reload())} />}
+        {action === "delete" && <DeleteDialog proofs={[p]} onClose={() => setAction("")} onDone={() => navigate("/")} />}
         <div className="meta">
           <StatusBadge status={p.status} />
           <SensitivityBadge sensitivity={p.sensitivity} />

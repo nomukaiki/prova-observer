@@ -3,7 +3,7 @@ import { useAsync } from "../useAsync";
 import { date } from "../api";
 import { ago, shortSha } from "../format";
 import { Empty, ErrorBox, Link, Loading } from "../components/ui";
-import { ProofTable } from "../components/ProofTable";
+import { ProofList } from "../components/ProofList";
 
 export function PullRequests() {
   const list = useAsync(() => repos.listPullRequests({ pageSize: 100 }), []);
@@ -80,7 +80,7 @@ export function PullRequestDetail({ owner, name, number }: { owner: string; name
           </div>
         </div>
       </div>
-      <ProofTable proofs={list.data.proofs} showLinks={false} />
+      <ProofList proofs={list.data.proofs} showLinks={false} />
     </>
   );
 }

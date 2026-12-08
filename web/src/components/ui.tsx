@@ -171,7 +171,7 @@ export function Dialog({ title, onClose, children, done, wide }: { title: string
 
 /** Repository (and pull request) labels of a proof, grouped by repository. The repository
  * filters the proofs list; each pull request opens its page. */
-export function RepoLinks({ links, app, prTitles = false }: { links: ProofLink[]; app?: string; prTitles?: boolean }) {
+export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { links: ProofLink[]; app?: string; prTitles?: boolean; hideNone?: boolean }) {
   const appLabel = app ? (
     <a href={`/?app=${encodeURIComponent(app)}`} onClick={linkTo(`/?app=${encodeURIComponent(app)}`)} className="app-label" title={`Proofs of the ${app} app`}>
       {app}
@@ -182,7 +182,7 @@ export function RepoLinks({ links, app, prTitles = false }: { links: ProofLink[]
   if (byRepo.size === 0)
     return (
       <span className="repo-links">
-        <span className="repo-none">No repository</span>
+        {!hideNone && <span className="repo-none">No repository</span>}
         {appLabel}
       </span>
     );

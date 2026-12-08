@@ -50,6 +50,8 @@ const (
 	// ProofServiceDeleteProofProcedure is the fully-qualified name of the ProofService's DeleteProof
 	// RPC.
 	ProofServiceDeleteProofProcedure = "/prova.v1.ProofService/DeleteProof"
+	// ProofServiceMoveProofsProcedure is the fully-qualified name of the ProofService's MoveProofs RPC.
+	ProofServiceMoveProofsProcedure = "/prova.v1.ProofService/MoveProofs"
 	// ProofServiceListAppsProcedure is the fully-qualified name of the ProofService's ListApps RPC.
 	ProofServiceListAppsProcedure = "/prova.v1.ProofService/ListApps"
 )
@@ -66,8 +68,11 @@ type ProofServiceClient interface {
 	GetProof(context.Context, *connect.Request[v1.GetProofRequest]) (*connect.Response[v1.GetProofResponse], error)
 	// Lists proofs, newest first.
 	ListProofs(context.Context, *connect.Request[v1.ListProofsRequest]) (*connect.Response[v1.ListProofsResponse], error)
-	// Deletes a proof and its evidence.
+	// Deletes a proof and its evidence. Allowed for the proof's author, the person whose
+	// agent created it, and team admins (can_delete on the proof says which applies).
 	DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error)
+	// Moves proofs to another app (sets their app label); an empty app removes the label.
+	MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error)
 	// Lists the app names set on the team's proofs, with how many proofs each has.
 	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
 }
@@ -119,6 +124,12 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("DeleteProof")),
 			connect.WithClientOptions(opts...),
 		),
+		moveProofs: connect.NewClient[v1.MoveProofsRequest, v1.MoveProofsResponse](
+			httpClient,
+			baseURL+ProofServiceMoveProofsProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("MoveProofs")),
+			connect.WithClientOptions(opts...),
+		),
 		listApps: connect.NewClient[v1.ListAppsRequest, v1.ListAppsResponse](
 			httpClient,
 			baseURL+ProofServiceListAppsProcedure,
@@ -136,6 +147,7 @@ type proofServiceClient struct {
 	getProof       *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
 	listProofs     *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
 	deleteProof    *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
+	moveProofs     *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
 	listApps       *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
 }
 
@@ -169,6 +181,11 @@ func (c *proofServiceClient) DeleteProof(ctx context.Context, req *connect.Reque
 	return c.deleteProof.CallUnary(ctx, req)
 }
 
+// MoveProofs calls prova.v1.ProofService.MoveProofs.
+func (c *proofServiceClient) MoveProofs(ctx context.Context, req *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error) {
+	return c.moveProofs.CallUnary(ctx, req)
+}
+
 // ListApps calls prova.v1.ProofService.ListApps.
 func (c *proofServiceClient) ListApps(ctx context.Context, req *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error) {
 	return c.listApps.CallUnary(ctx, req)
@@ -186,8 +203,11 @@ type ProofServiceHandler interface {
 	GetProof(context.Context, *connect.Request[v1.GetProofRequest]) (*connect.Response[v1.GetProofResponse], error)
 	// Lists proofs, newest first.
 	ListProofs(context.Context, *connect.Request[v1.ListProofsRequest]) (*connect.Response[v1.ListProofsResponse], error)
-	// Deletes a proof and its evidence.
+	// Deletes a proof and its evidence. Allowed for the proof's author, the person whose
+	// agent created it, and team admins (can_delete on the proof says which applies).
 	DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error)
+	// Moves proofs to another app (sets their app label); an empty app removes the label.
+	MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error)
 	// Lists the app names set on the team's proofs, with how many proofs each has.
 	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
 }
@@ -235,6 +255,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("DeleteProof")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceMoveProofsHandler := connect.NewUnaryHandler(
+		ProofServiceMoveProofsProcedure,
+		svc.MoveProofs,
+		connect.WithSchema(proofServiceMethods.ByName("MoveProofs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	proofServiceListAppsHandler := connect.NewUnaryHandler(
 		ProofServiceListAppsProcedure,
 		svc.ListApps,
@@ -255,6 +281,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceListProofsHandler.ServeHTTP(w, r)
 		case ProofServiceDeleteProofProcedure:
 			proofServiceDeleteProofHandler.ServeHTTP(w, r)
+		case ProofServiceMoveProofsProcedure:
+			proofServiceMoveProofsHandler.ServeHTTP(w, r)
 		case ProofServiceListAppsProcedure:
 			proofServiceListAppsHandler.ServeHTTP(w, r)
 		default:
@@ -288,6 +316,10 @@ func (UnimplementedProofServiceHandler) ListProofs(context.Context, *connect.Req
 
 func (UnimplementedProofServiceHandler) DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.DeleteProof is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.MoveProofs is not implemented"))
 }
 
 func (UnimplementedProofServiceHandler) ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error) {
