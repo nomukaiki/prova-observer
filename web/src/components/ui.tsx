@@ -211,6 +211,7 @@ export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { 
                 >
                   #{l.pullRequestNumber}
                   {prTitles && l.pullRequestTitle && <span className="repo-pr-title"> {l.pullRequestTitle}</span>}
+                  <PRState state={l.pullRequestState} />
                 </a>
               ))}
           </span>
@@ -218,6 +219,54 @@ export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { 
       })}
       {appLabel}
     </span>
+  );
+}
+
+const prStateTitle: Record<string, string> = {
+  open: "Pull request open",
+  draft: "Pull request is a draft",
+  merged: "Pull request merged",
+  closed: "Pull request closed without merging",
+};
+
+/** A pull request's state (open, draft, merged, closed) as a small outlined label, so it
+ * reads apart from the filled proof status badges. Nothing until GitHub has been asked. */
+export function PRState({ state }: { state: string }) {
+  if (!prStateTitle[state]) return null;
+  return (
+    <span className={`pr-state pr-${state}`} title={prStateTitle[state]}>
+      <PRStateIcon state={state} />
+      {state}
+    </span>
+  );
+}
+
+function PRStateIcon({ state }: { state: string }) {
+  const common = { width: 11, height: 11, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, "aria-hidden": true };
+  if (state === "merged")
+    return (
+      <svg {...common}>
+        <circle cx="4.5" cy="3.5" r="1.8" />
+        <circle cx="4.5" cy="12.5" r="1.8" />
+        <circle cx="11.5" cy="8.5" r="1.8" />
+        <path d="M4.5 5.3v5.4M4.5 5.5c0 2.5 2.5 3 5.2 3" />
+      </svg>
+    );
+  if (state === "closed")
+    return (
+      <svg {...common}>
+        <circle cx="4.5" cy="3.5" r="1.8" />
+        <circle cx="4.5" cy="12.5" r="1.8" />
+        <path d="M4.5 5.3v5.4M10 3l3.5 3.5M13.5 3L10 6.5" />
+      </svg>
+    );
+  return (
+    <svg {...common} strokeDasharray={state === "draft" ? "2 2" : undefined}>
+      <circle cx="4.5" cy="3.5" r="1.8" />
+      <circle cx="4.5" cy="12.5" r="1.8" />
+      <circle cx="11.5" cy="12.5" r="1.8" />
+      <path d="M4.5 5.3v5.4M11.5 10.7V6.5a2 2 0 0 0-2-2H8" />
+    </svg>
   );
 }
 

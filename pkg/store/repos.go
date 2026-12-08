@@ -246,3 +246,37 @@ func (s *Store) SavePRComment(ctx context.Context, prID uuid.UUID, commentID int
 		ON CONFLICT (pull_request_id) DO UPDATE SET comment_id = EXCLUDED.comment_id, body_hash = EXCLUDED.body_hash, updated_at = now()`, prID, commentID, bodyHash)
 	return err
 }
+
+// MarkPullRequestSynced records a sync attempt that GitHub could not answer (not visible,
+// rate limited), so the refresh moves on to other pull requests.
+func (s *Store) MarkPullRequestSynced(ctx context.Context, id uuid.UUID) error {
+	_, err := s.PG.Exec(ctx, `UPDATE pull_requests SET synced_at = now() WHERE id = $1`, id)
+	return err
+}
+
+// StalePullRequest is a pull request whose state may still change.
+type StalePullRequest struct {
+	ID        uuid.UUID
+	Installed bool // the GitHub App covers its repository
+}
+
+// StalePullRequests returns pull requests with proofs that are not merged or closed and
+// were last synced before the cutoff (or never), oldest sync first: at most limit whose
+// repository has the GitHub App and at most publicLimit without it.
+func (s *Store) StalePullRequests(ctx context.Context, before time.Time, limit, publicLimit int) ([]StalePullRequest, error) {
+	rows, err := s.PG.Query(ctx, `SELECT id, installed FROM (
+			SELECT p.id, r.installation_id IS NOT NULL AS installed, p.synced_at,
+				row_number() OVER (PARTITION BY r.installation_id IS NOT NULL ORDER BY p.synced_at NULLS FIRST, p.id) AS n
+			FROM pull_requests p JOIN repositories r ON r.id = p.repository_id
+			WHERE p.state NOT IN ('merged', 'closed') AND (p.synced_at IS NULL OR p.synced_at < $1)
+				AND EXISTS (SELECT 1 FROM proof_links l WHERE l.pull_request_id = p.id)) x
+		WHERE (installed AND n <= $2) OR (NOT installed AND n <= $3)
+		ORDER BY synced_at NULLS FIRST`, before, limit, publicLimit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (StalePullRequest, error) {
+		var p StalePullRequest
+		return p, r.Scan(&p.ID, &p.Installed)
+	})
+}

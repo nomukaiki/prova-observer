@@ -54,6 +54,9 @@ const (
 	ProofServiceMoveProofsProcedure = "/prova.v1.ProofService/MoveProofs"
 	// ProofServiceListAppsProcedure is the fully-qualified name of the ProofService's ListApps RPC.
 	ProofServiceListAppsProcedure = "/prova.v1.ProofService/ListApps"
+	// ProofServiceSetProofsViewedProcedure is the fully-qualified name of the ProofService's
+	// SetProofsViewed RPC.
+	ProofServiceSetProofsViewedProcedure = "/prova.v1.ProofService/SetProofsViewed"
 )
 
 // ProofServiceClient is a client for the prova.v1.ProofService service.
@@ -75,6 +78,9 @@ type ProofServiceClient interface {
 	MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error)
 	// Lists the app names set on the team's proofs, with how many proofs each has.
 	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
+	// Marks proofs as viewed or not viewed by the calling person. Opening a proof in the web
+	// UI marks it viewed. Agents and tokens have no viewed state.
+	SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error)
 }
 
 // NewProofServiceClient constructs a client for the prova.v1.ProofService service. By default, it
@@ -136,19 +142,26 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("ListApps")),
 			connect.WithClientOptions(opts...),
 		),
+		setProofsViewed: connect.NewClient[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse](
+			httpClient,
+			baseURL+ProofServiceSetProofsViewedProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("SetProofsViewed")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // proofServiceClient implements ProofServiceClient.
 type proofServiceClient struct {
-	createProof    *connect.Client[v1.CreateProofRequest, v1.CreateProofResponse]
-	updateProof    *connect.Client[v1.UpdateProofRequest, v1.UpdateProofResponse]
-	setProofStatus *connect.Client[v1.SetProofStatusRequest, v1.SetProofStatusResponse]
-	getProof       *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
-	listProofs     *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
-	deleteProof    *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
-	moveProofs     *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
-	listApps       *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
+	createProof     *connect.Client[v1.CreateProofRequest, v1.CreateProofResponse]
+	updateProof     *connect.Client[v1.UpdateProofRequest, v1.UpdateProofResponse]
+	setProofStatus  *connect.Client[v1.SetProofStatusRequest, v1.SetProofStatusResponse]
+	getProof        *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
+	listProofs      *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
+	deleteProof     *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
+	moveProofs      *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
+	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
+	setProofsViewed *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
 }
 
 // CreateProof calls prova.v1.ProofService.CreateProof.
@@ -191,6 +204,11 @@ func (c *proofServiceClient) ListApps(ctx context.Context, req *connect.Request[
 	return c.listApps.CallUnary(ctx, req)
 }
 
+// SetProofsViewed calls prova.v1.ProofService.SetProofsViewed.
+func (c *proofServiceClient) SetProofsViewed(ctx context.Context, req *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error) {
+	return c.setProofsViewed.CallUnary(ctx, req)
+}
+
 // ProofServiceHandler is an implementation of the prova.v1.ProofService service.
 type ProofServiceHandler interface {
 	// Creates a proof (status draft unless given) and optionally links it to pull requests.
@@ -210,6 +228,9 @@ type ProofServiceHandler interface {
 	MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error)
 	// Lists the app names set on the team's proofs, with how many proofs each has.
 	ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error)
+	// Marks proofs as viewed or not viewed by the calling person. Opening a proof in the web
+	// UI marks it viewed. Agents and tokens have no viewed state.
+	SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error)
 }
 
 // NewProofServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -267,6 +288,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("ListApps")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceSetProofsViewedHandler := connect.NewUnaryHandler(
+		ProofServiceSetProofsViewedProcedure,
+		svc.SetProofsViewed,
+		connect.WithSchema(proofServiceMethods.ByName("SetProofsViewed")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ProofService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProofServiceCreateProofProcedure:
@@ -285,6 +312,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceMoveProofsHandler.ServeHTTP(w, r)
 		case ProofServiceListAppsProcedure:
 			proofServiceListAppsHandler.ServeHTTP(w, r)
+		case ProofServiceSetProofsViewedProcedure:
+			proofServiceSetProofsViewedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -324,4 +353,8 @@ func (UnimplementedProofServiceHandler) MoveProofs(context.Context, *connect.Req
 
 func (UnimplementedProofServiceHandler) ListApps(context.Context, *connect.Request[v1.ListAppsRequest]) (*connect.Response[v1.ListAppsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.ListApps is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.SetProofsViewed is not implemented"))
 }

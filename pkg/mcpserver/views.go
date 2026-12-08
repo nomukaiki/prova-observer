@@ -22,6 +22,7 @@ type linkView struct {
 	PullRequestNumber int    `json:"pull_request_number,omitempty"`
 	PullRequestTitle  string `json:"pull_request_title,omitempty"`
 	PullRequestURL    string `json:"pull_request_url,omitempty"`
+	PullRequestState  string `json:"pull_request_state,omitempty"`
 	CommitSHA         string `json:"commit_sha,omitempty"`
 }
 
@@ -97,7 +98,7 @@ func viewProof(p *provav1.Proof) proofView {
 		v.Steps = append(v.Steps, stepView{Number: i + 1, Action: st.GetAction(), Expected: st.GetExpected(), Actual: st.GetActual(), Status: enumName(st.GetStatus().String(), "PROOF_STATUS_")})
 	}
 	for _, l := range p.GetLinks() {
-		v.Links = append(v.Links, linkView{Repository: l.GetRepository(), PullRequestNumber: int(l.GetPullRequestNumber()), PullRequestTitle: l.GetPullRequestTitle(), PullRequestURL: l.GetPullRequestUrl(), CommitSHA: l.GetCommitSha()})
+		v.Links = append(v.Links, linkView{Repository: l.GetRepository(), PullRequestNumber: int(l.GetPullRequestNumber()), PullRequestTitle: l.GetPullRequestTitle(), PullRequestURL: l.GetPullRequestUrl(), PullRequestState: l.GetPullRequestState(), CommitSHA: l.GetCommitSha()})
 	}
 	for _, e := range p.GetEvidence() {
 		v.Evidence = append(v.Evidence, viewEvidence(e))

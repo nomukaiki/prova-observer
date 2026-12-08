@@ -11,8 +11,21 @@ export interface Selection {
 
 /** Proofs as rows that show what each is about: status, where it belongs, the scenario
  * summary and up to three screenshots. With grouped, proofs are listed under their app. */
-export function ProofList({ proofs, showLinks = true, grouped = false, selection }: { proofs: Proof[]; showLinks?: boolean; grouped?: boolean; selection?: Selection }) {
-  if (!grouped) return <Group proofs={proofs} showLinks={showLinks} selection={selection} />;
+export function ProofList({
+  proofs,
+  showLinks = true,
+  grouped = false,
+  selection,
+  showViewed = false,
+}: {
+  proofs: Proof[];
+  showLinks?: boolean;
+  grouped?: boolean;
+  selection?: Selection;
+  /** Mark proofs the person has not opened yet (inbox). */
+  showViewed?: boolean;
+}) {
+  if (!grouped) return <Group proofs={proofs} showLinks={showLinks} selection={selection} showViewed={showViewed} />;
   const byApp = new Map<string, Proof[]>();
   for (const p of proofs) {
     const k = p.app.toLowerCase();
@@ -23,13 +36,28 @@ export function ProofList({ proofs, showLinks = true, grouped = false, selection
   return (
     <>
       {keys.map((k) => (
-        <Group key={k || "-"} app={byApp.get(k)![0].app} proofs={byApp.get(k)!} showLinks={showLinks} selection={selection} head />
+        <Group key={k || "-"} app={byApp.get(k)![0].app} proofs={byApp.get(k)!} showLinks={showLinks} selection={selection} showViewed={showViewed} head />
       ))}
     </>
   );
 }
 
-function Group({ app, proofs, showLinks, selection, head }: { app?: string; proofs: Proof[]; showLinks: boolean; selection?: Selection; head?: boolean }) {
+function Group({
+  app,
+  proofs,
+  showLinks,
+  selection,
+  showViewed,
+  head,
+}: {
+  app?: string;
+  proofs: Proof[];
+  showLinks: boolean;
+  selection?: Selection;
+  showViewed: boolean;
+  head?: boolean;
+}) {
+  const fresh = showViewed ? proofs.filter((p) => !p.viewed).length : 0;
   const ids = proofs.map((p) => p.id);
   const all = !!selection && ids.every((id) => selection.ids.has(id));
   return (
@@ -50,24 +78,25 @@ function Group({ app, proofs, showLinks, selection, head }: { app?: string; proo
           </h2>
           <span className="muted small">
             {proofs.length} {proofs.length === 1 ? "proof" : "proofs"}
+            {fresh > 0 && <span className="group-new"> · {fresh} new</span>}
           </span>
         </div>
       )}
       <ul className="card flush proof-rows">
         {proofs.map((p) => (
-          <ProofRow key={p.id} p={p} showLinks={showLinks} selection={selection} showApp={!head} />
+          <ProofRow key={p.id} p={p} showLinks={showLinks} selection={selection} showApp={!head} fresh={showViewed && !p.viewed} />
         ))}
       </ul>
     </section>
   );
 }
 
-function ProofRow({ p, showLinks, selection, showApp }: { p: Proof; showLinks: boolean; selection?: Selection; showApp: boolean }) {
+function ProofRow({ p, showLinks, selection, showApp, fresh }: { p: Proof; showLinks: boolean; selection?: Selection; showApp: boolean; fresh: boolean }) {
   const on = !!selection?.ids.has(p.id);
   const env = envLabel[p.environment?.kind ?? 0];
   const more = p.evidenceCount - p.previews.length;
   return (
-    <li className={`proof-row ${on ? "selected" : ""} ${selection ? "selectable" : ""}`}>
+    <li className={`proof-row ${on ? "selected" : ""} ${selection ? "selectable" : ""} ${fresh ? "unviewed" : ""}`}>
       {selection && <input type="checkbox" className="row-check" checked={on} onChange={() => selection.set([p.id], !on)} aria-label={`Select ${p.title}`} />}
       <div className="row-main">
         <div className="row-top">
@@ -76,6 +105,7 @@ function ProofRow({ p, showLinks, selection, showApp }: { p: Proof; showLinks: b
           {!showLinks && showApp && p.app && <RepoLinks links={[]} app={p.app} hideNone />}
         </div>
         <Link to={`/proofs/${p.id}`} className="row-title">
+          {fresh && <span className="new-dot" title="New: you have not opened this proof yet" aria-label="New, " />}
           {p.title}
         </Link>
         {p.summary && <p className="row-summary">{p.summary}</p>}

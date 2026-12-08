@@ -23,6 +23,8 @@ var procedureScopes = map[string]string{
 	"ListApps":         auth.ScopeProofsRead,
 	"GetPullRequest":   auth.ScopeProofsRead,
 	"ListPullRequests": auth.ScopeProofsRead,
+	// Personal state of the caller; needs only read access to the proofs.
+	"SetProofsViewed": auth.ScopeProofsRead,
 
 	"CreateProof":       auth.ScopeProofsWrite,
 	"UpdateProof":       auth.ScopeProofsWrite,

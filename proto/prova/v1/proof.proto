@@ -28,6 +28,22 @@ service ProofService {
   rpc MoveProofs(MoveProofsRequest) returns (MoveProofsResponse) {}
   // Lists the app names set on the team's proofs, with how many proofs each has.
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {}
+  // Marks proofs as viewed or not viewed by the calling person. Opening a proof in the web
+  // UI marks it viewed. Agents and tokens have no viewed state.
+  rpc SetProofsViewed(SetProofsViewedRequest) returns (SetProofsViewedResponse) {}
+}
+
+// Where a proof sits in the review workflow, from the state of its pull requests.
+enum ProofFolder {
+  // Every proof (no filter).
+  PROOF_FOLDER_UNSPECIFIED = 0;
+  // Proofs without a pull request, or with at least one pull request that is open, a
+  // draft, or not yet synced from GitHub.
+  PROOF_FOLDER_INBOX = 1;
+  // Every linked pull request is merged or closed, and at least one is merged.
+  PROOF_FOLDER_MERGED = 2;
+  // Every linked pull request is closed without merging.
+  PROOF_FOLDER_CLOSED = 3;
 }
 
 // Outcome of a proof or of one step.
@@ -123,6 +139,12 @@ message Proof {
   // Whether the caller may delete the proof: they authored it, their agent did, or they
   // are a team admin.
   bool can_delete = 21;
+  // Whether the calling person has opened the proof (always false for agents and tokens).
+  bool viewed = 22;
+  // When the calling person last opened the proof; unset when not viewed.
+  google.protobuf.Timestamp view_time = 23;
+  // Where the proof sits, from the state of its pull requests.
+  ProofFolder folder = 24;
 }
 
 // A link from a proof to a repository and optionally a pull request.
@@ -134,6 +156,9 @@ message ProofLink {
   string pull_request_title = 3;
   string pull_request_url = 4;
   string commit_sha = 5;
+  // "open", "draft", "merged" or "closed"; empty when not yet synced from GitHub or when
+  // the link names only the repository.
+  string pull_request_state = 6;
 }
 
 // Request of ProofService.CreateProof.
@@ -217,12 +242,28 @@ message ListProofsRequest {
   string page_token = 7;
   // Only proofs with this app.
   string app = 8;
+  // Only proofs in this folder; unspecified lists all.
+  ProofFolder folder = 9;
+  // Only proofs the calling person has not opened yet.
+  bool unviewed_only = 10;
+}
+
+// How many proofs each folder holds, with the same filters as the list except folder and
+// unviewed_only.
+message ProofCounts {
+  int32 inbox = 1;
+  // Inbox proofs the calling person has not opened yet.
+  int32 inbox_unviewed = 2;
+  int32 merged = 3;
+  int32 closed = 4;
 }
 
 // Response of ProofService.ListProofs.
 message ListProofsResponse {
   repeated Proof proofs = 1;
   string next_page_token = 2;
+  // Set on the first page only (no page_token).
+  ProofCounts counts = 3;
 }
 
 // Request of ProofService.DeleteProof.
@@ -264,3 +305,14 @@ message ListAppsResponse {
   // Sorted by name.
   repeated App apps = 1;
 }
+
+// Request of ProofService.SetProofsViewed.
+message SetProofsViewedRequest {
+  // At most 200 proof ids of the caller's team.
+  repeated string ids = 1;
+  // True marks them viewed now, false marks them not viewed.
+  bool viewed = 2;
+}
+
+// Response of ProofService.SetProofsViewed.
+message SetProofsViewedResponse {}

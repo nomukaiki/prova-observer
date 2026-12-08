@@ -48,6 +48,7 @@ message PullRequest {
   string repository = 1;
   int32 number = 2;
   string title = 3;
+  // "open", "draft", "merged" or "closed"; empty until synced from GitHub.
   string state = 4;
   string author_login = 5;
   string head_ref = 6;

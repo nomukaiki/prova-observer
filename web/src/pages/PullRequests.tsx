@@ -2,7 +2,7 @@ import { proofs, repos } from "../api";
 import { useAsync } from "../useAsync";
 import { date } from "../api";
 import { ago, shortSha } from "../format";
-import { Empty, ErrorBox, Link, Loading } from "../components/ui";
+import { Empty, ErrorBox, Link, Loading, PRState } from "../components/ui";
 import { ProofList } from "../components/ProofList";
 
 export function PullRequests() {
@@ -41,7 +41,7 @@ export function PullRequests() {
                       {pr.authorLogin && ` · ${pr.authorLogin}`}
                     </div>
                   </td>
-                  <td data-label="State">{pr.state || "unknown"}</td>
+                  <td data-label="State">{pr.state ? <PRState state={pr.state} /> : <span className="muted">unknown</span>}</td>
                   <td className="num" data-label="Proofs">{pr.proofCount}</td>
                   <td className="num" data-label="Passed">{pr.passedCount}</td>
                   <td className="num" data-label="Failed">{pr.failedCount}</td>
@@ -73,7 +73,7 @@ export function PullRequestDetail({ owner, name, number }: { owner: string; name
           </div>
           <h1>{p.title || `${repository}#${number}`}</h1>
           <div className="muted">
-            {p.state && <span className="pill">{p.state}</span>} {p.headRef && <code>{p.headRef}</code>} {p.headSha && <>at {shortSha(p.headSha)} </>}·{" "}
+            {p.state && <PRState state={p.state} />} {p.headRef && <code>{p.headRef}</code>} {p.headSha && <>at {shortSha(p.headSha)} </>}·{" "}
             <a href={p.url} target="_blank" rel="noreferrer">
               Open on GitHub ↗
             </a>
