@@ -1,6 +1,6 @@
 # 0009. Brand identity
 
-Status: Accepted (2026-12-05)
+Status: Superseded by [0013](0013-brand-refresh.md) for the mark and colour (2026-12-08); type and voice still stand
 
 ## Context
 Prova is a sibling of Sancho (same maker, same open-core shape). The scaffold shipped with a
