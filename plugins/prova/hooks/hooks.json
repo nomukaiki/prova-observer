@@ -1,0 +1,21 @@
+{
+  "description": "Prova: remind agents to publish a proof before opening a pull request that changes UI paths.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$|^mcp__.*create_pull_request$",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/proof-check.sh\"", "timeout": 20 }
+        ]
+      }
+    ]
+  }
+}

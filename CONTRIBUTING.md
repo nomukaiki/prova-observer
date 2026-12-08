@@ -46,7 +46,8 @@ Rules that keep the project healthy:
 - `pkg/` is importable by distributions: prefer additive API changes.
 - Every API call acts in the caller's team; new queries filter by `org_id`, and other
   teams' resources are `not_found`. Add a case to the isolation integration test.
-- The agent skill (`pkg/setup/SKILL.md`, copied to `skills/prova/SKILL.md`) describes only
+- The agent skill (`pkg/setup/SKILL.md`, copied to `skills/prova/SKILL.md` and
+  `plugins/prova/skills/prova/SKILL.md`) describes only
   behaviour that exists. Update it in the same pull request as the behaviour.
 - Dependencies: pin exact versions released at least two weeks earlier.
 

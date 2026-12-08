@@ -6,7 +6,7 @@ Prova has four processes, one database and one object store.
 |---|---|---|
 | `api` | Public origin: web UI, Connect API (`/api`), tus uploads (`/uploads`), signed evidence downloads (`/blobs`), OAuth (`/oauth`, `/.well-known`), browser sign-in (`/auth`), onboarding (`/setup`), GitHub webhook, reverse proxy to `mcp` at `/mcp` | yes |
 | `mcp` | MCP server (streamable HTTP, stateless). Exchanges the caller's token and calls the API | through `api` only |
-| `worker` | Jobs from the `jobs` table: PR metadata sync, PR comment, cleanup | no |
+| `worker` | Jobs from the `jobs` table: PR metadata sync, PR comment, PR proof check (UI paths without a proof), cleanup | no |
 | `migrate` | Applies the Postgres schema, then exits | no |
 
 ```

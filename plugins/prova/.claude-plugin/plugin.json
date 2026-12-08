@@ -1,0 +1,49 @@
+{
+  "name": "prova",
+  "displayName": "Prova",
+  "version": "0.1.0",
+  "description": "Coding agents publish proof that their changes work: a Prova scenario with screenshots and evidence, linked to the pull request. Adds the Prova skill, the Prova MCP server and a check that reminds the agent before it opens a pull request that changes UI without a proof.",
+  "author": {
+    "name": "Prova",
+    "url": "https://prova.observer"
+  },
+  "homepage": "https://prova.observer",
+  "repository": "https://github.com/nomukaiki/prova-observer",
+  "license": "Apache-2.0",
+  "keywords": [
+    "proof",
+    "testing",
+    "qa",
+    "pull-requests",
+    "review",
+    "screenshots",
+    "evidence"
+  ],
+  "icon": "./icon.png",
+  "documentationUrl": "https://github.com/nomukaiki/prova-observer/tree/main/plugins/prova#readme",
+  "supportUrl": "https://github.com/nomukaiki/prova-observer/issues",
+  "network": {
+    "hosts": [
+      "app.prova.observer"
+    ]
+  },
+  "userConfig": {
+    "mcp_url": {
+      "type": "string",
+      "title": "Prova MCP server",
+      "description": "Your Prova deployment's MCP endpoint. Keep the default for Prova Cloud; for a self-hosted Prova use https://YOUR-PROVA/mcp.",
+      "default": "https://app.prova.observer/mcp"
+    },
+    "proof_check": {
+      "type": "string",
+      "title": "Proof check before pull requests",
+      "description": "What happens when a pull request changes UI paths and no proof is found: remind the agent, block the pull request until a proof is linked, or off. A repository's .prova.yml (proof_check) takes precedence.",
+      "options": [
+        "remind",
+        "block",
+        "off"
+      ],
+      "default": "remind"
+    }
+  }
+}

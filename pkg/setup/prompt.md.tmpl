@@ -6,15 +6,25 @@ Auth: bearer token from the PROVA_TOKEN environment variable. If it is not set, 
 {{- else}}
 Auth: OAuth, you sign in the first time.
 {{- end}}
-
+{{if eq .Client "claude-code"}}
+1. Install the Prova plugin for the whole repository. It brings the skill, the MCP server and a check that reminds you to publish a proof before you open a pull request that changes UI:
+   claude plugin marketplace add {{.PluginMarketplace}}
+   claude plugin install prova@prova --scope project
+{{- if ne .MCPURL .PluginMCPURL}}
+   Then set the plugin's "Prova MCP server" option to {{.MCPURL}} (/plugin → Installed → prova → Configure options).
+{{- end}}
+   Commit .claude/settings.json so everyone who works here gets it.
+   If you can't install plugins, instead run claude mcp add --transport http --scope project prova {{.MCPURL}}{{if .Token}} --header 'Authorization: Bearer ${PROVA_TOKEN}'{{end}} and save {{.PublicURL}}/setup/skill.md as .claude/skills/prova/SKILL.md.
+{{- else}}
 1. Add the MCP server{{if .Token}}, referencing the variable{{end}}:
-{{- if eq .Client "claude-code"}}
-   claude mcp add --transport http --scope project prova {{.MCPURL}}{{if .Token}} --header 'Authorization: Bearer ${PROVA_TOKEN}'{{end}}
-{{- else if eq .Client "codex"}}
+{{- if eq .Client "codex"}}
    codex mcp add prova --url {{.MCPURL}}{{if .Token}} --bearer-token-env-var PROVA_TOKEN{{else}} && codex mcp login prova{{end}}
 {{- else if eq .Client "cursor"}}
    ~/.cursor/mcp.json: "prova": { "url": "{{.MCPURL}}"{{if .Token}}, "headers": { "Authorization": "Bearer ${env:PROVA_TOKEN}" }{{end}} }
 {{- else}} use your client's configuration{{if .Token}} and its syntax for environment variables{{end}}.
 {{- end}}
-2. Save {{.PublicURL}}/setup/skill.md as skills/prova/SKILL.md.
-3. Call list_repositories to check the connection, then follow the skill.
+   Then save {{.PublicURL}}/setup/skill.md as the prova skill: .claude/skills/prova/SKILL.md for Claude Code, .agents/skills/prova/SKILL.md for Codex and other clients that read Agent Skills.
+{{- end}}
+2. Add this block to CLAUDE.md (create it if missing) and to AGENTS.md if the repository has one. Skip a file that already has it; replace an older block between the same markers:
+{{.RuleBlock}}
+3. Call list_repositories to check the connection, then follow the skill. Commit the changes so the whole team's agents pick them up.

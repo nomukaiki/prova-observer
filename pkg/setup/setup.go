@@ -1,6 +1,7 @@
 // Package setup renders the onboarding material agents fetch: the setup prompt shown in
-// the Add MCP client dialog (and served at /setup/prompt.md) and the drop-in skill
-// (/setup/skill.md, identical to skills/prova/SKILL.md in the repository).
+// the Add MCP client dialog (and served at /setup/prompt.md), the drop-in skill
+// (/setup/skill.md, identical to skills/prova/SKILL.md and the Claude Code plugin's copy in
+// plugins/prova) and the standing rule for CLAUDE.md and AGENTS.md (rule.go).
 package setup
 
 import (
@@ -30,6 +31,23 @@ type Options struct {
 	// Client tailors the configuration step: one of the Client* values, or "" for any
 	// MCP client. Use ClientFromName to pick it from an agent's name.
 	Client string
+	// PluginMCPURL is the MCP URL the Claude Code plugin uses unless its option is changed.
+	// Empty means DefaultPluginMCPURL. When MCPURL differs, the prompt says to set the option.
+	PluginMCPURL string
+	// PluginMarketplace is where the Claude Code plugin is installed from. Empty means
+	// DefaultPluginMarketplace.
+	PluginMarketplace string
+}
+
+// The Claude Code plugin (plugins/prova in this repository) and its defaults.
+const (
+	DefaultPluginMarketplace = "nomukaiki/prova-observer"
+	DefaultPluginMCPURL      = "https://app.prova.observer/mcp"
+)
+
+type promptData struct {
+	Options
+	RuleBlock string
 }
 
 // MCP clients the prompt has exact configuration steps for.
@@ -60,7 +78,13 @@ func ClientFromName(name string) string {
 func Render(o Options) string {
 	var b strings.Builder
 	o.PublicURL = strings.TrimSuffix(o.PublicURL, "/")
-	_ = promptTmpl.Execute(&b, o)
+	if o.PluginMCPURL == "" {
+		o.PluginMCPURL = DefaultPluginMCPURL
+	}
+	if o.PluginMarketplace == "" {
+		o.PluginMarketplace = DefaultPluginMarketplace
+	}
+	_ = promptTmpl.Execute(&b, promptData{Options: o, RuleBlock: strings.TrimSuffix(RuleBlock(), "\n")})
 	return b.String()
 }
 

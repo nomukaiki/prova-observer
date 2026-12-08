@@ -1,7 +1,8 @@
 # GitHub App
 
-The App lets Prova read pull request metadata and keep one summary comment per pull
-request. Without it, proofs still link to pull requests by URL.
+The App lets Prova read pull request metadata, keep one summary comment per pull request,
+and check that pull requests which change UI paths have a proof. Without it, proofs still
+link to pull requests by URL.
 
 ## Create the App
 
@@ -9,7 +10,8 @@ In GitHub → Settings → Developer settings → GitHub Apps → New GitHub App
 
 - **Webhook URL**: `<PROVA_PUBLIC_URL>/github/webhook`, with a random **webhook secret**.
 - **Repository permissions**: Pull requests: *Read and write* (comments on pull requests);
-  Metadata: *Read*.
+  Checks: *Read and write* (the *Prova proofs* check); Contents: *Read-only* (reads
+  `.prova.yml`); Metadata: *Read*.
 - **Subscribe to events**: Pull request. Installation events are sent automatically.
 
 Generate a private key, then set:
@@ -22,6 +24,10 @@ PROVA_GITHUB_WEBHOOK_SECRET=...
 
 Install the App on the repositories agents work in. Installations are attached to the
 deployment's team.
+
+An existing App needs the Checks and Contents permissions added (GitHub → the App →
+Permissions & events); each installation's owner then accepts the new permissions. Until
+then Prova skips the check run and uses the default UI paths, and still posts the comment.
 
 ## The comment
 
@@ -36,3 +42,37 @@ deployment's team.
 It links to each proof in Prova (sign-in required) and never embeds evidence, because
 comments on public repositories are public. Updates are debounced for 30 seconds and
 skipped when nothing changed. A proof that ran on an older commit than the PR head says so.
+
+## The proof check
+
+On every push to a pull request (opened, reopened, synchronize, ready for review) and
+whenever its proofs change, Prova reports a **Prova proofs** check run on the head commit:
+
+| The pull request | Check |
+|---|---|
+| changes no UI paths | ✅ success |
+| changes UI paths and has a proof | ✅ success |
+| changes UI paths and has no proof | neutral (`remind`, the default) or ❌ failure (`block`) |
+
+With no proof, Prova's comment says which UI paths changed and asks for one. Once a proof is
+linked, the same comment becomes the proofs summary above. Make the check required in branch
+protection to enforce proofs.
+
+UI paths and the mode come from `.prova.yml` at the repository root, read at the head
+commit. The Claude Code plugin's hook reads the same file before an agent opens a pull
+request.
+
+```yaml
+proof_check: remind   # remind | block | off (off: no check and no comment)
+ui_paths:             # replaces the defaults
+  - "web/src/**"
+  - "!web/src/gen/**"
+extra_ui_paths:       # adds to the defaults instead
+  - "emails/templates/**"
+```
+
+Globs are relative to the repository root: `*` stays within a folder, `**` crosses folders,
+`?` is one character, and a leading `!` excludes. The defaults
+([pkg/proofcheck/default-ui-paths.txt](../pkg/proofcheck/default-ui-paths.txt)) cover
+components, pages, routes, screens, styles and templates of common web, server-rendered and
+mobile frameworks, and leave out tests, stories and generated code.

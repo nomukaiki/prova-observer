@@ -71,6 +71,33 @@ func RenderComment(prURL string, rows []ProofRow) string {
 	return b.String()
 }
 
+// RenderMissingProof renders the comment for a pull request that changes UI paths and has
+// no proof. files are the matching paths; it names up to five.
+func RenderMissingProof(files []string, block bool) string {
+	var b strings.Builder
+	b.WriteString(Marker + "\n### Prova: no proof yet\n\n")
+	names := make([]string, 0, 5)
+	for i, f := range files {
+		if i == 5 {
+			break
+		}
+		names = append(names, "`"+strings.ReplaceAll(cell(f), "`", "")+"`")
+	}
+	list := strings.Join(names, ", ")
+	if len(files) > 5 {
+		list += fmt.Sprintf(" and %d more", len(files)-5)
+	}
+	fmt.Fprintf(&b, "This pull request changes UI paths (%s) but no Prova proof is linked to it. ", list)
+	b.WriteString("Any change that affects UI or user-visible behaviour is not ready until a proof is published and linked.\n\n")
+	if block {
+		b.WriteString("The **Prova proofs** check fails until a proof is linked. ")
+	}
+	b.WriteString("Ask the coding agent to publish one with the Prova skill. ")
+	b.WriteString("UI paths and the check's mode come from `.prova.yml` at the repository root, or Prova's defaults.\n")
+	b.WriteString("\n<sub>This comment is updated automatically.</sub>\n")
+	return b.String()
+}
+
 func plural(n int) string {
 	if n == 1 {
 		return ""
