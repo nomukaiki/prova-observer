@@ -505,7 +505,7 @@ export const SetRepositoryApplicationResponseSchema: GenMessage<SetRepositoryApp
   messageDesc(file_prova_v1_application, 16);
 
 /**
- * The team's applications (ADR 0016). Proofs name their app with the `app` field of
+ * The team's applications (ADR 0017). Proofs name their app with the `app` field of
  * ProofService; an unknown name creates the application.
  *
  * @generated from service prova.v1.ApplicationService
