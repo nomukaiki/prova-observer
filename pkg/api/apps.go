@@ -1,0 +1,286 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"connectrpc.com/connect"
+	"github.com/google/uuid"
+
+	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
+	"github.com/nomukaiki/prova-observer/pkg/setup"
+	"github.com/nomukaiki/prova-observer/pkg/store"
+)
+
+// Applications (ADR 0017). Reading needs proofs:read; changes need a person (admin scope).
+
+var proofCheckModes = map[string]bool{"": true, "remind": true, "block": true, "off": true}
+
+func toRepository(r store.Repository) *provav1.Repository {
+	out := &provav1.Repository{
+		Id: r.ID.String(), FullName: r.FullName(), Provider: r.Provider, DefaultBranch: r.DefaultBranch,
+		AppInstalled: r.InstallationID != 0, ProofCount: int32(r.ProofCount), Connection: r.Connection,
+		ApplicationName: r.AppName,
+	}
+	if r.AppID != uuid.Nil {
+		out.ApplicationId = r.AppID.String()
+	}
+	return out
+}
+
+func toApplication(a store.App, repos []store.Repository) *provav1.Application {
+	out := &provav1.Application{
+		Id: a.ID.String(), Name: a.Name, Description: a.Description,
+		Automation: &provav1.ApplicationAutomation{
+			ArchiveOnMerge: a.Automation.ArchiveOnMerge, ArchiveOnClose: a.Automation.ArchiveOnClose,
+			PrComment: a.Automation.PRComment, ProofCheck: a.Automation.ProofCheck,
+		},
+		ProofCount: int32(a.ProofCount), InboxCount: int32(a.InboxCount), InboxUnviewedCount: int32(a.InboxUnviewed),
+		CreateTime: ts(a.CreatedAt), LastProofTime: tsp(a.LastProofAt),
+	}
+	for _, r := range repos {
+		if r.AppID == a.ID {
+			out.Repositories = append(out.Repositories, toRepository(r))
+		}
+	}
+	return out
+}
+
+// installURL is where people install the GitHub App; empty without an App or when GitHub
+// does not answer.
+func (s *Server) installURL(ctx context.Context) string {
+	if s.o.GitHub == nil {
+		return ""
+	}
+	u, err := s.o.GitHub.InstallURL(ctx)
+	if err != nil {
+		s.log.Warn("github app install url", "err", err)
+		return ""
+	}
+	return u
+}
+
+func (s *Server) loadApp(ctx context.Context, ref string) (store.App, []store.Repository, error) {
+	p := principal(ctx)
+	a, err := s.st.GetApp(ctx, p.OrgID, strings.TrimSpace(ref), viewer(p))
+	if err != nil {
+		return a, nil, storeErr(err, "application")
+	}
+	repos, err := s.st.ListRepositories(ctx, p.OrgID)
+	return a, repos, storeErr(err, "repositories")
+}
+
+func appNameArg(v string) (string, error) {
+	name, err := normalizeApp(v)
+	if err != nil {
+		return "", err
+	}
+	if name == "" {
+		return "", invalid("name is required")
+	}
+	return name, nil
+}
+
+func appStoreErr(err error) error {
+	if errors.Is(err, store.ErrAppExists) {
+		return connect.NewError(connect.CodeAlreadyExists, errors.New("an application with that name already exists; merge into it instead"))
+	}
+	return storeErr(err, "application")
+}
+
+// ListApplications implements ApplicationService.
+func (s *Server) ListApplications(ctx context.Context, _ *connect.Request[provav1.ListApplicationsRequest]) (*connect.Response[provav1.ListApplicationsResponse], error) {
+	p := principal(ctx)
+	apps, err := s.st.ListApps(ctx, p.OrgID, viewer(p))
+	if err != nil {
+		return nil, storeErr(err, "applications")
+	}
+	repos, err := s.st.ListRepositories(ctx, p.OrgID)
+	if err != nil {
+		return nil, storeErr(err, "repositories")
+	}
+	out := &provav1.ListApplicationsResponse{GithubAppInstallUrl: s.installURL(ctx)}
+	for _, a := range apps {
+		out.Applications = append(out.Applications, toApplication(a, repos))
+	}
+	for _, r := range repos {
+		if r.AppID == uuid.Nil {
+			out.UnassignedRepositories = append(out.UnassignedRepositories, toRepository(r))
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
+// GetApplication implements ApplicationService.
+func (s *Server) GetApplication(ctx context.Context, req *connect.Request[provav1.GetApplicationRequest]) (*connect.Response[provav1.GetApplicationResponse], error) {
+	a, repos, err := s.loadApp(ctx, req.Msg.GetApplication())
+	if err != nil {
+		return nil, err
+	}
+	origin := s.publicURL(ctx)
+	return connect.NewResponse(&provav1.GetApplicationResponse{
+		Application: toApplication(a, repos),
+		Setup: &provav1.ApplicationSetup{
+			AgentRule:           setup.RuleBlock(),
+			PrProofSection:      setup.PRProofSection(),
+			AppHint:             `Prova app for this repository: "` + a.Name + `" (set app to "` + a.Name + `" on proofs).`,
+			GithubAppInstallUrl: s.installURL(ctx),
+			McpUrl:              origin + "/mcp",
+		},
+	}), nil
+}
+
+// CreateApplication implements ApplicationService.
+func (s *Server) CreateApplication(ctx context.Context, req *connect.Request[provav1.CreateApplicationRequest]) (*connect.Response[provav1.CreateApplicationResponse], error) {
+	m := req.Msg
+	name, err := appNameArg(m.GetName())
+	if err != nil {
+		return nil, err
+	}
+	if err := validateText("description", m.GetDescription(), 500); err != nil {
+		return nil, err
+	}
+	p := principal(ctx)
+	type repoRef struct{ owner, name string }
+	var refs []repoRef
+	for _, full := range m.GetRepositories() {
+		owner, rn, err := store.SplitRepo(full)
+		if err != nil {
+			return nil, invalid("repositories must be OWNER/REPO")
+		}
+		refs = append(refs, repoRef{owner, rn})
+	}
+	a, err := s.st.CreateApp(ctx, p.OrgID, name, strings.TrimSpace(m.GetDescription()))
+	if err != nil {
+		return nil, appStoreErr(err)
+	}
+	for _, r := range refs {
+		repo, err := s.st.EnsureRepository(ctx, p.OrgID, r.owner, r.name)
+		if err != nil {
+			return nil, storeErr(err, "repository")
+		}
+		if err := s.st.SetRepositoryApp(ctx, p.OrgID, repo.ID, a.ID); err != nil {
+			return nil, storeErr(err, "repository")
+		}
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.create", a.ID.String(), map[string]any{"name": name})
+	a, repos, err := s.loadApp(ctx, a.ID.String())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.CreateApplicationResponse{Application: toApplication(a, repos)}), nil
+}
+
+// UpdateApplication implements ApplicationService.
+func (s *Server) UpdateApplication(ctx context.Context, req *connect.Request[provav1.UpdateApplicationRequest]) (*connect.Response[provav1.UpdateApplicationResponse], error) {
+	m := req.Msg
+	id, err := parseID("id", m.GetId())
+	if err != nil {
+		return nil, err
+	}
+	var u store.AppUpdate
+	if m.Name != nil {
+		name, err := appNameArg(m.GetName())
+		if err != nil {
+			return nil, err
+		}
+		u.Name = &name
+	}
+	if m.Description != nil {
+		d := strings.TrimSpace(m.GetDescription())
+		if err := validateText("description", d, 500); err != nil {
+			return nil, err
+		}
+		u.Description = &d
+	}
+	if au := m.GetAutomation(); au != nil {
+		if !proofCheckModes[au.GetProofCheck()] {
+			return nil, invalid("proof_check must be remind, block or off")
+		}
+		u.Automation = &store.Automation{ArchiveOnMerge: au.GetArchiveOnMerge(), ArchiveOnClose: au.GetArchiveOnClose(), PRComment: au.GetPrComment(), ProofCheck: au.GetProofCheck()}
+	}
+	p := principal(ctx)
+	if err := s.st.UpdateApp(ctx, p.OrgID, id, u); err != nil {
+		return nil, appStoreErr(err)
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.update", id.String(), nil)
+	a, repos, err := s.loadApp(ctx, id.String())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.UpdateApplicationResponse{Application: toApplication(a, repos)}), nil
+}
+
+// DeleteApplication implements ApplicationService.
+func (s *Server) DeleteApplication(ctx context.Context, req *connect.Request[provav1.DeleteApplicationRequest]) (*connect.Response[provav1.DeleteApplicationResponse], error) {
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	p := principal(ctx)
+	if err := s.st.DeleteApp(ctx, p.OrgID, id); err != nil {
+		return nil, storeErr(err, "application")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.delete", id.String(), nil)
+	return connect.NewResponse(&provav1.DeleteApplicationResponse{}), nil
+}
+
+// MergeApplication implements ApplicationService.
+func (s *Server) MergeApplication(ctx context.Context, req *connect.Request[provav1.MergeApplicationRequest]) (*connect.Response[provav1.MergeApplicationResponse], error) {
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	into, err := parseID("into_id", req.Msg.GetIntoId())
+	if err != nil {
+		return nil, err
+	}
+	if id == into {
+		return nil, invalid("an application cannot merge into itself")
+	}
+	p := principal(ctx)
+	if err := s.st.MergeApp(ctx, p.OrgID, id, into); err != nil {
+		return nil, storeErr(err, "application")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.merge", id.String(), map[string]any{"into": into.String()})
+	a, repos, err := s.loadApp(ctx, into.String())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.MergeApplicationResponse{Application: toApplication(a, repos)}), nil
+}
+
+// SetRepositoryApplication implements ApplicationService.
+func (s *Server) SetRepositoryApplication(ctx context.Context, req *connect.Request[provav1.SetRepositoryApplicationRequest]) (*connect.Response[provav1.SetRepositoryApplicationResponse], error) {
+	m := req.Msg
+	owner, name, err := store.SplitRepo(m.GetRepository())
+	if err != nil {
+		return nil, invalid("repository must be OWNER/REPO")
+	}
+	app := uuid.Nil
+	if m.GetApplicationId() != "" {
+		if app, err = parseID("application_id", m.GetApplicationId()); err != nil {
+			return nil, err
+		}
+	}
+	p := principal(ctx)
+	repo, err := s.st.EnsureRepository(ctx, p.OrgID, owner, name)
+	if err != nil {
+		return nil, storeErr(err, "repository")
+	}
+	if err := s.st.SetRepositoryApp(ctx, p.OrgID, repo.ID, app); err != nil {
+		return nil, storeErr(err, "application")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.repository", repo.ID.String(), map[string]any{"repository": repo.FullName(), "app": m.GetApplicationId()})
+	repos, err := s.st.ListRepositories(ctx, p.OrgID)
+	if err != nil {
+		return nil, storeErr(err, "repositories")
+	}
+	for _, r := range repos {
+		if r.ID == repo.ID {
+			return connect.NewResponse(&provav1.SetRepositoryApplicationResponse{Repository: toRepository(r)}), nil
+		}
+	}
+	return nil, storeErr(store.ErrNotFound, "repository")
+}

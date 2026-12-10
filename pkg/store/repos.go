@@ -17,7 +17,21 @@ type Repository struct {
 	InstallationID int64
 	DefaultBranch  string
 	ProofCount     int
+	// AppID and AppName are the app the repository belongs to (ListRepositories).
+	AppID   uuid.UUID
+	AppName string
+	// Connection is how Prova follows its pull requests (ListRepositories): "github_app",
+	// "public", "unreachable" or "unknown".
+	Connection string
 }
+
+// connectionExpr says how Prova follows a repository's pull requests: through the App;
+// anonymously (some pull request got a state without the App, so it is public); not at
+// all (GitHub would not show them: private without the App); or not known yet.
+const connectionExpr = `CASE WHEN r.installation_id IS NOT NULL THEN 'github_app'
+	WHEN EXISTS (SELECT 1 FROM pull_requests cp WHERE cp.repository_id = r.id AND cp.state <> '') THEN 'public'
+	WHEN EXISTS (SELECT 1 FROM pull_requests cp WHERE cp.repository_id = r.id AND cp.synced_at IS NOT NULL) THEN 'unreachable'
+	ELSE 'unknown' END`
 
 // FullName is "owner/name".
 func (r Repository) FullName() string { return r.Owner + "/" + r.Name }
@@ -67,11 +81,12 @@ func (s *Store) SetRepositoryInstallation(ctx context.Context, org uuid.UUID, ow
 	return err
 }
 
-// ListRepositories lists the team's repositories with proof counts.
+// ListRepositories lists the team's repositories with proof counts, app and connection.
 func (s *Store) ListRepositories(ctx context.Context, org uuid.UUID) ([]Repository, error) {
 	rows, err := s.PG.Query(ctx, `SELECT r.id, r.provider, r.owner, r.name, COALESCE(r.external_id, 0), COALESCE(r.installation_id, 0), r.default_branch,
-			(SELECT count(DISTINCT l.proof_id) FROM proof_links l WHERE l.repository_id = r.id)
-		FROM repositories r WHERE r.org_id = $1 ORDER BY r.owner, r.name`, org)
+			(SELECT count(DISTINCT l.proof_id) FROM proof_links l WHERE l.repository_id = r.id),
+			COALESCE(a.id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(a.name, ''), `+connectionExpr+`
+		FROM repositories r LEFT JOIN apps a ON a.id = r.app_id WHERE r.org_id = $1 ORDER BY lower(r.owner), lower(r.name)`, org)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +94,8 @@ func (s *Store) ListRepositories(ctx context.Context, org uuid.UUID) ([]Reposito
 	var out []Repository
 	for rows.Next() {
 		var r Repository
-		if err := rows.Scan(&r.ID, &r.Provider, &r.Owner, &r.Name, &r.ExternalID, &r.InstallationID, &r.DefaultBranch, &r.ProofCount); err != nil {
+		if err := rows.Scan(&r.ID, &r.Provider, &r.Owner, &r.Name, &r.ExternalID, &r.InstallationID, &r.DefaultBranch, &r.ProofCount,
+			&r.AppID, &r.AppName, &r.Connection); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -201,6 +217,16 @@ func (s *Store) Link(ctx context.Context, proofID, repoID uuid.UUID, prID *uuid.
 		newID(), proofID, repoID, prID, commit)
 	if err == nil && prID != nil {
 		_, err = s.PG.Exec(ctx, `UPDATE pull_requests SET updated_at = now() WHERE id = $1`, *prID)
+	}
+	if err == nil {
+		// A proof without an app takes the app of the repository it links to, and a
+		// repository without an app joins the app of its first proof that has one (ADR 0017).
+		_, err = s.PG.Exec(ctx, `UPDATE proofs p SET app = a.name FROM repositories r JOIN apps a ON a.id = r.app_id
+			WHERE p.id = $1 AND r.id = $2 AND p.app = ''`, proofID, repoID)
+	}
+	if err == nil {
+		_, err = s.PG.Exec(ctx, `UPDATE repositories r SET app_id = a.id FROM proofs p JOIN apps a ON a.org_id = p.org_id AND lower(a.name) = lower(p.app)
+			WHERE p.id = $1 AND r.id = $2 AND r.app_id IS NULL AND p.app <> ''`, proofID, repoID)
 	}
 	return err
 }

@@ -41,6 +41,14 @@ message Repository {
   // True when the GitHub App is installed and can comment on pull requests.
   bool app_installed = 5;
   int32 proof_count = 6;
+  // How Prova follows its pull requests: "github_app" (the GitHub App is installed: states,
+  // comment and check), "public" (read through GitHub's anonymous API: states only),
+  // "unreachable" (GitHub did not show its pull requests: private without the App) or
+  // "unknown" (no pull request synced yet).
+  string connection = 7;
+  // The application the repository belongs to; empty when none.
+  string application_id = 8;
+  string application_name = 9;
 }
 
 // A pull request with its proof counts.

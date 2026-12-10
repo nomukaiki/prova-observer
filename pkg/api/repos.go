@@ -46,10 +46,7 @@ func (s *Server) ListRepositories(ctx context.Context, _ *connect.Request[provav
 	}
 	out := &provav1.ListRepositoriesResponse{}
 	for _, r := range repos {
-		out.Repositories = append(out.Repositories, &provav1.Repository{
-			Id: r.ID.String(), FullName: r.FullName(), Provider: r.Provider, DefaultBranch: r.DefaultBranch,
-			AppInstalled: r.InstallationID != 0, ProofCount: int32(r.ProofCount),
-		})
+		out.Repositories = append(out.Repositories, toRepository(r))
 	}
 	return connect.NewResponse(out), nil
 }

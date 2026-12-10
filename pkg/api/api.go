@@ -136,6 +136,7 @@ func NewHandler(o Options) (http.Handler, error) {
 	api.Handle(provav1connect.NewEvidenceServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewRepositoryServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewAccessServiceHandler(s, opts...))
+	api.Handle(provav1connect.NewApplicationServiceHandler(s, opts...))
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", http.StripPrefix("/api", noStore(o.Auth.Middleware(api))))

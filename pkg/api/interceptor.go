@@ -23,6 +23,8 @@ var procedureScopes = map[string]string{
 	"ListApps":         auth.ScopeProofsRead,
 	"GetPullRequest":   auth.ScopeProofsRead,
 	"ListPullRequests": auth.ScopeProofsRead,
+	"ListApplications": auth.ScopeProofsRead,
+	"GetApplication":   auth.ScopeProofsRead,
 	// Personal state of the caller; needs only read access to the proofs.
 	"SetProofsViewed": auth.ScopeProofsRead,
 
@@ -37,6 +39,14 @@ var procedureScopes = map[string]string{
 	"AddEvidence":    auth.ScopeEvidenceWrite,
 	"CreateUpload":   auth.ScopeEvidenceWrite,
 	"DeleteEvidence": auth.ScopeEvidenceWrite,
+
+	// Applications are set up by people (ADR 0017); agents create apps only by naming one
+	// on a proof.
+	"CreateApplication":        auth.ScopeAdmin,
+	"UpdateApplication":        auth.ScopeAdmin,
+	"DeleteApplication":        auth.ScopeAdmin,
+	"MergeApplication":         auth.ScopeAdmin,
+	"SetRepositoryApplication": auth.ScopeAdmin,
 
 	// People only (agents and tokens never have admin); changes also need the owner role
 	// (members.go).

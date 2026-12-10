@@ -34,8 +34,9 @@ type App struct {
 	APIURL string
 	HTTP   *http.Client
 
-	mu     sync.Mutex
-	tokens map[int64]cachedToken
+	mu         sync.Mutex
+	tokens     map[int64]cachedToken
+	installURL string
 }
 
 type cachedToken struct {
@@ -148,6 +149,35 @@ func (a *App) InstallationToken(ctx context.Context, installationID int64) (stri
 	a.tokens[installationID] = cachedToken{value: out.Token, expires: out.ExpiresAt}
 	a.mu.Unlock()
 	return out.Token, nil
+}
+
+// InstallURL returns the page where people install the App on their repositories,
+// https://github.com/apps/<slug>/installations/new, looked up once from GitHub.
+func (a *App) InstallURL(ctx context.Context) (string, error) {
+	a.mu.Lock()
+	u := a.installURL
+	a.mu.Unlock()
+	if u != "" {
+		return u, nil
+	}
+	j, err := a.jwt()
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		HTMLURL string `json:"html_url"`
+	}
+	if err := a.do(ctx, http.MethodGet, "/app", j, nil, &out); err != nil {
+		return "", err
+	}
+	if out.HTMLURL == "" {
+		return "", errors.New("github: the App has no html_url")
+	}
+	u = strings.TrimSuffix(out.HTMLURL, "/") + "/installations/new"
+	a.mu.Lock()
+	a.installURL = u
+	a.mu.Unlock()
+	return u, nil
 }
 
 // PullRequest is the subset of GitHub's pull request object Prova stores.

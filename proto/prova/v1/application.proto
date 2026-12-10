@@ -1,0 +1,156 @@
+syntax = "proto3";
+
+// Applications: the products a team proves, with their repositories, automation and setup.
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+import "prova/v1/repository.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// The team's applications (ADR 0017). Proofs name their app with the `app` field of
+// ProofService; an unknown name creates the application.
+service ApplicationService {
+  // Lists the team's applications, sorted by name.
+  rpc ListApplications(ListApplicationsRequest) returns (ListApplicationsResponse) {}
+  // Returns one application with its repositories and setup instructions.
+  rpc GetApplication(GetApplicationRequest) returns (GetApplicationResponse) {}
+  // Creates an application.
+  rpc CreateApplication(CreateApplicationRequest) returns (CreateApplicationResponse) {}
+  // Changes the fields that are set. Renaming also renames the app on its proofs.
+  rpc UpdateApplication(UpdateApplicationRequest) returns (UpdateApplicationResponse) {}
+  // Deletes an application. Its proofs stay, without an app; its repositories are released.
+  rpc DeleteApplication(DeleteApplicationRequest) returns (DeleteApplicationResponse) {}
+  // Moves an application's proofs and repositories into another one and deletes it.
+  rpc MergeApplication(MergeApplicationRequest) returns (MergeApplicationResponse) {}
+  // Adds a repository to an application (moving it from another app), or removes it.
+  rpc SetRepositoryApplication(SetRepositoryApplicationRequest) returns (SetRepositoryApplicationResponse) {}
+}
+
+// What Prova does on its own for an application's proofs and pull requests.
+message ApplicationAutomation {
+  // Move proofs out of the Inbox (to Merged) once all their pull requests are merged.
+  bool archive_on_merge = 1;
+  // Move proofs out of the Inbox (to Closed) once all their pull requests are closed.
+  bool archive_on_close = 2;
+  // Keep Prova's summary comment on pull requests (needs the GitHub App).
+  bool pr_comment = 3;
+  // "remind", "block" or "off": the Prova proofs check for repositories without a
+  // .prova.yml (the file wins). Empty means remind.
+  string proof_check = 4;
+}
+
+// An application of the team.
+message Application {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  ApplicationAutomation automation = 4;
+  repeated Repository repositories = 5;
+  int32 proof_count = 6;
+  // Proofs in the Inbox, and how many of them the caller has not opened.
+  int32 inbox_count = 7;
+  int32 inbox_unviewed_count = 8;
+  google.protobuf.Timestamp create_time = 9;
+  google.protobuf.Timestamp last_proof_time = 10;
+}
+
+// How to set up agents to publish proofs for an application.
+message ApplicationSetup {
+  // The rule block for CLAUDE.md / AGENTS.md, markers included (what `prova init` writes).
+  string agent_rule = 1;
+  // The Proof section agents add to pull request descriptions, as a Markdown template.
+  string pr_proof_section = 2;
+  // A line telling agents which app name to use, for the rule block's neighbourhood.
+  string app_hint = 3;
+  // Where to install the GitHub App; empty when this server has no App configured.
+  string github_app_install_url = 4;
+  // Hosted MCP server URL agents connect to.
+  string mcp_url = 5;
+}
+
+// Request of ApplicationService.ListApplications.
+message ListApplicationsRequest {}
+
+// Response of ApplicationService.ListApplications.
+message ListApplicationsResponse {
+  repeated Application applications = 1;
+  // Repositories with proofs that belong to no application.
+  repeated Repository unassigned_repositories = 2;
+  // Where to install the GitHub App; empty when this server has no App configured.
+  string github_app_install_url = 3;
+}
+
+// Request of ApplicationService.GetApplication.
+message GetApplicationRequest {
+  // Id or name (case-insensitive).
+  string application = 1;
+}
+
+// Response of ApplicationService.GetApplication.
+message GetApplicationResponse {
+  Application application = 1;
+  ApplicationSetup setup = 2;
+}
+
+// Request of ApplicationService.CreateApplication.
+message CreateApplicationRequest {
+  // Unique in the team (case-insensitive), one line, at most 64 bytes.
+  string name = 1;
+  string description = 2;
+  // "owner/name" repositories to add.
+  repeated string repositories = 3;
+}
+
+// Response of ApplicationService.CreateApplication.
+message CreateApplicationResponse {
+  Application application = 1;
+}
+
+// Request of ApplicationService.UpdateApplication.
+message UpdateApplicationRequest {
+  string id = 1;
+  optional string name = 2;
+  optional string description = 3;
+  // Replaces the automation settings when set.
+  ApplicationAutomation automation = 4;
+}
+
+// Response of ApplicationService.UpdateApplication.
+message UpdateApplicationResponse {
+  Application application = 1;
+}
+
+// Request of ApplicationService.DeleteApplication.
+message DeleteApplicationRequest {
+  string id = 1;
+}
+
+// Response of ApplicationService.DeleteApplication.
+message DeleteApplicationResponse {}
+
+// Request of ApplicationService.MergeApplication.
+message MergeApplicationRequest {
+  // The application to merge and delete.
+  string id = 1;
+  // The application that receives its proofs and repositories.
+  string into_id = 2;
+}
+
+// Response of ApplicationService.MergeApplication.
+message MergeApplicationResponse {
+  Application application = 1;
+}
+
+// Request of ApplicationService.SetRepositoryApplication.
+message SetRepositoryApplicationRequest {
+  // "owner/name"; added to the team's repositories when new.
+  string repository = 1;
+  // The application id; empty removes the repository from its application.
+  string application_id = 2;
+}
+
+// Response of ApplicationService.SetRepositoryApplication.
+message SetRepositoryApplicationResponse {
+  Repository repository = 1;
+}

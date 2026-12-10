@@ -216,13 +216,18 @@ func (w *Worker) comment(ctx context.Context, id uuid.UUID) error {
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
+	auto, err := w.o.Store.RepositoryAutomation(ctx, pr.RepositoryID)
+	if err != nil {
+		return err
+	}
 	proofs, err := w.o.Store.ProofsOfPullRequest(ctx, id)
 	if err != nil {
 		return err
 	}
 	// The proof check depends on the proofs, so it follows every change to them.
 	EnqueueCheck(ctx, w.o.Store, CheckPayload{OrgID: org, InstallationID: inst, Repository: pr.Repository, Number: pr.Number, HeadSHA: pr.HeadSHA}, 0)
-	if len(proofs) == 0 && commentID == 0 {
+	if (len(proofs) == 0 && commentID == 0) || !auto.PRComment {
+		// The app turned the comment off (ADR 0017): an existing comment is left as it was.
 		return nil
 	}
 	origin := w.publicURL(ctx, org)

@@ -51,6 +51,20 @@ func normalizeApp(v string) (string, error) {
 	return v, nil
 }
 
+// resolveApp normalizes an app name and returns the team's app of that name, spelled as
+// registered, creating the app when it is new (ADR 0017). Empty stays empty.
+func (s *Server) resolveApp(ctx context.Context, name string) (string, error) {
+	v, err := normalizeApp(name)
+	if err != nil || v == "" {
+		return v, err
+	}
+	a, err := s.st.EnsureApp(ctx, principal(ctx).OrgID, v)
+	if err != nil {
+		return "", storeErr(err, "app")
+	}
+	return a.Name, nil
+}
+
 func validateProofText(title, summary, pre, expected, actual string) error {
 	if err := validateText("title", title, 300); err != nil {
 		return err
@@ -177,7 +191,7 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 		}
 		links = append(links, link{owner, name, n})
 	}
-	app, err := normalizeApp(m.GetApp())
+	app, err := s.resolveApp(ctx, m.GetApp())
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +241,7 @@ func (s *Server) UpdateProof(ctx context.Context, req *connect.Request[provav1.U
 		ExpectedResult: strp(m.GetExpectedResult()), ActualResult: strp(m.GetActualResult()), CommitSHA: strp(m.GetCommitSha()),
 	}
 	if m.GetApp() != "" {
-		app, err := normalizeApp(m.GetApp())
+		app, err := s.resolveApp(ctx, m.GetApp())
 		if err != nil {
 			return nil, err
 		}
@@ -386,7 +400,7 @@ func (s *Server) ListApps(ctx context.Context, req *connect.Request[provav1.List
 			return nil, invalid("repository must be OWNER/REPO")
 		}
 	}
-	apps, err := s.st.ListApps(ctx, principal(ctx).OrgID, owner, name)
+	apps, err := s.st.ListAppLabels(ctx, principal(ctx).OrgID, owner, name)
 	if err != nil {
 		return nil, storeErr(err, "apps")
 	}
@@ -437,7 +451,7 @@ func (s *Server) MoveProofs(ctx context.Context, req *connect.Request[provav1.Mo
 	if len(m.GetIds()) > maxMove {
 		return nil, invalid("at most %d proofs can move at once", maxMove)
 	}
-	app, err := normalizeApp(m.GetApp())
+	app, err := s.resolveApp(ctx, m.GetApp())
 	if err != nil {
 		return nil, err
 	}
