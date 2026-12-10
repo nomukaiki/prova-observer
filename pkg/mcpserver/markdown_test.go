@@ -22,7 +22,7 @@ func TestRenderSection(t *testing.T) {
 	for _, want := range []string{
 		"## Proof\n",
 		"### ✅ [Saving \\[settings\\] shows a banner](https://prova.test/proofs/1)",
-		"**passed** · ran in [preview](https://pr-4.preview.test) · commit `0123456` · possibly sensitive data",
+		"**passed** · ran [in preview](https://pr-4.preview.test) · commit `0123456` · possibly sensitive data",
 		"The banner appeared.",
 		"![Step 2: Click Save · Banner](https://prova.test/embed/a/s.png)",
 		"▶️ [Video: Walkthrough](https://prova.test/embed/b/s.mp4) (3.0 MB)",

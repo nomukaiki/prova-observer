@@ -115,7 +115,7 @@ func PRProofSection() string {
 
 ### ✅ [Saving settings shows a confirmation](https://prova.example.com/proofs/…)
 
-**passed** · ran in [preview](https://pr-42.preview.example.com) · commit ` + "`1a2b3c4`" + `
+**passed** · ran [in preview](https://pr-42.preview.example.com) · commit ` + "`1a2b3c4`" + `
 
 The confirmation banner appeared and the new name was kept after a reload.
 
