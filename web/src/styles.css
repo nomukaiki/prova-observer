@@ -191,24 +191,69 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus
 .proof-head .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.35rem 0 1rem; }
 .banner { border-radius: var(--radius); padding: 0.65rem 1rem; margin-bottom: 1rem; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); }
-.summary { font-size: 1.02rem; color: var(--text-2); white-space: pre-wrap; max-width: 52rem; }
+.summary { font-size: 1.02rem; color: var(--text-2); white-space: pre-wrap; max-width: 60rem; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 1rem; }
+.proof > .grid2 { max-width: 80rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Proof steps: full width, with the numbered sequence on a rail at the left and each step's
+   screenshots large underneath its text. A row of chips at the top jumps to a step. */
+.steps-title { display: flex; align-items: baseline; gap: 0.5rem; }
+.steps-title .muted { font-weight: 600; font-variant-numeric: tabular-nums; }
+.step-index { list-style: none; padding: 0; margin: 0.25rem 0 1.75rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.step-index a { display: inline-flex; align-items: center; gap: 0.45rem; max-width: 22rem; padding: 0.2rem 0.75rem 0.2rem 0.25rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: 0.85rem; }
+.step-index a:hover { text-decoration: none; border-color: var(--accent); color: var(--text); }
+.step-index .step-n { width: 1.35rem; height: 1.35rem; font-size: 0.72rem; }
+.step-index-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .steps { list-style: none; padding: 0; margin: 0; }
-.step { border-left: 2px solid var(--border); padding: 0 0 1.25rem 1.25rem; margin-left: 0.75rem; position: relative; }
-.step-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-.step-n { position: absolute; left: -0.8rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.8rem; font-weight: 600; display: grid; place-items: center; }
-.step-io { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.75rem; margin: 0.4rem 0; }
+.step { position: relative; display: grid; grid-template-columns: 2rem minmax(0, 1fr); column-gap: 1.25rem; padding-bottom: 2.75rem; scroll-margin-top: 4.5rem; }
+.step:not(:last-child)::before { content: ""; position: absolute; left: calc(1rem - 1px); top: 2.5rem; bottom: 0.5rem; width: 2px; border-radius: 1px; background: var(--border); }
+.step-n { width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 0.9rem; font-weight: 650; font-variant-numeric: tabular-nums; display: grid; place-items: center; flex: none; }
+.step-body { min-width: 0; }
+.step-head { display: flex; align-items: center; gap: 0.35rem 0.6rem; flex-wrap: wrap; min-height: 2rem; }
+.step-action { font-size: 1.1rem; font-weight: 600; line-height: 1.35; }
+.step-io { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.75rem; margin: 0.4rem 0 0; max-width: 64rem; }
 .step-io dt { color: var(--muted); }
 .step-io dd { margin: 0; }
-.evidence-list { display: grid; gap: 0.75rem; margin-top: 0.5rem; }
+.evidence-list { display: grid; gap: 0.75rem; margin-top: 0.9rem; max-width: 72rem; }
 .evidence { margin: 0; }
 .evidence figcaption { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
 .evidence .kind { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.shot { border: 1px solid var(--border); border-radius: 8px; padding: 0; background: var(--surface-2); cursor: zoom-in; display: block; max-width: 100%; }
-.shot img { display: block; max-width: 100%; max-height: 360px; border-radius: 8px; }
-.shot.zoom { cursor: zoom-out; }
-.shot.zoom img { max-height: none; }
+.shot { display: block; max-width: 100%; }
+.shot img { display: block; max-width: 100%; max-height: 360px; border: 1px solid var(--border); border-radius: 8px; }
 .video { width: 100%; max-height: 480px; border-radius: 8px; background: #000; }
+
+/* Screenshot and video gallery: a justified layout. Each item grows in proportion to its
+   aspect ratio (--ar, set from the loaded image), so the items of a row share one height and
+   fill the row; --row is the height a row aims for and --max-h the most any item may take. */
+.gallery { --row: 30rem; --max-h: 82vh; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.25rem; margin-top: 0.9rem; }
+.media { margin: 0; min-width: 0; flex: var(--ar) 1 calc(var(--ar) * var(--row)); max-width: min(100%, calc(var(--ar) * var(--max-h))); }
+.media-open { display: block; width: 100%; padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
+.media-open:hover { border-color: var(--muted); }
+.media img, .media video { display: block; width: 100%; height: auto; }
+.media video { border-radius: 10px; background: #000; }
+.media figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; margin-top: 0.5rem; font-size: 0.88rem; }
+.media-title { font-weight: 600; color: var(--text-2); }
+.media-desc { flex-basis: 100%; color: var(--muted); }
+@media (min-width: 1700px) {
+  .gallery { --row: 36rem; }
+}
+
+/* Lightbox: one screenshot fitted to the screen; click it for actual size, arrows step
+   through the proof's screenshots. */
+.lightbox { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: none; background: var(--bg); color: var(--text); }
+.lightbox[open] { display: flex; flex-direction: column; }
+.lightbox::backdrop { background: rgba(10, 11, 18, 0.6); }
+.lightbox-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
+.lightbox-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.lightbox-stage { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 1rem 3.75rem; }
+.lightbox-stage img { display: block; max-width: 100%; max-height: calc(100dvh - 5.5rem); border: 1px solid var(--border); border-radius: 8px; cursor: zoom-in; }
+.lightbox-stage.full { place-items: start center; }
+.lightbox-stage.full img { max-width: none; max-height: none; cursor: zoom-out; }
+.lightbox-nav { position: fixed; top: 50%; transform: translateY(-50%); width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 1.5rem; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0 0 0.15rem; }
+.lightbox-nav:hover { background: var(--surface-2); }
+.lightbox-nav.prev { left: 0.6rem; }
+.lightbox-nav.next { right: 0.6rem; }
 .note { white-space: pre-wrap; }
 .log { max-height: 320px; }
 .http-line { display: flex; align-items: baseline; gap: 0.5rem; margin-top: 0.4rem; }
@@ -314,8 +359,20 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus
   .agent-grid { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
   .agent-tile { padding: 0.65rem; column-gap: 0.6rem; }
   .agent-mono { width: 2.1rem; height: 2.1rem; }
-  .step { padding-left: 1rem; margin-left: 0.7rem; }
+  .step { grid-template-columns: 1.6rem minmax(0, 1fr); column-gap: 0.75rem; padding-bottom: 2rem; scroll-margin-top: 6.5rem; }
+  .step:not(:last-child)::before { left: calc(0.8rem - 1px); top: 2.1rem; }
+  .step > .step-n { width: 1.6rem; height: 1.6rem; font-size: 0.8rem; margin-top: 0.1rem; }
+  .step-head { min-height: 1.8rem; }
+  .step-action { font-size: 1.02rem; }
+  .step-io { grid-template-columns: 1fr; gap: 0; }
+  .step-io dd + dt { margin-top: 0.3rem; }
+  .step-index { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem 1.25rem; padding: 0 1rem; }
+  .step-index a { max-width: 15rem; }
+  .gallery { --row: 22rem; --max-h: 75vh; gap: 1.25rem 0.75rem; }
   .shot img { max-height: 70vh; }
+  .lightbox-stage { padding: 0.5rem; }
+  .lightbox-stage img { max-height: calc(100dvh - 7rem); }
+  .lightbox-nav { top: auto; bottom: 0.75rem; transform: none; }
 
   /* Tables: one card-like row each. The .primary cell (the title) spans the row; the rest
      flow under it, each prefixed with its data-label. */
