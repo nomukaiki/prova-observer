@@ -13,9 +13,9 @@ to the people who work on them, with a list of who can read and who can edit eac
   repositories and access, and moves proofs in or out of it). New apps start open, so a new
   app an agent names never hides proofs without anyone choosing it.
 - **Team admins** (role owner) always see and edit every app.
-- **Agents act with their sponsor's access.** The operator, CI workloads and credentials
-  without a person (unsponsored agents and API tokens) see every app; limit them with
-  repository-limited tokens as before.
+- **Agents act with their sponsor's access, API tokens with their creator's.** The operator,
+  CI workloads and credentials without a person (created by the operator) see every app;
+  limit them with repository-limited tokens as before.
 - Everything about a restricted app the caller may not see is `not_found`, exactly like
   another team's resources: the app, its proofs (get, list, counts), their evidence, the
   pull requests listed with them, and app names in filters. Naming such an app on a proof is

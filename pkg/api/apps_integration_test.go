@@ -207,13 +207,13 @@ func TestApplicationAccess(t *testing.T) {
 	}
 	for name, c := range map[string]provav1connect.ProofServiceClient{
 		"alice": e.personProofs("a.test", alice), "alice's agent": e.proofs("a.test", alice.agent),
-		"owner": e.personProofs("a.test", owner), "unsponsored agent": e.proofs("a.test", e.agentA),
+		"owner": e.personProofs("a.test", owner), "unsponsored agent": e.proofs("a.test", e.agentA), "alice's API token": e.proofs("a.test", alice.apiTok),
 	} {
 		if !sees(c) {
 			t.Errorf("%s does not see the restricted proof", name)
 		}
 	}
-	for name, c := range map[string]provav1connect.ProofServiceClient{"bob": e.personProofs("a.test", bob), "bob's agent": e.proofs("a.test", bob.agent)} {
+	for name, c := range map[string]provav1connect.ProofServiceClient{"bob": e.personProofs("a.test", bob), "bob's agent": e.proofs("a.test", bob.agent), "bob's API token": e.proofs("a.test", bob.apiTok)} {
 		if sees(c) {
 			t.Errorf("%s sees the restricted proof", name)
 		}

@@ -12,18 +12,30 @@ import (
 )
 
 // Per-application access (ADR 0018). Restricted apps and their proofs are visible only to
-// team admins and the app's members. An agent acts with its sponsor's access; the
-// operator, CI workloads and credentials without a person see every app.
+// team admins and the app's members. An agent acts with its sponsor's access and an API
+// token with its creator's; the operator, CI workloads and credentials without a person
+// see every app.
 
 // reader returns whose app access limits what the caller sees.
 func (s *Server) reader(ctx context.Context) (store.Reader, error) {
 	p := principal(ctx)
-	if p.Kind == auth.KindOperator || p.UserID == uuid.Nil {
+	user := p.UserID
+	if p.Kind == auth.KindToken {
+		// An API token acts with the access of the person who created it.
+		if id, err := uuid.Parse(p.ID); err == nil {
+			by, err := s.st.APITokenCreator(ctx, p.OrgID, id)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return store.Reader{}, storeErr(err, "token")
+			}
+			user = by
+		}
+	}
+	if p.Kind == auth.KindOperator || user == uuid.Nil {
 		return store.Reader{All: true}, nil
 	}
 	role := p.Role
 	if p.Kind != auth.KindUser {
-		r, err := s.st.MemberRole(ctx, p.OrgID, p.UserID)
+		r, err := s.st.MemberRole(ctx, p.OrgID, user)
 		if errors.Is(err, store.ErrNotFound) {
 			// The sponsor left the team: no person to act for, so nothing restricted.
 			return store.Reader{UserID: uuid.New()}, nil
@@ -36,7 +48,7 @@ func (s *Server) reader(ctx context.Context) (store.Reader, error) {
 	if role == store.RoleOwner {
 		return store.Reader{All: true}, nil
 	}
-	return store.Reader{UserID: p.UserID}, nil
+	return store.Reader{UserID: user}, nil
 }
 
 // appRole is the caller's role on the app called name: store.AppEditor when the app is not

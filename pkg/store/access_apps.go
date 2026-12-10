@@ -128,3 +128,14 @@ func (s *Store) MemberRole(ctx context.Context, org, user uuid.UUID) (string, er
 	err := s.PG.QueryRow(ctx, `SELECT role FROM memberships WHERE org_id = $1 AND user_id = $2`, org, user).Scan(&role)
 	return role, notFound(err)
 }
+
+// APITokenCreator returns the person who created an API token of the team (uuid.Nil when
+// none: created by the operator).
+func (s *Store) APITokenCreator(ctx context.Context, org, id uuid.UUID) (uuid.UUID, error) {
+	var by *uuid.UUID
+	err := s.PG.QueryRow(ctx, `SELECT created_by FROM api_tokens WHERE org_id = $1 AND id = $2`, org, id).Scan(&by)
+	if err != nil || by == nil {
+		return uuid.Nil, notFound(err)
+	}
+	return *by, nil
+}
