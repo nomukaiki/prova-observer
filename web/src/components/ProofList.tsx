@@ -80,6 +80,11 @@ function Group({
             {proofs.length} {proofs.length === 1 ? "proof" : "proofs"}
             {fresh > 0 && <span className="group-new"> · {fresh} new</span>}
           </span>
+          {app && (
+            <Link to={`/apps/${encodeURIComponent(app)}`} className="group-settings small">
+              App settings
+            </Link>
+          )}
         </div>
       )}
       <ul className="card flush proof-rows">

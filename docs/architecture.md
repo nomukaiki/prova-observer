@@ -45,6 +45,7 @@ jobs, audit_log, sessions, oauth_clients, oauth_codes, oauth_tokens
 gRPC-Web or JSON over HTTP:
 
 - `ProofService` — create, update, set status (returns warnings), get, list (with screenshot previews), delete (author, their agent's sponsor or a team admin; ADR 0013), move to an app, list apps.
+- `ApplicationService` — the team's applications (ADR 0017): list, get (with setup text), create, update (rename, automation), merge, delete, and assign repositories. Repositories report how Prova follows their pull requests.
 - `EvidenceService` — inline evidence up to 8 MiB, `CreateUpload` for resumable uploads,
   get, delete.
 - `RepositoryService` — repositories, link/unlink pull requests, pull request views.

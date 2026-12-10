@@ -73,6 +73,11 @@ func (w *Worker) check(ctx context.Context, p CheckPayload) error {
 	default:
 		return err
 	}
+	auto := w.automationOf(ctx, p.OrgID, p.Repository)
+	if cfg.Mode == "" {
+		// Without proof_check in .prova.yml, the repository's app decides (ADR 0017).
+		cfg.Mode = auto.ProofCheck
+	}
 	mode := cfg.EffectiveMode()
 	if mode == proofcheck.ModeOff {
 		return nil
@@ -128,7 +133,7 @@ func (w *Worker) check(ctx context.Context, p CheckPayload) error {
 		return err
 	}
 
-	if len(ui) == 0 || proofs > 0 {
+	if len(ui) == 0 || proofs > 0 || !auto.PRComment {
 		return nil // the summary comment, if any, is the comment job's
 	}
 	var commentID int64
@@ -149,6 +154,25 @@ func (w *Worker) check(ctx context.Context, p CheckPayload) error {
 		return w.o.Store.SavePRComment(ctx, prID, newID, github.Hash(body))
 	}
 	return nil
+}
+
+// automationOf returns the automation of the app a repository belongs to (defaults when
+// none or on error).
+func (w *Worker) automationOf(ctx context.Context, org uuid.UUID, repository string) store.Automation {
+	owner, name, err := store.SplitRepo(repository)
+	if err != nil {
+		return store.DefaultAutomation
+	}
+	r, err := w.o.Store.FindRepository(ctx, org, owner, name)
+	if err != nil {
+		return store.DefaultAutomation
+	}
+	a, err := w.o.Store.RepositoryAutomation(ctx, r.ID)
+	if err != nil {
+		w.log.Warn("repository automation", "repository", repository, "err", err)
+		return store.DefaultAutomation
+	}
+	return a
 }
 
 func plural(n int) string {

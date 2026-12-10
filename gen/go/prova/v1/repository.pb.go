@@ -97,10 +97,18 @@ type Repository struct {
 	Provider      string `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
 	DefaultBranch string `protobuf:"bytes,4,opt,name=default_branch,json=defaultBranch,proto3" json:"default_branch,omitempty"`
 	// True when the GitHub App is installed and can comment on pull requests.
-	AppInstalled  bool  `protobuf:"varint,5,opt,name=app_installed,json=appInstalled,proto3" json:"app_installed,omitempty"`
-	ProofCount    int32 `protobuf:"varint,6,opt,name=proof_count,json=proofCount,proto3" json:"proof_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AppInstalled bool  `protobuf:"varint,5,opt,name=app_installed,json=appInstalled,proto3" json:"app_installed,omitempty"`
+	ProofCount   int32 `protobuf:"varint,6,opt,name=proof_count,json=proofCount,proto3" json:"proof_count,omitempty"`
+	// How Prova follows its pull requests: "github_app" (the GitHub App is installed: states,
+	// comment and check), "public" (read through GitHub's anonymous API: states only),
+	// "unreachable" (GitHub did not show its pull requests: private without the App) or
+	// "unknown" (no pull request synced yet).
+	Connection string `protobuf:"bytes,7,opt,name=connection,proto3" json:"connection,omitempty"`
+	// The application the repository belongs to; empty when none.
+	ApplicationId   string `protobuf:"bytes,8,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
+	ApplicationName string `protobuf:"bytes,9,opt,name=application_name,json=applicationName,proto3" json:"application_name,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Repository) Reset() {
@@ -173,6 +181,27 @@ func (x *Repository) GetProofCount() int32 {
 		return x.ProofCount
 	}
 	return 0
+}
+
+func (x *Repository) GetConnection() string {
+	if x != nil {
+		return x.Connection
+	}
+	return ""
+}
+
+func (x *Repository) GetApplicationId() string {
+	if x != nil {
+		return x.ApplicationId
+	}
+	return ""
+}
+
+func (x *Repository) GetApplicationName() string {
+	if x != nil {
+		return x.ApplicationName
+	}
+	return ""
 }
 
 // A pull request with its proof counts.
@@ -795,7 +824,7 @@ const file_prova_v1_repository_proto_rawDesc = "" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x10\n" +
-	"\x03url\x18\x03 \x01(\tR\x03url\"\xc2\x01\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"\xb4\x02\n" +
 	"\n" +
 	"Repository\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
@@ -804,7 +833,12 @@ const file_prova_v1_repository_proto_rawDesc = "" +
 	"\x0edefault_branch\x18\x04 \x01(\tR\rdefaultBranch\x12#\n" +
 	"\rapp_installed\x18\x05 \x01(\bR\fappInstalled\x12\x1f\n" +
 	"\vproof_count\x18\x06 \x01(\x05R\n" +
-	"proofCount\"\x9b\x03\n" +
+	"proofCount\x12\x1e\n" +
+	"\n" +
+	"connection\x18\a \x01(\tR\n" +
+	"connection\x12%\n" +
+	"\x0eapplication_id\x18\b \x01(\tR\rapplicationId\x12)\n" +
+	"\x10application_name\x18\t \x01(\tR\x0fapplicationName\"\x9b\x03\n" +
 	"\vPullRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

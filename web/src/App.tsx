@@ -6,6 +6,7 @@ import { Proofs } from "./pages/Proofs";
 import { ProofDetail } from "./pages/ProofDetail";
 import { PullRequestDetail, PullRequests } from "./pages/PullRequests";
 import { Settings } from "./pages/Settings";
+import { ApplicationDetail, Applications } from "./pages/Applications";
 
 function csrf(): string {
   const m = document.cookie.match(/(?:^|; )(?:__Host-)?prova_csrf=([^;]*)/);
@@ -28,12 +29,15 @@ export function App() {
   else if (section === "proofs" && parts[1]) page = <ProofDetail id={parts[1]} me={me.data} />;
   else if (section === "pulls" && parts.length === 4) page = <PullRequestDetail owner={parts[1]} name={parts[2]} number={Number(parts[3])} />;
   else if (section === "pulls") page = <PullRequests />;
+  else if (section === "apps" && parts[1]) page = <ApplicationDetail id={parts[1]} me={me.data} />;
+  else if (section === "apps") page = <Applications me={me.data} />;
   else if (section === "settings") page = <Settings me={me.data} />;
   else page = <Proofs me={me.data} />;
 
   const nav = [
     ["", "Proofs"],
     ["pulls", "Pull requests"],
+    ["apps", "Applications"],
     ["settings", "Settings"],
   ];
   return (

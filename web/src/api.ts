@@ -6,6 +6,7 @@ import { ProofService } from "./gen/prova/v1/proof_pb";
 import { EvidenceService } from "./gen/prova/v1/evidence_pb";
 import { RepositoryService } from "./gen/prova/v1/repository_pb";
 import { AccessService } from "./gen/prova/v1/access_pb";
+import { ApplicationService } from "./gen/prova/v1/application_pb";
 
 // Browser sessions expose a readable CSRF cookie that unsafe requests echo in X-Prova-CSRF.
 function csrfToken(): string {
@@ -28,6 +29,7 @@ export const proofs = createClient(ProofService, transport);
 export const evidence = createClient(EvidenceService, transport);
 export const repos = createClient(RepositoryService, transport);
 export const access = createClient(AccessService, transport);
+export const applications = createClient(ApplicationService, transport);
 
 /** The sign-in path when err means "not signed in", otherwise "". */
 export function signInPath(err: unknown): string {

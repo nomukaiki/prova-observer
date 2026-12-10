@@ -74,8 +74,15 @@ const (
 
 // folderExpr puts a proof in a folder: inbox without pull requests or while any of them is
 // open, a draft or not yet synced; merged when all are merged or closed and one is merged;
-// closed when all are closed without merging.
-const folderExpr = `(CASE
+// closed when all are closed without merging. A proof whose app turned off archiving on
+// merge (or close) stays in the inbox (ADR 0017).
+const folderExpr = `(SELECT CASE
+	WHEN f.v = 'merged' AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND NOT fa.archive_on_merge) THEN 'inbox'
+	WHEN f.v = 'closed' AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND NOT fa.archive_on_close) THEN 'inbox'
+	ELSE f.v END FROM (SELECT ` + prFolderExpr + ` AS v) f)`
+
+// prFolderExpr is the folder from the pull request states alone.
+const prFolderExpr = `(CASE
 	WHEN NOT EXISTS (SELECT 1 FROM proof_links fl WHERE fl.proof_id = p.id AND fl.pull_request_id IS NOT NULL) THEN 'inbox'
 	WHEN EXISTS (SELECT 1 FROM proof_links fl JOIN pull_requests fq ON fq.id = fl.pull_request_id WHERE fl.proof_id = p.id AND fq.state NOT IN ('merged', 'closed')) THEN 'inbox'
 	WHEN EXISTS (SELECT 1 FROM proof_links fl JOIN pull_requests fq ON fq.id = fl.pull_request_id WHERE fl.proof_id = p.id AND fq.state = 'merged') THEN 'merged'
@@ -524,9 +531,9 @@ type AppCount struct {
 	ProofCount int
 }
 
-// ListApps returns the app names set on the team's proofs, sorted by name. With owner and
-// name set, only proofs linked to that repository count.
-func (s *Store) ListApps(ctx context.Context, org uuid.UUID, owner, name string) ([]AppCount, error) {
+// ListAppLabels returns the app names set on the team's proofs, sorted by name. With owner
+// and name set, only proofs linked to that repository count.
+func (s *Store) ListAppLabels(ctx context.Context, org uuid.UUID, owner, name string) ([]AppCount, error) {
 	q := `SELECT min(p.app), count(*) FROM proofs p WHERE p.org_id = $1 AND p.app <> ''`
 	args := []any{org}
 	if owner != "" {

@@ -202,6 +202,13 @@ func run(ctx context.Context, agentName string) error {
 
 func seedProof(ctx context.Context, st *store.Store, blobs blob.Store, org uuid.UUID, d proof) error {
 	d.p.OrgID = org
+	if d.p.App != "" {
+		a, err := st.EnsureApp(ctx, org, d.p.App)
+		if err != nil {
+			return err
+		}
+		d.p.App = a.Name
+	}
 	id, err := st.CreateProof(ctx, d.p)
 	if err != nil {
 		return err

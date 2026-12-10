@@ -1,0 +1,728 @@
+import { useState } from "react";
+import { access, applications, date, errorMessage } from "../api";
+import { useAsync } from "../useAsync";
+import { ago } from "../format";
+import { navigate } from "../router";
+import type { GetMeResponse } from "../gen/prova/v1/access_pb";
+import type { Application, ApplicationAutomation, ApplicationSetup } from "../gen/prova/v1/application_pb";
+import type { Repository } from "../gen/prova/v1/repository_pb";
+import { CopyField, Dialog, DoneMark, Empty, ErrorBox, Link, Loading } from "../components/ui";
+import { AddClientDialog } from "../components/AddClient";
+
+const docsURL = "https://github.com/nomukaiki/prova-observer/blob/main/docs/github-app.md";
+
+const connections: Record<string, { label: string; cls: string; title: string }> = {
+  github_app: { label: "Connected", cls: "conn-ok", title: "Prova's GitHub App is installed: pull request states, the comment and the proof check." },
+  public: { label: "Public, states only", cls: "conn-public", title: "Prova reads pull request states through GitHub's public API. Install the GitHub App for the comment and the proof check." },
+  unreachable: { label: "Not connected", cls: "conn-off", title: "Prova cannot see this repository's pull requests (private, without the GitHub App), so its proofs never leave the Inbox." },
+  unknown: { label: "Not checked yet", cls: "conn-unknown", title: "No pull request of this repository has been synced yet." },
+};
+
+export function ConnectionBadge({ connection }: { connection: string }) {
+  const c = connections[connection] ?? connections.unknown;
+  return (
+    <span className={`conn ${c.cls}`} title={c.title}>
+      <span className="conn-dot" aria-hidden />
+      {c.label}
+    </span>
+  );
+}
+
+function canManage(me: GetMeResponse) {
+  return (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
+}
+
+/** A banner when some repositories cannot report pull request states. */
+function ConnectBanner({ repos, installUrl }: { repos: Repository[]; installUrl: string }) {
+  const off = repos.filter((r) => r.connection === "unreachable");
+  if (off.length === 0) return null;
+  const names = off.map((r) => r.fullName).join(", ");
+  return (
+    <div className="banner warn" role="status">
+      <strong>
+        {off.length === 1 ? "1 repository is" : `${off.length} repositories are`} not connected: {names}.
+      </strong>{" "}
+      Prova can't see their pull requests, so their proofs stay in the Inbox after merging.{" "}
+      {installUrl ? (
+        <a href={installUrl} target="_blank" rel="noreferrer">
+          Install the GitHub App
+        </a>
+      ) : (
+        <>
+          This server has no GitHub App yet; <a href={docsURL}>set one up</a>.
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Applications({ me }: { me: GetMeResponse }) {
+  const list = useAsync(() => applications.listApplications({}), []);
+  const [creating, setCreating] = useState(false);
+  const manage = canManage(me);
+  const apps = list.data?.applications ?? [];
+  const unassigned = list.data?.unassignedRepositories ?? [];
+  const allRepos = [...apps.flatMap((a) => a.repositories), ...unassigned];
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Applications</h1>
+          <p className="muted">What your agents prove, with its repositories, automation and setup.</p>
+        </div>
+        {manage && (
+          <button className="button primary" onClick={() => setCreating(true)}>
+            New application
+          </button>
+        )}
+      </div>
+      {list.error ? (
+        <ErrorBox error={list.error} retry={list.reload} />
+      ) : !list.data ? (
+        <Loading />
+      ) : (
+        <>
+          <ConnectBanner repos={allRepos} installUrl={list.data.githubAppInstallUrl} />
+          {apps.length === 0 ? (
+            <Empty title="No applications yet">
+              <p className="muted">Create one for each product your agents prove. Proofs that name an app add it here too.</p>
+            </Empty>
+          ) : (
+            <div className="app-grid">
+              {apps.map((a) => (
+                <AppCard key={a.id} a={a} />
+              ))}
+            </div>
+          )}
+          {unassigned.length > 0 && <Unassigned repos={unassigned} apps={apps} manage={manage} onChange={list.reload} />}
+        </>
+      )}
+      {creating && (
+        <CreateDialog
+          repos={unassigned}
+          onClose={() => setCreating(false)}
+          onCreated={(a) => {
+            setCreating(false);
+            navigate(`/apps/${a.id}`);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function AppCard({ a }: { a: Application }) {
+  const setUp = a.proofCount > 0;
+  return (
+    <Link to={`/apps/${a.id}`} className="card app-card">
+      <div className="app-card-head">
+        <span className="app-card-name">{a.name}</span>
+        {!setUp && <span className="chip on">Set up</span>}
+      </div>
+      {a.description && <p className="app-card-desc">{a.description}</p>}
+      <div className="app-card-stats">
+        {setUp ? (
+          <>
+            <span>
+              <strong>{a.inboxCount}</strong> in Inbox
+            </span>
+            {a.inboxUnviewedCount > 0 && <span className="folder-new">{a.inboxUnviewedCount} new</span>}
+            <span className="muted">
+              {a.proofCount} {a.proofCount === 1 ? "proof" : "proofs"} · last {ago(date(a.lastProofTime))}
+            </span>
+          </>
+        ) : (
+          <span className="muted">No proofs yet</span>
+        )}
+      </div>
+      <ul className="app-card-repos">
+        {a.repositories.length === 0 && <li className="muted">No repositories</li>}
+        {a.repositories.map((r) => (
+          <li key={r.id}>
+            <span className="mono-name">{r.fullName}</span>
+            <ConnectionBadge connection={r.connection} />
+          </li>
+        ))}
+      </ul>
+    </Link>
+  );
+}
+
+function Unassigned({ repos, apps, manage, onChange }: { repos: Repository[]; apps: Application[]; manage: boolean; onChange: () => void }) {
+  const [error, setError] = useState("");
+  const assign = async (repository: string, applicationId: string) => {
+    setError("");
+    try {
+      await applications.setRepositoryApplication({ repository, applicationId });
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>Repositories without an application</h2>
+          <p className="muted">Proofs in these repositories are not filed under an app.</p>
+        </div>
+      </div>
+      {error && <p className="error-text">{error}</p>}
+      <div className="card flush">
+        <table className="table stack">
+          <thead>
+            <tr>
+              <th>Repository</th>
+              <th>Pull requests</th>
+              <th className="num">Proofs</th>
+              {manage && apps.length > 0 && <th />}
+            </tr>
+          </thead>
+          <tbody>
+            {repos.map((r) => (
+              <tr key={r.id}>
+                <td className="strong primary">{r.fullName}</td>
+                <td data-label="Pull requests">
+                  <ConnectionBadge connection={r.connection} />
+                </td>
+                <td className="num" data-label="Proofs">
+                  {r.proofCount}
+                </td>
+                {manage && apps.length > 0 && (
+                  <td className="actions">
+                    <select value="" onChange={(e) => e.target.value && assign(r.fullName, e.target.value)} aria-label={`Add ${r.fullName} to an application`}>
+                      <option value="">Add to…</option>
+                      {apps.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function CreateDialog({ repos, onClose, onCreated }: { repos: Repository[]; onClose: () => void; onCreated: (a: Application) => void }) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [extra, setExtra] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const repositories = [...picked, ...extra.split(/[\s,]+/).filter(Boolean)];
+    try {
+      const res = await applications.createApplication({ name: name.trim(), description: description.trim(), repositories });
+      onCreated(res.application!);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title="New application" onClose={onClose}>
+      <form onSubmit={submit}>
+        <label className="field">
+          <span>Name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder="e.g. Ailama, Checkout, Admin site" required autoFocus />
+        </label>
+        <label className="field">
+          <span>Description</span>
+          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} placeholder="Optional" />
+        </label>
+        {repos.length > 0 && (
+          <fieldset className="field plain">
+            <span>Repositories</span>
+            {repos.map((r) => (
+              <label key={r.id} className="check">
+                <input
+                  type="checkbox"
+                  checked={picked.has(r.fullName)}
+                  onChange={(e) =>
+                    setPicked((s) => {
+                      const n = new Set(s);
+                      e.target.checked ? n.add(r.fullName) : n.delete(r.fullName);
+                      return n;
+                    })
+                  }
+                />
+                {r.fullName}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <label className="field">
+          <span>{repos.length ? "Other repositories" : "Repositories"}</span>
+          <input value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="owner/name, owner/other" />
+        </label>
+        {error && <p className="error-text">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={busy || !name.trim()}>
+            {busy ? "Creating…" : "Create"}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse }) {
+  const res = useAsync(() => applications.getApplication({ application: id }), [id]);
+  const manage = canManage(me);
+  if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
+  if (!res.data?.application) return <Loading />;
+  const a = res.data.application;
+  const setup = res.data.setup!;
+  const proofsHref = `/?app=${encodeURIComponent(a.name)}`;
+
+  return (
+    <>
+      <div className="crumbs muted small">
+        <Link to="/apps">Applications</Link> /
+      </div>
+      <div className="title-row">
+        <div>
+          <h1>{a.name}</h1>
+          {a.description && <p className="muted">{a.description}</p>}
+        </div>
+        <div className="title-actions">
+          {a.proofCount > 0 && (
+            <Link to={proofsHref} className="button primary">
+              {a.inboxCount} in Inbox{a.inboxUnviewedCount > 0 ? ` · ${a.inboxUnviewedCount} new` : ""}
+            </Link>
+          )}
+        </div>
+      </div>
+      <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} />
+      {a.proofCount === 0 && <Onboarding a={a} setup={setup} me={me} manage={manage} onChange={res.reload} />}
+      <Repositories a={a} installUrl={setup.githubAppInstallUrl} manage={manage} onChange={res.reload} />
+      <Automation a={a} manage={manage} onChange={res.reload} />
+      {a.proofCount > 0 && (
+        <section>
+          <h2>Agent setup</h2>
+          <details className="card setup-details">
+            <summary>The rule for CLAUDE.md / AGENTS.md</summary>
+            <SetupText a={a} setup={setup} />
+          </details>
+        </section>
+      )}
+      {manage && <Manage a={a} onChange={res.reload} />}
+    </>
+  );
+}
+
+/** What an app shows until its first proof: connect the repository, the agent, and the
+ * instructions agents follow. */
+function Onboarding({ a, setup, me, manage, onChange }: { a: Application; setup: ApplicationSetup; me: GetMeResponse; manage: boolean; onChange: () => void }) {
+  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage]);
+  const [adding, setAdding] = useState(false);
+  const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
+  const repoDone = a.repositories.length > 0 && a.repositories.every((r) => r.connection === "github_app" || r.connection === "public");
+  return (
+    <section className="card onboarding" aria-label={`Set up ${a.name}`}>
+      <h2 className="welcome-title">Set up {a.name}</h2>
+      <p className="muted">No proofs yet. Three steps and your agents publish a proof with every pull request of {a.name}.</p>
+      <ol className="setup-steps">
+        <li className={repoDone ? "done" : ""}>
+          <StepHead n={1} done={repoDone} title="Connect the repository" />
+          <p className="muted">
+            Prova follows its pull requests so proofs leave the Inbox when they merge. Private repositories need Prova's GitHub App.
+          </p>
+          {a.repositories.length === 0 ? (
+            manage ? <AddRepo a={a} onChange={onChange} /> : <p className="muted">Ask a team admin to add the repository.</p>
+          ) : (
+            <ul className="plain-list">
+              {a.repositories.map((r) => (
+                <li key={r.id}>
+                  <span className="mono-name">{r.fullName}</span> <ConnectionBadge connection={r.connection} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {!repoDone &&
+            (setup.githubAppInstallUrl ? (
+              <a className="button small" href={setup.githubAppInstallUrl} target="_blank" rel="noreferrer">
+                Install the GitHub App
+              </a>
+            ) : (
+              <p className="small muted">
+                This server has no GitHub App yet. <a href={docsURL}>How to set one up</a>.
+              </p>
+            ))}
+        </li>
+        <li className={active.length ? "done" : ""}>
+          <StepHead n={2} done={active.length > 0} title="Connect your coding agent" />
+          {active.length > 0 ? (
+            <p className="muted">
+              {active.map((x) => x.name).join(", ")} {active.length === 1 ? "is" : "are"} connected.{" "}
+              <button className="link" onClick={() => setAdding(true)}>
+                Add another agent
+              </button>
+            </p>
+          ) : (
+            <>
+              <p className="muted">Give the agent a token and paste the setup prompt into it. Claude Code can also install the prova plugin.</p>
+              {manage && (
+                <button className="button small primary" onClick={() => setAdding(true)}>
+                  Add MCP client
+                </button>
+              )}
+            </>
+          )}
+          <CopyField label="MCP server" value={setup.mcpUrl} />
+        </li>
+        <li>
+          <StepHead n={3} title="Add the rule to CLAUDE.md or AGENTS.md" />
+          <p className="muted">
+            Commit it at the root of each repository so every agent session follows it. <code>prova init</code> writes the same block.
+          </p>
+          <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(a, setup)} multiline />
+        </li>
+      </ol>
+      {adding && (
+        <AddClientDialog
+          mcpUrl={me.mcpUrl}
+          onClose={() => setAdding(false)}
+          onCreated={() => {
+            agents.reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/** The rule block, followed by a line naming the app when its repositories hold other apps too. */
+function ruleWithApp(a: Application, setup: ApplicationSetup): string {
+  return a.repositories.length === 0 ? `${setup.agentRule}\n${setup.appHint}\n` : setup.agentRule;
+}
+
+function SetupText({ a, setup }: { a: Application; setup: ApplicationSetup }) {
+  return (
+    <>
+      <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(a, setup)} multiline />
+      <p className="muted small">{setup.appHint}</p>
+      <CopyField label="MCP server" value={setup.mcpUrl} />
+    </>
+  );
+}
+
+function StepHead({ n, title, done }: { n: number; title: string; done?: boolean }) {
+  return (
+    <div className="setup-step-head">
+      {done ? <DoneMark /> : <span className="step-n static">{n}</span>}
+      <strong>{title}</strong>
+    </div>
+  );
+}
+
+function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
+  const [repo, setRepo] = useState("");
+  const [error, setError] = useState("");
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await applications.setRepositoryApplication({ repository: repo.trim(), applicationId: a.id });
+      setRepo("");
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <form className="inline-form" onSubmit={add}>
+      <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name" aria-label="Repository" required />
+      <button className="button">Add repository</button>
+      {error && <p className="error-text">{error}</p>}
+    </form>
+  );
+}
+
+function Repositories({ a, installUrl, manage, onChange }: { a: Application; installUrl: string; manage: boolean; onChange: () => void }) {
+  const remove = async (r: Repository) => {
+    if (!confirm(`Remove ${r.fullName} from ${a.name}? Its proofs keep their app.`)) return;
+    await applications.setRepositoryApplication({ repository: r.fullName, applicationId: "" });
+    onChange();
+  };
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>Repositories</h2>
+          <p className="muted">Proofs on these repositories are filed under {a.name} when the agent names no app.</p>
+        </div>
+      </div>
+      {a.repositories.length > 0 && (
+        <div className="card flush">
+          <table className="table stack">
+            <thead>
+              <tr>
+                <th>Repository</th>
+                <th>Pull requests</th>
+                <th className="num">Proofs</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {a.repositories.map((r) => (
+                <tr key={r.id}>
+                  <td className="strong primary">{r.fullName}</td>
+                  <td data-label="Pull requests">
+                    <ConnectionBadge connection={r.connection} />
+                  </td>
+                  <td className="num" data-label="Proofs">
+                    {r.proofCount}
+                  </td>
+                  <td className="actions">
+                    {r.connection !== "github_app" && installUrl && (
+                      <a href={installUrl} target="_blank" rel="noreferrer">
+                        Install GitHub App
+                      </a>
+                    )}
+                    {manage && (
+                      <button className="link danger" onClick={() => remove(r)}>
+                        Remove
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {manage && (a.repositories.length > 0 || a.proofCount > 0) && (
+        <div className="add-repo">
+          <AddRepo a={a} onChange={onChange} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+const checkModes = [
+  { value: "remind", label: "Remind", hint: "the check is neutral" },
+  { value: "block", label: "Block", hint: "the check fails" },
+  { value: "off", label: "Off", hint: "no check" },
+];
+
+function Automation({ a, manage, onChange }: { a: Application; manage: boolean; onChange: () => void }) {
+  const initial = a.automation!;
+  const [v, setV] = useState<ApplicationAutomation>(initial);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const dirty =
+    v.archiveOnMerge !== initial.archiveOnMerge || v.archiveOnClose !== initial.archiveOnClose || v.prComment !== initial.prComment || (v.proofCheck || "remind") !== (initial.proofCheck || "remind");
+  const set = (patch: Partial<ApplicationAutomation>) => {
+    setSaved(false);
+    setV({ ...v, ...patch });
+  };
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await applications.updateApplication({ id: a.id, automation: { ...v, proofCheck: v.proofCheck === "remind" ? "" : v.proofCheck } });
+      setSaved(true);
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>Automation</h2>
+          <p className="muted">What Prova does on its own for {a.name}'s proofs and pull requests.</p>
+        </div>
+      </div>
+      <div className="card automation">
+        <Toggle
+          checked={v.archiveOnMerge}
+          disabled={!manage}
+          onChange={(c) => set({ archiveOnMerge: c })}
+          title="Archive proofs when the pull request merges"
+          hint="They move from the Inbox to Merged. Off keeps them in the Inbox."
+        />
+        <Toggle
+          checked={v.archiveOnClose}
+          disabled={!manage}
+          onChange={(c) => set({ archiveOnClose: c })}
+          title="Archive proofs when the pull request is closed without merging"
+          hint="They move from the Inbox to Closed."
+        />
+        <Toggle
+          checked={v.prComment}
+          disabled={!manage}
+          onChange={(c) => set({ prComment: c })}
+          title="Comment on pull requests"
+          hint="One Prova comment per pull request with its proofs, kept up to date. Needs the GitHub App."
+        />
+        <div className="toggle-row">
+          <div>
+            <div className="strong">Proof check on pull requests that change UI</div>
+            <div className="muted small">
+              The <em>Prova proofs</em> check when a UI change has no proof. A <code>.prova.yml</code> in the repository wins. Needs the GitHub App.
+            </div>
+          </div>
+          <select value={v.proofCheck || "remind"} disabled={!manage} onChange={(e) => set({ proofCheck: e.target.value })} aria-label="Proof check">
+            {checkModes.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}: {m.hint}
+              </option>
+            ))}
+          </select>
+        </div>
+        {error && <p className="error-text">{error}</p>}
+        {manage && (
+          <div className="dialog-actions">
+            {saved && !dirty && <span className="muted small saved">Saved</span>}
+            <button className="button primary" disabled={!dirty || busy} onClick={save}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Toggle({ checked, onChange, title, hint, disabled }: { checked: boolean; onChange: (c: boolean) => void; title: string; hint: string; disabled?: boolean }) {
+  return (
+    <label className="toggle-row">
+      <div>
+        <div className="strong">{title}</div>
+        <div className="muted small">{hint}</div>
+      </div>
+      <input type="checkbox" role="switch" className="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+function Manage({ a, onChange }: { a: Application; onChange: () => void }) {
+  const [dialog, setDialog] = useState<"" | "edit" | "merge">("");
+  const del = async () => {
+    if (!confirm(`Delete ${a.name}? Its ${a.proofCount} proofs stay, without an app, and its repositories are released.`)) return;
+    await applications.deleteApplication({ id: a.id });
+    navigate("/apps");
+  };
+  return (
+    <section>
+      <h2>Manage</h2>
+      <div className="card manage">
+        <button className="button" onClick={() => setDialog("edit")}>
+          Rename or describe…
+        </button>
+        <button className="button" onClick={() => setDialog("merge")}>
+          Merge into another app…
+        </button>
+        <button className="button danger-outline" onClick={del}>
+          Delete
+        </button>
+      </div>
+      {dialog === "edit" && <EditDialog a={a} onClose={() => setDialog("")} onDone={() => (setDialog(""), onChange())} />}
+      {dialog === "merge" && <MergeDialog a={a} onClose={() => setDialog("")} />}
+    </section>
+  );
+}
+
+function EditDialog({ a, onClose, onDone }: { a: Application; onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState(a.name);
+  const [description, setDescription] = useState(a.description);
+  const [error, setError] = useState("");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await applications.updateApplication({ id: a.id, name: name.trim(), description: description.trim() });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <Dialog title={`Edit ${a.name}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <label className="field">
+          <span>Name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required autoFocus />
+        </label>
+        <p className="muted small">Renaming also renames the app on its {a.proofCount} proofs. Agents that still send the old name create it again.</p>
+        <label className="field">
+          <span>Description</span>
+          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
+        </label>
+        {error && <p className="error-text">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="button primary">Save</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function MergeDialog({ a, onClose }: { a: Application; onClose: () => void }) {
+  const list = useAsync(() => applications.listApplications({}), []);
+  const [into, setInto] = useState("");
+  const [error, setError] = useState("");
+  const others = list.data?.applications.filter((x) => x.id !== a.id) ?? [];
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await applications.mergeApplication({ id: a.id, intoId: into });
+      navigate(`/apps/${into}`);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <Dialog title={`Merge ${a.name}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <p className="muted">
+          Its {a.proofCount} proofs and {a.repositories.length} repositories move to the app you pick, and {a.name} is deleted. Use it when two names mean the
+          same app.
+        </p>
+        <label className="field">
+          <span>Merge into</span>
+          <select value={into} onChange={(e) => setInto(e.target.value)} required>
+            <option value="">Choose an application</option>
+            {others.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {error && <p className="error-text">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={!into}>
+            Merge
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
