@@ -315,7 +315,7 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
         <section>
           <h2>Agent setup</h2>
           <details className="card setup-details">
-            <summary>The rule for CLAUDE.md / AGENTS.md and the Proof section agents add to pull requests</summary>
+            <summary>The rule for CLAUDE.md / AGENTS.md</summary>
             <SetupText a={a} setup={setup} />
           </details>
         </section>
@@ -335,7 +335,7 @@ function Onboarding({ a, setup, me, manage, onChange }: { a: Application; setup:
   return (
     <section className="card onboarding" aria-label={`Set up ${a.name}`}>
       <h2 className="welcome-title">Set up {a.name}</h2>
-      <p className="muted">No proofs yet. Four steps and your agents publish a proof with every pull request of {a.name}.</p>
+      <p className="muted">No proofs yet. Three steps and your agents publish a proof with every pull request of {a.name}.</p>
       <ol className="setup-steps">
         <li className={repoDone ? "done" : ""}>
           <StepHead n={1} done={repoDone} title="Connect the repository" />
@@ -392,14 +392,6 @@ function Onboarding({ a, setup, me, manage, onChange }: { a: Application; setup:
           </p>
           <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(a, setup)} multiline />
         </li>
-        <li>
-          <StepHead n={4} title="Proof section in the pull request" />
-          <p className="muted">
-            Agents add a Proof section to the pull request description with the proof link and its screenshots or video. The prova tools return the exact
-            section for each pull request; this is how it looks.
-          </p>
-          <CopyField label="Example" value={setup.prProofSection} multiline />
-        </li>
       </ol>
       {adding && (
         <AddClientDialog
@@ -424,7 +416,6 @@ function SetupText({ a, setup }: { a: Application; setup: ApplicationSetup }) {
     <>
       <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(a, setup)} multiline />
       <p className="muted small">{setup.appHint}</p>
-      <CopyField label="Proof section (example)" value={setup.prProofSection} multiline />
       <CopyField label="MCP server" value={setup.mcpUrl} />
     </>
   );
