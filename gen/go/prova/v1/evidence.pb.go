@@ -365,8 +365,12 @@ type Evidence struct {
 	Text         string        `protobuf:"bytes,12,opt,name=text,proto3" json:"text,omitempty"`
 	HttpExchange *HttpExchange `protobuf:"bytes,13,opt,name=http_exchange,json=httpExchange,proto3" json:"http_exchange,omitempty"`
 	// Signed URL that serves the bytes (supports HTTP range requests). Valid for 15 minutes.
-	Url           string                 `protobuf:"bytes,14,opt,name=url,proto3" json:"url,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	Url        string                 `protobuf:"bytes,14,opt,name=url,proto3" json:"url,omitempty"`
+	CreateTime *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	// Long-lived URL for embedding a screenshot or video in a pull request description.
+	// Set only for ready images and videos flagged synthetic, when the deployment allows
+	// embeds. Anyone with the URL can fetch the bytes until the evidence is deleted.
+	EmbedUrl      string `protobuf:"bytes,16,opt,name=embed_url,json=embedUrl,proto3" json:"embed_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -504,6 +508,13 @@ func (x *Evidence) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *Evidence) GetEmbedUrl() string {
+	if x != nil {
+		return x.EmbedUrl
+	}
+	return ""
 }
 
 // Request of EvidenceService.AddEvidence.
@@ -1170,7 +1181,7 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"\x10response_headers\x18\x06 \x03(\v2\x14.prova.v1.HttpHeaderR\x0fresponseHeaders\x12#\n" +
 	"\rresponse_body\x18\a \x01(\tR\fresponseBody\x12\x1f\n" +
 	"\vduration_ms\x18\b \x01(\x03R\n" +
-	"durationMs\"\x8d\x04\n" +
+	"durationMs\"\xaa\x04\n" +
 	"\bEvidence\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bproof_id\x18\x02 \x01(\tR\aproofId\x12\x12\n" +
@@ -1190,7 +1201,8 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"\rhttp_exchange\x18\r \x01(\v2\x16.prova.v1.HttpExchangeR\fhttpExchange\x12\x10\n" +
 	"\x03url\x18\x0e \x01(\tR\x03url\x12;\n" +
 	"\vcreate_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\"\xec\x02\n" +
+	"createTime\x12\x1b\n" +
+	"\tembed_url\x18\x10 \x01(\tR\bembedUrl\"\xec\x02\n" +
 	"\x12AddEvidenceRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x12\n" +
 	"\x04step\x18\x02 \x01(\x05R\x04step\x12*\n" +

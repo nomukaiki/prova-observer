@@ -142,7 +142,8 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 	h, err := api.NewHandler(api.Options{
 		Store: st, Blob: blobs, PublicURL: publicURL, ResolveOrganization: orgID, SigningKey: signingKey(log),
-		Auth: authn, OAuth: oa, Sessions: sessions, GitHub: gh,
+		NoEmbeds: !config.Bool("PROVA_EVIDENCE_EMBEDS", true),
+		Auth:     authn, OAuth: oa, Sessions: sessions, GitHub: gh,
 		MCPUpstream: config.String("PROVA_MCP_UPSTREAM", "http://localhost:8081"), Web: webFS,
 		Limits: api.Limits{
 			MaxUploadBytes: int64(config.Int("PROVA_MAX_UPLOAD_MB", 5120)) << 20,

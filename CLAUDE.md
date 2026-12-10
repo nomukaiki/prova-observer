@@ -42,5 +42,5 @@ prova-cloud repository — never add them here; add an extension point in `pkg/`
 <!-- prova:rule -->
 ## Proofs
 
-Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR. Use the prova skill.
+Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR, with a Proof section in the PR description (proof links, screenshots and video). Use the prova skill.
 <!-- /prova:rule -->

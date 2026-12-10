@@ -37,6 +37,9 @@ type evidenceView struct {
 	SizeBytes   int64  `json:"size_bytes,omitempty"`
 	// URL downloads the evidence for 15 minutes.
 	URL string `json:"url,omitempty"`
+	// EmbedURL is a long-lived link for pull request descriptions (synthetic screenshots
+	// and videos only).
+	EmbedURL string `json:"embed_url,omitempty"`
 }
 
 type proofView struct {
@@ -78,7 +81,7 @@ func viewEvidence(e *provav1.Evidence) evidenceView {
 	return evidenceView{
 		ID: e.GetId(), Kind: enumName(e.GetKind().String(), "EVIDENCE_KIND_"), Step: int(e.GetStep()), Title: e.GetTitle(),
 		DataSource: ds, State: enumName(e.GetState().String(), "EVIDENCE_STATE_"), ContentType: e.GetContentType(),
-		SizeBytes: e.GetSizeBytes(), URL: e.GetUrl(),
+		SizeBytes: e.GetSizeBytes(), URL: e.GetUrl(), EmbedURL: e.GetEmbedUrl(),
 	}
 }
 

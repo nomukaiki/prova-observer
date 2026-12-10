@@ -178,6 +178,9 @@ func (s *Server) toEvidence(origin string, e store.Evidence) *provav1.Evidence {
 		out.State = provav1.EvidenceState_EVIDENCE_STATE_READY
 		if e.StorageKey != "" {
 			out.Url = s.signBlobURL(origin, e.ID, time.Now().Add(blobURLTTL))
+			if s.embeddable(e) {
+				out.EmbedUrl = s.embedURL(origin, e)
+			}
 		}
 	}
 	if h := e.HTTP; h != nil {

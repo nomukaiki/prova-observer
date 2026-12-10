@@ -30,6 +30,20 @@ func Int(key string, def int) int {
 	return n
 }
 
+// Bool returns the env var parsed with strconv.ParseBool, or def when unset or invalid.
+func Bool(key string, def bool) bool {
+	v := os.Getenv(key)
+	if v == "" {
+		return def
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		slog.Warn("invalid boolean env var, using default", "key", key, "value", v, "default", def)
+		return def
+	}
+	return b
+}
+
 // Duration returns the env var parsed with time.ParseDuration, or def.
 func Duration(key string, def time.Duration) time.Duration {
 	v := os.Getenv(key)

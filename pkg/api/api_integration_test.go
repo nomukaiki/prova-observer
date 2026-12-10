@@ -390,3 +390,64 @@ func TestProofApp(t *testing.T) {
 		t.Fatalf("team B sees team A's apps: %v", other.Msg.GetApps())
 	}
 }
+
+// TestEmbedLinks: only synthetic screenshots and videos get embed URLs; they serve without
+// credentials, reject a wrong signature and stop working when the evidence is deleted.
+func TestEmbedLinks(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	p := e.createProof(t, "a.test", e.agentA, "acme/web"+e.suffix)
+	png := []byte("\x89PNG\r\n\x1a\n" + strings.Repeat("x", 64))
+	add := func(src provav1.DataSource, kind provav1.EvidenceKind, ct string, body []byte) *provav1.Evidence {
+		t.Helper()
+		res, err := e.evidence("a.test", e.agentA).AddEvidence(ctx, connect.NewRequest(&provav1.AddEvidenceRequest{
+			ProofId: p.GetId(), Kind: kind, DataSource: src, Content: body, ContentType: ct,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetEvidence()
+	}
+	synthetic := add(provav1.DataSource_DATA_SOURCE_SYNTHETIC, provav1.EvidenceKind_EVIDENCE_KIND_SCREENSHOT, "image/png", png)
+	production := add(provav1.DataSource_DATA_SOURCE_PRODUCTION, provav1.EvidenceKind_EVIDENCE_KIND_SCREENSHOT, "image/png", png)
+	file := add(provav1.DataSource_DATA_SOURCE_SYNTHETIC, provav1.EvidenceKind_EVIDENCE_KIND_FILE, "application/pdf", []byte("%PDF-1.4"))
+	if production.GetEmbedUrl() != "" || file.GetEmbedUrl() != "" {
+		t.Fatalf("only synthetic screenshots and videos embed: %q %q", production.GetEmbedUrl(), file.GetEmbedUrl())
+	}
+	u := synthetic.GetEmbedUrl()
+	if !strings.HasPrefix(u, "http://a.test/embed/"+synthetic.GetId()+"/") || !strings.HasSuffix(u, ".png") {
+		t.Fatalf("embed url %q", u)
+	}
+	get := func(path string) *http.Response {
+		t.Helper()
+		resp, err := http.Get(e.srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp
+	}
+	path := strings.TrimPrefix(u, "http://a.test")
+	if resp := get(path); resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/png" || !strings.HasPrefix(resp.Header.Get("Cache-Control"), "public") {
+		t.Fatalf("embed: %d %v", resp.StatusCode, resp.Header)
+	}
+	req, _ := http.NewRequest(http.MethodGet, e.srv.URL+path, nil)
+	req.Host = "b.test"
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("another team's origin must not serve it: %v %v", resp, err)
+	} else {
+		resp.Body.Close()
+	}
+	if resp := get(strings.Replace(path, "/embed/"+synthetic.GetId()+"/", "/embed/"+synthetic.GetId()+"/0", 1)); resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("wrong signature: %d", resp.StatusCode)
+	}
+	if resp := get("/embed/" + production.GetId() + "/" + path[strings.LastIndex(path, "/")+1:]); resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("another item's signature: %d", resp.StatusCode)
+	}
+	if _, err := e.evidence("a.test", e.agentA).DeleteEvidence(ctx, connect.NewRequest(&provav1.DeleteEvidenceRequest{Id: synthetic.GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	if resp := get(path); resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("deleted evidence still served: %d", resp.StatusCode)
+	}
+}

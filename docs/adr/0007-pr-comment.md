@@ -1,6 +1,6 @@
 # 0007. One PR comment through a GitHub App, without evidence
 
-Status: Accepted (2026-12-05)
+Status: Accepted (2026-12-05); amended by ADR 0016 (Proof section in PR descriptions)
 
 ## Context
 Reviewers live in the pull request. Comments on public repositories are public.

@@ -1,6 +1,6 @@
 ---
 name: prova
-description: Use after any change to UI, pages, routes, screens or user-visible behaviour, before opening or reporting a PR as ready. Capture and publish a Prova proof (scenario run for real, screenshots and evidence) and link it in the PR.
+description: Use after any change to UI, pages, routes, screens or user-visible behaviour, before opening or reporting a PR as ready. Capture and publish a Prova proof (scenario run for real, screenshots and evidence) and add a Proof section with it to the PR description.
 ---
 
 # Prove your change with Prova
@@ -12,7 +12,7 @@ You use it through the `prova` MCP server (or over HTTP, see the end).
 ## When
 
 Any change that affects UI or user-visible behaviour is not ready until a Prova proof is
-published and linked in the PR. That covers components, pages, routes, screens, styles,
+published and linked in the PR, with a Proof section in the PR description. That covers components, pages, routes, screens, styles,
 copy, and API, CLI or data behaviour someone could check by hand. Publish the proof
 before you open the pull request or report it as ready, not when someone asks for one.
 Publish one proof per scenario; a pull request usually has 1–5. Skip pure refactors with
@@ -39,9 +39,14 @@ no observable change and say so in the pull request.
    synthetic data.
 5. **Set the result** with `set_proof_status`: `passed`, `failed` (say what broke) or
    `blocked` (say what stopped you). A failed proof is useful: publish it and fix the bug.
-6. **Link it in the pull request.** Every tool result includes the proof's URL. Put it in
-   the pull request description (or a comment when the PR already exists). Prova also
-   keeps one summary comment on the pull request with all its proofs.
+6. **Add a Proof section to the pull request description.** `set_proof_status` returns
+   `pull_request_section`: Markdown that starts with `## Proof` and holds each proof's link
+   and status, its screenshots embedded and its videos linked. Put it in the description
+   (`gh pr create --body`, or edit the existing description), replacing any earlier
+   `## Proof` section, and refresh it with `get_pull_request_section` whenever proofs
+   change. Always do this, even when Prova also comments on the pull request: that comment
+   only appears on repositories where the Prova GitHub App is installed. Only synthetic
+   screenshots and videos are embedded; the rest stays in Prova behind sign-in.
 
 ## Rules
 
@@ -69,6 +74,7 @@ prova_call() {  # prova_call TOOL 'JSON arguments'
     -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$1\",\"arguments\":$2}}"
 }
 prova_call list_proofs '{"repository":"owner/name","pull_request_number":123}'
+prova_call get_pull_request_section '{"repository":"owner/name","number":123}'
 ```
 
 Use `"method":"tools/list"` once to read the tools' parameters. For large screenshots,

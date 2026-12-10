@@ -8,7 +8,9 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,6 +42,60 @@ var inlineTypes = map[string]bool{
 	"text/plain": true, "application/json": true, "application/pdf": true,
 }
 
+// embedTypes may be embedded in pull request descriptions: images GitHub shows inline
+// and videos it links to.
+var embedTypes = map[string]bool{
+	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true,
+	"video/mp4": true, "video/webm": true, "video/quicktime": true,
+}
+
+// embeddable reports whether e may get an embed URL: a ready screenshot or video whose
+// only data is synthetic. Possibly sensitive evidence stays behind sign-in (ADR 0016).
+func (s *Server) embeddable(e store.Evidence) bool {
+	mt, _, _ := mime.ParseMediaType(e.ContentType)
+	return !s.o.NoEmbeds && e.State == "ready" && e.StorageKey != "" && e.DataSource == "synthetic" &&
+		(e.Kind == "screenshot" || e.Kind == "video") && embedTypes[mt]
+}
+
+func (s *Server) embedSig(id uuid.UUID) string {
+	m := hmac.New(sha256.New, s.o.SigningKey)
+	m.Write([]byte("embed:" + id.String()))
+	return hex.EncodeToString(m.Sum(nil))[:32]
+}
+
+// embedURL is a long-lived link to e. The file extension lets Markdown renderers and
+// browsers tell images from videos; the server ignores it.
+func (s *Server) embedURL(origin string, e store.Evidence) string {
+	return origin + "/embed/" + e.ID.String() + "/" + s.embedSig(e.ID) + path.Ext(downloadName(e))
+}
+
+// serveEmbed serves an embed URL. It works until the evidence is deleted, for anyone who
+// has the link (GitHub fetches images through its camo proxy, without credentials).
+func (s *Server) serveEmbed(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	sig := strings.TrimSuffix(r.PathValue("file"), path.Ext(r.PathValue("file")))
+	if err != nil || s.o.NoEmbeds || !hmac.Equal([]byte(sig), []byte(s.embedSig(id))) {
+		http.NotFound(w, r)
+		return
+	}
+	e, err := s.st.GetEvidenceByID(r.Context(), id)
+	if err == nil {
+		// Serve a team's evidence only on its own origin (prova-cloud: its subdomain).
+		if org, oerr := s.o.ResolveOrganization(r); oerr != nil || org != e.OrgID {
+			err = store.ErrNotFound
+		}
+	}
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !s.embeddable(e)) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	s.serveEvidence(w, r, e, "public, max-age=3600")
+}
+
 // serveBlob streams an evidence object with HTTP range support (video seeking).
 func (s *Server) serveBlob(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(r.PathValue("id"))
@@ -58,6 +114,10 @@ func (s *Server) serveBlob(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
+	s.serveEvidence(w, r, e, "private, max-age=900")
+}
+
+func (s *Server) serveEvidence(w http.ResponseWriter, r *http.Request, e store.Evidence, cacheControl string) {
 	info, err := s.o.Blob.Stat(r.Context(), e.StorageKey)
 	if errors.Is(err, blob.ErrNotFound) {
 		http.NotFound(w, r)
@@ -80,7 +140,8 @@ func (s *Server) serveBlob(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Type", ct)
 	h.Set("Content-Disposition", mime.FormatMediaType(disp, map[string]string{"filename": downloadName(e)}))
 	h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	h.Set("Cache-Control", "private, max-age=900")
+	h.Set("Cache-Control", cacheControl)
+	h.Set("X-Content-Type-Options", "nosniff")
 	if e.SHA256 != "" {
 		h.Set("ETag", `"`+e.SHA256+`"`)
 	}

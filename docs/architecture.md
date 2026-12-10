@@ -67,6 +67,11 @@ proofs linked to those repositories.
   that the API mints whenever it returns evidence. The api streams the object with HTTP
   range support, so videos seek. Only images, video, plain text, JSON and PDF are shown
   inline; everything else downloads with a sandboxing CSP.
+- Embed links, `/embed/{id}/{sig}.{ext}`, are long-lived (HMAC of the id, no expiry) and
+  exist only for ready screenshots and videos flagged `synthetic`. Agents put them in the
+  Proof section of pull request descriptions, where GitHub fetches images through its camo
+  proxy without credentials. They stop working when the evidence is deleted, or for the
+  whole deployment with `PROVA_EVIDENCE_EMBEDS=false` (ADR 0016).
 
 ## GitHub
 
@@ -75,7 +80,9 @@ Linking a proof enqueues `sync_pr` (fetch title, state, head) and `pr_comment`. 
 are debounced for 30 seconds per pull request, so an agent adding evidence produces one
 edit. The worker renders a table of the PR's proofs (status, environment, evidence count,
 data flag, link) behind the marker `<!-- prova:summary -->`, skips unchanged bodies, edits
-the existing comment or creates a new one. Comments never embed evidence.
+the existing comment or creates a new one. Comments never embed evidence. The comment
+only exists where the App is installed, so agents also put a Proof section in the pull
+request description (ADR 0016).
 
 ## Single origin
 
