@@ -1,6 +1,6 @@
 # 0018. Per-application access
 
-Status: Proposed (2026-12-10)
+Status: Accepted (2026-12-10)
 
 ## Context
 With applications (ADR 0017), teams want some applications, and their proofs, visible only
