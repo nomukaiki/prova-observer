@@ -47,6 +47,7 @@ var procedureScopes = map[string]string{
 	"DeleteApplication":        auth.ScopeAdmin,
 	"MergeApplication":         auth.ScopeAdmin,
 	"SetRepositoryApplication": auth.ScopeAdmin,
+	"SetApplicationAccess":     auth.ScopeAdmin,
 
 	// People only (agents and tokens never have admin); changes also need the owner role
 	// (members.go).

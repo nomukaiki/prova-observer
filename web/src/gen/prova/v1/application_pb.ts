@@ -16,7 +16,44 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/application.proto.
  */
 export const file_prova_v1_application: GenFile = /*@__PURE__*/
-  fileDesc("Chpwcm92YS92MS9hcHBsaWNhdGlvbi5wcm90bxIIcHJvdmEudjEidAoVQXBwbGljYXRpb25BdXRvbWF0aW9uEhgKEGFyY2hpdmVfb25fbWVyZ2UYASABKAgSGAoQYXJjaGl2ZV9vbl9jbG9zZRgCIAEoCBISCgpwcl9jb21tZW50GAMgASgIEhMKC3Byb29mX2NoZWNrGAQgASgJIssCCgtBcHBsaWNhdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEjMKCmF1dG9tYXRpb24YBCABKAsyHy5wcm92YS52MS5BcHBsaWNhdGlvbkF1dG9tYXRpb24SKgoMcmVwb3NpdG9yaWVzGAUgAygLMhQucHJvdmEudjEuUmVwb3NpdG9yeRITCgtwcm9vZl9jb3VudBgGIAEoBRITCgtpbmJveF9jb3VudBgHIAEoBRIcChRpbmJveF91bnZpZXdlZF9jb3VudBgIIAEoBRIvCgtjcmVhdGVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoPbGFzdF9wcm9vZl90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKDAQoQQXBwbGljYXRpb25TZXR1cBISCgphZ2VudF9ydWxlGAEgASgJEhgKEHByX3Byb29mX3NlY3Rpb24YAiABKAkSEAoIYXBwX2hpbnQYAyABKAkSHgoWZ2l0aHViX2FwcF9pbnN0YWxsX3VybBgEIAEoCRIPCgdtY3BfdXJsGAUgASgJIhkKF0xpc3RBcHBsaWNhdGlvbnNSZXF1ZXN0Ip4BChhMaXN0QXBwbGljYXRpb25zUmVzcG9uc2USKwoMYXBwbGljYXRpb25zGAEgAygLMhUucHJvdmEudjEuQXBwbGljYXRpb24SNQoXdW5hc3NpZ25lZF9yZXBvc2l0b3JpZXMYAiADKAsyFC5wcm92YS52MS5SZXBvc2l0b3J5Eh4KFmdpdGh1Yl9hcHBfaW5zdGFsbF91cmwYAyABKAkiLAoVR2V0QXBwbGljYXRpb25SZXF1ZXN0EhMKC2FwcGxpY2F0aW9uGAEgASgJIm8KFkdldEFwcGxpY2F0aW9uUmVzcG9uc2USKgoLYXBwbGljYXRpb24YASABKAsyFS5wcm92YS52MS5BcHBsaWNhdGlvbhIpCgVzZXR1cBgCIAEoCzIaLnByb3ZhLnYxLkFwcGxpY2F0aW9uU2V0dXAiUwoYQ3JlYXRlQXBwbGljYXRpb25SZXF1ZXN0EgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSFAoMcmVwb3NpdG9yaWVzGAMgAygJIkcKGUNyZWF0ZUFwcGxpY2F0aW9uUmVzcG9uc2USKgoLYXBwbGljYXRpb24YASABKAsyFS5wcm92YS52MS5BcHBsaWNhdGlvbiKhAQoYVXBkYXRlQXBwbGljYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARIYCgtkZXNjcmlwdGlvbhgDIAEoCUgBiAEBEjMKCmF1dG9tYXRpb24YBCABKAsyHy5wcm92YS52MS5BcHBsaWNhdGlvbkF1dG9tYXRpb25CBwoFX25hbWVCDgoMX2Rlc2NyaXB0aW9uIkcKGVVwZGF0ZUFwcGxpY2F0aW9uUmVzcG9uc2USKgoLYXBwbGljYXRpb24YASABKAsyFS5wcm92YS52MS5BcHBsaWNhdGlvbiImChhEZWxldGVBcHBsaWNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkiGwoZRGVsZXRlQXBwbGljYXRpb25SZXNwb25zZSI2ChdNZXJnZUFwcGxpY2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdpbnRvX2lkGAIgASgJIkYKGE1lcmdlQXBwbGljYXRpb25SZXNwb25zZRIqCgthcHBsaWNhdGlvbhgBIAEoCzIVLnByb3ZhLnYxLkFwcGxpY2F0aW9uIk0KH1NldFJlcG9zaXRvcnlBcHBsaWNhdGlvblJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIWCg5hcHBsaWNhdGlvbl9pZBgCIAEoCSJMCiBTZXRSZXBvc2l0b3J5QXBwbGljYXRpb25SZXNwb25zZRIoCgpyZXBvc2l0b3J5GAEgASgLMhQucHJvdmEudjEuUmVwb3NpdG9yeTK6BQoSQXBwbGljYXRpb25TZXJ2aWNlElsKEExpc3RBcHBsaWNhdGlvbnMSIS5wcm92YS52MS5MaXN0QXBwbGljYXRpb25zUmVxdWVzdBoiLnByb3ZhLnYxLkxpc3RBcHBsaWNhdGlvbnNSZXNwb25zZSIAElUKDkdldEFwcGxpY2F0aW9uEh8ucHJvdmEudjEuR2V0QXBwbGljYXRpb25SZXF1ZXN0GiAucHJvdmEudjEuR2V0QXBwbGljYXRpb25SZXNwb25zZSIAEl4KEUNyZWF0ZUFwcGxpY2F0aW9uEiIucHJvdmEudjEuQ3JlYXRlQXBwbGljYXRpb25SZXF1ZXN0GiMucHJvdmEudjEuQ3JlYXRlQXBwbGljYXRpb25SZXNwb25zZSIAEl4KEVVwZGF0ZUFwcGxpY2F0aW9uEiIucHJvdmEudjEuVXBkYXRlQXBwbGljYXRpb25SZXF1ZXN0GiMucHJvdmEudjEuVXBkYXRlQXBwbGljYXRpb25SZXNwb25zZSIAEl4KEURlbGV0ZUFwcGxpY2F0aW9uEiIucHJvdmEudjEuRGVsZXRlQXBwbGljYXRpb25SZXF1ZXN0GiMucHJvdmEudjEuRGVsZXRlQXBwbGljYXRpb25SZXNwb25zZSIAElsKEE1lcmdlQXBwbGljYXRpb24SIS5wcm92YS52MS5NZXJnZUFwcGxpY2F0aW9uUmVxdWVzdBoiLnByb3ZhLnYxLk1lcmdlQXBwbGljYXRpb25SZXNwb25zZSIAEnMKGFNldFJlcG9zaXRvcnlBcHBsaWNhdGlvbhIpLnByb3ZhLnYxLlNldFJlcG9zaXRvcnlBcHBsaWNhdGlvblJlcXVlc3QaKi5wcm92YS52MS5TZXRSZXBvc2l0b3J5QXBwbGljYXRpb25SZXNwb25zZSIAQj1aO2dpdGh1Yi5jb20vbm9tdWthaWtpL3Byb3ZhLW9ic2VydmVyL2dlbi9nby9wcm92YS92MTtwcm92YXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_prova_v1_repository]);
+  fileDesc("Chpwcm92YS92MS9hcHBsaWNhdGlvbi5wcm90bxIIcHJvdmEudjEiTwoRQXBwbGljYXRpb25NZW1iZXISDwoHdXNlcl9pZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBHJvbGUYBCABKAkidAoVQXBwbGljYXRpb25BdXRvbWF0aW9uEhgKEGFyY2hpdmVfb25fbWVyZ2UYASABKAgSGAoQYXJjaGl2ZV9vbl9jbG9zZRgCIAEoCBISCgpwcl9jb21tZW50GAMgASgIEhMKC3Byb29mX2NoZWNrGAQgASgJIp4DCgtBcHBsaWNhdGlvbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEjMKCmF1dG9tYXRpb24YBCABKAsyHy5wcm92YS52MS5BcHBsaWNhdGlvbkF1dG9tYXRpb24SKgoMcmVwb3NpdG9yaWVzGAUgAygLMhQucHJvdmEudjEuUmVwb3NpdG9yeRITCgtwcm9vZl9jb3VudBgGIAEoBRITCgtpbmJveF9jb3VudBgHIAEoBRIcChRpbmJveF91bnZpZXdlZF9jb3VudBgIIAEoBRIvCgtjcmVhdGVfdGltZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMwoPbGFzdF9wcm9vZl90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpyZXN0cmljdGVkGAsgASgIEiwKB21lbWJlcnMYDCADKAsyGy5wcm92YS52MS5BcHBsaWNhdGlvbk1lbWJlchIPCgdteV9yb2xlGA0gASgJIoMBChBBcHBsaWNhdGlvblNldHVwEhIKCmFnZW50X3J1bGUYASABKAkSGAoQcHJfcHJvb2Zfc2VjdGlvbhgCIAEoCRIQCghhcHBfaGludBgDIAEoCRIeChZnaXRodWJfYXBwX2luc3RhbGxfdXJsGAQgASgJEg8KB21jcF91cmwYBSABKAkiGQoXTGlzdEFwcGxpY2F0aW9uc1JlcXVlc3QingEKGExpc3RBcHBsaWNhdGlvbnNSZXNwb25zZRIrCgxhcHBsaWNhdGlvbnMYASADKAsyFS5wcm92YS52MS5BcHBsaWNhdGlvbhI1Chd1bmFzc2lnbmVkX3JlcG9zaXRvcmllcxgCIAMoCzIULnByb3ZhLnYxLlJlcG9zaXRvcnkSHgoWZ2l0aHViX2FwcF9pbnN0YWxsX3VybBgDIAEoCSIsChVHZXRBcHBsaWNhdGlvblJlcXVlc3QSEwoLYXBwbGljYXRpb24YASABKAkibwoWR2V0QXBwbGljYXRpb25SZXNwb25zZRIqCgthcHBsaWNhdGlvbhgBIAEoCzIVLnByb3ZhLnYxLkFwcGxpY2F0aW9uEikKBXNldHVwGAIgASgLMhoucHJvdmEudjEuQXBwbGljYXRpb25TZXR1cCJTChhDcmVhdGVBcHBsaWNhdGlvblJlcXVlc3QSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIUCgxyZXBvc2l0b3JpZXMYAyADKAkiRwoZQ3JlYXRlQXBwbGljYXRpb25SZXNwb25zZRIqCgthcHBsaWNhdGlvbhgBIAEoCzIVLnByb3ZhLnYxLkFwcGxpY2F0aW9uIqEBChhVcGRhdGVBcHBsaWNhdGlvblJlcXVlc3QSCgoCaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBEhgKC2Rlc2NyaXB0aW9uGAMgASgJSAGIAQESMwoKYXV0b21hdGlvbhgEIAEoCzIfLnByb3ZhLnYxLkFwcGxpY2F0aW9uQXV0b21hdGlvbkIHCgVfbmFtZUIOCgxfZGVzY3JpcHRpb24iRwoZVXBkYXRlQXBwbGljYXRpb25SZXNwb25zZRIqCgthcHBsaWNhdGlvbhgBIAEoCzIVLnByb3ZhLnYxLkFwcGxpY2F0aW9uIiYKGERlbGV0ZUFwcGxpY2F0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIbChlEZWxldGVBcHBsaWNhdGlvblJlc3BvbnNlIjYKF01lcmdlQXBwbGljYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEg8KB2ludG9faWQYAiABKAkiRgoYTWVyZ2VBcHBsaWNhdGlvblJlc3BvbnNlEioKC2FwcGxpY2F0aW9uGAEgASgLMhUucHJvdmEudjEuQXBwbGljYXRpb24iTQofU2V0UmVwb3NpdG9yeUFwcGxpY2F0aW9uUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEhYKDmFwcGxpY2F0aW9uX2lkGAIgASgJImsKG1NldEFwcGxpY2F0aW9uQWNjZXNzUmVxdWVzdBIKCgJpZBgBIAEoCRISCgpyZXN0cmljdGVkGAIgASgIEiwKB21lbWJlcnMYAyADKAsyGy5wcm92YS52MS5BcHBsaWNhdGlvbk1lbWJlciJKChxTZXRBcHBsaWNhdGlvbkFjY2Vzc1Jlc3BvbnNlEioKC2FwcGxpY2F0aW9uGAEgASgLMhUucHJvdmEudjEuQXBwbGljYXRpb24iTAogU2V0UmVwb3NpdG9yeUFwcGxpY2F0aW9uUmVzcG9uc2USKAoKcmVwb3NpdG9yeRgBIAEoCzIULnByb3ZhLnYxLlJlcG9zaXRvcnkyowYKEkFwcGxpY2F0aW9uU2VydmljZRJbChBMaXN0QXBwbGljYXRpb25zEiEucHJvdmEudjEuTGlzdEFwcGxpY2F0aW9uc1JlcXVlc3QaIi5wcm92YS52MS5MaXN0QXBwbGljYXRpb25zUmVzcG9uc2UiABJVCg5HZXRBcHBsaWNhdGlvbhIfLnByb3ZhLnYxLkdldEFwcGxpY2F0aW9uUmVxdWVzdBogLnByb3ZhLnYxLkdldEFwcGxpY2F0aW9uUmVzcG9uc2UiABJeChFDcmVhdGVBcHBsaWNhdGlvbhIiLnByb3ZhLnYxLkNyZWF0ZUFwcGxpY2F0aW9uUmVxdWVzdBojLnByb3ZhLnYxLkNyZWF0ZUFwcGxpY2F0aW9uUmVzcG9uc2UiABJeChFVcGRhdGVBcHBsaWNhdGlvbhIiLnByb3ZhLnYxLlVwZGF0ZUFwcGxpY2F0aW9uUmVxdWVzdBojLnByb3ZhLnYxLlVwZGF0ZUFwcGxpY2F0aW9uUmVzcG9uc2UiABJeChFEZWxldGVBcHBsaWNhdGlvbhIiLnByb3ZhLnYxLkRlbGV0ZUFwcGxpY2F0aW9uUmVxdWVzdBojLnByb3ZhLnYxLkRlbGV0ZUFwcGxpY2F0aW9uUmVzcG9uc2UiABJbChBNZXJnZUFwcGxpY2F0aW9uEiEucHJvdmEudjEuTWVyZ2VBcHBsaWNhdGlvblJlcXVlc3QaIi5wcm92YS52MS5NZXJnZUFwcGxpY2F0aW9uUmVzcG9uc2UiABJzChhTZXRSZXBvc2l0b3J5QXBwbGljYXRpb24SKS5wcm92YS52MS5TZXRSZXBvc2l0b3J5QXBwbGljYXRpb25SZXF1ZXN0GioucHJvdmEudjEuU2V0UmVwb3NpdG9yeUFwcGxpY2F0aW9uUmVzcG9uc2UiABJnChRTZXRBcHBsaWNhdGlvbkFjY2VzcxIlLnByb3ZhLnYxLlNldEFwcGxpY2F0aW9uQWNjZXNzUmVxdWVzdBomLnByb3ZhLnYxLlNldEFwcGxpY2F0aW9uQWNjZXNzUmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_prova_v1_repository]);
+
+/**
+ * A person with access to a restricted application.
+ *
+ * @generated from message prova.v1.ApplicationMember
+ */
+export type ApplicationMember = Message<"prova.v1.ApplicationMember"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: string email = 2;
+   */
+  email: string;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * "viewer" (reads the app's proofs and publishes their own) or "editor" (also changes the
+   * app's settings, repositories and access, and moves its proofs).
+   *
+   * @generated from field: string role = 4;
+   */
+  role: string;
+};
+
+/**
+ * Describes the message prova.v1.ApplicationMember.
+ * Use `create(ApplicationMemberSchema)` to create a new message.
+ */
+export const ApplicationMemberSchema: GenMessage<ApplicationMember> = /*@__PURE__*/
+  messageDesc(file_prova_v1_application, 0);
 
 /**
  * What Prova does on its own for an application's proofs and pull requests.
@@ -59,7 +96,7 @@ export type ApplicationAutomation = Message<"prova.v1.ApplicationAutomation"> & 
  * Use `create(ApplicationAutomationSchema)` to create a new message.
  */
 export const ApplicationAutomationSchema: GenMessage<ApplicationAutomation> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 0);
+  messageDesc(file_prova_v1_application, 1);
 
 /**
  * An application of the team.
@@ -118,6 +155,27 @@ export type Application = Message<"prova.v1.Application"> & {
    * @generated from field: google.protobuf.Timestamp last_proof_time = 10;
    */
   lastProofTime?: Timestamp | undefined;
+
+  /**
+   * Restricted applications and their proofs are visible only to team admins and members.
+   *
+   * @generated from field: bool restricted = 11;
+   */
+  restricted: boolean;
+
+  /**
+   * The members of a restricted application (GetApplication only).
+   *
+   * @generated from field: repeated prova.v1.ApplicationMember members = 12;
+   */
+  members: ApplicationMember[];
+
+  /**
+   * The caller's role: "editor" or "viewer".
+   *
+   * @generated from field: string my_role = 13;
+   */
+  myRole: string;
 };
 
 /**
@@ -125,7 +183,7 @@ export type Application = Message<"prova.v1.Application"> & {
  * Use `create(ApplicationSchema)` to create a new message.
  */
 export const ApplicationSchema: GenMessage<Application> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 1);
+  messageDesc(file_prova_v1_application, 2);
 
 /**
  * How to set up agents to publish proofs for an application.
@@ -174,7 +232,7 @@ export type ApplicationSetup = Message<"prova.v1.ApplicationSetup"> & {
  * Use `create(ApplicationSetupSchema)` to create a new message.
  */
 export const ApplicationSetupSchema: GenMessage<ApplicationSetup> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 2);
+  messageDesc(file_prova_v1_application, 3);
 
 /**
  * Request of ApplicationService.ListApplications.
@@ -189,7 +247,7 @@ export type ListApplicationsRequest = Message<"prova.v1.ListApplicationsRequest"
  * Use `create(ListApplicationsRequestSchema)` to create a new message.
  */
 export const ListApplicationsRequestSchema: GenMessage<ListApplicationsRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 3);
+  messageDesc(file_prova_v1_application, 4);
 
 /**
  * Response of ApplicationService.ListApplications.
@@ -222,7 +280,7 @@ export type ListApplicationsResponse = Message<"prova.v1.ListApplicationsRespons
  * Use `create(ListApplicationsResponseSchema)` to create a new message.
  */
 export const ListApplicationsResponseSchema: GenMessage<ListApplicationsResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 4);
+  messageDesc(file_prova_v1_application, 5);
 
 /**
  * Request of ApplicationService.GetApplication.
@@ -243,7 +301,7 @@ export type GetApplicationRequest = Message<"prova.v1.GetApplicationRequest"> & 
  * Use `create(GetApplicationRequestSchema)` to create a new message.
  */
 export const GetApplicationRequestSchema: GenMessage<GetApplicationRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 5);
+  messageDesc(file_prova_v1_application, 6);
 
 /**
  * Response of ApplicationService.GetApplication.
@@ -267,7 +325,7 @@ export type GetApplicationResponse = Message<"prova.v1.GetApplicationResponse"> 
  * Use `create(GetApplicationResponseSchema)` to create a new message.
  */
 export const GetApplicationResponseSchema: GenMessage<GetApplicationResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 6);
+  messageDesc(file_prova_v1_application, 7);
 
 /**
  * Request of ApplicationService.CreateApplication.
@@ -300,7 +358,7 @@ export type CreateApplicationRequest = Message<"prova.v1.CreateApplicationReques
  * Use `create(CreateApplicationRequestSchema)` to create a new message.
  */
 export const CreateApplicationRequestSchema: GenMessage<CreateApplicationRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 7);
+  messageDesc(file_prova_v1_application, 8);
 
 /**
  * Response of ApplicationService.CreateApplication.
@@ -319,7 +377,7 @@ export type CreateApplicationResponse = Message<"prova.v1.CreateApplicationRespo
  * Use `create(CreateApplicationResponseSchema)` to create a new message.
  */
 export const CreateApplicationResponseSchema: GenMessage<CreateApplicationResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 8);
+  messageDesc(file_prova_v1_application, 9);
 
 /**
  * Request of ApplicationService.UpdateApplication.
@@ -355,7 +413,7 @@ export type UpdateApplicationRequest = Message<"prova.v1.UpdateApplicationReques
  * Use `create(UpdateApplicationRequestSchema)` to create a new message.
  */
 export const UpdateApplicationRequestSchema: GenMessage<UpdateApplicationRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 9);
+  messageDesc(file_prova_v1_application, 10);
 
 /**
  * Response of ApplicationService.UpdateApplication.
@@ -374,7 +432,7 @@ export type UpdateApplicationResponse = Message<"prova.v1.UpdateApplicationRespo
  * Use `create(UpdateApplicationResponseSchema)` to create a new message.
  */
 export const UpdateApplicationResponseSchema: GenMessage<UpdateApplicationResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 10);
+  messageDesc(file_prova_v1_application, 11);
 
 /**
  * Request of ApplicationService.DeleteApplication.
@@ -393,7 +451,7 @@ export type DeleteApplicationRequest = Message<"prova.v1.DeleteApplicationReques
  * Use `create(DeleteApplicationRequestSchema)` to create a new message.
  */
 export const DeleteApplicationRequestSchema: GenMessage<DeleteApplicationRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 11);
+  messageDesc(file_prova_v1_application, 12);
 
 /**
  * Response of ApplicationService.DeleteApplication.
@@ -408,7 +466,7 @@ export type DeleteApplicationResponse = Message<"prova.v1.DeleteApplicationRespo
  * Use `create(DeleteApplicationResponseSchema)` to create a new message.
  */
 export const DeleteApplicationResponseSchema: GenMessage<DeleteApplicationResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 12);
+  messageDesc(file_prova_v1_application, 13);
 
 /**
  * Request of ApplicationService.MergeApplication.
@@ -436,7 +494,7 @@ export type MergeApplicationRequest = Message<"prova.v1.MergeApplicationRequest"
  * Use `create(MergeApplicationRequestSchema)` to create a new message.
  */
 export const MergeApplicationRequestSchema: GenMessage<MergeApplicationRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 13);
+  messageDesc(file_prova_v1_application, 14);
 
 /**
  * Response of ApplicationService.MergeApplication.
@@ -455,7 +513,7 @@ export type MergeApplicationResponse = Message<"prova.v1.MergeApplicationRespons
  * Use `create(MergeApplicationResponseSchema)` to create a new message.
  */
 export const MergeApplicationResponseSchema: GenMessage<MergeApplicationResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 14);
+  messageDesc(file_prova_v1_application, 15);
 
 /**
  * Request of ApplicationService.SetRepositoryApplication.
@@ -483,7 +541,57 @@ export type SetRepositoryApplicationRequest = Message<"prova.v1.SetRepositoryApp
  * Use `create(SetRepositoryApplicationRequestSchema)` to create a new message.
  */
 export const SetRepositoryApplicationRequestSchema: GenMessage<SetRepositoryApplicationRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 15);
+  messageDesc(file_prova_v1_application, 16);
+
+/**
+ * Request of ApplicationService.SetApplicationAccess.
+ *
+ * @generated from message prova.v1.SetApplicationAccessRequest
+ */
+export type SetApplicationAccessRequest = Message<"prova.v1.SetApplicationAccessRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool restricted = 2;
+   */
+  restricted: boolean;
+
+  /**
+   * Replaces the members; each needs user_id and role.
+   *
+   * @generated from field: repeated prova.v1.ApplicationMember members = 3;
+   */
+  members: ApplicationMember[];
+};
+
+/**
+ * Describes the message prova.v1.SetApplicationAccessRequest.
+ * Use `create(SetApplicationAccessRequestSchema)` to create a new message.
+ */
+export const SetApplicationAccessRequestSchema: GenMessage<SetApplicationAccessRequest> = /*@__PURE__*/
+  messageDesc(file_prova_v1_application, 17);
+
+/**
+ * Response of ApplicationService.SetApplicationAccess.
+ *
+ * @generated from message prova.v1.SetApplicationAccessResponse
+ */
+export type SetApplicationAccessResponse = Message<"prova.v1.SetApplicationAccessResponse"> & {
+  /**
+   * @generated from field: prova.v1.Application application = 1;
+   */
+  application?: Application | undefined;
+};
+
+/**
+ * Describes the message prova.v1.SetApplicationAccessResponse.
+ * Use `create(SetApplicationAccessResponseSchema)` to create a new message.
+ */
+export const SetApplicationAccessResponseSchema: GenMessage<SetApplicationAccessResponse> = /*@__PURE__*/
+  messageDesc(file_prova_v1_application, 18);
 
 /**
  * Response of ApplicationService.SetRepositoryApplication.
@@ -502,7 +610,7 @@ export type SetRepositoryApplicationResponse = Message<"prova.v1.SetRepositoryAp
  * Use `create(SetRepositoryApplicationResponseSchema)` to create a new message.
  */
 export const SetRepositoryApplicationResponseSchema: GenMessage<SetRepositoryApplicationResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_application, 16);
+  messageDesc(file_prova_v1_application, 19);
 
 /**
  * The team's applications (ADR 0017). Proofs name their app with the `app` field of
@@ -580,6 +688,17 @@ export const ApplicationService: GenService<{
     methodKind: "unary";
     input: typeof SetRepositoryApplicationRequestSchema;
     output: typeof SetRepositoryApplicationResponseSchema;
+  },
+  /**
+   * Restricts an application to its members, or opens it to the whole team, and replaces
+   * its members (ADR 0018). Needs an editor of the application or a team admin.
+   *
+   * @generated from rpc prova.v1.ApplicationService.SetApplicationAccess
+   */
+  setApplicationAccess: {
+    methodKind: "unary";
+    input: typeof SetApplicationAccessRequestSchema;
+    output: typeof SetApplicationAccessResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_prova_v1_application, 0);

@@ -21,7 +21,9 @@ type App struct {
 	Name        string
 	Description string
 	Automation  Automation
-	CreatedAt   time.Time
+	// Restricted apps are visible only to team admins and their members (ADR 0018).
+	Restricted bool
+	CreatedAt  time.Time
 	// Set by ListApps / GetApp.
 	ProofCount, InboxCount, InboxUnviewed int
 	LastProofAt                           *time.Time
@@ -42,12 +44,12 @@ type Automation struct {
 // DefaultAutomation is a new app's automation: today's behaviour.
 var DefaultAutomation = Automation{ArchiveOnMerge: true, ArchiveOnClose: true, PRComment: true}
 
-const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.created_at`
+const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at`
 
 func scanApp(row pgx.Row, extra ...any) (App, error) {
 	var a App
 	dest := append([]any{&a.ID, &a.OrgID, &a.Name, &a.Description, &a.Automation.ArchiveOnMerge, &a.Automation.ArchiveOnClose,
-		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.CreatedAt}, extra...)
+		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt}, extra...)
 	return a, notFound(row.Scan(dest...))
 }
 
@@ -69,8 +71,9 @@ const appStats = `,
 
 // ListApps returns the team's apps, sorted by name, with proof counts. viewer is whose
 // unopened inbox proofs to count ("" for none).
-func (s *Store) ListApps(ctx context.Context, org uuid.UUID, viewer string) ([]App, error) {
-	rows, err := s.PG.Query(ctx, `SELECT `+appCols+appStats+` FROM apps a WHERE a.org_id = $1 ORDER BY lower(a.name)`, org, viewer)
+func (s *Store) ListApps(ctx context.Context, org uuid.UUID, viewer string, rd Reader) ([]App, error) {
+	rows, err := s.PG.Query(ctx, `SELECT `+appCols+appStats+` FROM apps a WHERE a.org_id = $1 AND ($3::uuid IS NULL OR `+appVisibleExpr("$3")+`)
+		ORDER BY lower(a.name)`, org, viewer, rd.param())
 	if err != nil {
 		return nil, err
 	}
@@ -91,14 +94,15 @@ func (s *Store) ListApps(ctx context.Context, org uuid.UUID, viewer string) ([]A
 
 // GetApp returns an app of the team by id, or by name (case-insensitive) when ref is not
 // an id.
-func (s *Store) GetApp(ctx context.Context, org uuid.UUID, ref, viewer string) (App, error) {
+func (s *Store) GetApp(ctx context.Context, org uuid.UUID, ref, viewer string, rd Reader) (App, error) {
 	var pc, ic, iu int
 	var last *time.Time
 	where := `lower(a.name) = lower($3)`
 	if _, err := uuid.Parse(ref); err == nil {
 		where = `a.id::text = $3`
 	}
-	a, err := scanApp(s.PG.QueryRow(ctx, `SELECT `+appCols+appStats+` FROM apps a WHERE a.org_id = $1 AND `+where, org, viewer, ref), &pc, &ic, &iu, &last)
+	a, err := scanApp(s.PG.QueryRow(ctx, `SELECT `+appCols+appStats+` FROM apps a WHERE a.org_id = $1 AND `+where+`
+		AND ($4::uuid IS NULL OR `+appVisibleExpr("$4")+`)`, org, viewer, ref, rd.param()), &pc, &ic, &iu, &last)
 	a.ProofCount, a.InboxCount, a.InboxUnviewed, a.LastProofAt = pc, ic, iu, last
 	return a, err
 }

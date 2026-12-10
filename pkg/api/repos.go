@@ -63,8 +63,8 @@ func (s *Server) LinkPullRequest(ctx context.Context, req *connect.Request[prova
 		return nil, err
 	}
 	p := principal(ctx)
-	if _, err := s.st.GetProof(ctx, p.OrgID, id); err != nil {
-		return nil, storeErr(err, "proof")
+	if _, err := s.loadWritable(ctx, id.String()); err != nil {
+		return nil, err
 	}
 	pr, err := s.link(ctx, id, owner, name, n, m.GetCommitSha())
 	if err != nil {
@@ -126,7 +126,11 @@ func (s *Server) ListPullRequests(ctx context.Context, req *connect.Request[prov
 			return nil, invalid("repository must be OWNER/REPO")
 		}
 	}
-	prs, err := s.st.ListPullRequests(ctx, principal(ctx).OrgID, owner, name, req.Msg.GetPageSize())
+	rd, err := s.reader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	prs, err := s.st.ListPullRequests(ctx, principal(ctx).OrgID, owner, name, req.Msg.GetPageSize(), rd)
 	if err != nil {
 		return nil, storeErr(err, "pull requests")
 	}

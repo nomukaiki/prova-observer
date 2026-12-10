@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -176,12 +177,20 @@ func (s *Store) GetPullRequestByID(ctx context.Context, id uuid.UUID) (PullReque
 }
 
 // ListPullRequests lists pull requests that have proofs, most recently updated first.
-func (s *Store) ListPullRequests(ctx context.Context, org uuid.UUID, owner, name string, pageSize int32) ([]PullRequest, error) {
+func (s *Store) ListPullRequests(ctx context.Context, org uuid.UUID, owner, name string, pageSize int32, rd Reader) ([]PullRequest, error) {
 	q := `SELECT ` + prCols + ` FROM pull_requests p JOIN repositories r ON r.id = p.repository_id
-		WHERE p.org_id = $1 AND EXISTS (SELECT 1 FROM proof_links l WHERE l.pull_request_id = p.id)`
+		WHERE p.org_id = $1`
 	args := []any{org}
+	if rd.Limited() {
+		// Only pull requests with a proof the person may see (ADR 0018).
+		args = append(args, rd.UserID)
+		q += ` AND EXISTS (SELECT 1 FROM proof_links l JOIN proofs p2 ON p2.id = l.proof_id WHERE l.pull_request_id = p.id AND ` +
+			strings.ReplaceAll(visibleExpr("$2"), "p.", "p2.") + `)`
+	} else {
+		q += ` AND EXISTS (SELECT 1 FROM proof_links l WHERE l.pull_request_id = p.id)`
+	}
 	if owner != "" {
-		q += ` AND lower(r.owner) = lower($2) AND lower(r.name) = lower($3)`
+		q += ` AND lower(r.owner) = lower($` + itoa(len(args)+1) + `) AND lower(r.name) = lower($` + itoa(len(args)+2) + `)`
 		args = append(args, owner, name)
 	}
 	q += ` ORDER BY p.updated_at DESC LIMIT ` + itoa(clampPage(pageSize))

@@ -259,8 +259,10 @@ type ProofFilter struct {
 	Viewer string
 	// UnviewedOnly keeps proofs Viewer has not opened (needs Viewer).
 	UnviewedOnly bool
-	PageSize     int32
-	PageToken    string
+	// Reader hides proofs of restricted apps the person is not a member of (ADR 0018).
+	Reader    Reader
+	PageSize  int32
+	PageToken string
 }
 
 // filterWhere returns the conditions shared by ListProofs and CountProofs: everything
@@ -285,6 +287,9 @@ func filterWhere(org uuid.UUID, f ProofFilter) ([]string, func(any) string, *[]a
 	}
 	if f.App != "" {
 		where = append(where, "lower(p.app) = lower("+arg(f.App)+")")
+	}
+	if f.Reader.Limited() {
+		where = append(where, visibleExpr(arg(f.Reader.UserID)))
 	}
 	switch f.Sensitivity {
 	case "non_production":
@@ -533,12 +538,16 @@ type AppCount struct {
 
 // ListAppLabels returns the app names set on the team's proofs, sorted by name. With owner
 // and name set, only proofs linked to that repository count.
-func (s *Store) ListAppLabels(ctx context.Context, org uuid.UUID, owner, name string) ([]AppCount, error) {
+func (s *Store) ListAppLabels(ctx context.Context, org uuid.UUID, owner, name string, rd Reader) ([]AppCount, error) {
 	q := `SELECT min(p.app), count(*) FROM proofs p WHERE p.org_id = $1 AND p.app <> ''`
 	args := []any{org}
+	if rd.Limited() {
+		args = append(args, rd.UserID)
+		q += ` AND ` + visibleExpr(fmt.Sprintf("$%d", len(args)))
+	}
 	if owner != "" {
 		q += ` AND EXISTS (SELECT 1 FROM proof_links l JOIN repositories r ON r.id = l.repository_id
-			WHERE l.proof_id = p.id AND lower(r.owner) = lower($2) AND lower(r.name) = lower($3))`
+			WHERE l.proof_id = p.id AND lower(r.owner) = lower($` + itoa(len(args)+1) + `) AND lower(r.name) = lower($` + itoa(len(args)+2) + `))`
 		args = append(args, owner, name)
 	}
 	rows, err := s.PG.Query(ctx, q+` GROUP BY lower(p.app) ORDER BY lower(p.app)`, args...)

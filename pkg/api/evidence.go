@@ -232,6 +232,10 @@ func (s *Server) GetEvidence(ctx context.Context, req *connect.Request[provav1.G
 	if err != nil {
 		return nil, storeErr(err, "evidence")
 	}
+	// Evidence of a proof in a restricted app the caller cannot see is not found (ADR 0018).
+	if _, err := s.getProof(ctx, e.ProofID); err != nil {
+		return nil, storeErr(store.ErrNotFound, "evidence")
+	}
 	return connect.NewResponse(&provav1.GetEvidenceResponse{Evidence: s.toEvidence(s.publicURL(ctx), e)}), nil
 }
 

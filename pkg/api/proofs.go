@@ -58,6 +58,14 @@ func (s *Server) resolveApp(ctx context.Context, name string) (string, error) {
 	if err != nil || v == "" {
 		return v, err
 	}
+	// A restricted app the caller is not a member of is not found (ADR 0018).
+	role, err := s.appRole(ctx, v)
+	if err != nil {
+		return "", err
+	}
+	if err := roleErr(role, false, `app "`+v+`"`); err != nil {
+		return "", err
+	}
 	a, err := s.st.EnsureApp(ctx, principal(ctx).OrgID, v)
 	if err != nil {
 		return "", storeErr(err, "app")
@@ -88,6 +96,9 @@ func (s *Server) loadWritable(ctx context.Context, idStr string) (store.Proof, e
 	pr, err := s.st.GetProof(ctx, p.OrgID, id)
 	if err != nil {
 		return pr, storeErr(err, "proof")
+	}
+	if err := s.checkProofAccess(ctx, pr, false); err != nil {
+		return pr, err
 	}
 	if p.Repositories != nil && !slices.ContainsFunc(pr.Links, func(l store.Link) bool { return p.AllowsRepository(l.Repository) }) {
 		return pr, connect.NewError(connect.CodePermissionDenied, errors.New("this credential may only change proofs linked to its repositories"))
@@ -121,6 +132,9 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 	pr, err := s.st.GetProof(ctx, p.OrgID, id)
 	if err != nil {
 		return nil, storeErr(err, "proof")
+	}
+	if err := s.checkProofAccess(ctx, pr, false); err != nil {
+		return nil, err
 	}
 	if pr.ViewedAt, err = s.st.ProofViewedAt(ctx, viewer(p), id); err != nil {
 		return nil, storeErr(err, "proof")
@@ -367,6 +381,10 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	} else if f.PRNumber != 0 {
 		return nil, invalid("pull_request_number needs repository")
 	}
+	var err error
+	if f.Reader, err = s.reader(ctx); err != nil {
+		return nil, err
+	}
 	proofs, next, err := s.st.ListProofs(ctx, p.OrgID, f)
 	if err != nil {
 		if strings.Contains(err.Error(), "page token") {
@@ -400,7 +418,11 @@ func (s *Server) ListApps(ctx context.Context, req *connect.Request[provav1.List
 			return nil, invalid("repository must be OWNER/REPO")
 		}
 	}
-	apps, err := s.st.ListAppLabels(ctx, principal(ctx).OrgID, owner, name)
+	rd, err := s.reader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	apps, err := s.st.ListAppLabels(ctx, principal(ctx).OrgID, owner, name, rd)
 	if err != nil {
 		return nil, storeErr(err, "apps")
 	}
@@ -455,11 +477,20 @@ func (s *Server) MoveProofs(ctx context.Context, req *connect.Request[provav1.Mo
 	if err != nil {
 		return nil, err
 	}
+	if role, err := s.appRole(ctx, app); err != nil {
+		return nil, err
+	} else if err := roleErr(role, true, "app"); err != nil {
+		return nil, err
+	}
 	seen := map[uuid.UUID]bool{}
 	var ids []uuid.UUID
 	for _, raw := range m.GetIds() {
 		pr, err := s.loadWritable(ctx, raw)
 		if err != nil {
+			return nil, err
+		}
+		// Moving a proof out of a restricted app needs an editor of it.
+		if err := s.checkProofAccess(ctx, pr, true); err != nil {
 			return nil, err
 		}
 		if !seen[pr.ID] {
