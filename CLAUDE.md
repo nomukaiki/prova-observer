@@ -32,7 +32,8 @@ prova-cloud repository — never add them here; add an extension point in `pkg/`
   New RPCs must be classified in `pkg/api/interceptor.go` (unlisted methods need admin).
 - People never act through MCP: MCP tokens and agent tokens resolve to agents. The MCP
   server exchanges tokens (RFC 8693) and never forwards the client's token.
-- Evidence is served only by signed links; never embed it in PR comments.
+- Evidence is served only by signed links; never embed it in PR comments. The one exception is
+  embed links for synthetic screenshots and videos in the PR description's Proof section (ADR 0016).
 - MCP server monitoring (Sancho SDK): no payload capture, hashed ids, no-op without
   `SANCHO_TOKEN`.
 - Target MCP spec 2026-07-28 (stateless) and 2025-11-25.

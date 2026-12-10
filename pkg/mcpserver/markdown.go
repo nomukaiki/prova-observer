@@ -61,11 +61,14 @@ func renderProof(b *strings.Builder, p proofView) {
 		meta = append(meta, "**"+p.Status+"**")
 	}
 	if p.Environment != "" {
-		env := p.Environment
+		env := map[string]string{"local": "locally", "ci": "in CI", "preview": "in preview"}[p.Environment]
+		if env == "" {
+			env = "in " + p.Environment
+		}
 		if p.EnvironmentURL != "" {
 			env = "[" + env + "](" + p.EnvironmentURL + ")"
 		}
-		meta = append(meta, "ran in "+env)
+		meta = append(meta, "ran "+env)
 	}
 	if p.CommitSHA != "" {
 		sha := p.CommitSHA
