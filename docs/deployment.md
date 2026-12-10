@@ -53,6 +53,10 @@ The chart runs migrations as a pre-install/pre-upgrade hook and exposes only the
 
 Without sign-in and without `PROVA_ADMIN_TOKEN` the api only starts on localhost.
 
+`PROVA_EVIDENCE_EMBEDS=false` turns off embed links (ADR 0016): long-lived links to
+synthetic screenshots and videos that agents put in pull request descriptions. GitHub only
+shows those images when it can reach the deployment.
+
 Optional: the GitHub App ([github-app.md](github-app.md)) and MCP usage monitoring with
 Sancho (`SANCHO_TOKEN`, `SANCHO_ENDPOINT`; arguments and results are never sent, agent and
 team ids are hashed).

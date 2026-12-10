@@ -197,7 +197,7 @@ count=$(wc -l <"$tmp/ui" | tr -d ' ')
 list=$(head -n 5 "$tmp/ui" | tr -d '"\\' | tr '\n' ',' | sed -e 's/,$//' -e 's/,/, /g')
 [ "$count" -gt 5 ] && list="$list and $((count - 5)) more"
 what="This branch changes UI paths ($list) and no Prova proof was found for commit $short."
-how="Use the prova skill: create_proof, run the scenario against the running app, add_evidence (screenshots), set_proof_status, then link the proof URL in the pull request description."
+how="Use the prova skill: create_proof, run the scenario against the running app, add_evidence (screenshots), set_proof_status, then put the Proof section it returns (pull_request_section) in the pull request description."
 
 if [ "$mode" = block ]; then
 	printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Prova: %s Publish a proof first. %s Then run this again with the proof link in the body."}}\n' "$what" "$how"

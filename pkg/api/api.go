@@ -57,6 +57,9 @@ type Options struct {
 	ResolveOrganization func(r *http.Request) (uuid.UUID, error)
 	// SigningKey signs evidence download URLs (at least 32 bytes).
 	SigningKey []byte
+	// NoEmbeds turns off embed URLs: long-lived links to synthetic screenshots and videos
+	// that agents put in pull request descriptions (ADR 0016).
+	NoEmbeds bool
 
 	Auth     *auth.Authenticator
 	OAuth    *oauth.Server  // optional
@@ -139,6 +142,8 @@ func NewHandler(o Options) (http.Handler, error) {
 	mux.HandleFunc("/uploads/{id}", s.tus)
 	mux.HandleFunc("GET /blobs/{id}", s.serveBlob)
 	mux.HandleFunc("HEAD /blobs/{id}", s.serveBlob)
+	mux.HandleFunc("GET /embed/{id}/{file}", s.serveEmbed)
+	mux.HandleFunc("HEAD /embed/{id}/{file}", s.serveEmbed)
 	if o.GitHub != nil {
 		mux.HandleFunc("POST /github/webhook", s.webhook)
 	}

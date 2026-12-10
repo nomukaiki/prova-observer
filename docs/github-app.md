@@ -50,7 +50,9 @@ GitHub's anonymous API, up to 8 pull requests per refresh (`PROVA_PR_REFRESH_PUB
 ```
 
 It links to each proof in Prova (sign-in required) and never embeds evidence, because
-comments on public repositories are public. Updates are debounced for 30 seconds and
+comments on public repositories are public. Agents add their own Proof section to the pull
+request description on every repository, with synthetic screenshots embedded (ADR 0016),
+so reviewers see proofs where the App is not installed too. Updates are debounced for 30 seconds and
 skipped when nothing changed. A proof that ran on an older commit than the PR head says so.
 
 ## The proof check

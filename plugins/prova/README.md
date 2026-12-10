@@ -14,8 +14,8 @@ change that affects UI or user-visible behaviour, without anyone briefing it.
 | Part | What it does |
 |---|---|
 | Skill `prova` | How to write a scenario, run it for real, attach evidence and set the result. Claude uses it after any change to UI, pages, routes, screens or user-visible behaviour, before it opens or reports a pull request as ready. |
-| MCP server `prova` | The Prova tools (`create_proof`, `add_evidence`, `set_proof_status`, `list_proofs`, ...) at your deployment's `/mcp` endpoint. |
-| Hook at session start | Adds one sentence to Claude's context: a change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR. |
+| MCP server `prova` | The Prova tools (`create_proof`, `add_evidence`, `set_proof_status`, `get_pull_request_section`, ...) at your deployment's `/mcp` endpoint. `set_proof_status` returns the Proof section Claude puts in the pull request description, with screenshots embedded, so reviewers see the proof on any repository. |
+| Hook at session start | Adds one sentence to Claude's context: a change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR, with a Proof section in the PR description. |
 | Hook before pull requests | Before `gh pr create`, `gh pr ready` or a GitHub MCP `create_pull_request` call, checks whether the branch changes UI paths and whether a proof exists for the HEAD commit. If not, it reminds Claude to publish one, or blocks the call when you choose `block`. |
 
 ## Install

@@ -4,14 +4,17 @@
 
 Coding agents say "done". Prova lets them show it: an agent runs a test scenario, captures
 evidence (screenshots, videos, API requests and responses, logs, notes) and publishes a
-*proof* linked to the pull request. Reviewers get one comment on the PR with every proof
-and its result, and open the evidence in Prova.
+*proof* linked to the pull request, and adds a **Proof** section to the PR description
+with each proof's result, its screenshots embedded and its videos linked. Reviewers open the
+rest of the evidence in Prova.
 
 - **MCP server** for agents: create proofs, attach evidence (resumable uploads for large
   files), link pull requests, set pass/fail.
 - **Web UI** to browse proofs by repository and pull request, view screenshots, stream
   videos and read API exchanges.
-- **GitHub App** that keeps one summary comment per pull request up to date.
+- **Proof section** for pull request descriptions, returned by `set_proof_status` and
+  `get_pull_request_section`: works on every repository, with or without the GitHub App.
+- **GitHub App** (optional) that keeps one summary comment per pull request up to date.
 - **Agents are identities of their own.** Add an MCP client in the dashboard by name (for
   example "Claude") and get a token, or connect with OAuth. Agents act as bots sponsored
   by a person, never as the person.
@@ -62,7 +65,7 @@ Agents only publish proofs unprompted when something triggers them. Three layers
 
 - **A standing rule** in `CLAUDE.md` / `AGENTS.md`: *Any change that affects UI or
   user-visible behaviour is not ready until a Prova proof is published and linked in the
-  PR.* The setup prompt adds it; so does `prova init`.
+  PR, with a Proof section in the PR description (proof links, screenshots and video).* The setup prompt adds it; so does `prova init`.
 - **The GitHub App's check**: a *Prova proofs* check and a comment on pull requests that
   change UI paths without a proof ([docs/github-app.md](docs/github-app.md)).
 

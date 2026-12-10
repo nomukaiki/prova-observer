@@ -33,7 +33,7 @@ func TestCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"create_proof", "update_proof", "set_proof_status", "add_evidence", "start_upload", "get_upload_status", "link_pull_request", "list_proofs", "get_proof", "list_repositories"}
+	want := []string{"create_proof", "update_proof", "set_proof_status", "add_evidence", "start_upload", "get_upload_status", "link_pull_request", "list_proofs", "get_proof", "get_pull_request_section", "list_repositories"}
 	got := map[string]*mcp.Tool{}
 	for _, tool := range res.Tools {
 		got[tool.Name] = tool

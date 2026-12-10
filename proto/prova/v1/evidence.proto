@@ -91,6 +91,10 @@ message Evidence {
   // Signed URL that serves the bytes (supports HTTP range requests). Valid for 15 minutes.
   string url = 14;
   google.protobuf.Timestamp create_time = 15;
+  // Long-lived URL for embedding a screenshot or video in a pull request description.
+  // Set only for ready images and videos flagged synthetic, when the deployment allows
+  // embeds. Anyone with the URL can fetch the bytes until the evidence is deleted.
+  string embed_url = 16;
 }
 
 // Request of EvidenceService.AddEvidence.

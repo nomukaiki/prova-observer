@@ -13,7 +13,7 @@ import (
 const (
 	RuleStart = "<!-- prova:rule -->"
 	RuleEnd   = "<!-- /prova:rule -->"
-	Rule      = "Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR."
+	Rule      = "Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR, with a Proof section in the PR description (proof links, screenshots and video)."
 )
 
 // RuleBlock is the text between and including the markers.
@@ -101,4 +101,30 @@ func WriteRule(dir string) ([]string, error) {
 		wrote = append(wrote, name)
 	}
 	return wrote, nil
+}
+
+// ProofSectionHeading starts the Proof section agents put in pull request descriptions
+// (ADR 0016). The MCP server's pull_request_section and get_pull_request_section use it.
+const ProofSectionHeading = "## Proof"
+
+// PRProofSection is an example of the Proof section, for onboarding screens and docs. The
+// real section comes from set_proof_status (pull_request_section) or
+// get_pull_request_section, with the team's proofs and embed links.
+func PRProofSection() string {
+	return ProofSectionHeading + `
+
+### ✅ [Saving settings shows a confirmation](https://prova.example.com/proofs/…)
+
+**passed** · ran [in preview](https://pr-42.preview.example.com) · commit ` + "`1a2b3c4`" + `
+
+The confirmation banner appeared and the new name was kept after a reload.
+
+**Step 2: Click Save · Confirmation banner**
+
+![Step 2: Click Save · Confirmation banner](https://prova.example.com/embed/…/….png)
+
+▶️ [Video: Walkthrough](https://prova.example.com/embed/…/….mp4) (3.1 MB)
+
+_1 more evidence item is in [Prova](https://prova.example.com/proofs/…)._
+`
 }

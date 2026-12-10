@@ -297,7 +297,7 @@ func statusWarnings(status string, p *provav1.Proof) []string {
 		}
 	}
 	if len(p.GetLinks()) == 0 {
-		w = append(w, "The proof is not linked to a pull request, so it will not appear on GitHub. Use LinkPullRequest.")
+		w = append(w, "The proof is not linked to a pull request, so reviewers will not find it from GitHub. Use LinkPullRequest.")
 	}
 	unflagged, uploading := 0, 0
 	for _, e := range p.GetEvidence() {
@@ -312,7 +312,7 @@ func statusWarnings(status string, p *provav1.Proof) []string {
 		w = append(w, itoa(uploading)+" upload(s) are not finished; reviewers will not see them until all bytes arrive.")
 	}
 	if unflagged > 0 {
-		w = append(w, itoa(unflagged)+" evidence item(s) are not flagged synthetic, so the proof is shown as possibly sensitive.")
+		w = append(w, itoa(unflagged)+" evidence item(s) are not flagged synthetic, so the proof is shown as possibly sensitive and they cannot be embedded in the pull request description.")
 	}
 	return w
 }

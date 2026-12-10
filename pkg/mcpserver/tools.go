@@ -16,7 +16,8 @@ import (
 )
 
 const instructions = `Prova stores proofs that a change works: a test scenario (steps, expected and actual result, pass/fail) with evidence such as screenshots, videos, HTTP exchanges and logs, linked to the pull request it verifies.
-Typical flow: create_proof (with the pull request in pull_requests) -> add_evidence for each step (start_upload for files over 8 MiB) -> set_proof_status. Reviewers see a summary comment on the pull request and the full proof at its url.
+Typical flow: create_proof (with the pull request in pull_requests) -> add_evidence for each step (start_upload for files over 8 MiB) -> set_proof_status -> put the returned pull_request_section in the pull request description.
+Always add that "## Proof" section to the pull request description (proof links, screenshots embedded, video linked), replacing an earlier one; get_pull_request_section returns it again. Do not rely on Prova's pull request comment: it only appears where the Prova GitHub App is installed.
 Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.`
 
 func ptr[T any](v T) *T { return &v }
@@ -189,6 +190,19 @@ type Empty struct{}
 type ProofOut struct {
 	Proof    proofView `json:"proof"`
 	Warnings []string  `json:"warnings,omitempty"`
+	// PullRequestSection is the Markdown Proof section for the pull request description.
+	PullRequestSection string `json:"pull_request_section,omitempty"`
+	NextStep           string `json:"next_step,omitempty"`
+}
+
+type SectionIn struct {
+	PullRequestIn
+}
+
+type SectionOut struct {
+	Markdown   string `json:"markdown"`
+	ProofCount int    `json:"proof_count"`
+	NextStep   string `json:"next_step"`
 }
 
 type EvidenceOut struct {
@@ -307,7 +321,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "set_proof_status", Title: "Set proof status",
-		Description: "Mark a proof passed, failed or blocked (or back to draft) once its evidence is attached. Returns warnings about anything a reviewer will miss, such as missing evidence or an unlinked proof.",
+		Description: "Mark a proof passed, failed or blocked (or back to draft) once its evidence is attached. Returns warnings about anything a reviewer will miss, such as missing evidence or an unlinked proof, and pull_request_section: the Markdown Proof section (proof links, embedded screenshots, video links) to put in the pull request description.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SetStatusIn) (*mcp.CallToolResult, ProofOut, error) {
 		st, ok := statuses[strings.ToLower(in.Status)]
@@ -318,7 +332,11 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		if err != nil {
 			return nil, ProofOut{}, apiErr(err)
 		}
-		return nil, ProofOut{Proof: viewProof(res.Msg.GetProof()), Warnings: res.Msg.GetWarnings()}, nil
+		out := ProofOut{Proof: viewProof(res.Msg.GetProof()), Warnings: res.Msg.GetWarnings()}
+		if st != provav1.ProofStatus_PROOF_STATUS_DRAFT {
+			out.PullRequestSection, out.NextStep = proofSection(ctx, c, out.Proof)
+		}
+		return nil, out, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "add_evidence", Title: "Add evidence",
@@ -403,7 +421,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "link_pull_request", Title: "Link pull request",
-		Description: "Link a proof to a GitHub pull request (by url, or repository and number), or remove the link with remove: true. Linked proofs appear in the pull request's Prova comment.",
+		Description: "Link a proof to a GitHub pull request (by url, or repository and number), or remove the link with remove: true. Linked proofs appear in get_pull_request_section and, where the Prova GitHub App is installed, in its pull request comment.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in LinkIn) (*mcp.CallToolResult, LinkOut, error) {
 		if in.Remove {
@@ -452,6 +470,24 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		return nil, ProofOut{Proof: viewProof(res.Msg.GetProof())}, nil
 	})
 
+	mcp.AddTool(srv, &mcp.Tool{Name: "get_pull_request_section", Title: "Get pull request section",
+		Description: "Return the Markdown \"## Proof\" section for a pull request description: every proof linked to the pull request with its status and link, synthetic screenshots embedded and videos linked. Put it in the description, replacing any earlier Proof section, whenever proofs change.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SectionIn) (*mcp.CallToolResult, SectionOut, error) {
+		repo, number, err := in.repoNumber()
+		if err != nil {
+			return nil, SectionOut{}, err
+		}
+		proofs, err := pullRequestProofs(ctx, c, repo, number)
+		if err != nil {
+			return nil, SectionOut{}, err
+		}
+		if len(proofs) == 0 {
+			return nil, SectionOut{}, fmt.Errorf("no proofs are linked to %s#%d; link them with create_proof's pull_requests or link_pull_request", repo, number)
+		}
+		return nil, SectionOut{Markdown: renderSection(proofs), ProofCount: len(proofs), NextStep: sectionHowTo}, nil
+	})
+
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_repositories", Title: "List repositories",
 		Description: "List the repositories this team has proofs for, and whether the Prova GitHub App can comment on their pull requests.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
@@ -468,6 +504,61 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 }
 
+// repoNumber reads OWNER/REPO and the number from the fields or the pull request URL.
+func (p PullRequestIn) repoNumber() (string, int, error) {
+	if p.Repository != "" && p.Number > 0 {
+		return p.Repository, p.Number, nil
+	}
+	u := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(p.URL, "https://"), "http://"), "/")
+	parts := strings.Split(u, "/")
+	if len(parts) >= 5 && parts[0] == "github.com" && parts[3] == "pull" {
+		var n int
+		if _, err := fmt.Sscanf(parts[4], "%d", &n); err == nil && n > 0 {
+			return parts[1] + "/" + parts[2], n, nil
+		}
+	}
+	return "", 0, errors.New("give the pull request as url, or repository (OWNER/REPO) and number")
+}
+
+// pullRequestProofs reads every proof linked to a pull request, with evidence.
+func pullRequestProofs(ctx context.Context, c *apiClient, repo string, number int) ([]proofView, error) {
+	var out []proofView
+	token := ""
+	for {
+		res, err := c.proofs.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: repo, PullRequestNumber: int32(number), PageSize: 100, PageToken: token}))
+		if err != nil {
+			return nil, apiErr(err)
+		}
+		for _, p := range res.Msg.GetProofs() {
+			full, err := c.proofs.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: p.GetId()}))
+			if err != nil {
+				return nil, apiErr(err)
+			}
+			out = append(out, viewProof(full.Msg.GetProof()))
+		}
+		token = res.Msg.GetNextPageToken()
+		if token == "" || len(out) >= 50 {
+			break
+		}
+	}
+	// Oldest first, so the section reads in the order the work was proven.
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+	}
+	return out, nil
+}
+
+// proofSection is the Proof section after a status change: the whole section of the
+// pull request when the proof is linked to exactly one, otherwise this proof alone.
+func proofSection(ctx context.Context, c *apiClient, p proofView) (string, string) {
+	if len(p.Links) == 1 && p.Links[0].PullRequestNumber > 0 {
+		if proofs, err := pullRequestProofs(ctx, c, p.Links[0].Repository, p.Links[0].PullRequestNumber); err == nil && len(proofs) > 0 {
+			return renderSection(proofs), sectionHowTo
+		}
+	}
+	return renderSection([]proofView{p}), sectionHowTo + " With several proofs, call get_pull_request_section for the whole section."
+}
+
 func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 const proveChange = `Prove that the change in %s works, and publish the proof to Prova.
@@ -476,7 +567,8 @@ const proveChange = `Prove that the change in %s works, and publish the proof to
 2. For each scenario, call create_proof with a one-line title, the steps you will follow, the expected result, the environment (local, preview or ci) and the pull request in pull_requests.
 3. Run the scenario for real. Capture evidence as you go: screenshots or a short video for UI, http_exchange for API calls (leave out Authorization headers and cookies), logs for background work. Attach each with add_evidence (start_upload for files over 8 MiB), pointing at the step it shows. Set data_source to synthetic only if every value in it is test data.
 4. Call set_proof_status with passed, failed or blocked and a one-sentence actual_result. Read the warnings it returns and fix what you can.
-5. Reply with the proof urls.
+5. Put the pull_request_section it returns (or get_pull_request_section's markdown) in the pull request description, replacing any earlier "## Proof" section. Do this even when Prova comments on the pull request.
+6. Reply with the proof urls.
 
 Do not mark a proof passed without evidence, and report failures as failed rather than leaving them out.`
 
