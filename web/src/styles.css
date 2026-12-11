@@ -235,6 +235,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus
 .proof-head .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.35rem 0 1rem; }
 .banner { border-radius: var(--radius); padding: 0.65rem 1rem; margin-bottom: 1rem; }
 .banner.warn { background: var(--warn-bg); color: var(--warn); }
+.banner.ok { background: var(--good-bg); color: var(--good); }
 .summary { font-size: 1.02rem; color: var(--text-2); white-space: pre-wrap; max-width: 60rem; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 1rem; }
 .proof > .grid2 { max-width: 80rem; }

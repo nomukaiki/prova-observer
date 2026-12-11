@@ -65,8 +65,10 @@ type Options struct {
 	OAuth    *oauth.Server  // optional
 	Sessions *auth.Sessions // optional
 	GitHub   *github.App    // optional
-	// InstallationOrg chooses the team for a new GitHub App installation. Nil means the
-	// team ResolveOrganization returns for the webhook request (single-team engine).
+	// InstallationOrg chooses the team for a new GitHub App installation that arrives by
+	// webhook. Nil means the team ResolveOrganization returns for the webhook request
+	// (single-team engine). store.ErrNotFound leaves the installation unlinked until someone
+	// connects it with the install button (/github/setup, ADR 0021).
 	InstallationOrg func(ctx context.Context, r *http.Request, installationID int64, account string) (uuid.UUID, error)
 
 	// MCPUpstream is the URL of the MCP server process; /mcp is proxied to it.
@@ -153,6 +155,10 @@ func NewHandler(o Options) (http.Handler, error) {
 	mux.HandleFunc("HEAD /embed/{id}/{file}", s.serveEmbed)
 	if o.GitHub != nil {
 		mux.HandleFunc("POST /github/webhook", s.webhook)
+		if o.GitHub.LinksInstalls() {
+			mux.HandleFunc("GET /github/install", s.githubInstall)
+			mux.HandleFunc("GET /github/setup", s.githubSetup)
+		}
 	}
 	mux.HandleFunc("GET /setup/skill.md", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")

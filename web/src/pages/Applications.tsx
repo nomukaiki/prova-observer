@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { access, applications, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
-import { navigate } from "../router";
+import { navigate, useLocation } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import type { Application, ApplicationAutomation, ApplicationMember, ApplicationSetup } from "../gen/prova/v1/application_pb";
 import type { Repository } from "../gen/prova/v1/repository_pb";
@@ -33,8 +33,39 @@ function canManage(me: GetMeResponse) {
   return (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
 }
 
+function isTeamAdmin(me: GetMeResponse) {
+  return me.kind === "operator" || (me.kind === "user" && me.role === "owner");
+}
+
+/**
+ * The GitHub App install button. When the server links installations itself
+ * (/github/install), the button stays in this tab: GitHub sends the person back here.
+ */
+function InstallGitHub({ url, back, me, className }: { url: string; back?: string; me: GetMeResponse; className?: string }) {
+  if (!url) {
+    return (
+      <>
+        This server has no GitHub App yet. <a href={docsURL}>How to set one up</a>.
+      </>
+    );
+  }
+  if (!url.endsWith("/github/install")) {
+    return (
+      <a className={className} href={url} target="_blank" rel="noreferrer">
+        Install on GitHub
+      </a>
+    );
+  }
+  if (!isTeamAdmin(me)) return <>Ask a team admin to install Prova's GitHub App.</>;
+  return (
+    <a className={className} href={back ? `${url}?return=${encodeURIComponent(back)}` : url}>
+      Install on GitHub
+    </a>
+  );
+}
+
 /** A banner when some repositories cannot report pull request states. */
-function ConnectBanner({ repos, installUrl }: { repos: Repository[]; installUrl: string }) {
+function ConnectBanner({ repos, installUrl, back, me }: { repos: Repository[]; installUrl: string; back?: string; me: GetMeResponse }) {
   const off = repos.filter((r) => r.connection === "unreachable");
   if (off.length === 0) return null;
   const names = off.map((r) => r.fullName).join(", ");
@@ -44,15 +75,22 @@ function ConnectBanner({ repos, installUrl }: { repos: Repository[]; installUrl:
         {off.length === 1 ? "1 repository is" : `${off.length} repositories are`} not connected: {names}.
       </strong>{" "}
       Prova can't see their pull requests, so their proofs stay in Ready after merging.{" "}
-      {installUrl ? (
-        <a href={installUrl} target="_blank" rel="noreferrer">
-          Install the GitHub App
-        </a>
-      ) : (
-        <>
-          This server has no GitHub App yet; <a href={docsURL}>set one up</a>.
-        </>
-      )}
+      <InstallGitHub url={installUrl} back={back} me={me} />
+    </div>
+  );
+}
+
+/** Shown once GitHub sends the person back after installing the App. */
+function ConnectedBanner() {
+  const { parts, query } = useLocation();
+  if (query.get("github") !== "connected") return null;
+  return (
+    <div className="banner ok" role="status">
+      <strong>GitHub is connected.</strong> The repositories you picked now show as Connected, and their proofs move to Archived when
+      their pull requests merge.{" "}
+      <button className="link" onClick={() => navigate("/" + parts.join("/"))}>
+        Dismiss
+      </button>
     </div>
   );
 }
@@ -94,7 +132,8 @@ export function Applications({ me }: { me: GetMeResponse }) {
         <Loading />
       ) : (
         <>
-          <ConnectBanner repos={allRepos} installUrl={list.data.githubAppInstallUrl} />
+          <ConnectedBanner />
+          <ConnectBanner repos={allRepos} installUrl={list.data.githubAppInstallUrl} me={me} />
           {apps.length === 0 ? (
             <Empty title="No applications yet">
               <p className="muted">Create one for each product your agents prove. Proofs that name an app add it here too.</p>
@@ -335,10 +374,10 @@ function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setu
   const path = `/apps/${a.id}`;
   const current = sections.find((s) => s.key === section && (!s.manage || manage));
   const filtered = !!(pq.repo || pq.status || pq.sensitivity);
-  const onboarding = <Onboarding a={a} setup={setup} manage={manage} tick={tick} onChange={reload} />;
+  const onboarding = <Onboarding a={a} setup={setup} me={me} manage={manage} tick={tick} onChange={reload} />;
 
   let main;
-  if (current?.key === "repositories") main = <Repositories a={a} installUrl={setup.githubAppInstallUrl} manage={manage} onChange={reload} />;
+  if (current?.key === "repositories") main = <Repositories a={a} installUrl={setup.githubAppInstallUrl} me={me} manage={manage} onChange={reload} />;
   else if (current?.key === "automation") main = <Automation a={a} manage={manage} onChange={reload} />;
   else if (current?.key === "access") main = <Access a={a} me={me} manage={manage} onChange={reload} />;
   else if (current?.key === "setup") main = a.proofCount === 0 ? onboarding : <AgentSetupSection a={a} setup={setup} />;
@@ -383,7 +422,8 @@ function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setu
           </>
         }
       >
-        <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} />
+        <ConnectedBanner />
+        <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} back={path} me={me} />
         {main}
       </SideLayout>
     </>
@@ -410,7 +450,21 @@ function AgentSetupSection({ a, setup }: { a: Application; setup: ApplicationSet
  * once, in Settings; the step is left out once an agent has used Prova) and a prompt that
  * tells the agent about this app, so it connects the repository and names the app on its
  * proofs (ADR 0020). */
-function Onboarding({ a, setup, manage, tick, onChange }: { a: Application; setup: ApplicationSetup; manage: boolean; tick: number; onChange: () => void }) {
+function Onboarding({
+  a,
+  setup,
+  me,
+  manage,
+  tick,
+  onChange,
+}: {
+  a: Application;
+  setup: ApplicationSetup;
+  me: GetMeResponse;
+  manage: boolean;
+  tick: number;
+  onChange: () => void;
+}) {
   const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick]);
   const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
   const names = agentNames(active.map((x) => x.name));
@@ -450,15 +504,12 @@ function Onboarding({ a, setup, manage, tick, onChange }: { a: Application; setu
           {!repoDone && (
             <p className="small muted">
               Prova follows its pull requests so proofs move to Archived when they merge. Private repositories need Prova's GitHub App.{" "}
-              {setup.githubAppInstallUrl ? (
-                <a href={setup.githubAppInstallUrl} target="_blank" rel="noreferrer">
-                  Install the GitHub App
-                </a>
-              ) : (
-                <>
-                  This server has no GitHub App yet: <a href={docsURL}>how to set one up</a>.
-                </>
-              )}
+              {!setup.githubAppInstallUrl && <InstallGitHub url="" me={me} />}
+            </p>
+          )}
+          {!repoDone && setup.githubAppInstallUrl && (
+            <p>
+              <InstallGitHub url={setup.githubAppInstallUrl} back={`/apps/${a.id}`} me={me} className="button small primary" />
             </p>
           )}
         </li>
@@ -561,7 +612,19 @@ function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
   );
 }
 
-function Repositories({ a, installUrl, manage, onChange }: { a: Application; installUrl: string; manage: boolean; onChange: () => void }) {
+function Repositories({
+  a,
+  installUrl,
+  me,
+  manage,
+  onChange,
+}: {
+  a: Application;
+  installUrl: string;
+  me: GetMeResponse;
+  manage: boolean;
+  onChange: () => void;
+}) {
   const remove = async (r: Repository) => {
     if (!confirm(`Remove ${r.fullName} from ${a.name}? Its proofs keep their app.`)) return;
     await applications.setRepositoryApplication({ repository: r.fullName, applicationId: "" });
@@ -597,11 +660,7 @@ function Repositories({ a, installUrl, manage, onChange }: { a: Application; ins
                     {r.proofCount}
                   </td>
                   <td className="actions">
-                    {r.connection !== "github_app" && installUrl && (
-                      <a href={installUrl} target="_blank" rel="noreferrer">
-                        Install GitHub App
-                      </a>
-                    )}
+                    {r.connection !== "github_app" && installUrl && <InstallGitHub url={installUrl} back={`/apps/${a.id}/repositories`} me={me} />}
                     {manage && (
                       <button className="link danger" onClick={() => remove(r)}>
                         Remove

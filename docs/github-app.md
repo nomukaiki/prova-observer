@@ -25,6 +25,25 @@ PROVA_GITHUB_WEBHOOK_SECRET=...
 Install the App on the repositories agents work in. Installations are attached to the
 deployment's team.
 
+### Optional: Install on GitHub returns to Prova
+
+By default *Install on GitHub* opens GitHub's install page in a new tab and the webhook
+attaches the installation. To bring people back to Prova after they pick repositories, in
+the App's settings:
+
+- **Callback URL**: `<PROVA_PUBLIC_URL>/github/setup`
+- tick **Request user authorization (OAuth) during installation** and **Redirect on update**
+- generate a client secret, then set:
+
+```
+PROVA_GITHUB_CLIENT_ID=Iv23...
+PROVA_GITHUB_CLIENT_SECRET=...
+```
+
+Only team admins see the button. Prova checks with the installer's own GitHub token that
+they can see the installation, records its repositories and returns them to the
+Applications page (ADR 0021).
+
 An existing App needs the Checks and Contents permissions added (GitHub → the App →
 Permissions & events); each installation's owner then accepts the new permissions. Until
 then Prova skips the check run and uses the default UI paths, and still posts the comment.

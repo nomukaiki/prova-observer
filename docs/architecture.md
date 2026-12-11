@@ -89,6 +89,11 @@ the existing comment or creates a new one. Comments never embed evidence. The co
 only exists where the App is installed, so agents also put a Proof section in the pull
 request description (ADR 0016).
 
+With the App's OAuth client configured, the web UI's *Install on GitHub* goes through
+`/github/install` and GitHub returns to `/github/setup`, which links the installation to the
+team named in a signed state once the person's own GitHub token shows they can see it
+(ADR 0021).
+
 ## Single origin
 
 Everything a person or agent needs is on one origin (`PROVA_PUBLIC_URL`): the MCP endpoint

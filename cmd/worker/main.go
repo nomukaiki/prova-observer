@@ -49,6 +49,7 @@ func main() {
 			log.Error("github app", "err", err)
 			os.Exit(1)
 		}
+		gh.APIURL = config.String("PROVA_GITHUB_API_URL", gh.APIURL)
 	} else {
 		log.Warn("PROVA_GITHUB_APP_ID not set: pull request comments are off")
 	}
