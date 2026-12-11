@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,8 +30,8 @@ import (
 )
 
 // fakeGitHub answers the GitHub calls of the install flow. Code "code-<login>" signs in as
-// login; installation 77 belongs to "acme", and only acme's people can see it.
-func fakeGitHub(t *testing.T, repo string) *httptest.Server {
+// login; installation inst belongs to "acme", and only acme's people can see it.
+func fakeGitHub(t *testing.T, inst int64, repo string) *httptest.Server {
 	t.Helper()
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -48,12 +49,12 @@ func fakeGitHub(t *testing.T, repo string) *httptest.Server {
 		case r.Method == http.MethodGet && r.URL.Path == "/user/installations":
 			var list []map[string]any
 			if auth == "user-acme" {
-				list = append(list, map[string]any{"id": 77, "account": map[string]string{"login": "acme"}})
+				list = append(list, map[string]any{"id": inst, "account": map[string]string{"login": "acme"}})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"total_count": len(list), "installations": list})
-		case r.Method == http.MethodPost && r.URL.Path == "/app/installations/77/access_tokens":
-			_ = json.NewEncoder(w).Encode(map[string]any{"token": "inst-77", "expires_at": time.Now().Add(time.Hour)})
-		case r.Method == http.MethodGet && r.URL.Path == "/installation/repositories" && auth == "inst-77":
+		case r.Method == http.MethodPost && r.URL.Path == "/app/installations/"+strconv.FormatInt(inst, 10)+"/access_tokens":
+			_ = json.NewEncoder(w).Encode(map[string]any{"token": "inst-tok", "expires_at": time.Now().Add(time.Hour)})
+		case r.Method == http.MethodGet && r.URL.Path == "/installation/repositories" && auth == "inst-tok":
 			_ = json.NewEncoder(w).Encode(map[string]any{"repositories": []map[string]any{{"id": 9001, "full_name": repo, "default_branch": "trunk"}}})
 		default:
 			http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
@@ -96,7 +97,9 @@ func get(t *testing.T, c *http.Client, u string) *http.Response {
 // state.
 func TestGitHubInstallButton(t *testing.T) {
 	repo := "acme/private-" + uuid.NewString()[:8]
-	gh := fakeGitHub(t, repo)
+	inst := time.Now().UnixNano() % 1e12
+	id := strconv.FormatInt(inst, 10)
+	gh := fakeGitHub(t, inst, repo)
 	app := newTestApp(t, gh.URL)
 	e := setup(t, func(o *api.Options) {
 		o.GitHub = app
@@ -130,23 +133,23 @@ func TestGitHubInstallButton(t *testing.T) {
 	}
 
 	// A forged or altered state is refused.
-	if res := callback(url.Values{"installation_id": {"77"}, "setup_action": {"install"}, "code": {"code-acme"}, "state": {stateA + "x"}}); res.StatusCode != http.StatusBadRequest {
+	if res := callback(url.Values{"installation_id": {id}, "setup_action": {"install"}, "code": {"code-acme"}, "state": {stateA + "x"}}); res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("forged state = %d", res.StatusCode)
 	}
-	// Someone whose GitHub account cannot see installation 77 cannot claim it for team B.
-	if res := callback(url.Values{"installation_id": {"77"}, "setup_action": {"install"}, "code": {"code-mallory"}, "state": {stateB}}); res.StatusCode != http.StatusForbidden {
+	// Someone whose GitHub account cannot see the installation cannot claim it for team B.
+	if res := callback(url.Values{"installation_id": {id}, "setup_action": {"install"}, "code": {"code-mallory"}, "state": {stateB}}); res.StatusCode != http.StatusForbidden {
 		t.Fatalf("foreign installation = %d, want 403", res.StatusCode)
 	}
-	if _, err := e.st.InstallationOrg(ctx, 77); err == nil {
+	if _, err := e.st.InstallationOrg(ctx, inst); err == nil {
 		t.Fatal("installation linked without proof of access")
 	}
 
 	// The installer: linked to team A with its repositories, back on team A's Applications page.
-	res := callback(url.Values{"installation_id": {"77"}, "setup_action": {"install"}, "code": {"code-acme"}, "state": {stateA}})
+	res := callback(url.Values{"installation_id": {id}, "setup_action": {"install"}, "code": {"code-acme"}, "state": {stateA}})
 	if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "http://a.test/apps?github=connected" {
 		t.Fatalf("install callback = %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
-	if org, err := e.st.InstallationOrg(ctx, 77); err != nil || org != e.orgA {
+	if org, err := e.st.InstallationOrg(ctx, inst); err != nil || org != e.orgA {
 		t.Fatalf("installation org = %v, %v", org, err)
 	}
 	repos, err := e.st.ListRepositories(ctx, e.orgA)
@@ -156,7 +159,7 @@ func TestGitHubInstallButton(t *testing.T) {
 	found := false
 	for _, r := range repos {
 		if r.FullName() == repo {
-			found = r.InstallationID == 77 && r.Connection == "github_app" && r.DefaultBranch == "trunk"
+			found = r.InstallationID == inst && r.Connection == "github_app" && r.DefaultBranch == "trunk"
 		}
 	}
 	if !found {
@@ -167,7 +170,7 @@ func TestGitHubInstallButton(t *testing.T) {
 	}
 
 	// The same installation cannot be moved to team B, even by someone who can see it.
-	if res := callback(url.Values{"installation_id": {"77"}, "setup_action": {"install"}, "code": {"code-acme"}, "state": {stateB}}); res.StatusCode != http.StatusConflict {
+	if res := callback(url.Values{"installation_id": {id}, "setup_action": {"install"}, "code": {"code-acme"}, "state": {stateB}}); res.StatusCode != http.StatusConflict {
 		t.Fatalf("other team = %d, want 409", res.StatusCode)
 	}
 
@@ -175,7 +178,7 @@ func TestGitHubInstallButton(t *testing.T) {
 	// keeps the installation in a new state.
 	// It returns to the page it started from, on the team's origin only.
 	stateDetail := start("a.test", adminA, "?return=/apps/123")
-	res = callback(url.Values{"installation_id": {"77"}, "setup_action": {"update"}, "state": {stateDetail}})
+	res = callback(url.Values{"installation_id": {id}, "setup_action": {"update"}, "state": {stateDetail}})
 	loc, _ := url.Parse(res.Header.Get("Location"))
 	if res.StatusCode != http.StatusFound || loc.Path != "/login/oauth/authorize" || loc.Query().Get("client_id") != "Iv1.test" {
 		t.Fatalf("update without code = %d %q", res.StatusCode, res.Header.Get("Location"))
@@ -186,7 +189,7 @@ func TestGitHubInstallButton(t *testing.T) {
 	}
 
 	evil := start("a.test", adminA, "?return="+url.QueryEscape("//evil.example/x"))
-	if res := callback(url.Values{"installation_id": {"77"}, "code": {"code-acme"}, "state": {evil}}); res.Header.Get("Location") != "http://a.test/apps?github=connected" {
+	if res := callback(url.Values{"installation_id": {id}, "code": {"code-acme"}, "state": {evil}}); res.Header.Get("Location") != "http://a.test/apps?github=connected" {
 		t.Fatalf("foreign return = %q", res.Header.Get("Location"))
 	}
 
@@ -200,7 +203,7 @@ func TestGitHubInstallButton(t *testing.T) {
 // TestWebhookLeavesUnclaimedInstallations: with an InstallationOrg hook that answers
 // ErrNotFound, an installation webhook is accepted and links nothing.
 func TestWebhookLeavesUnclaimedInstallations(t *testing.T) {
-	gh := fakeGitHub(t, "acme/x")
+	gh := fakeGitHub(t, 1, "acme/x")
 	app := newTestApp(t, gh.URL)
 	e := setup(t, func(o *api.Options) {
 		o.GitHub = app

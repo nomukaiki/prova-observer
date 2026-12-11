@@ -42,7 +42,7 @@ PROVA_GITHUB_CLIENT_SECRET=...
 
 Only team admins see the button. Prova checks with the installer's own GitHub token that
 they can see the installation, records its repositories and returns them to the
-Applications page (ADR 0019).
+Applications page (ADR 0021).
 
 An existing App needs the Checks and Contents permissions added (GitHub → the App →
 Permissions & events); each installation's owner then accepts the new permissions. Until

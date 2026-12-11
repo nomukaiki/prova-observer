@@ -106,6 +106,7 @@ short-lived API token and calls the same API the UI and CLI use. See
 | `link_pull_request` | Link or unlink a proof and a GitHub pull request |
 | `list_proofs` | Proofs by repository, pull request or status |
 | `get_proof` | One proof with steps, links and evidence (15-minute download links) |
+| `connect_repository` | Connect the repository to a Prova application at setup (never moves it from another app) |
 | `list_repositories` | Repositories with proofs and whether the GitHub App is installed |
 
 Also a `prova://proofs/{id}` resource and a `prove_change` prompt.

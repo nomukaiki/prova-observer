@@ -21,7 +21,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
-// The install button (ADR 0019). A team admin opens /github/install on the team's origin;
+// The install button (ADR 0021). A team admin opens /github/install on the team's origin;
 // Prova sends them to GitHub's install page with a signed state naming the team. GitHub
 // sends them back to the App's callback URL, /github/setup, with the installation id, the
 // state and an OAuth code. Prova checks with the person's own GitHub token that they can see

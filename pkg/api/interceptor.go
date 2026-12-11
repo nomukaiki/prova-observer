@@ -25,6 +25,7 @@ var procedureScopes = map[string]string{
 	"ListPullRequests": auth.ScopeProofsRead,
 	"ListApplications": auth.ScopeProofsRead,
 	"GetApplication":   auth.ScopeProofsRead,
+	"GetUsage":         auth.ScopeProofsRead,
 	// Personal state of the caller; needs only read access to the proofs.
 	"SetProofsViewed": auth.ScopeProofsRead,
 
@@ -48,6 +49,9 @@ var procedureScopes = map[string]string{
 	"MergeApplication":         auth.ScopeAdmin,
 	"SetRepositoryApplication": auth.ScopeAdmin,
 	"SetApplicationAccess":     auth.ScopeAdmin,
+	// Agents connect the repository they work in to an app at setup; it never moves a
+	// repository from another app (ADR 0020) and needs an editor of the app.
+	"ConnectRepository": auth.ScopeProofsWrite,
 
 	// People only (agents and tokens never have admin); changes also need the owner role
 	// (members.go).

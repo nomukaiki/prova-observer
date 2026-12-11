@@ -41,6 +41,9 @@ type Options struct {
 	// synced per refresh without credentials (public repositories only; GitHub allows 60
 	// anonymous requests an hour). 0 means 8; negative turns it off.
 	PublicRefreshLimit int
+	// UsageInterval is how often today's storage snapshot is rewritten (default 1 hour;
+	// ADR 0019).
+	UsageInterval time.Duration
 	// GitHubAPIURL is the API used for anonymous syncs (default https://api.github.com).
 	GitHubAPIURL string
 	Logger       *slog.Logger
@@ -63,6 +66,9 @@ func New(o Options) *Worker {
 	if o.RefreshInterval <= 0 {
 		o.RefreshInterval = 10 * time.Minute
 	}
+	if o.UsageInterval <= 0 {
+		o.UsageInterval = time.Hour
+	}
 	if o.PublicRefreshLimit == 0 {
 		o.PublicRefreshLimit = 8
 	}
@@ -80,8 +86,11 @@ func (w *Worker) Run(ctx context.Context) error {
 	defer clean.Stop()
 	refresh := time.NewTicker(w.o.RefreshInterval)
 	defer refresh.Stop()
+	usage := time.NewTicker(w.o.UsageInterval)
+	defer usage.Stop()
 	w.cleanup(ctx)
 	w.Refresh(ctx)
+	w.SnapshotUsage(ctx)
 	for {
 		for {
 			ran, err := w.o.Store.ClaimJob(ctx, w.Handle)
@@ -100,6 +109,8 @@ func (w *Worker) Run(ctx context.Context) error {
 			w.cleanup(ctx)
 		case <-refresh.C:
 			w.Refresh(ctx)
+		case <-usage.C:
+			w.SnapshotUsage(ctx)
 		}
 	}
 }
@@ -255,6 +266,15 @@ func (w *Worker) comment(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	return w.o.Store.SavePRComment(ctx, id, newID, h)
+}
+
+// SnapshotUsage records what every team stores today (ADR 0019). Each run replaces
+// today's snapshot, so a day keeps its last run; a day without any run shows the day
+// before it.
+func (w *Worker) SnapshotUsage(ctx context.Context) {
+	if err := w.o.Store.SnapshotUsage(ctx, time.Now()); err != nil {
+		w.log.Warn("snapshot usage", "err", err)
+	}
 }
 
 func (w *Worker) cleanup(ctx context.Context) {

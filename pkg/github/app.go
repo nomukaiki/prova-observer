@@ -34,7 +34,7 @@ type App struct {
 	APIURL string
 	// ClientID and ClientSecret are the App's OAuth credentials. With them, the install
 	// button returns people to Prova, which checks on GitHub that the person who installed
-	// the App can see the installation before linking it to their team (ADR 0019).
+	// the App can see the installation before linking it to their team (ADR 0021).
 	ClientID     string
 	ClientSecret string
 	// WebURL defaults to https://github.com (GitHub Enterprise: https://HOST).

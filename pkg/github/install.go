@@ -12,7 +12,7 @@ import (
 )
 
 // LinksInstalls reports whether the App has OAuth credentials, so an installation can be
-// checked against the person who made it (ADR 0019).
+// checked against the person who made it (ADR 0021).
 func (a *App) LinksInstalls() bool { return a != nil && a.ClientID != "" && a.ClientSecret != "" }
 
 func (a *App) webURL() string {

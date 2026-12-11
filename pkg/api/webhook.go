@@ -108,7 +108,7 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		}
 		org, err := s.installationOrg(r, ev, true)
 		if errors.Is(err, store.ErrNotFound) {
-			return nil // not linked to a team yet (ADR 0019)
+			return nil // not linked to a team yet (ADR 0021)
 		}
 		if err != nil {
 			return err

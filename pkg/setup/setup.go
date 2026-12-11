@@ -18,6 +18,11 @@ var promptSrc string
 
 var promptTmpl = template.Must(template.New("prompt").Parse(promptSrc))
 
+//go:embed agent-prompt.md.tmpl
+var agentPromptSrc string
+
+var agentPromptTmpl = template.Must(template.New("agent-prompt").Parse(agentPromptSrc))
+
 // Skill returns the drop-in agent skill.
 func Skill() string { return skill }
 
@@ -92,6 +97,24 @@ func Render(o Options) string {
 // token variant; the token itself is never included (see Render).
 func Prompt(publicURL, mcpURL, token string) string {
 	return Render(Options{PublicURL: publicURL, MCPURL: mcpURL, Token: token != ""})
+}
+
+// AgentPrompt returns the prompt an application's setup card offers to copy into a coding
+// agent that already has Prova's MCP server (connected from Settings). The agent connects
+// the repository to the application, adds the rule block and AppHint's line to CLAUDE.md /
+// AGENTS.md, and learns how to publish proofs on pull requests (ADR 0020).
+func AgentPrompt(publicURL, app, appID string) string {
+	var b strings.Builder
+	_ = agentPromptTmpl.Execute(&b, struct {
+		PublicURL, App, AppID, AppHint, RuleBlock string
+	}{strings.TrimSuffix(publicURL, "/"), app, appID, AppHint(app, appID), strings.TrimSuffix(RuleBlock(), "\n")})
+	return b.String()
+}
+
+// AppHint is the line under the rule block naming the repository's application. Proofs name
+// the app by id, so they reach it from any repository and after the app is renamed.
+func AppHint(app, appID string) string {
+	return `Prova app for this repository: "` + app + `" (id ` + appID + `). Set app to "` + appID + `" on proofs.`
 }
 
 // WorkflowSnippet is a GitHub Actions job step that signs in with the job's OIDC token.

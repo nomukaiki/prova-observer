@@ -9,7 +9,12 @@ import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 function Agents({ me }: { me: GetMeResponse }) {
   const list = useAsync(() => access.listAgents({}), []);
-  const [adding, setAdding] = useState(false);
+  // The app setup card links here with ?add=mcp to open the dialog straight away.
+  const [adding, setAdding] = useState(() => new URLSearchParams(window.location.search).get("add") === "mcp");
+  const close = () => {
+    setAdding(false);
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  };
   const [rotated, setRotated] = useState<{ name: string; token: string; prompt: string }>();
   const revoke = async (id: string, name: string) => {
     if (!confirm(`Revoke ${name}? It stops working immediately.`)) return;
@@ -76,7 +81,7 @@ function Agents({ me }: { me: GetMeResponse }) {
           </table>
         </div>
       )}
-      {adding && <AddClientDialog mcpUrl={me.mcpUrl} onClose={() => setAdding(false)} onCreated={list.reload} />}
+      {adding && <AddClientDialog mcpUrl={me.mcpUrl} onClose={close} onCreated={list.reload} />}
       {rotated && (
         <Dialog title={`New token for ${rotated.name}`} onClose={() => setRotated(undefined)} done wide>
           <AgentReady {...rotated} mcpUrl={me.mcpUrl} />

@@ -68,7 +68,7 @@ type Options struct {
 	// InstallationOrg chooses the team for a new GitHub App installation that arrives by
 	// webhook. Nil means the team ResolveOrganization returns for the webhook request
 	// (single-team engine). store.ErrNotFound leaves the installation unlinked until someone
-	// connects it with the install button (/github/setup, ADR 0019).
+	// connects it with the install button (/github/setup, ADR 0021).
 	InstallationOrg func(ctx context.Context, r *http.Request, installationID int64, account string) (uuid.UUID, error)
 
 	// MCPUpstream is the URL of the MCP server process; /mcp is proxied to it.
@@ -86,6 +86,11 @@ type Options struct {
 	// AccountURL is the account service of a distribution hosting many teams; the web UI
 	// links to it to switch teams and invite people. Empty hides those links.
 	AccountURL string
+	// StorageQuota returns a team's storage limit, shown on the Usage page (ADR 0019).
+	// Nil, or a zero LimitBytes, means no limit. Enforcing it is up to the distribution
+	// (Interceptors, Middleware), which can read the team's total with
+	// store.TeamStorageBytes.
+	StorageQuota func(ctx context.Context, org uuid.UUID) (StorageQuota, error)
 
 	Logger *slog.Logger
 }
@@ -139,6 +144,7 @@ func NewHandler(o Options) (http.Handler, error) {
 	api.Handle(provav1connect.NewRepositoryServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewAccessServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewApplicationServiceHandler(s, opts...))
+	api.Handle(provav1connect.NewUsageServiceHandler(s, opts...))
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", http.StripPrefix("/api", noStore(o.Auth.Middleware(api))))

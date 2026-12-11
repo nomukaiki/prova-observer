@@ -15,7 +15,7 @@
 //	PROVA_MCP_UPSTREAM        MCP server address (default http://localhost:8081)
 //	PROVA_STORAGE             local (default) or gcs
 //	PROVA_GITHUB_APP_*        GitHub App for PR metadata and comments
-//	PROVA_GITHUB_CLIENT_*     the App's OAuth client: Install on GitHub returns to Prova (ADR 0019)
+//	PROVA_GITHUB_CLIENT_*     the App's OAuth client: Install on GitHub returns to Prova (ADR 0021)
 //	PROVA_GITHUB_API_URL, PROVA_GITHUB_WEB_URL  GitHub Enterprise Server (default github.com)
 //
 // Without sign-in and without an admin token the deployment is open (local development

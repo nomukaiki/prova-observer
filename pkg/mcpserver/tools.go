@@ -95,7 +95,7 @@ type CreateProofIn struct {
 	Status         string          `json:"status,omitempty" jsonschema:"draft (default), passed, failed or blocked"`
 	Environment    *EnvironmentIn  `json:"environment,omitempty"`
 	CommitSHA      string          `json:"commit_sha,omitempty" jsonschema:"commit the scenario ran on"`
-	App            string          `json:"app,omitempty" jsonschema:"the application or component tested when the repository holds several, e.g. web, api or checkout"`
+	App            string          `json:"app,omitempty" jsonschema:"the Prova application: its id (as the repository's rule block names it) or its name, e.g. web, api or checkout; empty uses the repository's application"`
 	PullRequests   []PullRequestIn `json:"pull_requests,omitempty" jsonschema:"pull requests this proof verifies"`
 }
 
@@ -109,7 +109,7 @@ type UpdateProofIn struct {
 	ActualResult   string         `json:"actual_result,omitempty"`
 	Environment    *EnvironmentIn `json:"environment,omitempty"`
 	CommitSHA      string         `json:"commit_sha,omitempty"`
-	App            string         `json:"app,omitempty" jsonschema:"the application or component tested"`
+	App            string         `json:"app,omitempty" jsonschema:"the Prova application: its id or its name"`
 }
 
 type SetStatusIn struct {
@@ -246,6 +246,21 @@ type RepoOut struct {
 	FullName     string `json:"full_name"`
 	AppInstalled bool   `json:"github_app_installed"`
 	ProofCount   int    `json:"proof_count"`
+}
+
+type ConnectRepoIn struct {
+	Repository  string `json:"repository" jsonschema:"OWNER/REPO of the repository you work in (from git remote)"`
+	Application string `json:"application" jsonschema:"the Prova application's id (or name), as the setup prompt or rule block gives it"`
+}
+
+type ConnectRepoOut struct {
+	Repository       string `json:"repository"`
+	Application      string `json:"application"`
+	ApplicationID    string `json:"application_id"`
+	Connected        bool   `json:"connected"`
+	OtherApplication string `json:"other_application,omitempty"`
+	GitHubApp        bool   `json:"github_app_installed"`
+	NextStep         string `json:"next_step"`
 }
 
 type RepoListOut struct {
@@ -486,6 +501,26 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			return nil, SectionOut{}, fmt.Errorf("no proofs are linked to %s#%d; link them with create_proof's pull_requests or link_pull_request", repo, number)
 		}
 		return nil, SectionOut{Markdown: renderSection(proofs), ProofCount: len(proofs), NextStep: sectionHowTo}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "connect_repository", Title: "Connect repository",
+		Description: "Connect the repository you work in to a Prova application, when setting Prova up. A repository without an application joins it; one that belongs to another application stays there (a person can move it in Prova), and proofs that name this application in create_proof's app still go to it.",
+		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ConnectRepoIn) (*mcp.CallToolResult, ConnectRepoOut, error) {
+		res, err := c.apps.ConnectRepository(ctx, connect.NewRequest(&provav1.ConnectRepositoryRequest{Repository: in.Repository, Application: in.Application}))
+		if err != nil {
+			return nil, ConnectRepoOut{}, apiErr(err)
+		}
+		m := res.Msg
+		out := ConnectRepoOut{Repository: m.GetRepository().GetFullName(), Application: m.GetApplication().GetName(), ApplicationID: m.GetApplication().GetId(),
+			Connected: m.GetConnected(), OtherApplication: m.GetOtherApplication(), GitHubApp: m.GetRepository().GetAppInstalled()}
+		switch {
+		case !out.Connected:
+			out.NextStep = fmt.Sprintf("%s belongs to %q. Set app to %q on create_proof so this repository's proofs go to %q, and tell the user they can move the repository in Prova.", out.Repository, out.OtherApplication, out.ApplicationID, out.Application)
+		default:
+			out.NextStep = fmt.Sprintf("%s is connected to %q. Set app to %q on create_proof.", out.Repository, out.Application, out.ApplicationID)
+		}
+		return nil, out, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_repositories", Title: "List repositories",

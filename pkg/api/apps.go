@@ -160,9 +160,10 @@ func (s *Server) GetApplication(ctx context.Context, req *connect.Request[provav
 		Setup: &provav1.ApplicationSetup{
 			AgentRule:           setup.RuleBlock(),
 			PrProofSection:      setup.PRProofSection(),
-			AppHint:             `Prova app for this repository: "` + a.Name + `" (set app to "` + a.Name + `" on proofs).`,
+			AppHint:             setup.AppHint(a.Name, a.ID.String()),
 			GithubAppInstallUrl: s.installURL(ctx),
 			McpUrl:              origin + "/mcp",
+			AgentPrompt:         setup.AgentPrompt(origin, a.Name, a.ID.String()),
 		},
 	}), nil
 }
@@ -345,6 +346,56 @@ func (s *Server) SetRepositoryApplication(ctx context.Context, req *connect.Requ
 		}
 	}
 	return nil, storeErr(store.ErrNotFound, "repository")
+}
+
+// ConnectRepository implements ApplicationService: agents connect the repository they work
+// in to an application at setup (ADR 0020). Unlike SetRepositoryApplication it never takes
+// a repository from another application; proofs that name the application still go to it.
+func (s *Server) ConnectRepository(ctx context.Context, req *connect.Request[provav1.ConnectRepositoryRequest]) (*connect.Response[provav1.ConnectRepositoryResponse], error) {
+	m := req.Msg
+	owner, name, err := store.SplitRepo(m.GetRepository())
+	if err != nil {
+		return nil, invalid("repository must be OWNER/REPO")
+	}
+	if strings.TrimSpace(m.GetApplication()) == "" {
+		return nil, invalid("application is required: its id or name")
+	}
+	p := principal(ctx)
+	if !p.AllowsRepository(owner + "/" + name) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this credential may not use "+owner+"/"+name))
+	}
+	a, err := s.editableApp(ctx, m.GetApplication())
+	if err != nil {
+		return nil, err
+	}
+	repo, err := s.st.EnsureRepository(ctx, p.OrgID, owner, name)
+	if err != nil {
+		return nil, storeErr(err, "repository")
+	}
+	got, err := s.st.ClaimRepositoryApp(ctx, p.OrgID, repo.ID, a.ID)
+	if err != nil {
+		return nil, storeErr(err, "application")
+	}
+	out := &provav1.ConnectRepositoryResponse{Connected: got == a.ID}
+	if out.Connected {
+		s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.repository", repo.ID.String(), map[string]any{"repository": repo.FullName(), "app": a.ID.String()})
+	}
+	a, repos, err := s.loadApp(ctx, a.ID.String())
+	if err != nil {
+		return nil, err
+	}
+	if out.Application, err = s.fullApplication(ctx, a, repos); err != nil {
+		return nil, err
+	}
+	for _, r := range repos {
+		if r.ID == repo.ID {
+			out.Repository = toRepository(r)
+			if !out.Connected {
+				out.OtherApplication = r.AppName
+			}
+		}
+	}
+	return connect.NewResponse(out), nil
 }
 
 // SetApplicationAccess implements ApplicationService.
