@@ -190,7 +190,7 @@ export function Dialog({ title, onClose, children, done, wide }: { title: string
  * filters the proofs list; each pull request opens its page. */
 export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { links: ProofLink[]; app?: string; prTitles?: boolean; hideNone?: boolean }) {
   const appLabel = app ? (
-    <a href={`/?app=${encodeURIComponent(app)}`} onClick={linkTo(`/?app=${encodeURIComponent(app)}`)} className="app-label" title={`Proofs of the ${app} app`}>
+    <a href={`/apps/${encodeURIComponent(app)}`} onClick={linkTo(`/apps/${encodeURIComponent(app)}`)} className="app-label" title={`Open the ${app} application`}>
       {app}
     </a>
   ) : null;
@@ -209,7 +209,7 @@ export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { 
         const slash = repo.indexOf("/");
         return (
           <span className="repo-line" key={repo}>
-            <a href={`/?repo=${repo}`} onClick={linkTo(`/?repo=${repo}`)} className="repo" title={`Proofs in ${repo}`}>
+            <a href={`/proofs?repo=${repo}`} onClick={linkTo(`/proofs?repo=${repo}`)} className="repo" title={`Proofs in ${repo}`}>
               <RepoIcon />
               <span>
                 {slash > 0 && <span className="repo-owner">{repo.slice(0, slash + 1)}</span>}

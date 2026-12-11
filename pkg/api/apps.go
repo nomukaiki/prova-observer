@@ -47,20 +47,6 @@ func toApplication(a store.App, repos []store.Repository) *provav1.Application {
 	return out
 }
 
-// installURL is where people install the GitHub App; empty without an App or when GitHub
-// does not answer.
-func (s *Server) installURL(ctx context.Context) string {
-	if s.o.GitHub == nil {
-		return ""
-	}
-	u, err := s.o.GitHub.InstallURL(ctx)
-	if err != nil {
-		s.log.Warn("github app install url", "err", err)
-		return ""
-	}
-	return u
-}
-
 func (s *Server) loadApp(ctx context.Context, ref string) (store.App, []store.Repository, error) {
 	p := principal(ctx)
 	rd, err := s.reader(ctx)

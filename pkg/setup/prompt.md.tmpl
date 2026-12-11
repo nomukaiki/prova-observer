@@ -4,7 +4,7 @@ MCP server: {{.MCPURL}} (HTTP)
 {{- if .Token}}
 Auth: bearer token from the PROVA_TOKEN environment variable. If it is not set, help me set it; never ask me to paste it here or write its value to a file.
 {{- else}}
-Auth: OAuth, you sign in the first time.
+Auth: OAuth. There is no token: I approve access in my browser the first time you connect.
 {{- end}}
 {{if eq .Client "claude-code"}}
 1. Install the Prova plugin for the whole repository. It brings the skill, the MCP server and a check that reminds you to publish a proof before you open a pull request that changes UI:
@@ -14,14 +14,29 @@ Auth: OAuth, you sign in the first time.
    Then set the plugin's "Prova MCP server" option to {{.MCPURL}} (/plugin → Installed → prova → Configure options).
 {{- end}}
    Commit .claude/settings.json so everyone who works here gets it.
-   If you can't install plugins, instead run claude mcp add --transport http --scope project prova {{.MCPURL}}{{if .Token}} --header 'Authorization: Bearer ${PROVA_TOKEN}'{{end}} and save {{.PublicURL}}/setup/skill.md as .claude/skills/prova/SKILL.md.
+{{- if .Token}}
+   The plugin's MCP server signs in with OAuth. For this token, also add the server with the variable: claude mcp add --transport http --scope project prova {{.MCPURL}} --header 'Authorization: Bearer ${PROVA_TOKEN}'
+   If you can't install plugins, add only that server and save {{.PublicURL}}/setup/skill.md as .claude/skills/prova/SKILL.md.
+{{- else}}
+   Then run claude mcp login plugin:prova:prova (or /mcp → plugin:prova:prova → Authenticate) so I can approve access in my browser.
+   If you can't install plugins, instead run claude mcp add --transport http --scope project prova {{.MCPURL}}, then claude mcp login prova, and save {{.PublicURL}}/setup/skill.md as .claude/skills/prova/SKILL.md.
+{{- end}}
 {{- else}}
 1. Add the MCP server{{if .Token}}, referencing the variable{{end}}:
 {{- if eq .Client "codex"}}
    codex mcp add prova --url {{.MCPURL}}{{if .Token}} --bearer-token-env-var PROVA_TOKEN{{else}} && codex mcp login prova{{end}}
 {{- else if eq .Client "cursor"}}
    ~/.cursor/mcp.json: "prova": { "url": "{{.MCPURL}}"{{if .Token}}, "headers": { "Authorization": "Bearer ${env:PROVA_TOKEN}" }{{end}} }
-{{- else}} use your client's configuration{{if .Token}} and its syntax for environment variables{{end}}.
+{{- if not .Token}}
+   Cursor asks me to sign in the first time it connects.
+{{- end}}
+{{- else if and (eq .Client "gemini-cli") (not .Token)}}
+   gemini mcp add --transport http prova {{.MCPURL}}
+   Then run /mcp auth prova so I can approve access in my browser.
+{{- else if and (eq .Client "copilot") (not .Token)}}
+   code --add-mcp '{"name":"prova","type":"http","url":"{{.MCPURL}}"}'
+   VS Code asks me to sign in the first time Copilot uses it.
+{{- else}} use your client's configuration{{if .Token}} and its syntax for environment variables{{else}}; it asks me to sign in the first time{{end}}.
 {{- end}}
    Then save {{.PublicURL}}/setup/skill.md as the prova skill: .claude/skills/prova/SKILL.md for Claude Code, .agents/skills/prova/SKILL.md for Codex and other clients that read Agent Skills.
 {{- end}}

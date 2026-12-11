@@ -63,6 +63,8 @@ type Proof struct {
 	// ViewedAt is when the viewer last opened the proof (ListProofs with a viewer); nil
 	// when not viewed.
 	ViewedAt *time.Time
+	// DeletedAt is when the proof went to the trash; nil when it is not deleted.
+	DeletedAt *time.Time
 	// OpenComments counts the review threads that are not resolved (ADR 0023).
 	OpenComments int
 }
@@ -72,13 +74,24 @@ const (
 	FolderInbox  = "inbox"
 	FolderMerged = "merged"
 	FolderClosed = "closed"
+	// FolderDeleted is the trash (ADR 0022); other lists leave its proofs out.
+	FolderDeleted = "deleted"
+	// FolderArchived is a list filter: merged or closed.
+	FolderArchived = "archived"
 )
+
+// TrashRetention is how long deleted proofs stay in the trash.
+const TrashRetention = 30 * 24 * time.Hour
+
+// live keeps proofs that are not in the trash.
+const live = "p.deleted_at IS NULL"
 
 // folderExpr puts a proof in a folder: inbox without pull requests or while any of them is
 // open, a draft or not yet synced; merged when all are merged or closed and one is merged;
 // closed when all are closed without merging. A proof whose app turned off archiving on
 // merge (or close) stays in the inbox (ADR 0017).
 const folderExpr = `(SELECT CASE
+	WHEN p.deleted_at IS NOT NULL THEN 'deleted'
 	WHEN f.v = 'merged' AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND NOT fa.archive_on_merge) THEN 'inbox'
 	WHEN f.v = 'closed' AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND NOT fa.archive_on_close) THEN 'inbox'
 	ELSE f.v END FROM (SELECT ` + prFolderExpr + ` AS v) f)`
@@ -95,7 +108,7 @@ const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expect
 	(SELECT count(*) FROM evidence e WHERE e.proof_id = p.id),
 	CASE WHEN ` + nonProduction + ` THEN 'non_production' ELSE 'possibly_sensitive' END,
 	COALESCE((SELECT a.sponsor_user_id FROM agents a WHERE p.author_kind = 'agent' AND a.org_id = p.org_id AND a.id::text = p.author_id), '00000000-0000-0000-0000-000000000000'::uuid),
-	` + folderExpr + `,
+	` + folderExpr + `, p.deleted_at,
 	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL)`
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
@@ -106,7 +119,7 @@ func scanProof(row pgx.Row) (Proof, error) {
 	var p Proof
 	err := row.Scan(&p.ID, &p.OrgID, &p.Title, &p.Summary, &p.Preconditions, &p.ExpectedResult, &p.ActualResult, &p.Status, &p.EnvironmentKind,
 		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.App, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
-		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.OpenComments)
+		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt, &p.OpenComments)
 	return p, notFound(err)
 }
 
@@ -311,8 +324,15 @@ func viewedExpr(param string) string {
 // ListProofs lists the team's proofs, newest first, with links but without evidence.
 func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([]Proof, string, error) {
 	where, arg, args := filterWhere(org, f)
-	if f.Folder != "" {
-		where = append(where, folderExpr+" = "+arg(f.Folder))
+	switch f.Folder {
+	case "":
+		where = append(where, live)
+	case FolderDeleted:
+		where = append(where, "p.deleted_at IS NOT NULL")
+	case FolderArchived:
+		where = append(where, live, folderExpr+" IN ('merged', 'closed')")
+	default:
+		where = append(where, live, folderExpr+" = "+arg(f.Folder))
 	}
 	if f.UnviewedOnly && f.Viewer != "" {
 		where = append(where, "NOT "+viewedExpr(arg(f.Viewer)))
@@ -376,7 +396,7 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 
 // ProofCounts is how many proofs each folder holds.
 type ProofCounts struct {
-	Inbox, InboxUnviewed, Merged, Closed int
+	Inbox, InboxUnviewed, Merged, Closed, Deleted int
 }
 
 // CountProofs counts the proofs that match f's filters, by folder. InboxUnviewed counts
@@ -389,9 +409,9 @@ func (s *Store) CountProofs(ctx context.Context, org uuid.UUID, f ProofFilter) (
 	}
 	var c ProofCounts
 	err := s.PG.QueryRow(ctx, `SELECT count(*) FILTER (WHERE folder = 'inbox'), count(*) FILTER (WHERE folder = 'inbox' AND NOT viewed),
-			count(*) FILTER (WHERE folder = 'merged'), count(*) FILTER (WHERE folder = 'closed')
+			count(*) FILTER (WHERE folder = 'merged'), count(*) FILTER (WHERE folder = 'closed'), count(*) FILTER (WHERE folder = 'deleted')
 		FROM (SELECT `+folderExpr+` AS folder, `+viewed+` AS viewed FROM proofs p WHERE `+strings.Join(where, " AND ")+`) x`, *args...).
-		Scan(&c.Inbox, &c.InboxUnviewed, &c.Merged, &c.Closed)
+		Scan(&c.Inbox, &c.InboxUnviewed, &c.Merged, &c.Closed, &c.Deleted)
 	return c, err
 }
 
@@ -485,6 +505,37 @@ func (s *Store) DeleteProof(ctx context.Context, org, id uuid.UUID) ([]string, e
 	return keys, nil
 }
 
+// TrashProof moves a proof of the team to the trash (deleted = true) or takes it out
+// (deleted = false). Proofs already in that state are left as they are.
+func (s *Store) TrashProof(ctx context.Context, org, id uuid.UUID, deleted bool) error {
+	q := `UPDATE proofs SET deleted_at = CASE WHEN $3 THEN COALESCE(deleted_at, now()) END WHERE org_id = $1 AND id = $2`
+	tag, err := s.PG.Exec(ctx, q, org, id, deleted)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// TrashedProof is a proof whose time in the trash is over.
+type TrashedProof struct {
+	OrgID, ID uuid.UUID
+}
+
+// ExpiredTrash returns up to limit proofs that went to the trash before before.
+func (s *Store) ExpiredTrash(ctx context.Context, before time.Time, limit int) ([]TrashedProof, error) {
+	rows, err := s.PG.Query(ctx, `SELECT org_id, id FROM proofs WHERE deleted_at < $1 ORDER BY deleted_at LIMIT $2`, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (TrashedProof, error) {
+		var t TrashedProof
+		return t, r.Scan(&t.OrgID, &t.ID)
+	})
+}
+
 // previewsOf returns up to three ready screenshots per proof, in step order.
 func (s *Store) previewsOf(ctx context.Context, org uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]Evidence, error) {
 	out := map[uuid.UUID][]Evidence{}
@@ -517,7 +568,7 @@ func (s *Store) MoveProofs(ctx context.Context, org uuid.UUID, ids []uuid.UUID, 
 
 // ProofsOfPullRequest returns the proofs linked to a pull request (for its comment).
 func (s *Store) ProofsOfPullRequest(ctx context.Context, prID uuid.UUID) ([]Proof, error) {
-	rows, err := s.PG.Query(ctx, `SELECT `+proofCols+` FROM proofs p WHERE p.id IN (SELECT proof_id FROM proof_links WHERE pull_request_id = $1) ORDER BY p.created_at`, prID)
+	rows, err := s.PG.Query(ctx, `SELECT `+proofCols+` FROM proofs p WHERE p.id IN (SELECT proof_id FROM proof_links WHERE pull_request_id = $1) AND `+live+` ORDER BY p.created_at`, prID)
 	if err != nil {
 		return nil, err
 	}
@@ -542,7 +593,7 @@ type AppCount struct {
 // ListAppLabels returns the app names set on the team's proofs, sorted by name. With owner
 // and name set, only proofs linked to that repository count.
 func (s *Store) ListAppLabels(ctx context.Context, org uuid.UUID, owner, name string, rd Reader) ([]AppCount, error) {
-	q := `SELECT min(p.app), count(*) FROM proofs p WHERE p.org_id = $1 AND p.app <> ''`
+	q := `SELECT min(p.app), count(*) FROM proofs p WHERE p.org_id = $1 AND p.app <> '' AND ` + live
 	args := []any{org}
 	if rd.Limited() {
 		args = append(args, rd.UserID)

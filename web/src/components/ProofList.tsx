@@ -17,6 +17,7 @@ export function ProofList({
   grouped = false,
   selection,
   showViewed = false,
+  showApp = true,
 }: {
   proofs: Proof[];
   showLinks?: boolean;
@@ -24,8 +25,10 @@ export function ProofList({
   selection?: Selection;
   /** Mark proofs the person has not opened yet (inbox). */
   showViewed?: boolean;
+  /** Show each proof's app (off on an app's own page). */
+  showApp?: boolean;
 }) {
-  if (!grouped) return <Group proofs={proofs} showLinks={showLinks} selection={selection} showViewed={showViewed} />;
+  if (!grouped) return <Group proofs={proofs} showLinks={showLinks} selection={selection} showViewed={showViewed} showApp={showApp} />;
   const byApp = new Map<string, Proof[]>();
   for (const p of proofs) {
     const k = p.app.toLowerCase();
@@ -49,7 +52,9 @@ function Group({
   selection,
   showViewed,
   head,
+  showApp = true,
 }: {
+  showApp?: boolean;
   app?: string;
   proofs: Proof[];
   showLinks: boolean;
@@ -69,7 +74,7 @@ function Group({
           )}
           <h2>
             {app ? (
-              <Link to={`/?app=${encodeURIComponent(app)}`} className="group-name">
+              <Link to={`/apps/${encodeURIComponent(app)}`} className="group-name">
                 {app}
               </Link>
             ) : (
@@ -80,16 +85,11 @@ function Group({
             {proofs.length} {proofs.length === 1 ? "proof" : "proofs"}
             {fresh > 0 && <span className="group-new"> · {fresh} new</span>}
           </span>
-          {app && (
-            <Link to={`/apps/${encodeURIComponent(app)}`} className="group-settings small">
-              App settings
-            </Link>
-          )}
         </div>
       )}
       <ul className="card flush proof-rows">
         {proofs.map((p) => (
-          <ProofRow key={p.id} p={p} showLinks={showLinks} selection={selection} showApp={!head} fresh={showViewed && !p.viewed} />
+          <ProofRow key={p.id} p={p} showLinks={showLinks} selection={selection} showApp={!head && showApp} fresh={showViewed && !p.viewed} />
         ))}
       </ul>
     </section>
@@ -121,7 +121,7 @@ function ProofRow({ p, showLinks, selection, showApp, fresh }: { p: Proof; showL
             {p.evidenceCount} evidence {p.evidenceCount === 1 ? "item" : "items"}
           </span>
           {p.evidenceCount > 0 && <SensitivityBadge sensitivity={p.sensitivity} />}
-          <span className="nowrap">{ago(date(p.updateTime))}</span>
+          {p.deleteTime ? <span className="nowrap">deleted {ago(date(p.deleteTime))}</span> : <span className="nowrap">{ago(date(p.updateTime))}</span>}
         </div>
       </div>
       {p.previews.length > 0 && (

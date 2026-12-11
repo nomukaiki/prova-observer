@@ -7,15 +7,15 @@ import { ImageViewer } from "../components/ImageViewer";
 import { CommentsSection, CopyPromptButton } from "../components/Comments";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
-import { ProofStatus } from "../gen/prova/v1/proof_pb";
-import { DeleteDialog, MoveDialog } from "../components/ProofActions";
+import { ProofFolder, ProofStatus } from "../gen/prova/v1/proof_pb";
+import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
 import { navigate } from "../router";
 import { useEffect, useState } from "react";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const res = useAsync(() => proofs.getProof({ id }), [id]);
-  const [action, setAction] = useState<"" | "move" | "delete">("");
+  const [action, setAction] = useState<"" | "move" | "delete" | "purge">("");
   const [shot, setShot] = useState(-1);
   const [focus, setFocus] = useState<string | undefined>();
   const thread = useAsync(() => comments.listComments({ proofId: id }), [id]);
@@ -26,13 +26,20 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   useEffect(() => {
     if (person && loaded && !loaded.viewed) proofs.setProofsViewed({ ids: [loaded.id], viewed: true }).catch(() => {});
   }, [person, loaded]);
+  // Where the proof is listed: its application's page, or All proofs.
+  const home = loaded?.app ? `/apps/${encodeURIComponent(loaded.app)}` : "/proofs";
   const markNew = async () => {
     await proofs.setProofsViewed({ ids: [id], viewed: false });
-    navigate("/");
+    navigate(home);
+  };
+  const restore = async () => {
+    await proofs.restoreProof({ id });
+    res.reload();
   };
   if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
   if (!res.data?.proof) return <Loading />;
   const p = res.data.proof;
+  const trashed = p.folder === ProofFolder.DELETED;
   const general = p.evidence.filter((e) => e.step === 0 || e.step > p.steps.length);
   const env = p.environment;
   const stepOf = (e: Evidence) => (e.step >= 1 && e.step <= p.steps.length ? e.step : 0);
@@ -57,7 +64,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   return (
     <article className="proof">
       <div className="crumbs proof-crumbs">
-        <Link to="/">Proofs</Link>
+        {p.app ? <Link to="/">Applications</Link> : <Link to="/proofs">All proofs</Link>}
         <span aria-hidden>/</span>
         <RepoLinks links={p.links} app={p.app} prTitles />
       </div>
@@ -65,8 +72,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         <div className="title-row">
           <h1>{p.title}</h1>
           <div className="title-actions">
-            <CopyPromptButton proofId={p.id} />
-            {person && (
+            {!trashed && <CopyPromptButton proofId={p.id} />}
+            {person && !trashed && (
               <button className="button small" onClick={markNew} title="Show it as new in the inbox again">
                 Mark as new
               </button>
@@ -74,15 +81,33 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
             <button className="button small" onClick={() => setAction("move")}>
               {p.app ? "Move to app…" : "Add to app…"}
             </button>
-            {p.canDelete && (
+            {p.canDelete && !trashed && (
               <button className="button small" onClick={() => setAction("delete")}>
                 Delete…
               </button>
             )}
           </div>
         </div>
+        {trashed && (
+          <div className="banner warn trash-banner" role="status">
+            <span>
+              <strong>This proof is deleted.</strong> It stays in Deleted until {purgeDate(p.deleteTime)}, then it is deleted for good with its evidence.
+            </span>
+            {p.canDelete && (
+              <span className="banner-actions">
+                <button className="button small" onClick={restore}>
+                  Restore
+                </button>
+                <button className="button small" onClick={() => setAction("purge")}>
+                  Delete forever…
+                </button>
+              </span>
+            )}
+          </div>
+        )}
         {action === "move" && <MoveDialog proofs={[p]} onClose={() => setAction("")} onDone={() => (setAction(""), res.reload())} />}
-        {action === "delete" && <DeleteDialog proofs={[p]} onClose={() => setAction("")} onDone={() => navigate("/")} />}
+        {action === "delete" && <DeleteDialog proofs={[p]} onClose={() => setAction("")} onDone={() => (setAction(""), res.reload())} />}
+        {action === "purge" && <PurgeDialog proofs={[p]} onClose={() => setAction("")} onDone={() => navigate(home)} />}
         <div className="meta">
           <StatusBadge status={p.status} />
           <SensitivityBadge sensitivity={p.sensitivity} />
@@ -209,4 +234,11 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
       )}
     </article>
   );
+}
+
+/** The day a proof in the trash is deleted for good (30 days after it was deleted). */
+function purgeDate(t?: Parameters<typeof date>[0]): string {
+  const d = date(t);
+  if (!d) return "30 days after it was deleted";
+  return new Date(d.getTime() + 30 * 86400_000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 }

@@ -60,7 +60,18 @@ const (
 	ClientClaudeCode = "claude-code"
 	ClientCodex      = "codex"
 	ClientCursor     = "cursor"
+	ClientGemini     = "gemini-cli"
+	ClientCopilot    = "copilot"
 )
+
+// KnownClient reports whether c is "" (any MCP client) or one of the Client* values.
+func KnownClient(c string) bool {
+	switch c {
+	case "", ClientClaudeCode, ClientCodex, ClientCursor, ClientGemini, ClientCopilot:
+		return true
+	}
+	return false
+}
 
 // ClientFromName guesses the MCP client from the name a person gave the agent, such as
 // "Claude Code" or "Cursor (laptop)". It returns "" when the name names none it knows.
@@ -73,6 +84,10 @@ func ClientFromName(name string) string {
 		return ClientCodex
 	case strings.Contains(n, "cursor"):
 		return ClientCursor
+	case strings.Contains(n, "gemini"):
+		return ClientGemini
+	case strings.Contains(n, "copilot"):
+		return ClientCopilot
 	}
 	return ""
 }

@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -222,5 +223,31 @@ func TestRemovedMemberLosesAccess(t *testing.T) {
 	}
 	if _, err := listIDs(t, e.personProofs("a.test", owner)); err != nil {
 		t.Fatalf("owner after removing someone: %v", err)
+	}
+}
+
+// TestSetupPromptAndAgentClient: the Add MCP client dialog's prompts (OAuth by default,
+// token on request, never a secret) and a token agent whose client is named explicitly.
+func TestSetupPromptAndAgentClient(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	acc := e.personAccess("a.test", e.join(t, e.orgA, "member"))
+	oauth, err := acc.GetSetupPrompt(ctx, connect.NewRequest(&provav1.GetSetupPromptRequest{Client: "codex"}))
+	if err != nil || !strings.Contains(oauth.Msg.GetSetupPrompt(), "codex mcp login prova") || strings.Contains(oauth.Msg.GetSetupPrompt(), "PROVA_TOKEN") {
+		t.Fatalf("OAuth prompt: %v %q", err, oauth.Msg.GetSetupPrompt())
+	}
+	tok, err := acc.GetSetupPrompt(ctx, connect.NewRequest(&provav1.GetSetupPromptRequest{Client: "codex", Token: true}))
+	if err != nil || !strings.Contains(tok.Msg.GetSetupPrompt(), "--bearer-token-env-var PROVA_TOKEN") {
+		t.Fatalf("token prompt: %v %q", err, tok.Msg.GetSetupPrompt())
+	}
+	if _, err := acc.GetSetupPrompt(ctx, connect.NewRequest(&provav1.GetSetupPromptRequest{Client: "aider"})); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("unknown client: %v", err)
+	}
+	// The name says nothing about the client; the explicit client picks the prompt.
+	client := "cursor"
+	res, err := acc.CreateAgent(ctx, connect.NewRequest(&provav1.CreateAgentRequest{Name: "Laptop in CI", Client: &client}))
+	if err != nil || res.Msg.GetAgent().GetName() != "Laptop in CI" || !strings.Contains(res.Msg.GetSetupPrompt(), "${env:PROVA_TOKEN}") ||
+		strings.Contains(res.Msg.GetSetupPrompt(), res.Msg.GetToken()) {
+		t.Fatalf("CreateAgent with client: %v %+v", err, res)
 	}
 }

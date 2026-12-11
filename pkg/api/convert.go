@@ -52,9 +52,11 @@ var authorNames = map[provav1.AuthorKind]string{
 }
 
 var folderNames = map[provav1.ProofFolder]string{
-	provav1.ProofFolder_PROOF_FOLDER_INBOX:  store.FolderInbox,
-	provav1.ProofFolder_PROOF_FOLDER_MERGED: store.FolderMerged,
-	provav1.ProofFolder_PROOF_FOLDER_CLOSED: store.FolderClosed,
+	provav1.ProofFolder_PROOF_FOLDER_INBOX:    store.FolderInbox,
+	provav1.ProofFolder_PROOF_FOLDER_MERGED:   store.FolderMerged,
+	provav1.ProofFolder_PROOF_FOLDER_CLOSED:   store.FolderClosed,
+	provav1.ProofFolder_PROOF_FOLDER_DELETED:  store.FolderDeleted,
+	provav1.ProofFolder_PROOF_FOLDER_ARCHIVED: store.FolderArchived,
 }
 
 func reverse[K comparable](m map[K]string, v string) K {
@@ -136,6 +138,7 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 		Folder:           reverse(folderNames, p.Folder),
 		Viewed:           p.ViewedAt != nil,
 		ViewTime:         tsp(p.ViewedAt),
+		DeleteTime:       tsp(p.DeletedAt),
 		OpenCommentCount: int32(p.OpenComments),
 	}
 	if p.Sensitivity == "non_production" {

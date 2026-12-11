@@ -107,12 +107,18 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 			return s.st.DeleteInstallation(ctx, ev.Installation.ID)
 		}
 		org, err := s.installationOrg(r, ev, true)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil // not linked to a team yet (ADR 0021)
+		}
 		if err != nil {
 			return err
 		}
 		return s.saveRepos(r, org, ev.Installation.ID, ev.Repositories)
 	case "installation_repositories":
 		org, err := s.installationOrg(r, ev, true)
+		if errors.Is(err, store.ErrNotFound) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}

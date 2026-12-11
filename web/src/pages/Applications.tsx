@@ -2,18 +2,20 @@ import { useEffect, useState } from "react";
 import { access, applications, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
-import { navigate } from "../router";
+import { navigate, useLocation } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import type { Application, ApplicationAutomation, ApplicationMember, ApplicationSetup } from "../gen/prova/v1/application_pb";
 import type { Repository } from "../gen/prova/v1/repository_pb";
 import { CopyField, Dialog, DoneMark, Empty, ErrorBox, Link, Loading } from "../components/ui";
+import { Welcome } from "../components/Welcome";
+import { FolderNav, ProofFilters, ProofsPane, SideLayout, useProofList, useProofQuery } from "./Proofs";
 
 const docsURL = "https://github.com/nomukaiki/prova-observer/blob/main/docs/github-app.md";
 
 const connections: Record<string, { label: string; cls: string; title: string }> = {
   github_app: { label: "Connected", cls: "conn-ok", title: "Prova's GitHub App is installed: pull request states, the comment and the proof check." },
   public: { label: "Public, states only", cls: "conn-public", title: "Prova reads pull request states through GitHub's public API. Install the GitHub App for the comment and the proof check." },
-  unreachable: { label: "Not connected", cls: "conn-off", title: "Prova cannot see this repository's pull requests (private, without the GitHub App), so its proofs never leave the Inbox." },
+  unreachable: { label: "Not connected", cls: "conn-off", title: "Prova cannot see this repository's pull requests (private, without the GitHub App), so its proofs never leave Ready." },
   unknown: { label: "Not checked yet", cls: "conn-unknown", title: "No pull request of this repository has been synced yet." },
 };
 
@@ -31,8 +33,39 @@ function canManage(me: GetMeResponse) {
   return (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
 }
 
+function isTeamAdmin(me: GetMeResponse) {
+  return me.kind === "operator" || (me.kind === "user" && me.role === "owner");
+}
+
+/**
+ * The GitHub App install button. When the server links installations itself
+ * (/github/install), the button stays in this tab: GitHub sends the person back here.
+ */
+function InstallGitHub({ url, back, me, className }: { url: string; back?: string; me: GetMeResponse; className?: string }) {
+  if (!url) {
+    return (
+      <>
+        This server has no GitHub App yet. <a href={docsURL}>How to set one up</a>.
+      </>
+    );
+  }
+  if (!url.endsWith("/github/install")) {
+    return (
+      <a className={className} href={url} target="_blank" rel="noreferrer">
+        Install on GitHub
+      </a>
+    );
+  }
+  if (!isTeamAdmin(me)) return <>Ask a team admin to install Prova's GitHub App.</>;
+  return (
+    <a className={className} href={back ? `${url}?return=${encodeURIComponent(back)}` : url}>
+      Install on GitHub
+    </a>
+  );
+}
+
 /** A banner when some repositories cannot report pull request states. */
-function ConnectBanner({ repos, installUrl }: { repos: Repository[]; installUrl: string }) {
+function ConnectBanner({ repos, installUrl, back, me }: { repos: Repository[]; installUrl: string; back?: string; me: GetMeResponse }) {
   const off = repos.filter((r) => r.connection === "unreachable");
   if (off.length === 0) return null;
   const names = off.map((r) => r.fullName).join(", ");
@@ -41,48 +74,66 @@ function ConnectBanner({ repos, installUrl }: { repos: Repository[]; installUrl:
       <strong>
         {off.length === 1 ? "1 repository is" : `${off.length} repositories are`} not connected: {names}.
       </strong>{" "}
-      Prova can't see their pull requests, so their proofs stay in the Inbox after merging.{" "}
-      {installUrl ? (
-        <a href={installUrl} target="_blank" rel="noreferrer">
-          Install the GitHub App
-        </a>
-      ) : (
-        <>
-          This server has no GitHub App yet; <a href={docsURL}>set one up</a>.
-        </>
-      )}
+      Prova can't see their pull requests, so their proofs stay in Ready after merging.{" "}
+      <InstallGitHub url={installUrl} back={back} me={me} />
     </div>
   );
 }
 
+/** Shown once GitHub sends the person back after installing the App. */
+function ConnectedBanner() {
+  const { parts, query } = useLocation();
+  if (query.get("github") !== "connected") return null;
+  return (
+    <div className="banner ok" role="status">
+      <strong>GitHub is connected.</strong> The repositories you picked now show as Connected, and their proofs move to Archived when
+      their pull requests merge.{" "}
+      <button className="link" onClick={() => navigate("/" + parts.join("/"))}>
+        Dismiss
+      </button>
+    </div>
+  );
+}
+
+/** The home page: every application, with its new and ready proofs. */
 export function Applications({ me }: { me: GetMeResponse }) {
   const list = useAsync(() => applications.listApplications({}), []);
   const [creating, setCreating] = useState(false);
   const manage = canManage(me);
+  // A team with no apps, no repositories and no agents is welcomed to connect its agent.
+  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage]);
   const apps = list.data?.applications ?? [];
   const unassigned = list.data?.unassignedRepositories ?? [];
   const allRepos = [...apps.flatMap((a) => a.repositories), ...unassigned];
+  const firstRun = manage && list.data && apps.length === 0 && unassigned.length === 0 && agents.data && !agents.data.agents.some((x) => !x.revokeTime);
 
+  if (firstRun) return <Welcome mcpUrl={me.mcpUrl} onDone={agents.reload} />;
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Applications</h1>
-          <p className="muted">What your agents prove, with its repositories, automation and setup.</p>
+          <p className="muted">What your agents prove. Open an application for its proofs and settings.</p>
         </div>
-        {manage && (
-          <button className="button primary" onClick={() => setCreating(true)}>
-            New application
-          </button>
-        )}
+        <div className="title-actions">
+          <Link to="/proofs" className="button">
+            All proofs
+          </Link>
+          {manage && (
+            <button className="button primary" onClick={() => setCreating(true)}>
+              New application
+            </button>
+          )}
+        </div>
       </div>
       {list.error ? (
         <ErrorBox error={list.error} retry={list.reload} />
-      ) : !list.data ? (
+      ) : !list.data || (manage && !agents.data && !agents.error) ? (
         <Loading />
       ) : (
         <>
-          <ConnectBanner repos={allRepos} installUrl={list.data.githubAppInstallUrl} />
+          <ConnectedBanner />
+          <ConnectBanner repos={allRepos} installUrl={list.data.githubAppInstallUrl} me={me} />
           {apps.length === 0 ? (
             <Empty title="No applications yet">
               <p className="muted">Create one for each product your agents prove. Proofs that name an app add it here too.</p>
@@ -127,7 +178,7 @@ function AppCard({ a }: { a: Application }) {
         {setUp ? (
           <>
             <span>
-              <strong>{a.inboxCount}</strong> in Inbox
+              <strong>{a.inboxCount}</strong> ready
             </span>
             {a.inboxUnviewedCount > 0 && <span className="folder-new">{a.inboxUnviewedCount} new</span>}
             <span className="muted">
@@ -282,7 +333,16 @@ function CreateDialog({ repos, onClose, onCreated }: { repos: Repository[]; onCl
   );
 }
 
-export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse }) {
+/** The settings of an application, each a page beside its proofs. */
+const sections = [
+  { key: "repositories", label: "Repositories" },
+  { key: "automation", label: "Automation" },
+  { key: "access", label: "Access" },
+  { key: "setup", label: "Agent setup" },
+  { key: "manage", label: "Manage", manage: true },
+];
+
+export function ApplicationDetail({ id, section, me }: { id: string; section: string; me: GetMeResponse }) {
   const res = useAsync(() => applications.getApplication({ application: id }), [id]);
   // Until the first proof, check every 10 s so the card follows the agent's setup: the
   // repository it connects and then the first proof, which replaces the card.
@@ -301,18 +361,35 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
   }, [waiting, reload]);
   if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
   if (!res.data?.application) return <Loading />;
-  const a = res.data.application;
+  return <AppPage key={res.data.application.id} a={res.data.application} setup={res.data.setup!} section={section} me={me} tick={tick} reload={res.reload} />;
+}
+
+/** An application: its proofs (New, Ready, Archived, Deleted) with a sidebar that also
+ * holds its settings. */
+function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setup: ApplicationSetup; section: string; me: GetMeResponse; tick: number; reload: () => void }) {
   // Viewers of a restricted app read it; editors (and anyone on an open app) change it.
   const manage = canManage(me) && a.myRole === "editor";
-  const setup = res.data.setup!;
-  const proofsHref = `/?app=${encodeURIComponent(a.name)}`;
+  const pq = useProofQuery(me);
+  const data = useProofList(pq, a.name);
+  const path = `/apps/${a.id}`;
+  const current = sections.find((s) => s.key === section && (!s.manage || manage));
+  const filtered = !!(pq.repo || pq.status || pq.sensitivity);
+  const onboarding = <Onboarding a={a} setup={setup} me={me} manage={manage} tick={tick} onChange={reload} />;
+
+  let main;
+  if (current?.key === "repositories") main = <Repositories a={a} installUrl={setup.githubAppInstallUrl} me={me} manage={manage} onChange={reload} />;
+  else if (current?.key === "automation") main = <Automation a={a} manage={manage} onChange={reload} />;
+  else if (current?.key === "access") main = <Access a={a} me={me} manage={manage} onChange={reload} />;
+  else if (current?.key === "setup") main = a.proofCount === 0 ? onboarding : <AgentSetupSection a={a} setup={setup} />;
+  else if (current?.key === "manage") main = <Manage a={a} onChange={reload} />;
+  else main = <ProofsPane pq={pq} data={data} grouped={false} showApp={false} filtered={filtered} onChange={reload} empty={onboarding} />;
 
   return (
     <>
       <div className="crumbs muted small">
-        <Link to="/apps">Applications</Link> /
+        <Link to="/">Applications</Link> /
       </div>
-      <div className="title-row">
+      <div className="title-row app-title">
         <div>
           <h1>
             {a.name}
@@ -321,30 +398,51 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
           {a.description && <p className="muted">{a.description}</p>}
           {a.myRole === "viewer" && <p className="muted small">You can view this application. Its editors change its settings.</p>}
         </div>
-        <div className="title-actions">
-          {a.proofCount > 0 && (
-            <Link to={proofsHref} className="button primary">
-              {a.inboxCount} in Inbox{a.inboxUnviewedCount > 0 ? ` · ${a.inboxUnviewedCount} new` : ""}
-            </Link>
-          )}
+      </div>
+      <SideLayout
+        side={
+          <>
+            <FolderNav path={path} pq={pq} counts={data.list.data?.counts} active={!current} />
+            {!current && <ProofFilters path={path} pq={pq} repositories={a.repositories} />}
+            <nav className="side-group" aria-label="Settings">
+              <h3>Settings</h3>
+              {sections
+                .filter((s) => !s.manage || manage)
+                .map((s) => (
+                  <Link key={s.key} to={`${path}/${s.key}`} className={`side-link ${current?.key === s.key ? "on" : ""}`}>
+                    {s.label}
+                    {s.key === "repositories" && a.repositories.some((r) => r.connection === "unreachable") && (
+                      <span className="side-warn" title="A repository is not connected">
+                        !
+                      </span>
+                    )}
+                  </Link>
+                ))}
+            </nav>
+          </>
+        }
+      >
+        <ConnectedBanner />
+        <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} back={path} me={me} />
+        {main}
+      </SideLayout>
+    </>
+  );
+}
+
+function AgentSetupSection({ a, setup }: { a: Application; setup: ApplicationSetup }) {
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>Agent setup</h2>
+          <p className="muted">Set up another repository or agent for {a.name}.</p>
         </div>
       </div>
-      <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} />
-      {a.proofCount === 0 && <Onboarding a={a} setup={setup} manage={manage} tick={tick} onChange={res.reload} />}
-      <Repositories a={a} installUrl={setup.githubAppInstallUrl} manage={manage} onChange={res.reload} />
-      <Automation a={a} manage={manage} onChange={res.reload} />
-      <Access a={a} me={me} manage={manage} onChange={res.reload} />
-      {a.proofCount > 0 && (
-        <section>
-          <h2>Agent setup</h2>
-          <details className="card setup-details">
-            <summary>Set up another repository or agent</summary>
-            <SetupText setup={setup} />
-          </details>
-        </section>
-      )}
-      {manage && <Manage a={a} onChange={res.reload} />}
-    </>
+      <div className="card">
+        <SetupText setup={setup} />
+      </div>
+    </section>
   );
 }
 
@@ -352,7 +450,21 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
  * once, in Settings; the step is left out once an agent has used Prova) and a prompt that
  * tells the agent about this app, so it connects the repository and names the app on its
  * proofs (ADR 0020). */
-function Onboarding({ a, setup, manage, tick, onChange }: { a: Application; setup: ApplicationSetup; manage: boolean; tick: number; onChange: () => void }) {
+function Onboarding({
+  a,
+  setup,
+  me,
+  manage,
+  tick,
+  onChange,
+}: {
+  a: Application;
+  setup: ApplicationSetup;
+  me: GetMeResponse;
+  manage: boolean;
+  tick: number;
+  onChange: () => void;
+}) {
   const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick]);
   const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
   const names = agentNames(active.map((x) => x.name));
@@ -391,16 +503,13 @@ function Onboarding({ a, setup, manage, tick, onChange }: { a: Application; setu
           {addingRepo && a.repositories.length === 0 && <AddRepo a={a} onChange={onChange} />}
           {!repoDone && (
             <p className="small muted">
-              Prova follows its pull requests so proofs leave the Inbox when they merge. Private repositories need Prova's GitHub App.{" "}
-              {setup.githubAppInstallUrl ? (
-                <a href={setup.githubAppInstallUrl} target="_blank" rel="noreferrer">
-                  Install the GitHub App
-                </a>
-              ) : (
-                <>
-                  This server has no GitHub App yet: <a href={docsURL}>how to set one up</a>.
-                </>
-              )}
+              Prova follows its pull requests so proofs move to Archived when they merge. Private repositories need Prova's GitHub App.{" "}
+              {!setup.githubAppInstallUrl && <InstallGitHub url="" me={me} />}
+            </p>
+          )}
+          {!repoDone && setup.githubAppInstallUrl && (
+            <p>
+              <InstallGitHub url={setup.githubAppInstallUrl} back={`/apps/${a.id}`} me={me} className="button small primary" />
             </p>
           )}
         </li>
@@ -503,7 +612,19 @@ function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
   );
 }
 
-function Repositories({ a, installUrl, manage, onChange }: { a: Application; installUrl: string; manage: boolean; onChange: () => void }) {
+function Repositories({
+  a,
+  installUrl,
+  me,
+  manage,
+  onChange,
+}: {
+  a: Application;
+  installUrl: string;
+  me: GetMeResponse;
+  manage: boolean;
+  onChange: () => void;
+}) {
   const remove = async (r: Repository) => {
     if (!confirm(`Remove ${r.fullName} from ${a.name}? Its proofs keep their app.`)) return;
     await applications.setRepositoryApplication({ repository: r.fullName, applicationId: "" });
@@ -539,11 +660,7 @@ function Repositories({ a, installUrl, manage, onChange }: { a: Application; ins
                     {r.proofCount}
                   </td>
                   <td className="actions">
-                    {r.connection !== "github_app" && installUrl && (
-                      <a href={installUrl} target="_blank" rel="noreferrer">
-                        Install GitHub App
-                      </a>
-                    )}
+                    {r.connection !== "github_app" && installUrl && <InstallGitHub url={installUrl} back={`/apps/${a.id}/repositories`} me={me} />}
                     {manage && (
                       <button className="link danger" onClick={() => remove(r)}>
                         Remove
@@ -610,14 +727,14 @@ function Automation({ a, manage, onChange }: { a: Application; manage: boolean; 
           disabled={!manage}
           onChange={(c) => set({ archiveOnMerge: c })}
           title="Archive proofs when the pull request merges"
-          hint="They move from the Inbox to Merged. Off keeps them in the Inbox."
+          hint="They move from Ready to Archived. Off keeps them in Ready."
         />
         <Toggle
           checked={v.archiveOnClose}
           disabled={!manage}
           onChange={(c) => set({ archiveOnClose: c })}
           title="Archive proofs when the pull request is closed without merging"
-          hint="They move from the Inbox to Closed."
+          hint="They move from Ready to Archived."
         />
         <Toggle
           checked={v.prComment}
@@ -672,7 +789,7 @@ function Manage({ a, onChange }: { a: Application; onChange: () => void }) {
   const del = async () => {
     if (!confirm(`Delete ${a.name}? Its ${a.proofCount} proofs stay, without an app, and its repositories are released.`)) return;
     await applications.deleteApplication({ id: a.id });
-    navigate("/apps");
+    navigate("/");
   };
   return (
     <section>

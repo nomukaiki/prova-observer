@@ -4,14 +4,16 @@ import { useEffect, useState } from "react";
 
 const listeners = new Set<() => void>();
 
-export function navigate(path: string) {
+export function navigate(path: string, replace = false) {
   if (path === window.location.pathname + window.location.search) return;
   // A new release is out: load the page from the server instead, so the new code runs.
   if (stale) {
-    window.location.assign(path);
+    if (replace) window.location.replace(path);
+    else window.location.assign(path);
     return;
   }
-  window.history.pushState(null, "", path);
+  if (replace) window.history.replaceState(null, "", path);
+  else window.history.pushState(null, "", path);
   listeners.forEach((l) => l());
   window.scrollTo(0, 0);
 }

@@ -95,6 +95,41 @@ func TestClientFromName(t *testing.T) {
 	}
 }
 
+func TestPromptOAuthPerClient(t *testing.T) {
+	for client, want := range map[string]string{
+		ClientClaudeCode: "claude mcp login plugin:prova:prova",
+		ClientCodex:      "codex mcp add prova --url https://x/mcp && codex mcp login prova",
+		ClientCursor:     `"prova": { "url": "https://x/mcp" }`,
+		ClientGemini:     "/mcp auth prova",
+		ClientCopilot:    `code --add-mcp '{"name":"prova","type":"http","url":"https://x/mcp"}'`,
+		"":               "it asks me to sign in the first time",
+	} {
+		p := Render(Options{PublicURL: "https://x", MCPURL: "https://x/mcp", Client: client})
+		if !strings.Contains(p, want) {
+			t.Errorf("client %q: prompt lacks %q:\n%s", client, want, p)
+		}
+		if strings.Contains(p, "PROVA_TOKEN") {
+			t.Errorf("client %q: OAuth prompt mentions PROVA_TOKEN:\n%s", client, p)
+		}
+	}
+	// With a token, Claude Code adds its own server next to the plugin's (OAuth) one.
+	p := Render(Options{PublicURL: "https://x", MCPURL: "https://x/mcp", Token: true, Client: ClientClaudeCode})
+	if strings.Contains(p, "mcp login") {
+		t.Errorf("token prompt asks to sign in:\n%s", p)
+	}
+}
+
+func TestKnownClient(t *testing.T) {
+	for _, c := range []string{"", ClientClaudeCode, ClientCodex, ClientCursor, ClientGemini, ClientCopilot} {
+		if !KnownClient(c) {
+			t.Errorf("KnownClient(%q) = false", c)
+		}
+	}
+	if KnownClient("aider") {
+		t.Error("KnownClient(aider) = true")
+	}
+}
+
 func TestAgentPrompt(t *testing.T) {
 	id := "01a26465-de3c-78f6-bb1f-a6904456770f"
 	p := AgentPrompt("https://prova.example.com/", "Shop", id)

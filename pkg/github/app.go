@@ -32,6 +32,13 @@ type App struct {
 	WebhookSecret string
 	// APIURL defaults to https://api.github.com (GitHub Enterprise: https://HOST/api/v3).
 	APIURL string
+	// ClientID and ClientSecret are the App's OAuth credentials. With them, the install
+	// button returns people to Prova, which checks on GitHub that the person who installed
+	// the App can see the installation before linking it to their team (ADR 0021).
+	ClientID     string
+	ClientSecret string
+	// WebURL defaults to https://github.com (GitHub Enterprise: https://HOST).
+	WebURL string
 	HTTP   *http.Client
 
 	mu         sync.Mutex

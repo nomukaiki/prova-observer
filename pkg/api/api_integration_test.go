@@ -38,7 +38,7 @@ type env struct {
 	suffix       string
 }
 
-func setup(t *testing.T) *env {
+func setup(t *testing.T, opts ...func(*api.Options)) *env {
 	t.Helper()
 	url := os.Getenv("PROVA_TEST_POSTGRES_URL")
 	if url == "" {
@@ -95,7 +95,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := api.NewHandler(api.Options{
+	o := api.Options{
 		Store: st, Blob: blobs, PublicURL: "http://a.test", ResolveOrganization: orgOf,
 		PublicURLFor: func(r *http.Request) string { return "http://" + r.Host },
 		SigningKey:   bytes.Repeat([]byte("k"), 32),
@@ -106,7 +106,11 @@ func setup(t *testing.T) *env {
 			}
 			return api.StorageQuota{}, nil
 		},
-	})
+	}
+	for _, f := range opts {
+		f(&o)
+	}
+	h, err := api.NewHandler(o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,6 +214,9 @@ func TestScopes(t *testing.T) {
 	acc := provav1connect.NewAccessServiceClient(e.http("a.test", e.agentA), e.srv.URL+"/api")
 	if _, err := acc.CreateAgent(ctx, connect.NewRequest(&provav1.CreateAgentRequest{Name: "sneaky"})); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("agent creating an agent: %v", err)
+	}
+	if _, err := acc.GetSetupPrompt(ctx, connect.NewRequest(&provav1.GetSetupPromptRequest{Client: "codex"})); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("agent reading the setup prompt: %v", err)
 	}
 	if _, err := acc.ListApiTokens(ctx, connect.NewRequest(&provav1.ListApiTokensRequest{})); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("agent listing tokens: %v", err)
