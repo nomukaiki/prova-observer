@@ -1,69 +1,178 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ProofFolder, ProofStatus, Sensitivity, type Proof, type ProofCounts } from "../gen/prova/v1/proof_pb";
-import { access, proofs, repos } from "../api";
+import { access, date, proofs, repos } from "../api";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { useAsync } from "../useAsync";
 import { navigate, useLocation } from "../router";
 import { Empty, ErrorBox, Link, Loading } from "../components/ui";
 import { ProofList } from "../components/ProofList";
-import { DeleteDialog, MoveDialog } from "../components/ProofActions";
-import { Welcome } from "../components/Welcome";
+import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
 
-const folders: { key: string; folder: ProofFolder; label: string }[] = [
-  { key: "", folder: ProofFolder.INBOX, label: "Inbox" },
-  { key: "merged", folder: ProofFolder.MERGED, label: "Merged" },
-  { key: "closed", folder: ProofFolder.CLOSED, label: "Closed" },
-];
+/** The four lists of proofs in the sidebar. New and Ready are the inbox (ADR 0015): proofs
+ * whose pull requests are still open; New only the ones this person has not opened yet.
+ * Archived holds merged and closed ones, Deleted the trash (ADR 0022). */
+export const views = [
+  { key: "new", label: "New", folder: ProofFolder.INBOX, unviewed: true },
+  { key: "", label: "Ready", folder: ProofFolder.INBOX, unviewed: false },
+  { key: "archived", label: "Archived", folder: ProofFolder.ARCHIVED, unviewed: false },
+  { key: "deleted", label: "Deleted", folder: ProofFolder.DELETED, unviewed: false },
+] as const;
+type View = (typeof views)[number];
 
-export function Proofs({ me }: { me: GetMeResponse }) {
+const hints: Record<string, string> = {
+  new: "Proofs in the inbox you have not opened yet.",
+  "": "Proofs whose pull requests are still open, or that have none.",
+  archived: "Proofs whose pull requests were merged or closed.",
+  deleted: "Deleted proofs stay here for 30 days, then they are deleted for good.",
+};
+
+function countOf(v: View, c?: ProofCounts): number | undefined {
+  if (!c) return undefined;
+  if (v.key === "new") return c.inboxUnviewed;
+  if (v.key === "") return c.inbox;
+  if (v.key === "archived") return c.merged + c.closed;
+  return c.deleted;
+}
+
+export const isPerson = (me: GetMeResponse) => me.kind === "user" || me.kind === "operator";
+
+/** The proof filters a page reads from its URL. */
+export function useProofQuery(me: GetMeResponse) {
   const { query } = useLocation();
-  // The inbox holds proofs whose pull requests are still open (or that have none); merged
-  // and closed ones move to their own folders. People see which proofs they have not opened.
-  const folderKey = query.get("folder") ?? "";
-  const folder = (folders.find((f) => f.key === folderKey) ?? folders[0]).folder;
-  const person = me.kind === "user" || me.kind === "operator";
-  const unviewedOnly = person && query.get("new") === "1";
-  const repo = query.get("repo") ?? "";
-  const status = Number(query.get("status") ?? 0) as ProofStatus;
-  const sensitivity = Number(query.get("data") ?? 0) as Sensitivity;
-  const app = query.get("app") ?? "";
-  const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [action, setAction] = useState<"" | "move" | "delete">("");
+  const person = isPerson(me);
+  // People who are not persons (tokens) have no viewed state, so New is Ready for them.
+  let view: View = views.find((v) => v.key === (query.get("folder") ?? "")) ?? views[1];
+  if (view.unviewed && !person) view = views[1];
+  return {
+    query,
+    view,
+    person,
+    repo: query.get("repo") ?? "",
+    status: Number(query.get("status") ?? 0) as ProofStatus,
+    sensitivity: Number(query.get("data") ?? 0) as Sensitivity,
+    app: query.get("app") ?? "",
+  };
+}
+export type ProofQuery = ReturnType<typeof useProofQuery>;
 
-  const repoList = useAsync(() => repos.listRepositories({}), []);
-  const appList = useAsync(() => proofs.listApps({ repository: repo }), [repo]);
-  const params = { repository: repo, app, status, sensitivity, folder, unviewedOnly };
+/** href for path with one query parameter changed. */
+export function withParam(path: string, query: URLSearchParams, k: string, v: string) {
+  const q = new URLSearchParams(query);
+  if (v && v !== "0") q.set(k, v);
+  else q.delete(k);
+  return `${path}${q.size ? "?" + q : ""}`;
+}
+
+/** New, Ready, Archived and Deleted, with how many proofs each holds. */
+export function FolderNav({ path, pq, counts, active = true }: { path: string; pq: ProofQuery; counts?: ProofCounts; active?: boolean }) {
+  return (
+    <nav className="side-group" aria-label="Proofs">
+      <h3>Proofs</h3>
+      {views
+        .filter((v) => pq.person || !v.unviewed)
+        .map((v) => {
+          const n = countOf(v, counts);
+          return (
+            <Link key={v.key} to={withParam(path, pq.query, "folder", v.key)} className={`side-link ${active && pq.view.key === v.key ? "on" : ""}`}>
+              {v.label}
+              {n !== undefined && n > 0 && <span className={v.key === "new" ? "folder-new" : "folder-count"}>{n}</span>}
+            </Link>
+          );
+        })}
+    </nav>
+  );
+}
+
+/** Status and data filters (and repository, when the page has several). */
+export function ProofFilters({ path, pq, repositories }: { path: string; pq: ProofQuery; repositories?: { fullName: string; proofCount: number }[] }) {
+  const set = (k: string, v: string) => navigate(withParam(path, pq.query, k, v));
+  return (
+    <div className="side-group side-filters">
+      <h3>Filter</h3>
+      {repositories && repositories.length > 1 && (
+        <select value={pq.repo} onChange={(e) => set("repo", e.target.value)} aria-label="Repository">
+          <option value="">All repositories</option>
+          {repositories.map((r) => (
+            <option key={r.fullName} value={r.fullName}>
+              {r.fullName} ({r.proofCount})
+            </option>
+          ))}
+          {pq.repo && !repositories.some((r) => r.fullName === pq.repo) && <option value={pq.repo}>{pq.repo}</option>}
+        </select>
+      )}
+      <select value={pq.status} onChange={(e) => set("status", e.target.value)} aria-label="Status">
+        <option value={0}>Any status</option>
+        <option value={ProofStatus.PASSED}>Passed</option>
+        <option value={ProofStatus.FAILED}>Failed</option>
+        <option value={ProofStatus.BLOCKED}>Blocked</option>
+        <option value={ProofStatus.DRAFT}>Draft</option>
+      </select>
+      <select value={pq.sensitivity} onChange={(e) => set("data", e.target.value)} aria-label="Data">
+        <option value={0}>Any data</option>
+        <option value={Sensitivity.NON_PRODUCTION}>Synthetic only</option>
+        <option value={Sensitivity.POSSIBLY_SENSITIVE}>Possibly sensitive</option>
+      </select>
+    </div>
+  );
+}
+
+/** Loads one view of proofs, with paging and the counts of every view. */
+export function useProofList(pq: ProofQuery, app: string) {
+  const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
+  const params = { repository: pq.repo, app, status: pq.status, sensitivity: pq.sensitivity, folder: pq.view.folder, unviewedOnly: pq.view.unviewed };
   const list = useAsync(async () => {
     setMore({ items: [], token: "" });
-    setSelected(new Set());
     return proofs.listProofs({ ...params, pageSize: 50 });
-  }, [repo, app, status, sensitivity, folder, unviewedOnly]);
-
-  const setFilter = (k: string, v: string) => {
-    const q = new URLSearchParams(query);
-    if (v && v !== "0") q.set(k, v);
-    else q.delete(k);
-    navigate(`/${q.size ? "?" + q : ""}`);
-  };
+  }, [pq.repo, app, pq.status, pq.sensitivity, pq.view.key]);
   const loadMore = async () => {
     const token = more.token || list.data?.nextPageToken || "";
     const res = await proofs.listProofs({ ...params, pageSize: 50, pageToken: token });
     setMore((m) => ({ items: [...m.items, ...res.proofs], token: res.nextPageToken || "end" }));
   };
-  // People who can add agents and have neither agents nor proofs see the welcome instead.
-  const canSetUp = (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
-  const agents = useAsync(async () => (canSetUp ? access.listAgents({}) : undefined), [canSetUp]);
   const items = [...(list.data?.proofs ?? []), ...more.items];
-  const filtered = !!(repo || app || status || sensitivity || unviewedOnly);
-  const counts = list.data?.counts;
-  const totalProofs = counts ? counts.inbox + counts.merged + counts.closed : undefined;
-  const activeAgents = agents.data?.agents.filter((a) => !a.revokeTime) ?? [];
-  const firstRun = canSetUp && !filtered && totalProofs === 0 && agents.data && activeAgents.length === 0;
-
-  if (firstRun) return <Welcome mcpUrl={me.mcpUrl} onDone={agents.reload} />;
   const hasMore = more.token ? more.token !== "end" : !!list.data?.nextPageToken;
+  return { list, items, hasMore, loadMore, params };
+}
+
+/** A sidebar beside the page's main column; on phones the sidebar goes on top. */
+export function SideLayout({ side, children }: { side: ReactNode; children: ReactNode }) {
+  return (
+    <div className="side-layout">
+      <aside className="side">{side}</aside>
+      <div className="side-main">{children}</div>
+    </div>
+  );
+}
+
+/** The proofs of one view: selection, bulk actions and the empty states. */
+export function ProofsPane({
+  pq,
+  data,
+  grouped,
+  filtered,
+  onChange,
+  empty,
+  showApp = true,
+}: {
+  showApp?: boolean;
+  pq: ProofQuery;
+  data: ReturnType<typeof useProofList>;
+  grouped: boolean;
+  filtered: boolean;
+  onChange?: () => void;
+  /** What to show when there are no proofs at all. */
+  empty?: ReactNode;
+}) {
+  const { list, items, hasMore, loadMore, params } = data;
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [action, setAction] = useState<"" | "move" | "delete" | "purge">("");
+  const person = pq.person;
+  const view = pq.view;
+  const counts = list.data?.counts;
+  const total = counts ? counts.inbox + counts.merged + counts.closed + counts.deleted : undefined;
   const picked = items.filter((p) => selected.has(p.id));
+  const trash = view.key === "deleted";
+  const inbox = view.folder === ProofFolder.INBOX;
   const selection = {
     ids: selected,
     set: (ids: string[], on: boolean) =>
@@ -73,17 +182,15 @@ export function Proofs({ me }: { me: GetMeResponse }) {
         return n;
       }),
   };
-  // Group by app when the list is not already one app and some proofs have an app.
-  const grouped = !app && items.some((p) => p.app);
   const done = () => {
     setAction("");
+    setSelected(new Set());
     list.reload();
-    appList.reload();
+    onChange?.();
   };
   const markViewed = async (ids: string[], viewed: boolean) => {
     if (ids.length) await proofs.setProofsViewed({ ids, viewed });
-    setSelected(new Set());
-    list.reload();
+    done();
   };
   // Every unviewed inbox proof that matches the filters, not only the loaded page.
   const markAllViewed = async () => {
@@ -93,104 +200,75 @@ export function Proofs({ me }: { me: GetMeResponse }) {
       true,
     );
   };
-  const inbox = folder === ProofFolder.INBOX;
+  const restore = async () => {
+    for (const p of picked.filter((x) => x.canDelete)) await proofs.restoreProof({ id: p.id });
+    done();
+  };
 
+  const head = (
+    <div className="pane-head">
+      <div>
+        <h2>{view.label}</h2>
+        <p className="muted small">{hints[view.key]}</p>
+      </div>
+      {inbox && person && (counts?.inboxUnviewed ?? 0) > 0 && (
+        <button className="link small" onClick={markAllViewed}>
+          Mark all as viewed
+        </button>
+      )}
+    </div>
+  );
+
+  if (list.error) return <ErrorBox error={list.error} retry={list.reload} />;
+  if (list.loading && !list.data) return <Loading />;
+  if (items.length === 0 && total === 0 && !filtered && empty) return <>{empty}</>;
   return (
     <>
-      <div className="page-head">
-        <h1>Proofs</h1>
-        <div className="filters">
-          <select value={repo} onChange={(e) => setFilter("repo", e.target.value)} aria-label="Repository">
-            <option value="">All repositories</option>
-            {repoList.data?.repositories.map((r) => (
-              <option key={r.id} value={r.fullName}>
-                {r.fullName} ({r.proofCount})
-              </option>
-            ))}
-            {repo && repoList.data && !repoList.data.repositories.some((r) => r.fullName === repo) && <option value={repo}>{repo}</option>}
-          </select>
-          {(app || (appList.data?.apps.length ?? 0) > 0) && (
-            <select value={app} onChange={(e) => setFilter("app", e.target.value)} aria-label="App">
-              <option value="">All apps</option>
-              {appList.data?.apps.map((a) => (
-                <option key={a.name} value={a.name}>
-                  {a.name} ({a.proofCount})
-                </option>
-              ))}
-              {app && !appList.data?.apps.some((a) => a.name.toLowerCase() === app.toLowerCase()) && <option value={app}>{app}</option>}
-            </select>
-          )}
-          <select value={status} onChange={(e) => setFilter("status", e.target.value)} aria-label="Status">
-            <option value={0}>Any status</option>
-            <option value={ProofStatus.PASSED}>Passed</option>
-            <option value={ProofStatus.FAILED}>Failed</option>
-            <option value={ProofStatus.BLOCKED}>Blocked</option>
-            <option value={ProofStatus.DRAFT}>Draft</option>
-          </select>
-          <select value={sensitivity} onChange={(e) => setFilter("data", e.target.value)} aria-label="Data">
-            <option value={0}>Any data</option>
-            <option value={Sensitivity.NON_PRODUCTION}>Synthetic only</option>
-            <option value={Sensitivity.POSSIBLY_SENSITIVE}>Possibly sensitive</option>
-          </select>
-        </div>
-      </div>
-      <FolderTabs
-        counts={counts}
-        current={folderKey}
-        query={query}
-        person={person}
-        unviewedOnly={unviewedOnly}
-        onMarkAll={inbox && person && (counts?.inboxUnviewed ?? 0) > 0 ? markAllViewed : undefined}
-      />
-      {list.error ? (
-        <ErrorBox error={list.error} retry={list.reload} />
-      ) : (list.loading && !list.data) || (canSetUp && !agents.data && !agents.error) ? (
-        <Loading />
-      ) : items.length === 0 && (totalProofs ?? 0) > 0 ? (
-        <Empty title={emptyTitle(folder, unviewedOnly, filtered)}>
-          <p className="muted">{emptyHint(folder, unviewedOnly)}</p>
-        </Empty>
-      ) : items.length === 0 ? (
-        <Empty title={filtered ? "No proofs match these filters" : activeAgents.length ? "Waiting for the first proof" : "No proofs yet"}>
-          <p className="muted">
-            {activeAgents.length ? (
-              <>Ask {activeAgents.map((a) => a.name).join(" or ")} to prove a change on a pull request. </>
-            ) : (
-              <>
-                Connect an AI agent in <a href="/settings" onClick={(e) => (e.preventDefault(), navigate("/settings"))}>Settings</a> and ask it to prove a
-                change.{" "}
-              </>
-            )}
-            Its proofs appear here and on the pull request.
-          </p>
+      {head}
+      {items.length === 0 ? (
+        <Empty title={emptyTitle(view.key, filtered)}>
+          <p className="muted">{emptyHint(view.key)}</p>
         </Empty>
       ) : (
         <>
           {picked.length > 0 && (
             <div className="selection-bar" role="region" aria-label="Selected proofs">
               <span className="strong">{picked.length} selected</span>
-              {person && picked.some((p) => !p.viewed) && (
-                <button className="button small" onClick={() => markViewed([...selected], true)}>
-                  Mark as viewed
-                </button>
+              {trash ? (
+                <>
+                  <button className="button small" onClick={restore} disabled={!picked.some((p) => p.canDelete)}>
+                    Restore
+                  </button>
+                  <button className="button small" onClick={() => setAction("purge")}>
+                    Delete forever…
+                  </button>
+                </>
+              ) : (
+                <>
+                  {person && picked.some((p) => !p.viewed) && (
+                    <button className="button small" onClick={() => markViewed([...selected], true)}>
+                      Mark as viewed
+                    </button>
+                  )}
+                  {person && picked.some((p) => p.viewed) && (
+                    <button className="button small" onClick={() => markViewed([...selected], false)}>
+                      Mark as new
+                    </button>
+                  )}
+                  <button className="button small" onClick={() => setAction("move")}>
+                    Move to app…
+                  </button>
+                  <button className="button small" onClick={() => setAction("delete")}>
+                    Delete…
+                  </button>
+                </>
               )}
-              {person && picked.some((p) => p.viewed) && (
-                <button className="button small" onClick={() => markViewed([...selected], false)}>
-                  Mark as new
-                </button>
-              )}
-              <button className="button small" onClick={() => setAction("move")}>
-                Move to app…
-              </button>
-              <button className="button small" onClick={() => setAction("delete")}>
-                Delete…
-              </button>
               <button className="link" onClick={() => setSelected(new Set())}>
                 Clear
               </button>
             </div>
           )}
-          <ProofList proofs={items} grouped={grouped} selection={selection} showViewed={person && inbox} />
+          <ProofList proofs={items} grouped={grouped} selection={selection} showViewed={person && inbox} showApp={grouped || showApp} />
           {hasMore && (
             <button className="button" onClick={loadMore}>
               Load more
@@ -198,74 +276,111 @@ export function Proofs({ me }: { me: GetMeResponse }) {
           )}
           {action === "move" && <MoveDialog proofs={picked} onClose={() => setAction("")} onDone={done} />}
           {action === "delete" && <DeleteDialog proofs={picked} onClose={() => setAction("")} onDone={done} />}
+          {action === "purge" && <PurgeDialog proofs={picked} onClose={() => setAction("")} onDone={done} />}
         </>
       )}
+      {trash && items.length > 0 && <p className="muted small">{trashNote(items)}</p>}
     </>
   );
 }
 
-function emptyTitle(folder: ProofFolder, unviewedOnly: boolean, filtered: boolean): string {
-  if (folder === ProofFolder.MERGED) return filtered ? "No merged proofs match these filters" : "No merged proofs yet";
-  if (folder === ProofFolder.CLOSED) return filtered ? "No closed proofs match these filters" : "No closed proofs";
-  return unviewedOnly ? "Nothing new" : "Inbox zero";
+function trashNote(items: Proof[]): string {
+  const oldest = items.map((p) => date(p.deleteTime)).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0];
+  if (!oldest) return "";
+  const purge = new Date(oldest.getTime() + 30 * 86400_000);
+  return `The oldest is deleted for good on ${purge.toLocaleDateString(undefined, { day: "numeric", month: "long" })}.`;
 }
 
-function emptyHint(folder: ProofFolder, unviewedOnly: boolean): string {
-  if (folder === ProofFolder.MERGED) return "Proofs move here when every pull request they prove is merged.";
-  if (folder === ProofFolder.CLOSED) return "Proofs move here when their pull requests are closed without merging.";
-  if (unviewedOnly) return "You have opened every proof in the inbox.";
+function emptyTitle(key: string, filtered: boolean): string {
+  const match = filtered ? " match these filters" : "";
+  if (key === "new") return filtered ? "No new proofs match these filters" : "Nothing new";
+  if (key === "archived") return filtered ? `No archived proofs${match}` : "Nothing archived yet";
+  if (key === "deleted") return filtered ? `No deleted proofs${match}` : "Nothing in the trash";
+  return filtered ? `No proofs${match}` : "Nothing ready";
+}
+
+function emptyHint(key: string): string {
+  if (key === "new") return "You have opened every proof in the inbox.";
+  if (key === "archived") return "Proofs move here when their pull requests are merged or closed.";
+  if (key === "deleted") return "Deleted proofs can be restored from here for 30 days.";
   return "Every proof belongs to a merged or closed pull request.";
 }
 
-/** Inbox, Merged and Closed, with how many proofs each holds and how many in the inbox are
- * new to this person. */
-function FolderTabs({
-  counts,
-  current,
-  query,
-  person,
-  unviewedOnly,
-  onMarkAll,
-}: {
-  counts?: ProofCounts;
-  current: string;
-  query: URLSearchParams;
-  person: boolean;
-  unviewedOnly: boolean;
-  onMarkAll?: () => void;
-}) {
-  const href = (k: string, v: string) => {
-    const q = new URLSearchParams(query);
-    if (v) q.set(k, v);
-    else q.delete(k);
-    if (k === "folder") q.delete("new");
-    return `/${q.size ? "?" + q : ""}`;
-  };
-  const n = (f: ProofFolder) => (counts ? (f === ProofFolder.INBOX ? counts.inbox : f === ProofFolder.MERGED ? counts.merged : counts.closed) : undefined);
-  const fresh = counts?.inboxUnviewed ?? 0;
+/** All proofs, across applications, for searching and filtering the whole team's work. */
+export function Proofs({ me }: { me: GetMeResponse }) {
+  const pq = useProofQuery(me);
+  const repoList = useAsync(() => repos.listRepositories({}), []);
+  const appList = useAsync(() => proofs.listApps({ repository: pq.repo }), [pq.repo]);
+  const data = useProofList(pq, pq.app);
+  const agents = useAsync(async () => (isPerson(me) && me.scopes.includes("admin") ? access.listAgents({}) : undefined), [me]);
+  const active = agents.data?.agents.filter((a) => !a.revokeTime) ?? [];
+  const filtered = !!(pq.repo || pq.app || pq.status || pq.sensitivity);
+  const path = "/proofs";
+  const set = (k: string, v: string) => navigate(withParam(path, pq.query, k, v));
+  const apps = appList.data?.apps ?? [];
+
   return (
-    <div className="folder-bar">
-      <nav className="folders" aria-label="Folders">
-        {folders.map((f) => (
-          <Link key={f.key} to={href("folder", f.key)} className={`folder ${current === f.key ? "on" : ""}`}>
-            {f.label}
-            {n(f.folder) !== undefined && <span className="folder-count">{n(f.folder)}</span>}
-            {f.folder === ProofFolder.INBOX && person && fresh > 0 && <span className="folder-new">{fresh} new</span>}
-          </Link>
-        ))}
-      </nav>
-      {person && current === "" && (
-        <div className="folder-tools">
-          {onMarkAll && (
-            <button className="link small" onClick={onMarkAll}>
-              Mark all as viewed
-            </button>
-          )}
-          <Link to={href("new", unviewedOnly ? "" : "1")} className={`chip ${unviewedOnly ? "on" : ""}`}>
-            New only
-          </Link>
+    <>
+      <div className="page-head">
+        <div>
+          <h1>All proofs</h1>
+          <p className="muted">Every application's proofs in one list, grouped by app.</p>
         </div>
-      )}
-    </div>
+      </div>
+      <SideLayout
+        side={
+          <>
+            <FolderNav path={path} pq={pq} counts={data.list.data?.counts} />
+            <div className="side-group side-filters">
+              <h3>Application</h3>
+              <select value={pq.app} onChange={(e) => set("app", e.target.value)} aria-label="App">
+                <option value="">All apps</option>
+                {apps.map((a) => (
+                  <option key={a.name} value={a.name}>
+                    {a.name} ({a.proofCount})
+                  </option>
+                ))}
+                {pq.app && !apps.some((a) => a.name.toLowerCase() === pq.app.toLowerCase()) && <option value={pq.app}>{pq.app}</option>}
+              </select>
+            </div>
+            <ProofFilters path={path} pq={pq} repositories={repoList.data?.repositories} />
+          </>
+        }
+      >
+        <ProofsPane
+          pq={pq}
+          data={data}
+          grouped={!pq.app && data.items.some((p) => p.app)}
+          filtered={filtered}
+          onChange={appList.reload}
+          empty={
+            <Empty title={active.length ? "Waiting for the first proof" : "No proofs yet"}>
+              <p className="muted">
+                {active.length ? (
+                  <>Ask {active.map((a) => a.name).join(" or ")} to prove a change on a pull request. </>
+                ) : (
+                  <>
+                    Set up an application in <Link to="/">Applications</Link> and connect your coding agent.{" "}
+                  </>
+                )}
+                Its proofs appear here and on the pull request.
+              </p>
+            </Empty>
+          }
+        />
+      </SideLayout>
+    </>
   );
+}
+
+/** Maps a link to the old proofs list (/?folder=merged&app=web) to All proofs. */
+export function legacyProofsPath(query: URLSearchParams): string | undefined {
+  const keys = ["folder", "app", "repo", "status", "data", "new"];
+  if (!keys.some((k) => query.has(k))) return undefined;
+  const q = new URLSearchParams(query);
+  const f = q.get("folder");
+  if (f === "merged" || f === "closed") q.set("folder", "archived");
+  if (q.get("new") === "1") q.set("folder", "new");
+  q.delete("new");
+  return `/proofs${q.size ? "?" + q : ""}`;
 }

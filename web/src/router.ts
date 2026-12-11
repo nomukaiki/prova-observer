@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 
 const listeners = new Set<() => void>();
 
-export function navigate(path: string) {
+export function navigate(path: string, replace = false) {
   if (path === window.location.pathname + window.location.search) return;
-  window.history.pushState(null, "", path);
+  if (replace) window.history.replaceState(null, "", path);
+  else window.history.pushState(null, "", path);
   listeners.forEach((l) => l());
   window.scrollTo(0, 0);
 }

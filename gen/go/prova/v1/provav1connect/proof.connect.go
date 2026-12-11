@@ -50,6 +50,9 @@ const (
 	// ProofServiceDeleteProofProcedure is the fully-qualified name of the ProofService's DeleteProof
 	// RPC.
 	ProofServiceDeleteProofProcedure = "/prova.v1.ProofService/DeleteProof"
+	// ProofServiceRestoreProofProcedure is the fully-qualified name of the ProofService's RestoreProof
+	// RPC.
+	ProofServiceRestoreProofProcedure = "/prova.v1.ProofService/RestoreProof"
 	// ProofServiceMoveProofsProcedure is the fully-qualified name of the ProofService's MoveProofs RPC.
 	ProofServiceMoveProofsProcedure = "/prova.v1.ProofService/MoveProofs"
 	// ProofServiceListAppsProcedure is the fully-qualified name of the ProofService's ListApps RPC.
@@ -71,9 +74,14 @@ type ProofServiceClient interface {
 	GetProof(context.Context, *connect.Request[v1.GetProofRequest]) (*connect.Response[v1.GetProofResponse], error)
 	// Lists proofs, newest first.
 	ListProofs(context.Context, *connect.Request[v1.ListProofsRequest]) (*connect.Response[v1.ListProofsResponse], error)
-	// Deletes a proof and its evidence. Allowed for the proof's author, the person whose
-	// agent created it, and team admins (can_delete on the proof says which applies).
+	// Moves a proof to the Deleted folder (the trash), or with permanent deletes it and its
+	// evidence for good. Allowed for the proof's author, the person whose agent created it,
+	// and team admins (can_delete on the proof says which applies). Proofs stay in the trash
+	// for 30 days, then they are deleted for good.
 	DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error)
+	// Takes a proof out of the trash, back to the folder its pull requests put it in. Same
+	// permission as DeleteProof.
+	RestoreProof(context.Context, *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error)
 	// Moves proofs to another app (sets their app label); an empty app removes the label.
 	MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error)
 	// Lists the app names set on the team's proofs, with how many proofs each has.
@@ -130,6 +138,12 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("DeleteProof")),
 			connect.WithClientOptions(opts...),
 		),
+		restoreProof: connect.NewClient[v1.RestoreProofRequest, v1.RestoreProofResponse](
+			httpClient,
+			baseURL+ProofServiceRestoreProofProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("RestoreProof")),
+			connect.WithClientOptions(opts...),
+		),
 		moveProofs: connect.NewClient[v1.MoveProofsRequest, v1.MoveProofsResponse](
 			httpClient,
 			baseURL+ProofServiceMoveProofsProcedure,
@@ -159,6 +173,7 @@ type proofServiceClient struct {
 	getProof        *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
 	listProofs      *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
 	deleteProof     *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
+	restoreProof    *connect.Client[v1.RestoreProofRequest, v1.RestoreProofResponse]
 	moveProofs      *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
 	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
 	setProofsViewed *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
@@ -194,6 +209,11 @@ func (c *proofServiceClient) DeleteProof(ctx context.Context, req *connect.Reque
 	return c.deleteProof.CallUnary(ctx, req)
 }
 
+// RestoreProof calls prova.v1.ProofService.RestoreProof.
+func (c *proofServiceClient) RestoreProof(ctx context.Context, req *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error) {
+	return c.restoreProof.CallUnary(ctx, req)
+}
+
 // MoveProofs calls prova.v1.ProofService.MoveProofs.
 func (c *proofServiceClient) MoveProofs(ctx context.Context, req *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error) {
 	return c.moveProofs.CallUnary(ctx, req)
@@ -221,9 +241,14 @@ type ProofServiceHandler interface {
 	GetProof(context.Context, *connect.Request[v1.GetProofRequest]) (*connect.Response[v1.GetProofResponse], error)
 	// Lists proofs, newest first.
 	ListProofs(context.Context, *connect.Request[v1.ListProofsRequest]) (*connect.Response[v1.ListProofsResponse], error)
-	// Deletes a proof and its evidence. Allowed for the proof's author, the person whose
-	// agent created it, and team admins (can_delete on the proof says which applies).
+	// Moves a proof to the Deleted folder (the trash), or with permanent deletes it and its
+	// evidence for good. Allowed for the proof's author, the person whose agent created it,
+	// and team admins (can_delete on the proof says which applies). Proofs stay in the trash
+	// for 30 days, then they are deleted for good.
 	DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error)
+	// Takes a proof out of the trash, back to the folder its pull requests put it in. Same
+	// permission as DeleteProof.
+	RestoreProof(context.Context, *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error)
 	// Moves proofs to another app (sets their app label); an empty app removes the label.
 	MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error)
 	// Lists the app names set on the team's proofs, with how many proofs each has.
@@ -276,6 +301,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("DeleteProof")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceRestoreProofHandler := connect.NewUnaryHandler(
+		ProofServiceRestoreProofProcedure,
+		svc.RestoreProof,
+		connect.WithSchema(proofServiceMethods.ByName("RestoreProof")),
+		connect.WithHandlerOptions(opts...),
+	)
 	proofServiceMoveProofsHandler := connect.NewUnaryHandler(
 		ProofServiceMoveProofsProcedure,
 		svc.MoveProofs,
@@ -308,6 +339,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceListProofsHandler.ServeHTTP(w, r)
 		case ProofServiceDeleteProofProcedure:
 			proofServiceDeleteProofHandler.ServeHTTP(w, r)
+		case ProofServiceRestoreProofProcedure:
+			proofServiceRestoreProofHandler.ServeHTTP(w, r)
 		case ProofServiceMoveProofsProcedure:
 			proofServiceMoveProofsHandler.ServeHTTP(w, r)
 		case ProofServiceListAppsProcedure:
@@ -345,6 +378,10 @@ func (UnimplementedProofServiceHandler) ListProofs(context.Context, *connect.Req
 
 func (UnimplementedProofServiceHandler) DeleteProof(context.Context, *connect.Request[v1.DeleteProofRequest]) (*connect.Response[v1.DeleteProofResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.DeleteProof is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) RestoreProof(context.Context, *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.RestoreProof is not implemented"))
 }
 
 func (UnimplementedProofServiceHandler) MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error) {

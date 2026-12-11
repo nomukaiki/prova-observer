@@ -63,11 +63,11 @@ func appErr(err error) error {
 
 // appStats are the per-app counts; $2 is the viewer ("" for none).
 const appStats = `,
-	(SELECT count(*) FROM proofs p WHERE p.org_id = a.org_id AND lower(p.app) = lower(a.name)),
-	(SELECT count(*) FROM proofs p WHERE p.org_id = a.org_id AND lower(p.app) = lower(a.name) AND ` + folderExpr + ` = 'inbox'),
-	(SELECT count(*) FROM proofs p WHERE p.org_id = a.org_id AND lower(p.app) = lower(a.name) AND ` + folderExpr + ` = 'inbox'
+	(SELECT count(*) FROM proofs p WHERE p.org_id = a.org_id AND lower(p.app) = lower(a.name) AND p.deleted_at IS NULL),
+	(SELECT count(*) FROM proofs p WHERE p.org_id = a.org_id AND lower(p.app) = lower(a.name) AND p.deleted_at IS NULL AND ` + folderExpr + ` = 'inbox'),
+	(SELECT count(*) FROM proofs p WHERE p.org_id = a.org_id AND lower(p.app) = lower(a.name) AND p.deleted_at IS NULL AND ` + folderExpr + ` = 'inbox'
 		AND $2 <> '' AND NOT EXISTS (SELECT 1 FROM proof_views v WHERE v.proof_id = p.id AND v.viewer = $2)),
-	(SELECT max(p.created_at) FROM proofs p WHERE p.org_id = a.org_id AND lower(p.app) = lower(a.name))`
+	(SELECT max(p.created_at) FROM proofs p WHERE p.org_id = a.org_id AND lower(p.app) = lower(a.name) AND p.deleted_at IS NULL)`
 
 // ListApps returns the team's apps, sorted by name, with proof counts. viewer is whose
 // unopened inbox proofs to count ("" for none).

@@ -1,8 +1,9 @@
 import { access } from "./api";
+import { useEffect } from "react";
 import { useAsync } from "./useAsync";
-import { useLocation } from "./router";
+import { navigate, useLocation } from "./router";
 import { ErrorBox, Link, Loading } from "./components/ui";
-import { Proofs } from "./pages/Proofs";
+import { Proofs, legacyProofsPath } from "./pages/Proofs";
 import { ProofDetail } from "./pages/ProofDetail";
 import { PullRequestDetail, PullRequests } from "./pages/PullRequests";
 import { Settings } from "./pages/Settings";
@@ -19,27 +20,35 @@ async function signOut(url: string) {
 }
 
 export function App() {
-  const { parts } = useLocation();
+  const { parts, query } = useLocation();
   const me = useAsync(() => access.getMe({}), []);
   const section = parts[0] ?? "";
+  // Links to the old home page, the proofs list (/?folder=merged), open All proofs.
+  const legacy = section === "" ? legacyProofsPath(query) : undefined;
+  useEffect(() => {
+    if (legacy) navigate(legacy, true);
+  }, [legacy]);
 
   let page;
   if (me.error) page = <ErrorBox error={me.error} retry={me.reload} />;
   else if (!me.data) page = <Loading />;
   else if (section === "proofs" && parts[1]) page = <ProofDetail id={parts[1]} me={me.data} />;
+  else if (section === "proofs") page = <Proofs me={me.data} />;
   else if (section === "pulls" && parts.length === 4) page = <PullRequestDetail owner={parts[1]} name={parts[2]} number={Number(parts[3])} />;
   else if (section === "pulls") page = <PullRequests />;
-  else if (section === "apps" && parts[1]) page = <ApplicationDetail id={parts[1]} me={me.data} />;
-  else if (section === "apps") page = <Applications me={me.data} />;
+  else if (section === "apps" && parts[1]) page = <ApplicationDetail id={parts[1]} section={parts[2] ?? ""} me={me.data} />;
   else if (section === "settings") page = <Settings me={me.data} />;
-  else page = <Proofs me={me.data} />;
+  else page = <Applications me={me.data} />;
 
+  // Applications are the home page; an app's page lists its proofs. All proofs is the
+  // cross-app list for searching and filtering.
   const nav = [
-    ["", "Proofs"],
+    ["", "Applications"],
+    ["proofs", "All proofs"],
     ["pulls", "Pull requests"],
-    ["apps", "Applications"],
     ["settings", "Settings"],
   ];
+  const current = section === "apps" ? "" : section === "proofs" && parts[1] ? "" : section;
   return (
     <div className="shell">
       <header className="topbar">
@@ -57,7 +66,7 @@ export function App() {
           ))}
         <nav>
           {nav.map(([path, label]) => (
-            <Link key={path} to={`/${path}`} className={section === path || (path === "" && section === "proofs") ? "active" : ""}>
+            <Link key={path} to={`/${path}`} className={current === path ? "active" : ""}>
               {label}
             </Link>
           ))}
@@ -75,7 +84,7 @@ export function App() {
           </button>
         )}
       </header>
-      <main className={`content ${section === "" || section === "proofs" ? "wide" : ""}`}>{page}</main>
+      <main className={`content ${section === "proofs" || section === "apps" ? "wide" : ""}`}>{page}</main>
       {me.data?.version && (
         <footer className="version">{me.data.version}</footer>
       )}
