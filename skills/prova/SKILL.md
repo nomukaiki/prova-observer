@@ -50,6 +50,19 @@ no observable change and say so in the pull request.
    only appears on repositories where the Prova GitHub App is installed. Only synthetic
    screenshots and videos are embedded; the rest stays in Prova behind sign-in.
 
+## Review comments
+
+Reviewers comment on proofs in Prova, often pinned to a point on a screenshot. When asked to
+address the comments on a proof ("Use Prova to read the review comments on proof <id>…"):
+
+1. `list_comments` with the proof id returns the open threads. A thread with `image` and
+   `pin` points at a spot on that screenshot (`pin.description` says where; open
+   `image.url` to look).
+2. Make the changes they ask for.
+3. `reply_to_comment` on every thread with what you changed (`resolve: true` when it is
+   done), or why you did not change it. Re-run the scenario and update the proof's evidence
+   when the screenshots changed.
+
 ## Rules
 
 - Only publish what you observed. Never mark a proof `passed` without running it.

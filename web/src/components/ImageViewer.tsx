@@ -1,0 +1,496 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { comments as api } from "../api";
+import type { Comment } from "../gen/prova/v1/comment_pb";
+import type { Evidence } from "../gen/prova/v1/evidence_pb";
+import { DataSource } from "../gen/prova/v1/evidence_pb";
+import { sourceLabel } from "../format";
+import { Composer, Thread } from "./Comments";
+
+type View = { s: number; x: number; y: number };
+type Size = { w: number; h: number };
+type Fit = "fit" | "width" | null;
+
+const PAD = 16; // space kept around a fitted image
+const MAX = 8; // largest zoom, in image pixels per screen pixel
+const STEP = 1.25; // one press of zoom in or out
+
+const clampNum = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Keeps the image on screen: centred on an axis where it is smaller than the stage,
+ *  otherwise never pulled past its edges. */
+function clampView(v: View, img: Size, stage: Size): View {
+  const w = img.w * v.s;
+  const h = img.h * v.s;
+  const x = w + 2 * PAD <= stage.w ? (stage.w - w) / 2 : clampNum(v.x, stage.w - w - PAD, PAD);
+  const y = h + 2 * PAD <= stage.h ? (stage.h - h) / 2 : clampNum(v.y, stage.h - h - PAD, PAD);
+  return { s: v.s, x, y };
+}
+
+function fitScale(mode: "fit" | "width", img: Size, stage: Size): number {
+  const sw = (stage.w - 2 * PAD) / img.w;
+  const sh = (stage.h - 2 * PAD) / img.h;
+  // Small images are enlarged at most twice, so they stay sharp enough to read.
+  return Math.max(0.02, Math.min(mode === "width" ? sw : Math.min(sw, sh), 2));
+}
+
+/** Tall screenshots (full pages) are unreadable when the whole of them fits the screen, so
+ *  they open fitted to the width, at the top. */
+function autoFit(img: Size, stage: Size): "fit" | "width" {
+  return fitScale("fit", img, stage) < fitScale("width", img, stage) * 0.55 ? "width" : "fit";
+}
+
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.closest("textarea, input, select") !== null || t.isContentEditable);
+
+/** Full-screen screenshot viewer: fits the image to the screen, zooms continuously (buttons,
+ *  wheel, pinch, keyboard) and pans by dragging; comments are pinned to points on the image
+ *  in relative coordinates, so they stay put at any zoom. */
+export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, threads, onChange, focus }: {
+  shots: Evidence[];
+  index: number;
+  label: (e: Evidence) => string;
+  onIndex: (i: number) => void;
+  onClose: () => void;
+  proofId: string;
+  /** Every comment thread of the proof; the viewer shows the current image's. */
+  threads: Comment[];
+  onChange: () => void;
+  /** A thread to show when the viewer opens. */
+  focus?: string;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const e = shots[index];
+  const [img, setImg] = useState<Size | null>(null);
+  const [stage, setStage] = useState<Size>({ w: 0, h: 0 });
+  const [view, setView] = useState<View>({ s: 1, x: 0, y: 0 });
+  const [fit, setFit] = useState<Fit>(null);
+  const [commenting, setCommenting] = useState(false);
+  const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
+  const [selected, setSelected] = useState<string | undefined>(focus);
+  const [panel, setPanel] = useState(() => window.innerWidth >= 1100);
+  const [showResolved, setShowResolved] = useState(false);
+  const focusPending = useRef(focus);
+
+  // Latest values for the event handlers attached outside React.
+  const live = useRef({ view, img, stage });
+  live.current = { view, img, stage };
+
+  const mine = threads.filter((t) => t.evidenceId === e?.id);
+  const visible = mine.filter((t) => showResolved || !t.resolved || t.id === selected);
+  const pinned = visible.filter((t) => t.pin);
+  const resolvedCount = mine.filter((t) => t.resolved).length;
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+
+  // A new image starts unmeasured, fitted once it loads.
+  useEffect(() => {
+    setImg(null);
+    setDraft(null);
+    setFit(null);
+    if (!focusPending.current) setSelected(undefined);
+  }, [index]);
+
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setStage({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setStage({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  const applyFit = useCallback((mode: "fit" | "width", im: Size, st: Size) => {
+    const s = fitScale(mode, im, st);
+    setView(clampView({ s, x: (st.w - im.w * s) / 2, y: PAD }, im, st));
+    setFit(mode);
+  }, []);
+
+  // Keep a fitted image fitted when the window or the panel changes the stage size.
+  useEffect(() => {
+    if (!img || stage.w === 0) return;
+    if (fit) applyFit(fit, img, stage);
+    else setView((v) => clampView(v, img, stage));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage.w, stage.h]);
+
+  const centerOn = useCallback((t: Comment, im: Size, st: Size) => {
+    if (!t.pin) return;
+    const base = fitScale("fit", im, st);
+    const s = clampNum(Math.max(base * 2, Math.min(1, base * 4)), base, MAX);
+    setView(clampView({ s, x: st.w / 2 - t.pin.x * im.w * s, y: st.h / 2 - t.pin.y * im.h * s }, im, st));
+    setFit(null);
+  }, []);
+
+  const onLoad = (el: HTMLImageElement) => {
+    const im = { w: el.naturalWidth || 1, h: el.naturalHeight || 1 };
+    setImg(im);
+    const st = live.current.stage;
+    const t = focusPending.current ? threads.find((x) => x.id === focusPending.current) : undefined;
+    focusPending.current = undefined;
+    if (t?.pin) {
+      setSelected(t.id);
+      setPanel(true);
+      centerOn(t, im, st);
+    } else applyFit(autoFit(im, st), im, st);
+  };
+
+  const zoomAt = useCallback((factor: number, cx: number, cy: number) => {
+    const { view: v, img: im, stage: st } = live.current;
+    if (!im) return;
+    const min = Math.min(fitScale("fit", im, st), 1) * 0.5;
+    const s = clampNum(v.s * factor, min, MAX);
+    const k = s / v.s;
+    setView(clampView({ s, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k }, im, st));
+    setFit(null);
+  }, []);
+  const zoomCenter = (factor: number) => zoomAt(factor, stage.w / 2, stage.h / 2);
+  const actualSize = () => img && zoomAt(1 / view.s, stage.w / 2, stage.h / 2);
+  const fitTo = (mode: "fit" | "width") => img && applyFit(mode, img, stage);
+
+  // Wheel: pinch on a trackpad and the mouse wheel zoom at the pointer; two-finger scrolling
+  // pans. Attached by hand because React's wheel listener is passive.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const wheel = (w: WheelEvent) => {
+      w.preventDefault();
+      const r = el.getBoundingClientRect();
+      const cx = w.clientX - r.left;
+      const cy = w.clientY - r.top;
+      if (w.ctrlKey || w.metaKey) return zoomAt(Math.exp(-w.deltaY * 0.01), cx, cy);
+      const mouse = w.deltaMode !== 0 || (w.deltaX === 0 && Math.abs(w.deltaY) >= 40 && Number.isInteger(w.deltaY));
+      if (mouse) return zoomAt(Math.exp(-(w.deltaMode === 1 ? w.deltaY * 33 : w.deltaY) * 0.002), cx, cy);
+      const { view: v, img: im, stage: st } = live.current;
+      if (!im) return;
+      setView(clampView({ s: v.s, x: v.x - w.deltaX, y: v.y - w.deltaY }, im, st));
+      setFit(null);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [zoomAt]);
+
+  // Dragging pans; two pointers pinch-zoom; a click without movement places a comment in
+  // comment mode.
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ start: View; ax: number; ay: number; dist: number; moved: boolean } | null>(null);
+  const local = (ev: { clientX: number; clientY: number }) => {
+    const r = stageRef.current!.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  };
+  const startGesture = () => {
+    const pts = [...pointers.current.values()];
+    const ax = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+    const ay = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+    const dist = pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+    gesture.current = { start: live.current.view, ax, ay, dist, moved: gesture.current?.moved ?? false };
+  };
+  const onPointerDown = (ev: React.PointerEvent) => {
+    if (ev.button !== 0 || (ev.target as HTMLElement).closest(".pin, .pin-draft, .viewer-pop")) return;
+    stageRef.current!.setPointerCapture(ev.pointerId);
+    pointers.current.set(ev.pointerId, local(ev));
+    if (pointers.current.size === 1) gesture.current = null;
+    startGesture();
+  };
+  const onPointerMove = (ev: React.PointerEvent) => {
+    const g = gesture.current;
+    if (!g || !pointers.current.has(ev.pointerId) || !img) return;
+    pointers.current.set(ev.pointerId, local(ev));
+    const pts = [...pointers.current.values()];
+    const ax = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+    const ay = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+    if (Math.hypot(ax - g.ax, ay - g.ay) > 3) g.moved = true;
+    let s = g.start.s;
+    if (pts.length > 1 && g.dist > 0) {
+      g.moved = true;
+      const min = Math.min(fitScale("fit", img, stage), 1) * 0.5;
+      s = clampNum(g.start.s * (Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / g.dist), min, MAX);
+    }
+    // The image point that was under the gesture's centre stays under it.
+    const ix = (g.ax - g.start.x) / g.start.s;
+    const iy = (g.ay - g.start.y) / g.start.s;
+    setView(clampView({ s, x: ax - ix * s, y: ay - iy * s }, img, stage));
+    if (g.moved) setFit(null);
+  };
+  const onPointerUp = (ev: React.PointerEvent) => {
+    if (!pointers.current.has(ev.pointerId)) return;
+    const g = gesture.current;
+    const single = pointers.current.size === 1;
+    pointers.current.delete(ev.pointerId);
+    if (pointers.current.size > 0) {
+      startGesture();
+      return;
+    }
+    gesture.current = null;
+    if (!single || g?.moved || !img) return;
+    const p = local(ev);
+    const x = (p.x - view.x) / (img.w * view.s);
+    const y = (p.y - view.y) / (img.h * view.s);
+    const inside = x >= 0 && x <= 1 && y >= 0 && y <= 1;
+    if (commenting && inside) {
+      setDraft({ x, y });
+      setSelected(undefined);
+    } else {
+      setDraft(null);
+      setSelected(undefined);
+    }
+  };
+  const onDoubleClick = (ev: React.MouseEvent) => {
+    if (commenting || !img || (ev.target as HTMLElement).closest(".pin, .viewer-pop")) return;
+    const p = local(ev);
+    const base = fitScale("fit", img, stage);
+    if (view.s > base * 1.05 && !fit) fitTo(autoFit(img, stage));
+    else zoomAt(Math.max(1, base * 2.5) / view.s, p.x, p.y);
+  };
+
+  // Keyboard: + and - zoom, 0 fits, 1 is actual size, W fits the width, C toggles comment
+  // mode, arrows move between screenshots.
+  useEffect(() => {
+    const key = (k: KeyboardEvent) => {
+      if (typing(k.target) || k.metaKey || k.ctrlKey || k.altKey) return;
+      const c = { w: live.current.stage.w / 2, h: live.current.stage.h / 2 };
+      switch (k.key) {
+        case "+":
+        case "=":
+          zoomAt(STEP, c.w, c.h);
+          break;
+        case "-":
+        case "_":
+          zoomAt(1 / STEP, c.w, c.h);
+          break;
+        case "0":
+          if (live.current.img) applyFit("fit", live.current.img, live.current.stage);
+          break;
+        case "1":
+          zoomAt(1 / live.current.view.s, c.w, c.h);
+          break;
+        case "w":
+        case "W":
+          if (live.current.img) applyFit("width", live.current.img, live.current.stage);
+          break;
+        case "c":
+        case "C":
+          setCommenting((m) => !m);
+          setDraft(null);
+          break;
+        case "ArrowRight":
+          if (shots.length > 1) onIndex((index + 1) % shots.length);
+          break;
+        case "ArrowLeft":
+          if (shots.length > 1) onIndex((index - 1 + shots.length) % shots.length);
+          break;
+        default:
+          return;
+      }
+      k.preventDefault();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [zoomAt, applyFit, shots.length, index, onIndex]);
+
+  const select = (t: Comment) => {
+    setSelected(t.id);
+    setDraft(null);
+    setPanel(true);
+    if (t.pin && img) {
+      // Bring the pin into view without changing the zoom when it is off screen.
+      const px = view.x + t.pin.x * img.w * view.s;
+      const py = view.y + t.pin.y * img.h * view.s;
+      if (px < 40 || py < 40 || px > stage.w - 40 || py > stage.h - 40) {
+        setView(clampView({ s: view.s, x: stage.w / 2 - t.pin.x * img.w * view.s, y: stage.h / 2 - t.pin.y * img.h * view.s }, img, stage));
+        setFit(null);
+      }
+    }
+    requestAnimationFrame(() => document.getElementById(`comment-${t.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  };
+
+  const saveDraft = async (body: string) => {
+    if (!draft || !e) return;
+    const res = await api.addComment({ proofId, evidenceId: e.id, pin: { x: draft.x, y: draft.y }, body });
+    setDraft(null);
+    if (res.comment) setSelected(res.comment.id);
+    setPanel(true);
+    onChange();
+  };
+
+  if (!e) return null;
+  const go = (d: number) => onIndex((index + d + shots.length) % shots.length);
+  const at = (p: { x: number; y: number }) => (img ? { left: view.x + p.x * img.w * view.s, top: view.y + p.y * img.h * view.s } : { left: 0, top: 0 });
+  const pct = Math.round(view.s * 100);
+  const synthetic = e.dataSource === DataSource.SYNTHETIC;
+
+  return (
+    <dialog
+      ref={dialog}
+      className="lightbox viewer"
+      aria-label={e.title || "Screenshot"}
+      onClose={onClose}
+      onCancel={(c) => {
+        // Escape first drops a comment being placed, then leaves comment mode, then closes.
+        if (draft || commenting) {
+          c.preventDefault();
+          if (draft) setDraft(null);
+          else setCommenting(false);
+        }
+      }}
+    >
+      <div className="lightbox-bar viewer-bar">
+        <div className="viewer-title">
+          <span className="lightbox-label">{label(e)}</span>
+          <span className="strong">{e.title}</span>
+          <span className={`badge ${synthetic ? "synthetic" : "sensitive"}`}>{sourceLabel[e.dataSource]}</span>
+        </div>
+        <div className="zoom-controls" role="group" aria-label="Zoom">
+          <button type="button" className="zoom-btn" onClick={() => zoomCenter(1 / STEP)} aria-label="Zoom out" title="Zoom out (−)">
+            −
+          </button>
+          <button type="button" className="zoom-pct" onClick={actualSize} title="Actual size (1)" aria-label={`Zoom ${pct}%, show actual size`}>
+            {pct}%
+          </button>
+          <button type="button" className="zoom-btn" onClick={() => zoomCenter(STEP)} aria-label="Zoom in" title="Zoom in (+)">
+            +
+          </button>
+          <button type="button" className={`zoom-text ${fit === "fit" ? "on" : ""}`} onClick={() => fitTo("fit")} title="Fit to screen (0)" aria-pressed={fit === "fit"}>
+            Fit
+          </button>
+          <button type="button" className={`zoom-text width ${fit === "width" ? "on" : ""}`} onClick={() => fitTo("width")} title="Fit width (W)" aria-pressed={fit === "width"}>
+            Width
+          </button>
+        </div>
+        <div className="viewer-actions">
+          <button
+            type="button"
+            className={`button small ${commenting ? "primary" : ""}`}
+            onClick={() => (setCommenting(!commenting), setDraft(null))}
+            aria-pressed={commenting}
+            title="Click a spot on the screenshot to comment on it (C)"
+          >
+            {commenting ? "Commenting…" : "Comment"}
+          </button>
+          <button type="button" className={`button small ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} aria-pressed={panel} title="Show the comments on this screenshot">
+            <BubbleIcon />
+            <span className="hide-sm">Comments</span>
+            <span className="comment-count" aria-label={`${mine.filter((t) => !t.resolved).length} open`}>
+              {mine.filter((t) => !t.resolved).length}
+            </span>
+          </button>
+          {shots.length > 1 && (
+            <span className="muted small nowrap">
+              {index + 1} / {shots.length}
+            </span>
+          )}
+          <a className="button small" href={e.url} target="_blank" rel="noreferrer">
+            Original ↗
+          </a>
+          <button className="button small" onClick={() => dialog.current?.close()} autoFocus>
+            Close
+          </button>
+        </div>
+      </div>
+      <div className="viewer-body">
+        <div
+          ref={stageRef}
+          className={`viewer-stage ${commenting ? "commenting" : ""}`}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onDoubleClick={onDoubleClick}
+        >
+          <div
+            className="viewer-canvas"
+            style={{
+              width: img?.w,
+              height: img?.h,
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
+              visibility: img ? "visible" : "hidden",
+            }}
+          >
+            <img key={e.id} src={e.url} alt={e.title || "Screenshot"} draggable={false} onLoad={(ev) => onLoad(ev.currentTarget)} />
+          </div>
+          {img &&
+            pinned.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`pin ${t.resolved ? "resolved" : ""} ${t.id === selected ? "selected" : ""}`}
+                style={at(t.pin!)}
+                onClick={() => select(t)}
+                title={t.body}
+                aria-label={`Comment ${t.number}: ${t.body}`}
+              >
+                {t.number}
+              </button>
+            ))}
+          {img && draft && (
+            <>
+              <span className="pin pin-draft" style={at(draft)} aria-hidden>
+                +
+              </span>
+              <div className="viewer-pop" style={popAt(at(draft), stage)}>
+                <Composer placeholder="Comment on this spot…" autoFocus onCancel={() => setDraft(null)} submit={saveDraft} />
+              </div>
+            </>
+          )}
+          {commenting && !draft && <div className="viewer-hint">Click a spot on the screenshot to comment on it. Esc to stop.</div>}
+          {shots.length > 1 && (
+            <>
+              <button className="lightbox-nav prev" onClick={() => go(-1)} aria-label="Previous screenshot">
+                ‹
+              </button>
+              <button className="lightbox-nav next" onClick={() => go(1)} aria-label="Next screenshot">
+                ›
+              </button>
+            </>
+          )}
+        </div>
+        {panel && (
+          <aside className="viewer-panel" aria-label="Comments on this screenshot">
+            <div className="viewer-panel-head">
+              <strong>Comments</strong>
+              <span className="muted small">on this screenshot</span>
+              <span className="spacer" />
+              <button type="button" className="link small" onClick={() => setPanel(false)} aria-label="Hide comments">
+                Hide
+              </button>
+            </div>
+            {resolvedCount > 0 && (
+              <label className="check small">
+                <input type="checkbox" checked={showResolved} onChange={(c) => setShowResolved(c.target.checked)} /> Show {resolvedCount} resolved
+              </label>
+            )}
+            {visible.length === 0 && (
+              <p className="muted small">
+                {mine.length ? "Every comment here is resolved." : "No comments yet. Click Comment, then click the spot on the screenshot you want to talk about."}
+              </p>
+            )}
+            <div className="thread-list">
+              {visible.map((t) => (
+                <Thread key={t.id} t={t} onChange={onChange} active={t.id === selected} onSelect={() => select(t)} />
+              ))}
+            </div>
+            <Composer placeholder="Comment on the whole screenshot…" submit={(body) => api.addComment({ proofId, evidenceId: e.id, body }).then(onChange)} />
+          </aside>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+/** Places the comment box beside its pin, inside the stage. */
+function popAt(p: { left: number; top: number }, stage: Size): React.CSSProperties {
+  const w = Math.min(300, stage.w - 24);
+  const left = clampNum(p.left + 18, 12, Math.max(12, stage.w - w - 12));
+  const top = clampNum(p.top - 20, 12, Math.max(12, stage.h - 170));
+  return { left, top, width: w };
+}
+
+function BubbleIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+      <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />
+    </svg>
+  );
+}

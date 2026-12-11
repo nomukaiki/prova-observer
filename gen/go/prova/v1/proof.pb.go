@@ -532,9 +532,11 @@ type Proof struct {
 	// When the calling person last opened the proof; unset when not viewed.
 	ViewTime *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=view_time,json=viewTime,proto3" json:"view_time,omitempty"`
 	// Where the proof sits, from the state of its pull requests.
-	Folder        ProofFolder `protobuf:"varint,24,opt,name=folder,proto3,enum=prova.v1.ProofFolder" json:"folder,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Folder ProofFolder `protobuf:"varint,24,opt,name=folder,proto3,enum=prova.v1.ProofFolder" json:"folder,omitempty"`
+	// Review comment threads on the proof that are not resolved (ADR 0021).
+	OpenCommentCount int32 `protobuf:"varint,25,opt,name=open_comment_count,json=openCommentCount,proto3" json:"open_comment_count,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Proof) Reset() {
@@ -733,6 +735,13 @@ func (x *Proof) GetFolder() ProofFolder {
 		return x.Folder
 	}
 	return ProofFolder_PROOF_FOLDER_UNSPECIFIED
+}
+
+func (x *Proof) GetOpenCommentCount() int32 {
+	if x != nil {
+		return x.OpenCommentCount
+	}
+	return 0
 }
 
 // A link from a proof to a repository and optionally a pull request.
@@ -2065,7 +2074,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06Author\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.prova.v1.AuthorKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xbf\a\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xed\a\n" +
 	"\x05Proof\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -2095,7 +2104,8 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"can_delete\x18\x15 \x01(\bR\tcanDelete\x12\x16\n" +
 	"\x06viewed\x18\x16 \x01(\bR\x06viewed\x127\n" +
 	"\tview_time\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\bviewTime\x12-\n" +
-	"\x06folder\x18\x18 \x01(\x0e2\x15.prova.v1.ProofFolderR\x06folder\"\x80\x02\n" +
+	"\x06folder\x18\x18 \x01(\x0e2\x15.prova.v1.ProofFolderR\x06folder\x12,\n" +
+	"\x12open_comment_count\x18\x19 \x01(\x05R\x10openCommentCount\"\x80\x02\n" +
 	"\tProofLink\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
