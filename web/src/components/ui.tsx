@@ -105,13 +105,20 @@ function CopyButton({ value }: { value: string }) {
 }
 
 /** A value with a copy button inside its box. */
-export function CopyField({ label, value, multiline }: { label: string; value: string; multiline?: boolean }) {
+export function CopyField({ label, value, multiline, primary }: { label: string; value: string; multiline?: boolean; primary?: string }) {
   return (
     <div className="copy-field">
-      <span className="label">{label}</span>
+      {primary ? (
+        <div className="copy-field-head">
+          <span className="label">{label}</span>
+          <CopyTextButton value={value} label={primary} />
+        </div>
+      ) : (
+        <span className="label">{label}</span>
+      )}
       <div className={`copy-box ${multiline ? "multi" : ""}`}>
         {multiline ? <pre>{value}</pre> : <code>{value}</code>}
-        <CopyButton value={value} />
+        {!primary && <CopyButton value={value} />}
       </div>
     </div>
   );
@@ -134,6 +141,16 @@ export function SecretField({ label, value }: { label: string; value: string }) 
         <CopyButton value={value} />
       </div>
     </div>
+  );
+}
+
+/** A primary button that copies value and says so for a moment. */
+function CopyTextButton({ value, label }: { value: string; label: string }) {
+  const [copied, copy] = useCopy(value);
+  return (
+    <button type="button" className="button small primary" onClick={copy}>
+      {copied ? "Copied" : label}
+    </button>
   );
 }
 

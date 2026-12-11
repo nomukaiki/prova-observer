@@ -100,6 +100,12 @@ func setup(t *testing.T) *env {
 		PublicURLFor: func(r *http.Request) string { return "http://" + r.Host },
 		SigningKey:   bytes.Repeat([]byte("k"), 32),
 		Auth:         &auth.Authenticator{Store: st, OrgID: orgOf, Sessions: sessions},
+		StorageQuota: func(_ context.Context, org uuid.UUID) (api.StorageQuota, error) {
+			if org == e.orgA {
+				return api.StorageQuota{LimitBytes: 5 << 30, Label: "Test plan"}, nil
+			}
+			return api.StorageQuota{}, nil
+		},
 	})
 	if err != nil {
 		t.Fatal(err)

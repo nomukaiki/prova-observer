@@ -8,6 +8,7 @@ import { ProofDetail } from "./pages/ProofDetail";
 import { PullRequestDetail, PullRequests } from "./pages/PullRequests";
 import { Settings } from "./pages/Settings";
 import { ApplicationDetail, Applications } from "./pages/Applications";
+import { Usage } from "./pages/Usage";
 
 function csrf(): string {
   const m = document.cookie.match(/(?:^|; )(?:__Host-)?prova_csrf=([^;]*)/);
@@ -37,6 +38,7 @@ export function App() {
   else if (section === "pulls" && parts.length === 4) page = <PullRequestDetail owner={parts[1]} name={parts[2]} number={Number(parts[3])} />;
   else if (section === "pulls") page = <PullRequests />;
   else if (section === "apps" && parts[1]) page = <ApplicationDetail id={parts[1]} section={parts[2] ?? ""} me={me.data} />;
+  else if (section === "usage") page = <Usage me={me.data} />;
   else if (section === "settings") page = <Settings me={me.data} />;
   else page = <Applications me={me.data} />;
 
@@ -46,6 +48,7 @@ export function App() {
     ["", "Applications"],
     ["proofs", "All proofs"],
     ["pulls", "Pull requests"],
+    ["usage", "Usage"],
     ["settings", "Settings"],
   ];
   const current = section === "apps" ? "" : section === "proofs" && parts[1] ? "" : section;

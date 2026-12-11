@@ -1,0 +1,142 @@
+syntax = "proto3";
+
+// Usage: how much evidence a team stores, how it grows, and who publishes proofs.
+package prova.v1;
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// Storage and activity of the team (ADR 0019). Every number covers only the applications
+// the caller may see (ADR 0018), except StorageQuota.team_bytes.
+service UsageService {
+  // Returns storage now, its daily history, breakdowns and proof activity.
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse) {}
+}
+
+// Request of UsageService.GetUsage.
+message GetUsageRequest {
+  // Limits everything to one application (id); empty means every visible application.
+  string application_id = 1;
+  // The period of the history and of the activity, in days: 7 to 400. 0 means 30.
+  int32 days = 2;
+}
+
+// Bytes and items of stored evidence.
+message StorageAmount {
+  int64 bytes = 1;
+  // Evidence items.
+  int64 items = 2;
+}
+
+// A team's storage limit, set by the distribution (the engine sets none).
+message StorageQuota {
+  // The limit for the whole team, in bytes.
+  int64 limit_bytes = 1;
+  // What the whole team stores, including applications the caller cannot see, since the
+  // limit applies to the team.
+  int64 team_bytes = 2;
+  // A short name for the limit, e.g. the plan's.
+  string label = 3;
+  // Where an admin changes the limit; empty when there is no such page.
+  string manage_url = 4;
+}
+
+// Storage of one application. An empty id is proofs without an application.
+message ApplicationUsage {
+  string application_id = 1;
+  string name = 2;
+  StorageAmount storage = 3;
+  int64 proofs = 4;
+}
+
+// Storage of one evidence kind ("screenshot", "video", "http_exchange", "log", "note", "file").
+message KindUsage {
+  string kind = 1;
+  StorageAmount storage = 2;
+}
+
+// Storage of the proofs linked first to one repository ("owner/name"); empty is proofs
+// without a repository.
+message RepositoryUsage {
+  string repository = 1;
+  StorageAmount storage = 2;
+}
+
+// Storage of evidence by age: added from min_days to max_days ago (max_days 0: no end).
+message AgeUsage {
+  int32 min_days = 1;
+  int32 max_days = 2;
+  StorageAmount storage = 3;
+}
+
+// One of the proofs that store the most.
+message ProofUsage {
+  string proof_id = 1;
+  string title = 2;
+  string application = 3;
+  StorageAmount storage = 4;
+}
+
+// Storage at the end of a day (UTC).
+message StorageDay {
+  // YYYY-MM-DD.
+  string day = 1;
+  StorageAmount storage = 2;
+}
+
+// Proofs published on a day (UTC) and the evidence they added.
+message ActivityDay {
+  // YYYY-MM-DD.
+  string day = 1;
+  int64 proofs = 2;
+  int64 passed = 3;
+  int64 failed = 4;
+  // Evidence added to proofs that day, still stored.
+  int64 bytes = 5;
+}
+
+// Who published proofs in the period.
+message AuthorActivity {
+  // "user", "agent", "ci" or "token".
+  string kind = 1;
+  string id = 2;
+  string name = 3;
+  // The person an agent acts for; empty for others.
+  string sponsor_name = 4;
+  int64 proofs = 5;
+  int64 passed = 6;
+  int64 failed = 7;
+  int64 bytes = 8;
+}
+
+// Proofs published in the period, per application. An empty id is no application.
+message ApplicationActivity {
+  string application_id = 1;
+  string name = 2;
+  int64 proofs = 3;
+  int64 passed = 4;
+  int64 failed = 5;
+  int64 bytes = 6;
+}
+
+// Response of UsageService.GetUsage.
+message GetUsageResponse {
+  // Evidence stored now.
+  StorageAmount storage = 1;
+  // Proofs that exist now.
+  int64 proofs = 2;
+  // Set when the distribution limits storage.
+  StorageQuota quota = 3;
+  repeated ApplicationUsage by_application = 4;
+  repeated KindUsage by_kind = 5;
+  repeated RepositoryUsage by_repository = 6;
+  repeated AgeUsage by_age = 7;
+  repeated ProofUsage largest_proofs = 8;
+  // One entry per day of the period, oldest first; today is live.
+  repeated StorageDay history = 9;
+  // One entry per day of the period, oldest first.
+  repeated ActivityDay activity = 10;
+  repeated AuthorActivity by_author = 11;
+  repeated ApplicationActivity activity_by_application = 12;
+  // The first day with recorded history; days before it show no storage.
+  string history_start = 13;
+}

@@ -236,6 +236,32 @@ func (s *Store) SetRepositoryApp(ctx context.Context, org, repoID, app uuid.UUID
 	return err
 }
 
+// ClaimRepositoryApp puts the team's repository in app unless it already belongs to another
+// app, and reports the app it belongs to afterwards. Its proofs without an app get the app's
+// name, as with SetRepositoryApp.
+func (s *Store) ClaimRepositoryApp(ctx context.Context, org, repoID, app uuid.UUID) (uuid.UUID, error) {
+	var ok bool
+	if err := s.PG.QueryRow(ctx, `SELECT true FROM apps WHERE org_id = $1 AND id = $2`, org, app).Scan(&ok); err != nil {
+		return uuid.Nil, notFound(err)
+	}
+	var got *uuid.UUID
+	err := s.PG.QueryRow(ctx, `UPDATE repositories SET app_id = COALESCE(app_id, $3) WHERE org_id = $1 AND id = $2 RETURNING app_id`,
+		org, repoID, app).Scan(&got)
+	if err != nil {
+		return uuid.Nil, notFound(err)
+	}
+	if got == nil || *got != app {
+		if got == nil {
+			return uuid.Nil, nil
+		}
+		return *got, nil
+	}
+	_, err = s.PG.Exec(ctx, `UPDATE proofs p SET app = a.name, updated_at = now() FROM apps a
+		WHERE a.id = $2 AND p.org_id = $1 AND p.app = '' AND EXISTS (SELECT 1 FROM proof_links l WHERE l.proof_id = p.id AND l.repository_id = $3)`,
+		org, app, repoID)
+	return app, err
+}
+
 // RepositoryAutomation returns the automation of the app a repository belongs to, or
 // DefaultAutomation when it belongs to none.
 func (s *Store) RepositoryAutomation(ctx context.Context, repoID uuid.UUID) (Automation, error) {

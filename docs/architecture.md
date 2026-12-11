@@ -6,7 +6,7 @@ Prova has four processes, one database and one object store.
 |---|---|---|
 | `api` | Public origin: web UI, Connect API (`/api`), tus uploads (`/uploads`), signed evidence downloads (`/blobs`), OAuth (`/oauth`, `/.well-known`), browser sign-in (`/auth`), onboarding (`/setup`), GitHub webhook, reverse proxy to `mcp` at `/mcp` | yes |
 | `mcp` | MCP server (streamable HTTP, stateless). Exchanges the caller's token and calls the API | through `api` only |
-| `worker` | Jobs from the `jobs` table: PR metadata sync, PR comment, PR proof check (UI paths without a proof), cleanup | no |
+| `worker` | Jobs from the `jobs` table: PR metadata sync, PR comment, PR proof check (UI paths without a proof), hourly storage snapshot, cleanup | no |
 | `migrate` | Applies the Postgres schema, then exits | no |
 
 ```
@@ -26,6 +26,7 @@ organizations (one per deployment in the engine; "team")
 └── proofs ── proof_steps
           ├── proof_links (repository, optional pull request, commit)
           └── evidence (kind, data_source, storage key | text | HTTP JSON) ── uploads
+usage_daily (storage per day, app and evidence kind; ADR 0019)
 jobs, audit_log, sessions, oauth_clients, oauth_codes, oauth_tokens
 ```
 
@@ -41,7 +42,7 @@ jobs, audit_log, sessions, oauth_clients, oauth_codes, oauth_tokens
 
 ## API
 
-`proto/prova/v1` defines four Connect services served under `/api`, reachable with gRPC,
+`proto/prova/v1` defines the Connect services served under `/api`, reachable with gRPC,
 gRPC-Web or JSON over HTTP:
 
 - `ProofService` — create, update, set status (returns warnings), get, list (with screenshot previews), delete to the trash, restore or delete for good (author, their agent's sponsor or a team admin; ADR 0013, ADR 0022), move to an app, list apps. Lists filter by folder: inbox, merged, closed, archived (merged or closed) or deleted.
@@ -49,6 +50,9 @@ gRPC-Web or JSON over HTTP:
 - `EvidenceService` — inline evidence up to 8 MiB, `CreateUpload` for resumable uploads,
   get, delete.
 - `RepositoryService` — repositories, link/unlink pull requests, pull request views.
+- `UsageService` — storage now, its daily history, breakdowns (application, evidence type,
+  repository, age, largest proofs) and proof activity, for the applications the caller sees
+  (ADR 0019).
 - `AccessService` — current identity, agents (MCP clients), API tokens, CI trust policies.
 
 Every handler acts in the caller's team. A scope interceptor checks the method's scope
@@ -95,6 +99,6 @@ header, so distributions can serve several teams on different hosts.
 ## Extension points
 
 `pkg/api.Options` (`ResolveOrganization`, `PublicURLFor`, `InstallationOrg`, `Register`,
-`Middleware`, `Interceptors`), `pkg/mcpserver.Options.PublicURLFor`,
+`Middleware`, `Interceptors`, `StorageQuota`), `pkg/mcpserver.Options.PublicURLFor`,
 `pkg/worker.Options.PublicURLFor`, `pkg/migrations.PostgresSet` for extra schemas, and the
 `blob.Store` interface. See [open-core.md](open-core.md).

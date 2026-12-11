@@ -11,6 +11,7 @@ type apiClient struct {
 	proofs   provav1connect.ProofServiceClient
 	evidence provav1connect.EvidenceServiceClient
 	repos    provav1connect.RepositoryServiceClient
+	apps     provav1connect.ApplicationServiceClient
 }
 
 type bearerTransport struct {
@@ -41,5 +42,6 @@ func (s *Server) client(origin, token string) *apiClient {
 		proofs:   provav1connect.NewProofServiceClient(hc, u),
 		evidence: provav1connect.NewEvidenceServiceClient(hc, u),
 		repos:    provav1connect.NewRepositoryServiceClient(hc, u),
+		apps:     provav1connect.NewApplicationServiceClient(hc, u),
 	}
 }
