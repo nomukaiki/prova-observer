@@ -15,6 +15,8 @@
 //	PROVA_MCP_UPSTREAM        MCP server address (default http://localhost:8081)
 //	PROVA_STORAGE             local (default) or gcs
 //	PROVA_GITHUB_APP_*        GitHub App for PR metadata and comments
+//	PROVA_GITHUB_CLIENT_*     the App's OAuth client: Install on GitHub returns to Prova (ADR 0019)
+//	PROVA_GITHUB_API_URL, PROVA_GITHUB_WEB_URL  GitHub Enterprise Server (default github.com)
 //
 // Without sign-in and without an admin token the deployment is open (local development
 // only): every request acts as the operator and OAuth signs in as dev@localhost.
@@ -134,6 +136,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 		if gh, err = github.NewApp(int64(id), os.Getenv("PROVA_GITHUB_PRIVATE_KEY"), os.Getenv("PROVA_GITHUB_WEBHOOK_SECRET")); err != nil {
 			return fmt.Errorf("github app: %w", err)
 		}
+		gh.ClientID, gh.ClientSecret = os.Getenv("PROVA_GITHUB_CLIENT_ID"), os.Getenv("PROVA_GITHUB_CLIENT_SECRET")
+		gh.APIURL = config.String("PROVA_GITHUB_API_URL", gh.APIURL)
+		gh.WebURL = os.Getenv("PROVA_GITHUB_WEB_URL")
 	}
 
 	webFS := web.FS()

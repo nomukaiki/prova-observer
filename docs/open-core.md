@@ -20,7 +20,7 @@ which imports this module and adds:
 |---|---|---|
 | `api.Options.ResolveOrganization` | the deployment's team | team from the `Host` subdomain |
 | `api.Options.PublicURLFor`, `mcpserver.Options.PublicURLFor`, `worker.Options.PublicURLFor` | `PROVA_PUBLIC_URL` | `https://<team>.prova.observer` |
-| `api.Options.InstallationOrg` | the deployment's team | team chosen during GitHub App setup |
+| `api.Options.InstallationOrg` | the deployment's team | `store.ErrNotFound`: only the install button links installations (ADR 0019) |
 | `api.Options.Register`, `Middleware`, `Interceptors` | none | sign-up routes, plan limits |
 | `auth.SessionsOptions.SignInURL`, `auth.Sessions.Start` | OIDC sign-in on the team's origin | sign-in on the account origin, one-time handoff to the team's subdomain (ADR 0010) |
 | `api.Options.AccountURL` | empty | account origin: switch team, invite people |

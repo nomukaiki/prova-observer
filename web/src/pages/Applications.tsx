@@ -2,7 +2,7 @@ import { useState } from "react";
 import { access, applications, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
-import { navigate } from "../router";
+import { navigate, useLocation } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import type { Application, ApplicationAutomation, ApplicationMember, ApplicationSetup } from "../gen/prova/v1/application_pb";
 import type { Repository } from "../gen/prova/v1/repository_pb";
@@ -32,8 +32,39 @@ function canManage(me: GetMeResponse) {
   return (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
 }
 
+function isTeamAdmin(me: GetMeResponse) {
+  return me.kind === "operator" || (me.kind === "user" && me.role === "owner");
+}
+
+/**
+ * The GitHub App install button. When the server links installations itself
+ * (/github/install), the button stays in this tab: GitHub sends the person back here.
+ */
+function InstallGitHub({ url, back, me, className }: { url: string; back?: string; me: GetMeResponse; className?: string }) {
+  if (!url) {
+    return (
+      <>
+        This server has no GitHub App yet. <a href={docsURL}>How to set one up</a>.
+      </>
+    );
+  }
+  if (!url.endsWith("/github/install")) {
+    return (
+      <a className={className} href={url} target="_blank" rel="noreferrer">
+        Install on GitHub
+      </a>
+    );
+  }
+  if (!isTeamAdmin(me)) return <>Ask a team admin to install Prova's GitHub App.</>;
+  return (
+    <a className={className} href={back ? `${url}?return=${encodeURIComponent(back)}` : url}>
+      Install on GitHub
+    </a>
+  );
+}
+
 /** A banner when some repositories cannot report pull request states. */
-function ConnectBanner({ repos, installUrl }: { repos: Repository[]; installUrl: string }) {
+function ConnectBanner({ repos, installUrl, me }: { repos: Repository[]; installUrl: string; me: GetMeResponse }) {
   const off = repos.filter((r) => r.connection === "unreachable");
   if (off.length === 0) return null;
   const names = off.map((r) => r.fullName).join(", ");
@@ -43,15 +74,22 @@ function ConnectBanner({ repos, installUrl }: { repos: Repository[]; installUrl:
         {off.length === 1 ? "1 repository is" : `${off.length} repositories are`} not connected: {names}.
       </strong>{" "}
       Prova can't see their pull requests, so their proofs stay in the Inbox after merging.{" "}
-      {installUrl ? (
-        <a href={installUrl} target="_blank" rel="noreferrer">
-          Install the GitHub App
-        </a>
-      ) : (
-        <>
-          This server has no GitHub App yet; <a href={docsURL}>set one up</a>.
-        </>
-      )}
+      <InstallGitHub url={installUrl} me={me} />
+    </div>
+  );
+}
+
+/** Shown once GitHub sends the person back after installing the App. */
+function ConnectedBanner() {
+  const { parts, query } = useLocation();
+  if (query.get("github") !== "connected") return null;
+  return (
+    <div className="banner ok" role="status">
+      <strong>GitHub is connected.</strong> The repositories you picked now show as Connected, and their proofs leave the Inbox when
+      their pull requests merge.{" "}
+      <button className="link" onClick={() => navigate("/" + parts.join("/"))}>
+        Dismiss
+      </button>
     </div>
   );
 }
@@ -83,7 +121,8 @@ export function Applications({ me }: { me: GetMeResponse }) {
         <Loading />
       ) : (
         <>
-          <ConnectBanner repos={allRepos} installUrl={list.data.githubAppInstallUrl} />
+          <ConnectedBanner />
+          <ConnectBanner repos={allRepos} installUrl={list.data.githubAppInstallUrl} me={me} />
           {apps.length === 0 ? (
             <Empty title="No applications yet">
               <p className="muted">Create one for each product your agents prove. Proofs that name an app add it here too.</p>
@@ -298,6 +337,7 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
       <div className="crumbs muted small">
         <Link to="/apps">Applications</Link> /
       </div>
+      <ConnectedBanner />
       <div className="title-row">
         <div>
           <h1>
@@ -315,7 +355,7 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
           )}
         </div>
       </div>
-      <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} />
+      <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} me={me} />
       {a.proofCount === 0 && <Onboarding a={a} setup={setup} me={me} manage={manage} onChange={res.reload} />}
       <Repositories a={a} installUrl={setup.githubAppInstallUrl} manage={manage} onChange={res.reload} />
       <Automation a={a} manage={manage} onChange={res.reload} />
@@ -364,12 +404,12 @@ function Onboarding({ a, setup, me, manage, onChange }: { a: Application; setup:
           )}
           {!repoDone &&
             (setup.githubAppInstallUrl ? (
-              <a className="button small" href={setup.githubAppInstallUrl} target="_blank" rel="noreferrer">
-                Install the GitHub App
-              </a>
+              <p>
+                <InstallGitHub url={setup.githubAppInstallUrl} back={`/apps/${a.id}`} me={me} className="button small primary" />
+              </p>
             ) : (
               <p className="small muted">
-                This server has no GitHub App yet. <a href={docsURL}>How to set one up</a>.
+                <InstallGitHub url="" me={me} />
               </p>
             ))}
         </li>
