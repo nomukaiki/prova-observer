@@ -722,3 +722,29 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
   .agent-hand-off { flex-direction: column; align-items: stretch; }
 }
 .comment-count { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* Proof review (ADR 0024): the action bar at the top and end of a proof, verdict badges,
+   the rejection banner and links between a proof and the proofs that replace it. */
+.action-bar { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; padding: 0.6rem 0.75rem; margin: 0.75rem 0 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.action-bar.bottom { margin: 2rem 0 0.5rem; }
+.action-bar-right { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.review-buttons { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; min-height: 1.9rem; }
+.button.approve { background: var(--good); border-color: var(--good); color: var(--surface); font-weight: 600; }
+.button.approve:hover { filter: brightness(0.95); }
+.button.reject { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); font-weight: 600; }
+.badge.review-approved { background: var(--good-bg); color: var(--good); }
+.badge.review-rejected { background: var(--bad-bg); color: var(--bad); }
+.badge.superseded { background: var(--neutral-bg); color: var(--muted); }
+.badge.replaces { background: var(--accent-soft); color: var(--accent-ink); }
+.banner.info { background: var(--accent-soft); color: var(--text); }
+.reject-banner { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem 1rem; flex-wrap: wrap; background: var(--bad-bg); color: var(--text); border-left: 4px solid var(--bad); }
+.reject-banner strong { color: var(--bad); }
+.reject-note { margin: 0.4rem 0 0.2rem; }
+.supersede { display: grid; gap: 0.4rem; margin-bottom: 1rem; }
+.supersede .banner { margin-bottom: 0; }
+.supersede-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.ref-link { display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .action-bar { padding: 0.5rem; }
+  .action-bar-right { margin-left: 0; justify-content: flex-start; }
+}

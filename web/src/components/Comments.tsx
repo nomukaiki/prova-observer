@@ -10,20 +10,34 @@ export function agentPrompt(proofId: string): string {
   return `Use Prova to read the review comments on proof ${proofId}, make the changes they ask for, and reply to each comment with what you changed.`;
 }
 
+/** The prompt a person pastes into their coding agent to answer a rejected proof: read the
+ *  note and the comments, fix the change, and prove it again with a proof that replaces it. */
+export function rejectionPrompt(proofId: string, note: string, openComments: number): string {
+  const n = note.trim();
+  const why = n ? ` The reviewer wrote: "${n}"${/[.!?]$/.test(n) ? "" : "."}` : "";
+  const notes = openComments > 0 ? ` and the ${openComments} open review comment${openComments === 1 ? "" : "s"} (list_comments)` : "";
+  const reply = openComments > 0 ? ", and reply to each comment with what you changed" : "";
+  return (
+    `Proof ${proofId} was rejected in Prova.${why} Use Prova to read the review (get_proof)${notes}, fix the change, ` +
+    `then prove it again with a new proof that supersedes it (create_proof with supersedes "${proofId}")${reply}.`
+  );
+}
+
 /** Copies the agent prompt; shows "Copied" for a moment. */
-export function CopyPromptButton({ proofId, className = "button small", children }: { proofId: string; className?: string; children?: ReactNode }) {
+export function CopyPromptButton({ proofId, prompt, className = "button small", children }: { proofId: string; prompt?: string; className?: string; children?: ReactNode }) {
   const [copied, setCopied] = useState(false);
+  const text = prompt ?? agentPrompt(proofId);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(agentPrompt(proofId));
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      window.prompt("Copy this prompt for your agent", agentPrompt(proofId));
+      window.prompt("Copy this prompt for your agent", text);
     }
   };
   return (
-    <button type="button" className={className} onClick={copy} title={agentPrompt(proofId)}>
+    <button type="button" className={className} onClick={copy} title={text}>
       {copied ? "Copied" : (children ?? "Copy prompt for your agent")}
     </button>
   );
@@ -219,8 +233,10 @@ export function PinMarkers({ threads, onOpen }: { threads: Comment[]; onOpen: (t
 
 /** The proof's review comments: every thread, a box for a comment on the whole proof, and
  *  the prompt that hands them to a coding agent. */
-export function CommentsSection({ proofId, threads, evidence, stepOf, onChange, onOpenPin }: {
+export function CommentsSection({ proofId, prompt, threads, evidence, stepOf, onChange, onOpenPin }: {
   proofId: string;
+  /** The hand-off prompt, when not the comments' own (a rejected proof's). */
+  prompt?: string;
   threads: Comment[];
   evidence: Evidence[];
   stepOf: (e: Evidence) => number;
@@ -248,9 +264,9 @@ export function CommentsSection({ proofId, threads, evidence, stepOf, onChange, 
         <div>
           <strong>Hand the comments to your coding agent.</strong>{" "}
           <span className="muted">Paste this prompt into it: it reads every comment with its position on the screenshot through Prova's MCP server, makes the changes and replies to each one.</span>
-          <code className="prompt-preview">{agentPrompt(proofId)}</code>
+          <code className="prompt-preview">{prompt ?? agentPrompt(proofId)}</code>
         </div>
-        <CopyPromptButton proofId={proofId} className="button primary">
+        <CopyPromptButton proofId={proofId} prompt={prompt} className="button primary">
           Copy prompt
         </CopyPromptButton>
       </div>

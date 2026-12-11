@@ -373,7 +373,7 @@ function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setu
   const data = useProofList(pq, a.name);
   const path = `/apps/${a.id}`;
   const current = sections.find((s) => s.key === section && (!s.manage || manage));
-  const filtered = !!(pq.repo || pq.status || pq.sensitivity);
+  const filtered = !!(pq.repo || pq.status || pq.sensitivity || pq.review);
   const onboarding = <Onboarding a={a} setup={setup} me={me} manage={manage} tick={tick} onChange={reload} />;
 
   let main;

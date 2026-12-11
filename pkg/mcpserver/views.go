@@ -64,6 +64,31 @@ type proofView struct {
 	EvidenceCount    int            `json:"evidence_count"`
 	OpenComments     int            `json:"open_comments,omitempty"`
 	UpdatedAt        string         `json:"updated_at,omitempty"`
+	// Review is a person's approval or rejection; a reviewed proof no longer changes.
+	Review       *reviewView `json:"review,omitempty"`
+	Supersedes   *refView    `json:"supersedes,omitempty"`
+	SupersededBy []refView   `json:"superseded_by,omitempty"`
+}
+
+type reviewView struct {
+	Verdict    string `json:"verdict"`
+	Reviewer   string `json:"reviewer,omitempty"`
+	ReviewedAt string `json:"reviewed_at,omitempty"`
+	Note       string `json:"note,omitempty"`
+}
+
+type refView struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Status  string `json:"status,omitempty"`
+	Review  string `json:"review,omitempty"`
+	URL     string `json:"url"`
+	Deleted bool   `json:"deleted,omitempty"`
+}
+
+func viewRef(r *provav1.ProofRef) refView {
+	return refView{ID: r.GetId(), Title: r.GetTitle(), Status: enumName(r.GetStatus().String(), "PROOF_STATUS_"),
+		Review: enumName(r.GetReview().String(), "REVIEW_VERDICT_"), URL: r.GetUrl(), Deleted: r.GetFolder() == provav1.ProofFolder_PROOF_FOLDER_DELETED}
 }
 
 func enumName(s, prefix string) string {
@@ -107,7 +132,25 @@ func viewProof(p *provav1.Proof) proofView {
 	for _, e := range p.GetEvidence() {
 		v.Evidence = append(v.Evidence, viewEvidence(e))
 	}
+	if r := p.GetReview(); r != nil {
+		v.Review = &reviewView{Verdict: enumName(r.GetVerdict().String(), "REVIEW_VERDICT_"), Reviewer: r.GetReviewer().GetDisplayName(), Note: r.GetNote()}
+		if t := r.GetReviewTime(); t != nil {
+			v.Review.ReviewedAt = t.AsTime().UTC().Format("2006-01-02T15:04:05Z")
+		}
+	}
+	if r := p.GetSupersedes(); r != nil {
+		x := viewRef(r)
+		v.Supersedes = &x
+	}
+	for _, r := range p.GetSupersededBy() {
+		v.SupersededBy = append(v.SupersededBy, viewRef(r))
+	}
 	return v
+}
+
+var reviewFilters = map[string]provav1.ReviewFilter{
+	"none": provav1.ReviewFilter_REVIEW_FILTER_NOT_REVIEWED, "approved": provav1.ReviewFilter_REVIEW_FILTER_APPROVED,
+	"rejected": provav1.ReviewFilter_REVIEW_FILTER_REJECTED,
 }
 
 var statuses = map[string]provav1.ProofStatus{

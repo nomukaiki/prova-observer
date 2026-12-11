@@ -68,7 +68,7 @@ func (s *Server) prepare(ctx context.Context, m evidenceMeta) (store.Proof, stor
 	if err := validateText("description", m.desc, 4000); err != nil {
 		return store.Proof{}, store.Evidence{}, err
 	}
-	pr, err := s.loadWritable(ctx, m.proofID)
+	pr, err := s.loadUnreviewed(ctx, m.proofID)
 	if err != nil {
 		return pr, store.Evidence{}, err
 	}
@@ -250,7 +250,7 @@ func (s *Server) DeleteEvidence(ctx context.Context, req *connect.Request[provav
 	if err != nil {
 		return nil, storeErr(err, "evidence")
 	}
-	if _, err := s.loadWritable(ctx, e.ProofID.String()); err != nil {
+	if _, err := s.loadUnreviewed(ctx, e.ProofID.String()); err != nil {
 		return nil, err
 	}
 	key, err := s.st.DeleteEvidence(ctx, p.OrgID, id)

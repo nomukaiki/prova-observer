@@ -60,6 +60,9 @@ const (
 	// ProofServiceSetProofsViewedProcedure is the fully-qualified name of the ProofService's
 	// SetProofsViewed RPC.
 	ProofServiceSetProofsViewedProcedure = "/prova.v1.ProofService/SetProofsViewed"
+	// ProofServiceReviewProofProcedure is the fully-qualified name of the ProofService's ReviewProof
+	// RPC.
+	ProofServiceReviewProofProcedure = "/prova.v1.ProofService/ReviewProof"
 )
 
 // ProofServiceClient is a client for the prova.v1.ProofService service.
@@ -89,6 +92,10 @@ type ProofServiceClient interface {
 	// Marks proofs as viewed or not viewed by the calling person. Opening a proof in the web
 	// UI marks it viewed. Agents and tokens have no viewed state.
 	SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error)
+	// Approves or rejects a proof, or clears its review (ADR 0024). People only: agents read
+	// reviews but never give them. A reviewed proof no longer changes; an agent answers a
+	// rejection with a new proof that supersedes it (CreateProofRequest.supersedes).
+	ReviewProof(context.Context, *connect.Request[v1.ReviewProofRequest]) (*connect.Response[v1.ReviewProofResponse], error)
 }
 
 // NewProofServiceClient constructs a client for the prova.v1.ProofService service. By default, it
@@ -162,6 +169,12 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("SetProofsViewed")),
 			connect.WithClientOptions(opts...),
 		),
+		reviewProof: connect.NewClient[v1.ReviewProofRequest, v1.ReviewProofResponse](
+			httpClient,
+			baseURL+ProofServiceReviewProofProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("ReviewProof")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -177,6 +190,7 @@ type proofServiceClient struct {
 	moveProofs      *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
 	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
 	setProofsViewed *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
+	reviewProof     *connect.Client[v1.ReviewProofRequest, v1.ReviewProofResponse]
 }
 
 // CreateProof calls prova.v1.ProofService.CreateProof.
@@ -229,6 +243,11 @@ func (c *proofServiceClient) SetProofsViewed(ctx context.Context, req *connect.R
 	return c.setProofsViewed.CallUnary(ctx, req)
 }
 
+// ReviewProof calls prova.v1.ProofService.ReviewProof.
+func (c *proofServiceClient) ReviewProof(ctx context.Context, req *connect.Request[v1.ReviewProofRequest]) (*connect.Response[v1.ReviewProofResponse], error) {
+	return c.reviewProof.CallUnary(ctx, req)
+}
+
 // ProofServiceHandler is an implementation of the prova.v1.ProofService service.
 type ProofServiceHandler interface {
 	// Creates a proof (status draft unless given) and optionally links it to pull requests.
@@ -256,6 +275,10 @@ type ProofServiceHandler interface {
 	// Marks proofs as viewed or not viewed by the calling person. Opening a proof in the web
 	// UI marks it viewed. Agents and tokens have no viewed state.
 	SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error)
+	// Approves or rejects a proof, or clears its review (ADR 0024). People only: agents read
+	// reviews but never give them. A reviewed proof no longer changes; an agent answers a
+	// rejection with a new proof that supersedes it (CreateProofRequest.supersedes).
+	ReviewProof(context.Context, *connect.Request[v1.ReviewProofRequest]) (*connect.Response[v1.ReviewProofResponse], error)
 }
 
 // NewProofServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -325,6 +348,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("SetProofsViewed")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceReviewProofHandler := connect.NewUnaryHandler(
+		ProofServiceReviewProofProcedure,
+		svc.ReviewProof,
+		connect.WithSchema(proofServiceMethods.ByName("ReviewProof")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ProofService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProofServiceCreateProofProcedure:
@@ -347,6 +376,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceListAppsHandler.ServeHTTP(w, r)
 		case ProofServiceSetProofsViewedProcedure:
 			proofServiceSetProofsViewedHandler.ServeHTTP(w, r)
+		case ProofServiceReviewProofProcedure:
+			proofServiceReviewProofHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -394,4 +425,8 @@ func (UnimplementedProofServiceHandler) ListApps(context.Context, *connect.Reque
 
 func (UnimplementedProofServiceHandler) SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.SetProofsViewed is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) ReviewProof(context.Context, *connect.Request[v1.ReviewProofRequest]) (*connect.Response[v1.ReviewProofResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.ReviewProof is not implemented"))
 }

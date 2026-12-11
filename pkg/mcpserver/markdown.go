@@ -80,6 +80,17 @@ func renderProof(b *strings.Builder, p proofView) {
 	if p.Sensitivity == "possibly_sensitive" {
 		meta = append(meta, "possibly sensitive data")
 	}
+	if r := p.Review; r != nil && r.Verdict != "" {
+		by := ""
+		if r.Reviewer != "" {
+			by = " by " + mdText(r.Reviewer)
+		}
+		meta = append(meta, r.Verdict+by)
+	}
+	if len(p.SupersededBy) > 0 {
+		last := p.SupersededBy[len(p.SupersededBy)-1]
+		meta = append(meta, "replaced by ["+mdText(last.Title)+"]("+last.URL+")")
+	}
 	if len(meta) > 0 {
 		b.WriteString(strings.Join(meta, " · ") + "\n\n")
 	}

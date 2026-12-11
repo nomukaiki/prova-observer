@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ProofFolder, ProofStatus, Sensitivity, type Proof, type ProofCounts } from "../gen/prova/v1/proof_pb";
+import { ProofFolder, ProofStatus, ReviewFilter, Sensitivity, type Proof, type ProofCounts } from "../gen/prova/v1/proof_pb";
 import { access, date, proofs, repos } from "../api";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { useAsync } from "../useAsync";
@@ -50,6 +50,7 @@ export function useProofQuery(me: GetMeResponse) {
     repo: query.get("repo") ?? "",
     status: Number(query.get("status") ?? 0) as ProofStatus,
     sensitivity: Number(query.get("data") ?? 0) as Sensitivity,
+    review: Number(query.get("review") ?? 0) as ReviewFilter,
     app: query.get("app") ?? "",
   };
 }
@@ -107,6 +108,12 @@ export function ProofFilters({ path, pq, repositories }: { path: string; pq: Pro
         <option value={ProofStatus.BLOCKED}>Blocked</option>
         <option value={ProofStatus.DRAFT}>Draft</option>
       </select>
+      <select value={pq.review} onChange={(e) => set("review", e.target.value)} aria-label="Review">
+        <option value={0}>Any review</option>
+        <option value={ReviewFilter.NOT_REVIEWED}>Not reviewed</option>
+        <option value={ReviewFilter.APPROVED}>Approved</option>
+        <option value={ReviewFilter.REJECTED}>Rejected</option>
+      </select>
       <select value={pq.sensitivity} onChange={(e) => set("data", e.target.value)} aria-label="Data">
         <option value={0}>Any data</option>
         <option value={Sensitivity.NON_PRODUCTION}>Synthetic only</option>
@@ -119,11 +126,11 @@ export function ProofFilters({ path, pq, repositories }: { path: string; pq: Pro
 /** Loads one view of proofs, with paging and the counts of every view. */
 export function useProofList(pq: ProofQuery, app: string) {
   const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
-  const params = { repository: pq.repo, app, status: pq.status, sensitivity: pq.sensitivity, folder: pq.view.folder, unviewedOnly: pq.view.unviewed };
+  const params = { repository: pq.repo, app, status: pq.status, sensitivity: pq.sensitivity, review: pq.review, folder: pq.view.folder, unviewedOnly: pq.view.unviewed };
   const list = useAsync(async () => {
     setMore({ items: [], token: "" });
     return proofs.listProofs({ ...params, pageSize: 50 });
-  }, [pq.repo, app, pq.status, pq.sensitivity, pq.view.key]);
+  }, [pq.repo, app, pq.status, pq.sensitivity, pq.review, pq.view.key]);
   const loadMore = async () => {
     const token = more.token || list.data?.nextPageToken || "";
     const res = await proofs.listProofs({ ...params, pageSize: 50, pageToken: token });
@@ -314,7 +321,7 @@ export function Proofs({ me }: { me: GetMeResponse }) {
   const data = useProofList(pq, pq.app);
   const agents = useAsync(async () => (isPerson(me) && me.scopes.includes("admin") ? access.listAgents({}) : undefined), [me]);
   const active = agents.data?.agents.filter((a) => !a.revokeTime) ?? [];
-  const filtered = !!(pq.repo || pq.app || pq.status || pq.sensitivity);
+  const filtered = !!(pq.repo || pq.app || pq.status || pq.sensitivity || pq.review);
   const path = "/proofs";
   const set = (k: string, v: string) => navigate(withParam(path, pq.query, k, v));
   const apps = appList.data?.apps ?? [];

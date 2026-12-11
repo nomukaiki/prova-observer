@@ -63,6 +63,21 @@ address the comments on a proof ("Use Prova to read the review comments on proof
    done), or why you did not change it. Re-run the scenario and update the proof's evidence
    when the screenshots changed.
 
+## Approved and rejected proofs
+
+People approve or reject proofs in Prova; `get_proof` and `list_proofs` show `review`
+(`verdict`, `reviewer`, `note`). A reviewed proof never changes: `update_proof`,
+`set_proof_status` and `add_evidence` refuse it. When asked to address a rejected proof
+("Proof <id> was rejected in Prova…"):
+
+1. `get_proof` for `review.note`, and `list_comments` for the open comments.
+2. Fix the change.
+3. `create_proof` with `supersedes` set to the rejected proof's id. Without `app` or
+   `pull_requests` it keeps the rejected proof's. Run the scenario again, attach fresh
+   evidence and set the status, as for any proof.
+4. `reply_to_comment` on the rejected proof's threads with what you changed, and refresh the
+   pull request's `## Proof` section.
+
 ## Rules
 
 - Only publish what you observed. Never mark a proof `passed` without running it.

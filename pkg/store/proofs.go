@@ -67,7 +67,39 @@ type Proof struct {
 	DeletedAt *time.Time
 	// OpenComments counts the review threads that are not resolved (ADR 0023).
 	OpenComments int
+	// Review is "approved", "rejected" or empty (ADR 0024); the reviewer fields say who.
+	Review       string
+	ReviewedAt   *time.Time
+	ReviewerKind string
+	ReviewerID   string
+	ReviewerName string
+	ReviewNote   string
+	// SupersedesID is the earlier proof this one replaces; uuid.Nil when none.
+	SupersedesID uuid.UUID
+	// Supersedes and SupersededBy are set by GetProof and ListProofs (see ProofRefs).
+	Supersedes   *ProofRef
+	SupersededBy []ProofRef
 }
+
+// ProofRef is a short reference to another proof.
+type ProofRef struct {
+	ID        uuid.UUID
+	Title     string
+	Status    string
+	Review    string
+	Folder    string
+	CreatedAt time.Time
+	// SupersedesID is the proof the referenced proof replaces.
+	SupersedesID uuid.UUID
+}
+
+// Review verdicts (ADR 0024).
+const (
+	ReviewApproved = "approved"
+	ReviewRejected = "rejected"
+	// ReviewNone is a list filter: proofs nobody has reviewed.
+	ReviewNone = "none"
+)
 
 // Proof folders (ADR 0015).
 const (
@@ -109,7 +141,9 @@ const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expect
 	CASE WHEN ` + nonProduction + ` THEN 'non_production' ELSE 'possibly_sensitive' END,
 	COALESCE((SELECT a.sponsor_user_id FROM agents a WHERE p.author_kind = 'agent' AND a.org_id = p.org_id AND a.id::text = p.author_id), '00000000-0000-0000-0000-000000000000'::uuid),
 	` + folderExpr + `, p.deleted_at,
-	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL)`
+	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL),
+	p.review, p.reviewed_at, p.reviewer_kind, p.reviewer_id, p.reviewer_name, p.review_note,
+	COALESCE(p.supersedes_id, '00000000-0000-0000-0000-000000000000'::uuid)`
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
 const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id)
@@ -119,7 +153,8 @@ func scanProof(row pgx.Row) (Proof, error) {
 	var p Proof
 	err := row.Scan(&p.ID, &p.OrgID, &p.Title, &p.Summary, &p.Preconditions, &p.ExpectedResult, &p.ActualResult, &p.Status, &p.EnvironmentKind,
 		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.App, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
-		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt, &p.OpenComments)
+		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt, &p.OpenComments,
+		&p.Review, &p.ReviewedAt, &p.ReviewerKind, &p.ReviewerID, &p.ReviewerName, &p.ReviewNote, &p.SupersedesID)
 	return p, notFound(err)
 }
 
@@ -137,11 +172,15 @@ func (s *Store) CreateProof(ctx context.Context, p Proof) (uuid.UUID, error) {
 	if p.EnvironmentKind == "" {
 		p.EnvironmentKind = "local"
 	}
+	var supersedes *uuid.UUID
+	if p.SupersedesID != uuid.Nil {
+		supersedes = &p.SupersedesID
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO proofs (id, org_id, title, summary, preconditions, expected_result, actual_result, status,
-		environment_kind, environment_url, environment_label, commit_sha, author_kind, author_id, author_name, app)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+		environment_kind, environment_url, environment_label, commit_sha, author_kind, author_id, author_name, app, supersedes_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
 		p.ID, p.OrgID, p.Title, p.Summary, p.Preconditions, p.ExpectedResult, p.ActualResult, p.Status,
-		p.EnvironmentKind, p.EnvironmentURL, p.EnvironmentLabel, p.CommitSHA, p.AuthorKind, p.AuthorID, p.AuthorName, p.App)
+		p.EnvironmentKind, p.EnvironmentURL, p.EnvironmentLabel, p.CommitSHA, p.AuthorKind, p.AuthorID, p.AuthorName, p.App, supersedes)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -275,6 +314,8 @@ type ProofFilter struct {
 	Viewer string
 	// UnviewedOnly keeps proofs Viewer has not opened (needs Viewer).
 	UnviewedOnly bool
+	// Review is ReviewApproved, ReviewRejected or ReviewNone; empty for all.
+	Review string
 	// Reader hides proofs of restricted apps the person is not a member of (ADR 0018).
 	Reader    Reader
 	PageSize  int32
@@ -306,6 +347,12 @@ func filterWhere(org uuid.UUID, f ProofFilter) ([]string, func(any) string, *[]a
 	}
 	if f.Reader.Limited() {
 		where = append(where, visibleExpr(arg(f.Reader.UserID)))
+	}
+	switch f.Review {
+	case ReviewNone:
+		where = append(where, "p.review = ''")
+	case ReviewApproved, ReviewRejected:
+		where = append(where, "p.review = "+arg(f.Review))
 	}
 	switch f.Sensitivity {
 	case "non_production":
@@ -618,4 +665,75 @@ func (s *Store) ListAppLabels(ctx context.Context, org uuid.UUID, owner, name st
 		out = append(out, a)
 	}
 	return out, rows.Err()
+}
+
+// ReviewProof sets or clears (verdict "") the review of a proof of the team.
+func (s *Store) ReviewProof(ctx context.Context, org, id uuid.UUID, verdict, kind, reviewerID, name, note string) error {
+	var tag interface{ RowsAffected() int64 }
+	var err error
+	if verdict == "" {
+		tag, err = s.PG.Exec(ctx, `UPDATE proofs SET review = '', reviewed_at = NULL, reviewer_kind = '', reviewer_id = '', reviewer_name = '', review_note = ''
+			WHERE org_id = $1 AND id = $2`, org, id)
+	} else {
+		tag, err = s.PG.Exec(ctx, `UPDATE proofs SET review = $3, reviewed_at = now(), reviewer_kind = $4, reviewer_id = $5, reviewer_name = $6, review_note = $7
+			WHERE org_id = $1 AND id = $2`, org, id, verdict, kind, reviewerID, name, note)
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ProofRefs fills Supersedes and SupersededBy on proofs: the proofs they replace and the
+// later proofs that replace them, leaving out proofs of apps rd may not see.
+func (s *Store) ProofRefs(ctx context.Context, org uuid.UUID, proofs []Proof, rd Reader) error {
+	if len(proofs) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, 0, len(proofs))
+	older := make([]uuid.UUID, 0)
+	for _, p := range proofs {
+		ids = append(ids, p.ID)
+		if p.SupersedesID != uuid.Nil {
+			older = append(older, p.SupersedesID)
+		}
+	}
+	q := `SELECT p.id, p.title, p.status, p.review, CASE WHEN p.deleted_at IS NULL THEN '' ELSE 'deleted' END, p.created_at,
+			COALESCE(p.supersedes_id, '00000000-0000-0000-0000-000000000000'::uuid)
+		FROM proofs p WHERE p.org_id = $1 AND (p.id = ANY($2) OR p.supersedes_id = ANY($3))`
+	args := []any{org, older, ids}
+	if rd.Limited() {
+		args = append(args, rd.UserID)
+		q += ` AND ` + visibleExpr("$4")
+	}
+	rows, err := s.PG.Query(ctx, q+` ORDER BY p.created_at, p.id`, args...)
+	if err != nil {
+		return err
+	}
+	refs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ProofRef, error) {
+		var x ProofRef
+		return x, r.Scan(&x.ID, &x.Title, &x.Status, &x.Review, &x.Folder, &x.CreatedAt, &x.SupersedesID)
+	})
+	if err != nil {
+		return err
+	}
+	byID := map[uuid.UUID]ProofRef{}
+	later := map[uuid.UUID][]ProofRef{}
+	for _, x := range refs {
+		byID[x.ID] = x
+		if x.SupersedesID != uuid.Nil {
+			later[x.SupersedesID] = append(later[x.SupersedesID], x)
+		}
+	}
+	for i := range proofs {
+		p := &proofs[i]
+		if x, ok := byID[p.SupersedesID]; ok && p.SupersedesID != uuid.Nil {
+			p.Supersedes = &x
+		}
+		p.SupersededBy = later[p.ID]
+	}
+	return nil
 }
