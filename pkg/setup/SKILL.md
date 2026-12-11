@@ -23,7 +23,9 @@ no observable change and say so in the pull request.
 1. **Create the scenario** with `create_proof`: a title that names the behaviour, the
    preconditions, numbered steps (action and expected result each), the overall expected
    result, where it ran (`local`, `preview` with the URL people can open, or `ci`), the
-   commit, and the pull request (`owner/name#123` or its URL).
+   commit, and the pull request (`owner/name#123` or its URL). When CLAUDE.md or AGENTS.md
+   has a "Prova app for this repository" line, set `app` to the id it gives, so the proof
+   goes to that application.
 2. **Run it for real.** Do the steps against the running app. Don't describe what should
    happen; record what did happen.
 3. **Attach evidence** to the step it shows:

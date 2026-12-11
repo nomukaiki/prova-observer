@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { access, applications, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
@@ -7,7 +7,6 @@ import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import type { Application, ApplicationAutomation, ApplicationMember, ApplicationSetup } from "../gen/prova/v1/application_pb";
 import type { Repository } from "../gen/prova/v1/repository_pb";
 import { CopyField, Dialog, DoneMark, Empty, ErrorBox, Link, Loading } from "../components/ui";
-import { AddClientDialog } from "../components/AddClient";
 
 const docsURL = "https://github.com/nomukaiki/prova-observer/blob/main/docs/github-app.md";
 
@@ -285,6 +284,21 @@ function CreateDialog({ repos, onClose, onCreated }: { repos: Repository[]; onCl
 
 export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const res = useAsync(() => applications.getApplication({ application: id }), [id]);
+  // Until the first proof, check every 10 s so the card follows the agent's setup: the
+  // repository it connects and then the first proof, which replaces the card.
+  const waiting = res.data?.application?.proofCount === 0;
+  const { reload } = res;
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        reload();
+        setTick((n) => n + 1);
+      }
+    }, 10_000);
+    return () => clearInterval(t);
+  }, [waiting, reload]);
   if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
   if (!res.data?.application) return <Loading />;
   const a = res.data.application;
@@ -316,7 +330,7 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
         </div>
       </div>
       <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} />
-      {a.proofCount === 0 && <Onboarding a={a} setup={setup} me={me} manage={manage} onChange={res.reload} />}
+      {a.proofCount === 0 && <Onboarding a={a} setup={setup} manage={manage} tick={tick} onChange={res.reload} />}
       <Repositories a={a} installUrl={setup.githubAppInstallUrl} manage={manage} onChange={res.reload} />
       <Automation a={a} manage={manage} onChange={res.reload} />
       <Access a={a} me={me} manage={manage} onChange={res.reload} />
@@ -324,8 +338,8 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
         <section>
           <h2>Agent setup</h2>
           <details className="card setup-details">
-            <summary>The rule for CLAUDE.md / AGENTS.md</summary>
-            <SetupText a={a} setup={setup} />
+            <summary>Set up another repository or agent</summary>
+            <SetupText setup={setup} />
           </details>
         </section>
       )}
@@ -334,26 +348,29 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
   );
 }
 
-/** What an app shows until its first proof: connect the repository, the agent, and the
- * instructions agents follow. */
-function Onboarding({ a, setup, me, manage, onChange }: { a: Application; setup: ApplicationSetup; me: GetMeResponse; manage: boolean; onChange: () => void }) {
-  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage]);
-  const [adding, setAdding] = useState(false);
+/** What an app shows until its first proof: the repository, the coding agent (connected
+ * once, in Settings; the step is left out once an agent has used Prova) and a prompt that
+ * tells the agent about this app, so it connects the repository and names the app on its
+ * proofs (ADR 0020). */
+function Onboarding({ a, setup, manage, tick, onChange }: { a: Application; setup: ApplicationSetup; manage: boolean; tick: number; onChange: () => void }) {
+  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick]);
   const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
+  const names = agentNames(active.map((x) => x.name));
+  // An agent that has called Prova means proofs can already come in: no step for it.
+  const agentStep = !active.some((x) => x.lastSeenTime);
+  const [addingRepo, setAddingRepo] = useState(false);
   const repoDone = a.repositories.length > 0 && a.repositories.every((r) => r.connection === "github_app" || r.connection === "public");
+  const promptStep = agentStep ? 3 : 2;
   return (
     <section className="card onboarding" aria-label={`Set up ${a.name}`}>
       <h2 className="welcome-title">Set up {a.name}</h2>
-      <p className="muted">No proofs yet. Three steps and your agents publish a proof with every pull request of {a.name}.</p>
+      <p className="muted">
+        No proofs yet. {agentStep ? "Three" : "Two"} steps and your agents publish a proof with every pull request of {a.name}.
+      </p>
       <ol className="setup-steps">
         <li className={repoDone ? "done" : ""}>
           <StepHead n={1} done={repoDone} title="Connect the repository" />
-          <p className="muted">
-            Prova follows its pull requests so proofs leave the Inbox when they merge. Private repositories need Prova's GitHub App.
-          </p>
-          {a.repositories.length === 0 ? (
-            manage ? <AddRepo a={a} onChange={onChange} /> : <p className="muted">Ask a team admin to add the repository.</p>
-          ) : (
+          {a.repositories.length > 0 ? (
             <ul className="plain-list">
               {a.repositories.map((r) => (
                 <li key={r.id}>
@@ -361,71 +378,95 @@ function Onboarding({ a, setup, me, manage, onChange }: { a: Application; setup:
                 </li>
               ))}
             </ul>
-          )}
-          {!repoDone &&
-            (setup.githubAppInstallUrl ? (
-              <a className="button small" href={setup.githubAppInstallUrl} target="_blank" rel="noreferrer">
-                Install the GitHub App
-              </a>
-            ) : (
-              <p className="small muted">
-                This server has no GitHub App yet. <a href={docsURL}>How to set one up</a>.
-              </p>
-            ))}
-        </li>
-        <li className={active.length ? "done" : ""}>
-          <StepHead n={2} done={active.length > 0} title="Connect your coding agent" />
-          {active.length > 0 ? (
-            <p className="muted">
-              {active.map((x) => x.name).join(", ")} {active.length === 1 ? "is" : "are"} connected.{" "}
-              <button className="link" onClick={() => setAdding(true)}>
-                Add another agent
-              </button>
-            </p>
           ) : (
-            <>
-              <p className="muted">Give the agent a token and paste the setup prompt into it. Claude Code can also install the prova plugin.</p>
-              {manage && (
-                <button className="button small primary" onClick={() => setAdding(true)}>
-                  Add MCP client
+            <p className="muted">
+              Your agent connects it when you paste the prompt in step {promptStep}.{" "}
+              {manage && !addingRepo && (
+                <button className="link" onClick={() => setAddingRepo(true)}>
+                  Add it yourself
                 </button>
               )}
-            </>
+            </p>
           )}
-          <CopyField label="MCP server" value={setup.mcpUrl} />
+          {addingRepo && a.repositories.length === 0 && <AddRepo a={a} onChange={onChange} />}
+          {!repoDone && (
+            <p className="small muted">
+              Prova follows its pull requests so proofs leave the Inbox when they merge. Private repositories need Prova's GitHub App.{" "}
+              {setup.githubAppInstallUrl ? (
+                <a href={setup.githubAppInstallUrl} target="_blank" rel="noreferrer">
+                  Install the GitHub App
+                </a>
+              ) : (
+                <>
+                  This server has no GitHub App yet: <a href={docsURL}>how to set one up</a>.
+                </>
+              )}
+            </p>
+          )}
         </li>
+        {agentStep && (
+          <li className={names.length ? "done" : ""}>
+            <StepHead n={2} done={names.length > 0} title="Connect your coding agent" />
+            {names.length > 0 ? (
+              <p className="muted">
+                {joinNames(names)} {names.length === 1 ? "is" : "are"} connected. <Link to="/settings">Manage in Settings</Link>
+              </p>
+            ) : manage ? (
+              <>
+                <p className="muted">Connect it to Prova once, in Settings. Every application then shares it.</p>
+                <Link to="/settings?add=mcp" className="button small primary">
+                  Connect in Settings
+                </Link>
+              </>
+            ) : (
+              <p className="muted">Skip this if your agent already has Prova's MCP server. If not, a team admin connects it in Settings.</p>
+            )}
+          </li>
+        )}
         <li>
-          <StepHead n={3} title="Add the rule to CLAUDE.md or AGENTS.md" />
+          <StepHead n={promptStep} title={`Tell your agent about ${a.name}`} />
           <p className="muted">
-            Commit it at the root of each repository so every agent session follows it. <code>prova init</code> writes the same block.
+            Paste this prompt into your coding agent in the repository. It connects the repository to {a.name}, adds the Proofs rule to
+            CLAUDE.md or AGENTS.md and commits it. From then on, every pull request that changes what people see gets a proof here,
+            with a Proof section in its description.
           </p>
-          <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(a, setup)} multiline />
+          <CopyField label="Prompt" value={setup.agentPrompt} multiline primary="Copy prompt" />
+          <details className="setup-details">
+            <summary>Add the rule yourself instead</summary>
+            <p className="muted small">
+              Commit it at the root of each repository so every agent session follows it. <code>prova init</code> writes the rule block;
+              the last line sends the proofs to {a.name}.
+            </p>
+            <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(setup)} multiline />
+          </details>
         </li>
       </ol>
-      {adding && (
-        <AddClientDialog
-          mcpUrl={me.mcpUrl}
-          onClose={() => setAdding(false)}
-          onCreated={() => {
-            agents.reload();
-          }}
-        />
-      )}
     </section>
   );
 }
 
-/** The rule block, followed by a line naming the app when its repositories hold other apps too. */
-function ruleWithApp(a: Application, setup: ApplicationSetup): string {
-  return a.repositories.length === 0 ? `${setup.agentRule}\n${setup.appHint}\n` : setup.agentRule;
+/** Agent names without repeats: three agents named "Claude Code", "Claude Code" and "Claude"
+ * read "Claude Code and Claude". */
+function agentNames(names: string[]): string[] {
+  return [...new Set(names.map((n) => n.trim()).filter(Boolean))];
 }
 
-function SetupText({ a, setup }: { a: Application; setup: ApplicationSetup }) {
+function joinNames(names: string[]): string {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** The rule block, followed by the line that names the app by id, so proofs reach it from
+ * any repository and after a rename (ADR 0020). */
+function ruleWithApp(setup: ApplicationSetup): string {
+  return `${setup.agentRule}\n${setup.appHint}\n`;
+}
+
+function SetupText({ setup }: { setup: ApplicationSetup }) {
   return (
     <>
-      <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(a, setup)} multiline />
-      <p className="muted small">{setup.appHint}</p>
-      <CopyField label="MCP server" value={setup.mcpUrl} />
+      <CopyField label="Prompt for your coding agent" value={setup.agentPrompt} multiline primary="Copy prompt" />
+      <CopyField label="Or the rule for CLAUDE.md / AGENTS.md" value={ruleWithApp(setup)} multiline />
     </>
   );
 }
