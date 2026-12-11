@@ -58,6 +58,9 @@ const (
 	// ApplicationServiceSetApplicationAccessProcedure is the fully-qualified name of the
 	// ApplicationService's SetApplicationAccess RPC.
 	ApplicationServiceSetApplicationAccessProcedure = "/prova.v1.ApplicationService/SetApplicationAccess"
+	// ApplicationServiceConnectRepositoryProcedure is the fully-qualified name of the
+	// ApplicationService's ConnectRepository RPC.
+	ApplicationServiceConnectRepositoryProcedure = "/prova.v1.ApplicationService/ConnectRepository"
 )
 
 // ApplicationServiceClient is a client for the prova.v1.ApplicationService service.
@@ -79,6 +82,10 @@ type ApplicationServiceClient interface {
 	// Restricts an application to its members, or opens it to the whole team, and replaces
 	// its members (ADR 0018). Needs an editor of the application or a team admin.
 	SetApplicationAccess(context.Context, *connect.Request[v1.SetApplicationAccessRequest]) (*connect.Response[v1.SetApplicationAccessResponse], error)
+	// Connects a repository to an application at setup, for agents (ADR 0020): a repository
+	// without an application joins it; one that already belongs to another application stays
+	// there, and the response names that application. Needs an editor of the application.
+	ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error)
 }
 
 // NewApplicationServiceClient constructs a client for the prova.v1.ApplicationService service. By
@@ -140,6 +147,12 @@ func NewApplicationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(applicationServiceMethods.ByName("SetApplicationAccess")),
 			connect.WithClientOptions(opts...),
 		),
+		connectRepository: connect.NewClient[v1.ConnectRepositoryRequest, v1.ConnectRepositoryResponse](
+			httpClient,
+			baseURL+ApplicationServiceConnectRepositoryProcedure,
+			connect.WithSchema(applicationServiceMethods.ByName("ConnectRepository")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -153,6 +166,7 @@ type applicationServiceClient struct {
 	mergeApplication         *connect.Client[v1.MergeApplicationRequest, v1.MergeApplicationResponse]
 	setRepositoryApplication *connect.Client[v1.SetRepositoryApplicationRequest, v1.SetRepositoryApplicationResponse]
 	setApplicationAccess     *connect.Client[v1.SetApplicationAccessRequest, v1.SetApplicationAccessResponse]
+	connectRepository        *connect.Client[v1.ConnectRepositoryRequest, v1.ConnectRepositoryResponse]
 }
 
 // ListApplications calls prova.v1.ApplicationService.ListApplications.
@@ -195,6 +209,11 @@ func (c *applicationServiceClient) SetApplicationAccess(ctx context.Context, req
 	return c.setApplicationAccess.CallUnary(ctx, req)
 }
 
+// ConnectRepository calls prova.v1.ApplicationService.ConnectRepository.
+func (c *applicationServiceClient) ConnectRepository(ctx context.Context, req *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error) {
+	return c.connectRepository.CallUnary(ctx, req)
+}
+
 // ApplicationServiceHandler is an implementation of the prova.v1.ApplicationService service.
 type ApplicationServiceHandler interface {
 	// Lists the team's applications, sorted by name.
@@ -214,6 +233,10 @@ type ApplicationServiceHandler interface {
 	// Restricts an application to its members, or opens it to the whole team, and replaces
 	// its members (ADR 0018). Needs an editor of the application or a team admin.
 	SetApplicationAccess(context.Context, *connect.Request[v1.SetApplicationAccessRequest]) (*connect.Response[v1.SetApplicationAccessResponse], error)
+	// Connects a repository to an application at setup, for agents (ADR 0020): a repository
+	// without an application joins it; one that already belongs to another application stays
+	// there, and the response names that application. Needs an editor of the application.
+	ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error)
 }
 
 // NewApplicationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -271,6 +294,12 @@ func NewApplicationServiceHandler(svc ApplicationServiceHandler, opts ...connect
 		connect.WithSchema(applicationServiceMethods.ByName("SetApplicationAccess")),
 		connect.WithHandlerOptions(opts...),
 	)
+	applicationServiceConnectRepositoryHandler := connect.NewUnaryHandler(
+		ApplicationServiceConnectRepositoryProcedure,
+		svc.ConnectRepository,
+		connect.WithSchema(applicationServiceMethods.ByName("ConnectRepository")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ApplicationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ApplicationServiceListApplicationsProcedure:
@@ -289,6 +318,8 @@ func NewApplicationServiceHandler(svc ApplicationServiceHandler, opts ...connect
 			applicationServiceSetRepositoryApplicationHandler.ServeHTTP(w, r)
 		case ApplicationServiceSetApplicationAccessProcedure:
 			applicationServiceSetApplicationAccessHandler.ServeHTTP(w, r)
+		case ApplicationServiceConnectRepositoryProcedure:
+			applicationServiceConnectRepositoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -328,4 +359,8 @@ func (UnimplementedApplicationServiceHandler) SetRepositoryApplication(context.C
 
 func (UnimplementedApplicationServiceHandler) SetApplicationAccess(context.Context, *connect.Request[v1.SetApplicationAccessRequest]) (*connect.Response[v1.SetApplicationAccessResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.SetApplicationAccess is not implemented"))
+}
+
+func (UnimplementedApplicationServiceHandler) ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.ConnectRepository is not implemented"))
 }

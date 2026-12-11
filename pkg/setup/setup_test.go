@@ -129,3 +129,28 @@ func TestKnownClient(t *testing.T) {
 		t.Error("KnownClient(aider) = true")
 	}
 }
+
+func TestAgentPrompt(t *testing.T) {
+	id := "01a26465-de3c-78f6-bb1f-a6904456770f"
+	p := AgentPrompt("https://prova.example.com/", "Shop", id)
+	for _, want := range []string{
+		`application "Shop" (id ` + id + `)`,
+		`connect_repository with repository set to this repository's OWNER/REPO`,
+		`application set to "` + id + `"`,
+		"https://prova.example.com/settings?add=mcp",
+		"https://prova.example.com/setup/skill.md",
+		RuleStart, RuleEnd, Rule,
+		AppHint("Shop", id),
+		`with app set to "` + id + `"`,
+		`"## Proof" section`,
+		"get_pull_request_section",
+		"Always add it, even when Prova also comments",
+	} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt lacks %q:\n%s", want, p)
+		}
+	}
+	if strings.Contains(p, "PROVA_TOKEN") || strings.Contains(p, "prova_agt_") {
+		t.Error("prompt mentions a token")
+	}
+}

@@ -1,0 +1,16 @@
+Set up Prova in this repository. Its proofs go to the Prova application "{{.App}}" (id {{.AppID}}).
+
+1. Connect this repository to the application: call connect_repository with repository set to this repository's OWNER/REPO (from git remote get-url origin) and application set to "{{.AppID}}". If the prova tools are missing, stop and tell me to connect you at {{.PublicURL}}/settings?add=mcp. If the repository belongs to another application, carry on: proofs that name this application's id still go to it.
+2. If you have no prova skill, save {{.PublicURL}}/setup/skill.md as .claude/skills/prova/SKILL.md (Claude Code) or .agents/skills/prova/SKILL.md (Codex and other clients that read Agent Skills).
+3. Add this block to CLAUDE.md (create it if missing) and to AGENTS.md if the repository has one. Skip a file that already has it; replace an older block between the same markers, and an older "Prova app for this repository" line:
+
+{{.RuleBlock}}
+
+{{.AppHint}}
+
+4. Commit it, so every agent session in this repository follows it.
+
+From now on, on every pull request that changes UI or user-visible behaviour:
+- Run the change for real and publish a Prova proof with app set to "{{.AppID}}", screenshots, and a video when the flow has several steps. Follow the prova skill. Set the result to what you saw: passed, failed or blocked.
+- Add a "## Proof" section to the pull request description with the proof link, the screenshots embedded and the video linked. set_proof_status returns it as pull_request_section; refresh it with get_pull_request_section when proofs change. Always add it, even when Prova also comments on the pull request.
+- Skip pull requests with no user-visible change, such as refactors, tests or docs.
