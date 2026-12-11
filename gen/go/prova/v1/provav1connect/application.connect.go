@@ -82,7 +82,7 @@ type ApplicationServiceClient interface {
 	// Restricts an application to its members, or opens it to the whole team, and replaces
 	// its members (ADR 0018). Needs an editor of the application or a team admin.
 	SetApplicationAccess(context.Context, *connect.Request[v1.SetApplicationAccessRequest]) (*connect.Response[v1.SetApplicationAccessResponse], error)
-	// Connects a repository to an application at setup, for agents (ADR 0019): a repository
+	// Connects a repository to an application at setup, for agents (ADR 0020): a repository
 	// without an application joins it; one that already belongs to another application stays
 	// there, and the response names that application. Needs an editor of the application.
 	ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error)
@@ -233,7 +233,7 @@ type ApplicationServiceHandler interface {
 	// Restricts an application to its members, or opens it to the whole team, and replaces
 	// its members (ADR 0018). Needs an editor of the application or a team admin.
 	SetApplicationAccess(context.Context, *connect.Request[v1.SetApplicationAccessRequest]) (*connect.Response[v1.SetApplicationAccessResponse], error)
-	// Connects a repository to an application at setup, for agents (ADR 0019): a repository
+	// Connects a repository to an application at setup, for agents (ADR 0020): a repository
 	// without an application joins it; one that already belongs to another application stays
 	// there, and the response names that application. Needs an editor of the application.
 	ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error)

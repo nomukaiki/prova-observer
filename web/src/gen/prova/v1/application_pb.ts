@@ -778,7 +778,7 @@ export const ApplicationService: GenService<{
     output: typeof SetApplicationAccessResponseSchema;
   },
   /**
-   * Connects a repository to an application at setup, for agents (ADR 0019): a repository
+   * Connects a repository to an application at setup, for agents (ADR 0020): a repository
    * without an application joins it; one that already belongs to another application stays
    * there, and the response names that application. Needs an editor of the application.
    *

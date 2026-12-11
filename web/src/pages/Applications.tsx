@@ -351,7 +351,7 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
 /** What an app shows until its first proof: the repository, the coding agent (connected
  * once, in Settings; the step is left out once an agent has used Prova) and a prompt that
  * tells the agent about this app, so it connects the repository and names the app on its
- * proofs (ADR 0019). */
+ * proofs (ADR 0020). */
 function Onboarding({ a, setup, manage, tick, onChange }: { a: Application; setup: ApplicationSetup; manage: boolean; tick: number; onChange: () => void }) {
   const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick]);
   const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
@@ -457,7 +457,7 @@ function joinNames(names: string[]): string {
 }
 
 /** The rule block, followed by the line that names the app by id, so proofs reach it from
- * any repository and after a rename (ADR 0019). */
+ * any repository and after a rename (ADR 0020). */
 function ruleWithApp(setup: ApplicationSetup): string {
   return `${setup.agentRule}\n${setup.appHint}\n`;
 }

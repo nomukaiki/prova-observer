@@ -264,7 +264,7 @@ func TestApplicationAccess(t *testing.T) {
 
 // TestConnectRepository: agents connect the repository they work in to an app at setup,
 // never taking it from another app; proofs that name an app by id go to it from any
-// repository (ADR 0019).
+// repository (ADR 0020).
 func TestConnectRepository(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()

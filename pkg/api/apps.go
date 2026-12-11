@@ -363,7 +363,7 @@ func (s *Server) SetRepositoryApplication(ctx context.Context, req *connect.Requ
 }
 
 // ConnectRepository implements ApplicationService: agents connect the repository they work
-// in to an application at setup (ADR 0019). Unlike SetRepositoryApplication it never takes
+// in to an application at setup (ADR 0020). Unlike SetRepositoryApplication it never takes
 // a repository from another application; proofs that name the application still go to it.
 func (s *Server) ConnectRepository(ctx context.Context, req *connect.Request[provav1.ConnectRepositoryRequest]) (*connect.Response[provav1.ConnectRepositoryResponse], error) {
 	m := req.Msg

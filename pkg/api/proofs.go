@@ -59,7 +59,7 @@ func (s *Server) resolveApp(ctx context.Context, name string) (string, error) {
 		return v, err
 	}
 	// An app id names the app whatever it is called now, so a rule block that names the id
-	// keeps working after a rename (ADR 0019). Ids never create apps.
+	// keeps working after a rename (ADR 0020). Ids never create apps.
 	if _, err := uuid.Parse(v); err == nil {
 		a, _, err := s.loadApp(ctx, v)
 		if err != nil {

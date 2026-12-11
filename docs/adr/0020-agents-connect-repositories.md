@@ -1,4 +1,4 @@
-# 0019. Agents connect their repository and name the app by id
+# 0020. Agents connect their repository and name the app by id
 
 Status: Accepted (2026-12-11)
 

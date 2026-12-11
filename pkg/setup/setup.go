@@ -102,7 +102,7 @@ func Prompt(publicURL, mcpURL, token string) string {
 // AgentPrompt returns the prompt an application's setup card offers to copy into a coding
 // agent that already has Prova's MCP server (connected from Settings). The agent connects
 // the repository to the application, adds the rule block and AppHint's line to CLAUDE.md /
-// AGENTS.md, and learns how to publish proofs on pull requests (ADR 0019).
+// AGENTS.md, and learns how to publish proofs on pull requests (ADR 0020).
 func AgentPrompt(publicURL, app, appID string) string {
 	var b strings.Builder
 	_ = agentPromptTmpl.Execute(&b, struct {

@@ -49,7 +49,7 @@ var procedureScopes = map[string]string{
 	"SetRepositoryApplication": auth.ScopeAdmin,
 	"SetApplicationAccess":     auth.ScopeAdmin,
 	// Agents connect the repository they work in to an app at setup; it never moves a
-	// repository from another app (ADR 0019) and needs an editor of the app.
+	// repository from another app (ADR 0020) and needs an editor of the app.
 	"ConnectRepository": auth.ScopeProofsWrite,
 
 	// People only (agents and tokens never have admin); changes also need the owner role
