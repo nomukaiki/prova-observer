@@ -145,8 +145,8 @@ message Proof {
   google.protobuf.Timestamp view_time = 23;
   // Where the proof sits, from the state of its pull requests.
   ProofFolder folder = 24;
-  // Review comment threads on the proof that are not resolved (ADR 0021).
-  int32 open_comment_count = 25;
+  // Review comment threads on the proof that are not resolved (ADR 0023).
+  int32 open_comment_count = 26;
 }
 
 // A link from a proof to a repository and optionally a pull request.

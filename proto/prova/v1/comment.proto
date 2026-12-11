@@ -8,7 +8,7 @@ import "prova/v1/proof.proto";
 
 option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
 
-// Reads and writes review comments on proofs (ADR 0021). Anyone who can read a proof can
+// Reads and writes review comments on proofs (ADR 0023). Anyone who can read a proof can
 // comment on it, reply and resolve; agents comment with their sponsor's access.
 service CommentService {
   // Lists a proof's comment threads, oldest first, each with its replies.

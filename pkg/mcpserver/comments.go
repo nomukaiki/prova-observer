@@ -12,7 +12,7 @@ import (
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 )
 
-// Review comments (ADR 0021): reviewers pin comments to points on a proof's screenshots;
+// Review comments (ADR 0023): reviewers pin comments to points on a proof's screenshots;
 // agents read them all with list_comments, make the changes, then reply and resolve.
 
 type ListCommentsIn struct {

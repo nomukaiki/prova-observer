@@ -533,8 +533,8 @@ type Proof struct {
 	ViewTime *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=view_time,json=viewTime,proto3" json:"view_time,omitempty"`
 	// Where the proof sits, from the state of its pull requests.
 	Folder ProofFolder `protobuf:"varint,24,opt,name=folder,proto3,enum=prova.v1.ProofFolder" json:"folder,omitempty"`
-	// Review comment threads on the proof that are not resolved (ADR 0021).
-	OpenCommentCount int32 `protobuf:"varint,25,opt,name=open_comment_count,json=openCommentCount,proto3" json:"open_comment_count,omitempty"`
+	// Review comment threads on the proof that are not resolved (ADR 0023).
+	OpenCommentCount int32 `protobuf:"varint,26,opt,name=open_comment_count,json=openCommentCount,proto3" json:"open_comment_count,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -2105,7 +2105,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06viewed\x18\x16 \x01(\bR\x06viewed\x127\n" +
 	"\tview_time\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\bviewTime\x12-\n" +
 	"\x06folder\x18\x18 \x01(\x0e2\x15.prova.v1.ProofFolderR\x06folder\x12,\n" +
-	"\x12open_comment_count\x18\x19 \x01(\x05R\x10openCommentCount\"\x80\x02\n" +
+	"\x12open_comment_count\x18\x1a \x01(\x05R\x10openCommentCount\"\x80\x02\n" +
 	"\tProofLink\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

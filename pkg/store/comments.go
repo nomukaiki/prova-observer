@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Comment is a review comment on a proof (ADR 0021). A thread has no ParentID.
+// Comment is a review comment on a proof (ADR 0023). A thread has no ParentID.
 type Comment struct {
 	ID         uuid.UUID
 	OrgID      uuid.UUID

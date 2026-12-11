@@ -14,7 +14,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
-// Review comments (ADR 0021). Whoever can read a proof can comment on it, reply and
+// Review comments (ADR 0023). Whoever can read a proof can comment on it, reply and
 // resolve, so a viewer of a restricted app takes part in review; agents act with their
 // sponsor's access (ADR 0018). Repository-limited credentials comment only on proofs of
 // their repositories, as for every other change.

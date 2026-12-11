@@ -118,7 +118,7 @@ func TestComments(t *testing.T) {
 }
 
 // TestCommentsFollowAppAccess: comments on a restricted app's proofs are not_found to
-// people outside it and to their agents; viewers comment (ADR 0018, 0021).
+// people outside it and to their agents; viewers comment (ADR 0018, 0023).
 func TestCommentsFollowAppAccess(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()

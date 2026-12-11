@@ -63,7 +63,7 @@ type Proof struct {
 	// ViewedAt is when the viewer last opened the proof (ListProofs with a viewer); nil
 	// when not viewed.
 	ViewedAt *time.Time
-	// OpenComments counts the review threads that are not resolved (ADR 0021).
+	// OpenComments counts the review threads that are not resolved (ADR 0023).
 	OpenComments int
 }
 

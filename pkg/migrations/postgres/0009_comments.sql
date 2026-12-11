@@ -1,4 +1,4 @@
--- Review comments on proofs (ADR 0021). A thread is a comment without parent_id; it may be
+-- Review comments on proofs (ADR 0023). A thread is a comment without parent_id; it may be
 -- pinned to a point on one of the proof's screenshots, stored relative to the image size
 -- (0..1 on each axis) so it stays put at any zoom. Deleting the screenshot keeps the thread
 -- as a comment on the whole proof.

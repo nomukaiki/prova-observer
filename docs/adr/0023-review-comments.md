@@ -1,4 +1,4 @@
-# 0021. Review comments pinned to screenshots, read by agents
+# 0023. Review comments pinned to screenshots, read by agents
 
 Status: Accepted (2026-12-11)
 

@@ -354,7 +354,7 @@ export const DeleteCommentResponseSchema: GenMessage<DeleteCommentResponse> = /*
   messageDesc(file_prova_v1_comment, 9);
 
 /**
- * Reads and writes review comments on proofs (ADR 0021). Anyone who can read a proof can
+ * Reads and writes review comments on proofs (ADR 0023). Anyone who can read a proof can
  * comment on it, reply and resolve; agents comment with their sponsor's access.
  *
  * @generated from service prova.v1.CommentService

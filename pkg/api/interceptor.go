@@ -37,7 +37,7 @@ var procedureScopes = map[string]string{
 	"MoveProofs":        auth.ScopeProofsWrite,
 	"LinkPullRequest":   auth.ScopeProofsWrite,
 	"UnlinkPullRequest": auth.ScopeProofsWrite,
-	// Review comments (ADR 0021): anyone who can read the proof, agents included.
+	// Review comments (ADR 0023): anyone who can read the proof, agents included.
 	"AddComment":     auth.ScopeProofsWrite,
 	"ResolveComment": auth.ScopeProofsWrite,
 	"DeleteComment":  auth.ScopeProofsWrite,
