@@ -2,7 +2,7 @@
 // request metadata from GitHub (on link, and every RefreshInterval for pull requests that
 // are not merged or closed, in case a webhook was missed or the App is not installed), keeping the one Prova comment per pull request up to
 // date, checking that pull requests which change UI paths have a proof, and removing
-// abandoned uploads and expired sessions.
+// abandoned uploads, expired sessions and proofs that have been in the trash for 30 days.
 package worker
 
 import (
@@ -268,6 +268,37 @@ func (w *Worker) comment(ctx context.Context, id uuid.UUID) error {
 	return w.o.Store.SavePRComment(ctx, id, newID, h)
 }
 
+// PurgeProof deletes a proof for good with its stored evidence objects (ADR 0022).
+func PurgeProof(ctx context.Context, st *store.Store, blobs blob.Store, org, id uuid.UUID) error {
+	keys, err := st.DeleteProof(ctx, org, id)
+	if err != nil {
+		return err
+	}
+	for _, k := range keys {
+		if err := blobs.Delete(ctx, k); err != nil {
+			slog.Warn("delete evidence object", "key", k, "err", err)
+		}
+	}
+	return nil
+}
+
+// emptyTrash deletes for good the proofs that have been in the trash longer than
+// store.TrashRetention. Their pull requests already dropped them from the comment.
+func (w *Worker) emptyTrash(ctx context.Context) {
+	expired, err := w.o.Store.ExpiredTrash(ctx, time.Now().Add(-store.TrashRetention), 100)
+	if err != nil {
+		w.log.Warn("list expired trash", "err", err)
+		return
+	}
+	for _, t := range expired {
+		if err := PurgeProof(ctx, w.o.Store, w.o.Blob, t.OrgID, t.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
+			w.log.Warn("empty trash", "proof", t.ID, "err", err)
+			continue
+		}
+		w.o.Store.Audit(ctx, t.OrgID, "system", "", "proof.purge", t.ID.String(), nil)
+	}
+}
+
 // SnapshotUsage records what every team stores today (ADR 0019). Each run replaces
 // today's snapshot, so a day keeps its last run; a day without any run shows the day
 // before it.
@@ -278,6 +309,7 @@ func (w *Worker) SnapshotUsage(ctx context.Context) {
 }
 
 func (w *Worker) cleanup(ctx context.Context) {
+	w.emptyTrash(ctx)
 	ups, err := w.o.Store.ExpiredUploads(ctx)
 	if err != nil {
 		w.log.Warn("list expired uploads", "err", err)

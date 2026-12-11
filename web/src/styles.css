@@ -522,6 +522,38 @@ fieldset.field.plain { border: none; padding: 0; margin: 0 0 0.75rem; }
 .access-add { margin-top: 0.5rem; }
 .access-mode input { accent-color: var(--accent); }
 
+/* Applications are the home page; an app's page and All proofs put their lists (New, Ready,
+   Archived, Deleted), filters and the app's settings in a sidebar. On phones the sidebar
+   becomes a row of scrollable links above the page. */
+.side-layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2rem; align-items: start; margin-top: 1rem; }
+.side { position: sticky; top: 4.25rem; display: grid; gap: 1.25rem; }
+.side-group { display: grid; gap: 0.1rem; }
+.side-group h3 { margin: 0 0 0.3rem 0.7rem; }
+.side-link { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.7rem; border-radius: 8px; color: var(--text-2); font-weight: 500; }
+.side-link:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+.side-link.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.side-link.on .folder-count { background: var(--surface); color: var(--accent-ink); }
+.side-warn { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--warn-bg); color: var(--warn); font-size: 0.75rem; font-weight: 700; }
+.side-filters { gap: 0.5rem; }
+.side-filters select { width: 100%; }
+.side-main { min-width: 0; }
+.side-main > section:first-child h2, .side-main > .banner + section h2 { margin-top: 0; }
+.pane-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 0.5rem 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.pane-head h2 { margin: 0; font-size: 1.15rem; }
+.pane-head p { margin: 0.15rem 0 0; }
+.app-title h1 { margin-bottom: 0.15rem; }
+.app-title p { margin: 0; }
+.trash-banner { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; flex-wrap: wrap; margin-top: 0.75rem; }
+.banner-actions { display: flex; gap: 0.5rem; }
+@media (max-width: 860px) {
+  .side-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .side { position: static; display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+  .side-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+  .side-group h3 { width: 100%; margin: 0 0 0.1rem 0.2rem; }
+  .side-filters { width: 100%; }
+  .side-filters select { width: auto; flex: 1 1 10rem; }
+}
+
 /* Usage page (ADR 0019). Chart tokens: one sequential hue (iris) for single series, and
    three categorical slots validated for colour-blind separation in each mode (iris, aqua,
    amber). Text never takes a series colour. */

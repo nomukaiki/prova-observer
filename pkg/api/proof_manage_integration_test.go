@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -12,6 +13,7 @@ import (
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 	"github.com/nomukaiki/prova-observer/pkg/blob"
 	"github.com/nomukaiki/prova-observer/pkg/store"
+	"github.com/nomukaiki/prova-observer/pkg/worker"
 )
 
 // pngBytes is a 1x1 PNG.
@@ -128,8 +130,20 @@ func TestDeleteProofRemovesEvidence(t *testing.T) {
 			t.Fatalf("preview %+v: want step 1 screenshots with urls first", pv)
 		}
 	}
+	// Moving to the trash keeps the evidence; deleting for good removes it.
 	if _, err := e.proofs("a.test", e.agentA).DeleteProof(ctx, connect.NewRequest(&provav1.DeleteProofRequest{Id: p.GetId()})); err != nil {
 		t.Fatal(err)
+	}
+	for _, k := range keys {
+		if _, err := e.blobs.Stat(ctx, k); err != nil {
+			t.Fatalf("evidence object %s gone while the proof is in the trash: %v", k, err)
+		}
+	}
+	if _, err := e.proofs("a.test", e.agentA).DeleteProof(ctx, connect.NewRequest(&provav1.DeleteProofRequest{Id: p.GetId(), Permanent: true})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.proofs("a.test", e.agentA).GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: p.GetId()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("get after deleting for good: %v", err)
 	}
 	for _, k := range keys {
 		if _, err := e.blobs.Stat(ctx, k); !errors.Is(err, blob.ErrNotFound) {
@@ -287,5 +301,78 @@ func TestFoldersAndViews(t *testing.T) {
 	var n int
 	if err := e.st.PG.QueryRow(ctx, `SELECT count(*) FROM proof_views WHERE proof_id = $1`, uuid.MustParse(open)).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("views of the proof after team B's attempt: %d %v", n, err)
+	}
+}
+
+// TestTrash: deleting moves a proof to the Deleted folder, which other lists and counts
+// leave out; restoring puts it back. Only those who may delete may restore.
+func TestTrash(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	repo := "acme/web" + e.suffix
+	alice, bob := e.join(t, e.orgA, store.RoleMember), e.join(t, e.orgA, store.RoleMember)
+	p := e.createProof(t, "a.test", alice.agent, repo)
+	c := e.personProofs("a.test", alice)
+	list := func(f provav1.ProofFolder) *provav1.ListProofsResponse {
+		res, err := c.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: repo, Folder: f}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg
+	}
+	if _, err := c.DeleteProof(ctx, connect.NewRequest(&provav1.DeleteProofRequest{Id: p.GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []provav1.ProofFolder{provav1.ProofFolder_PROOF_FOLDER_UNSPECIFIED, provav1.ProofFolder_PROOF_FOLDER_INBOX} {
+		if n := len(list(f).GetProofs()); n != 0 {
+			t.Fatalf("folder %v lists %d proofs after delete, want 0", f, n)
+		}
+	}
+	trash := list(provav1.ProofFolder_PROOF_FOLDER_DELETED)
+	if len(trash.GetProofs()) != 1 || trash.GetProofs()[0].GetFolder() != provav1.ProofFolder_PROOF_FOLDER_DELETED || trash.GetProofs()[0].GetDeleteTime() == nil {
+		t.Fatalf("trash = %+v, want the proof with a delete time", trash.GetProofs())
+	}
+	if got := trash.GetCounts(); got.GetDeleted() != 1 || got.GetInbox() != 0 {
+		t.Fatalf("counts = %+v, want deleted 1 and inbox 0", got)
+	}
+	got, err := c.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: p.GetId()}))
+	if err != nil || got.Msg.GetProof().GetFolder() != provav1.ProofFolder_PROOF_FOLDER_DELETED {
+		t.Fatalf("get trashed proof: %v %v", got, err)
+	}
+	if _, err := e.personProofs("a.test", bob).RestoreProof(ctx, connect.NewRequest(&provav1.RestoreProofRequest{Id: p.GetId()})); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("bob restoring alice's proof: %v", err)
+	}
+	if _, err := c.RestoreProof(ctx, connect.NewRequest(&provav1.RestoreProofRequest{Id: p.GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(list(provav1.ProofFolder_PROOF_FOLDER_INBOX).GetProofs()); n != 1 {
+		t.Fatalf("inbox lists %d proofs after restore, want 1", n)
+	}
+
+	// After 30 days in the trash the worker deletes the proof for good.
+	if _, err := c.DeleteProof(ctx, connect.NewRequest(&provav1.DeleteProofRequest{Id: p.GetId()})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.st.PG.Exec(ctx, `UPDATE proofs SET deleted_at = now() - interval '31 days' WHERE id = $1`, p.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	expired, err := e.st.ExpiredTrash(ctx, time.Now().Add(-store.TrashRetention), 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, x := range expired {
+		if x.ID.String() == p.GetId() {
+			found = true
+			if err := worker.PurgeProof(ctx, e.st, e.blobs, x.OrgID, x.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("proof 31 days in the trash is not expired")
+	}
+	if _, err := c.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: p.GetId()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("get after the trash expired: %v", err)
 	}
 }

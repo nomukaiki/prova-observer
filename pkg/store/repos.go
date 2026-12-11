@@ -85,7 +85,7 @@ func (s *Store) SetRepositoryInstallation(ctx context.Context, org uuid.UUID, ow
 // ListRepositories lists the team's repositories with proof counts, app and connection.
 func (s *Store) ListRepositories(ctx context.Context, org uuid.UUID) ([]Repository, error) {
 	rows, err := s.PG.Query(ctx, `SELECT r.id, r.provider, r.owner, r.name, COALESCE(r.external_id, 0), COALESCE(r.installation_id, 0), r.default_branch,
-			(SELECT count(DISTINCT l.proof_id) FROM proof_links l WHERE l.repository_id = r.id),
+			(SELECT count(DISTINCT l.proof_id) FROM proof_links l JOIN proofs lp ON lp.id = l.proof_id WHERE l.repository_id = r.id AND lp.deleted_at IS NULL),
 			COALESCE(a.id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(a.name, ''), `+connectionExpr+`
 		FROM repositories r LEFT JOIN apps a ON a.id = r.app_id WHERE r.org_id = $1 ORDER BY lower(r.owner), lower(r.name)`, org)
 	if err != nil {
@@ -147,9 +147,9 @@ func (s *Store) UpdatePullRequestMeta(ctx context.Context, id uuid.UUID, m PullR
 }
 
 const prCols = `p.id, p.repository_id, r.owner || '/' || r.name, p.number, p.title, p.state, p.author_login, p.head_ref, p.head_sha, p.base_ref, p.url, p.updated_at,
-	(SELECT count(*) FROM proof_links l WHERE l.pull_request_id = p.id),
-	(SELECT count(*) FROM proof_links l JOIN proofs pr ON pr.id = l.proof_id WHERE l.pull_request_id = p.id AND pr.status = 'passed'),
-	(SELECT count(*) FROM proof_links l JOIN proofs pr ON pr.id = l.proof_id WHERE l.pull_request_id = p.id AND pr.status = 'failed')`
+	(SELECT count(*) FROM proof_links l JOIN proofs pr ON pr.id = l.proof_id WHERE l.pull_request_id = p.id AND pr.deleted_at IS NULL),
+	(SELECT count(*) FROM proof_links l JOIN proofs pr ON pr.id = l.proof_id WHERE l.pull_request_id = p.id AND pr.deleted_at IS NULL AND pr.status = 'passed'),
+	(SELECT count(*) FROM proof_links l JOIN proofs pr ON pr.id = l.proof_id WHERE l.pull_request_id = p.id AND pr.deleted_at IS NULL AND pr.status = 'failed')`
 
 func scanPR(row pgx.Row) (PullRequest, error) {
 	var p PullRequest
@@ -184,10 +184,10 @@ func (s *Store) ListPullRequests(ctx context.Context, org uuid.UUID, owner, name
 	if rd.Limited() {
 		// Only pull requests with a proof the person may see (ADR 0018).
 		args = append(args, rd.UserID)
-		q += ` AND EXISTS (SELECT 1 FROM proof_links l JOIN proofs p2 ON p2.id = l.proof_id WHERE l.pull_request_id = p.id AND ` +
+		q += ` AND EXISTS (SELECT 1 FROM proof_links l JOIN proofs p2 ON p2.id = l.proof_id WHERE l.pull_request_id = p.id AND p2.deleted_at IS NULL AND ` +
 			strings.ReplaceAll(visibleExpr("$2"), "p.", "p2.") + `)`
 	} else {
-		q += ` AND EXISTS (SELECT 1 FROM proof_links l WHERE l.pull_request_id = p.id)`
+		q += ` AND EXISTS (SELECT 1 FROM proof_links l JOIN proofs p2 ON p2.id = l.proof_id WHERE l.pull_request_id = p.id AND p2.deleted_at IS NULL)`
 	}
 	if owner != "" {
 		q += ` AND lower(r.owner) = lower($` + itoa(len(args)+1) + `) AND lower(r.name) = lower($` + itoa(len(args)+2) + `)`

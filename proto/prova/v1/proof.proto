@@ -21,9 +21,14 @@ service ProofService {
   rpc GetProof(GetProofRequest) returns (GetProofResponse) {}
   // Lists proofs, newest first.
   rpc ListProofs(ListProofsRequest) returns (ListProofsResponse) {}
-  // Deletes a proof and its evidence. Allowed for the proof's author, the person whose
-  // agent created it, and team admins (can_delete on the proof says which applies).
+  // Moves a proof to the Deleted folder (the trash), or with permanent deletes it and its
+  // evidence for good. Allowed for the proof's author, the person whose agent created it,
+  // and team admins (can_delete on the proof says which applies). Proofs stay in the trash
+  // for 30 days, then they are deleted for good.
   rpc DeleteProof(DeleteProofRequest) returns (DeleteProofResponse) {}
+  // Takes a proof out of the trash, back to the folder its pull requests put it in. Same
+  // permission as DeleteProof.
+  rpc RestoreProof(RestoreProofRequest) returns (RestoreProofResponse) {}
   // Moves proofs to another app (sets their app label); an empty app removes the label.
   rpc MoveProofs(MoveProofsRequest) returns (MoveProofsResponse) {}
   // Lists the app names set on the team's proofs, with how many proofs each has.
@@ -44,6 +49,11 @@ enum ProofFolder {
   PROOF_FOLDER_MERGED = 2;
   // Every linked pull request is closed without merging.
   PROOF_FOLDER_CLOSED = 3;
+  // Deleted proofs, kept for 30 days before they are deleted for good. Lists without a
+  // folder leave them out.
+  PROOF_FOLDER_DELETED = 4;
+  // Merged or closed: a filter for ListProofs only; proofs carry MERGED or CLOSED.
+  PROOF_FOLDER_ARCHIVED = 5;
 }
 
 // Outcome of a proof or of one step.
@@ -143,8 +153,10 @@ message Proof {
   bool viewed = 22;
   // When the calling person last opened the proof; unset when not viewed.
   google.protobuf.Timestamp view_time = 23;
-  // Where the proof sits, from the state of its pull requests.
+  // Where the proof sits, from the state of its pull requests (or deleted).
   ProofFolder folder = 24;
+  // When the proof was moved to the trash; unset unless folder is deleted.
+  google.protobuf.Timestamp delete_time = 25;
 }
 
 // A link from a proof to a repository and optionally a pull request.
@@ -242,7 +254,7 @@ message ListProofsRequest {
   string page_token = 7;
   // Only proofs with this app.
   string app = 8;
-  // Only proofs in this folder; unspecified lists all.
+  // Only proofs in this folder; unspecified lists all but deleted ones.
   ProofFolder folder = 9;
   // Only proofs the calling person has not opened yet.
   bool unviewed_only = 10;
@@ -256,6 +268,8 @@ message ProofCounts {
   int32 inbox_unviewed = 2;
   int32 merged = 3;
   int32 closed = 4;
+  // Proofs in the trash.
+  int32 deleted = 5;
 }
 
 // Response of ProofService.ListProofs.
@@ -269,10 +283,20 @@ message ListProofsResponse {
 // Request of ProofService.DeleteProof.
 message DeleteProofRequest {
   string id = 1;
+  // Delete the proof and its evidence for good instead of moving it to the trash.
+  bool permanent = 2;
 }
 
 // Response of ProofService.DeleteProof.
 message DeleteProofResponse {}
+
+// Request of ProofService.RestoreProof.
+message RestoreProofRequest {
+  string id = 1;
+}
+
+// Response of ProofService.RestoreProof.
+message RestoreProofResponse {}
 
 // Request of ProofService.MoveProofs.
 message MoveProofsRequest {

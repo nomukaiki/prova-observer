@@ -45,7 +45,7 @@ jobs, audit_log, sessions, oauth_clients, oauth_codes, oauth_tokens
 `proto/prova/v1` defines the Connect services served under `/api`, reachable with gRPC,
 gRPC-Web or JSON over HTTP:
 
-- `ProofService` — create, update, set status (returns warnings), get, list (with screenshot previews), delete (author, their agent's sponsor or a team admin; ADR 0013), move to an app, list apps.
+- `ProofService` — create, update, set status (returns warnings), get, list (with screenshot previews), delete to the trash, restore or delete for good (author, their agent's sponsor or a team admin; ADR 0013, ADR 0022), move to an app, list apps. Lists filter by folder: inbox, merged, closed, archived (merged or closed) or deleted.
 - `ApplicationService` — the team's applications (ADR 0017): list, get (with setup text), create, update (rename, automation), merge, delete, and assign repositories. Repositories report how Prova follows their pull requests. Applications can be restricted to members, viewers or editors (ADR 0018).
 - `EvidenceService` — inline evidence up to 8 MiB, `CreateUpload` for resumable uploads,
   get, delete.
