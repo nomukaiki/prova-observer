@@ -22,6 +22,7 @@ which imports this module and adds:
 | `api.Options.PublicURLFor`, `mcpserver.Options.PublicURLFor`, `worker.Options.PublicURLFor` | `PROVA_PUBLIC_URL` | `https://<team>.prova.observer` |
 | `api.Options.InstallationOrg` | the deployment's team | team chosen during GitHub App setup |
 | `api.Options.Register`, `Middleware`, `Interceptors` | none | sign-up routes, plan limits |
+| `api.Options.StorageQuota`, `store.TeamStorageBytes` | no limit | the plan's storage limit on the Usage page, and enforcing it (ADR 0019) |
 | `auth.SessionsOptions.SignInURL`, `auth.Sessions.Start` | OIDC sign-in on the team's origin | sign-in on the account origin, one-time handoff to the team's subdomain (ADR 0010) |
 | `api.Options.AccountURL` | empty | account origin: switch team, invite people |
 | `store.CreateOrg`, `GetOrgBySlug`, `AddMember`, `ListUserOrgs` | unused | team creation, invites, team list |
