@@ -51,12 +51,21 @@ func normalizeApp(v string) (string, error) {
 	return v, nil
 }
 
-// resolveApp normalizes an app name and returns the team's app of that name, spelled as
+// resolveApp normalizes an app name or id and returns the team's app of that name, spelled as
 // registered, creating the app when it is new (ADR 0017). Empty stays empty.
 func (s *Server) resolveApp(ctx context.Context, name string) (string, error) {
 	v, err := normalizeApp(name)
 	if err != nil || v == "" {
 		return v, err
+	}
+	// An app id names the app whatever it is called now, so a rule block that names the id
+	// keeps working after a rename (ADR 0019). Ids never create apps.
+	if _, err := uuid.Parse(v); err == nil {
+		a, _, err := s.loadApp(ctx, v)
+		if err != nil {
+			return "", err
+		}
+		v = a.Name
 	}
 	// A restricted app the caller is not a member of is not found (ADR 0018).
 	role, err := s.appRole(ctx, v)

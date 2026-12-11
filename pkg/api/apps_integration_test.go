@@ -261,3 +261,75 @@ func TestApplicationAccess(t *testing.T) {
 		t.Fatalf("outsider as member: %v", err)
 	}
 }
+
+// TestConnectRepository: agents connect the repository they work in to an app at setup,
+// never taking it from another app; proofs that name an app by id go to it from any
+// repository (ADR 0019).
+func TestConnectRepository(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	alice := e.join(t, e.orgA, store.RoleMember)
+	apps := e.personApps("a.test", alice)
+	agentApps := e.agentApps("a.test", alice.agent)
+	agent := e.proofs("a.test", alice.agent)
+	webRepo, otherRepo := "acme/web"+e.suffix, "acme/other"+e.suffix
+
+	web, err := apps.CreateApplication(ctx, connect.NewRequest(&provav1.CreateApplicationRequest{Name: "Web" + e.suffix}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apps.CreateApplication(ctx, connect.NewRequest(&provav1.CreateApplicationRequest{Name: "Other" + e.suffix, Repositories: []string{otherRepo}})); err != nil {
+		t.Fatal(err)
+	}
+	webID := web.Msg.GetApplication().GetId()
+
+	got, err := agentApps.GetApplication(ctx, connect.NewRequest(&provav1.GetApplicationRequest{Application: webID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := got.Msg.GetSetup().GetAgentPrompt(); !strings.Contains(p, webID) || !strings.Contains(p, "connect_repository") {
+		t.Fatalf("prompt lacks the app id or connect_repository:\n%s", p)
+	}
+
+	for range 2 { // connecting again changes nothing
+		res, err := agentApps.ConnectRepository(ctx, connect.NewRequest(&provav1.ConnectRepositoryRequest{Repository: webRepo, Application: webID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Msg.GetConnected() || res.Msg.GetRepository().GetFullName() != webRepo || len(res.Msg.GetApplication().GetRepositories()) != 1 {
+			t.Fatalf("connect: %v", res.Msg)
+		}
+	}
+
+	// A repository of another app stays there.
+	res, err := agentApps.ConnectRepository(ctx, connect.NewRequest(&provav1.ConnectRepositoryRequest{Repository: otherRepo, Application: webID}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Msg.GetConnected() || res.Msg.GetOtherApplication() != "Other"+e.suffix {
+		t.Fatalf("connect to another app's repository: %v", res.Msg)
+	}
+
+	// Naming the app by id files the proof under it, even on the other app's repository.
+	pr, err := agent.CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{
+		Title: "Header", App: webID, Links: []*provav1.PullRequestRef{{Repository: otherRepo, Number: 3}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pr.Msg.GetProof().GetApp() != "Web"+e.suffix {
+		t.Fatalf("proof app: %q", pr.Msg.GetProof().GetApp())
+	}
+
+	// Unknown ids are not found and never create apps; other teams' apps are not found.
+	unknown := "01a26465-0000-7000-8000-000000000000"
+	if _, err := agent.CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{Title: "x", App: unknown})); code(err) != connect.CodeNotFound {
+		t.Fatalf("unknown app id: %v", err)
+	}
+	if _, err := agentApps.ConnectRepository(ctx, connect.NewRequest(&provav1.ConnectRepositoryRequest{Repository: webRepo, Application: unknown})); code(err) != connect.CodeNotFound {
+		t.Fatalf("connect to unknown app: %v", err)
+	}
+	if _, err := e.agentApps("b.test", e.agentB).ConnectRepository(ctx, connect.NewRequest(&provav1.ConnectRepositoryRequest{Repository: webRepo, Application: webID})); code(err) != connect.CodeNotFound {
+		t.Fatalf("other team: %v", err)
+	}
+}

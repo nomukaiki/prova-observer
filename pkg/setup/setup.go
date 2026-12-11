@@ -100,16 +100,21 @@ func Prompt(publicURL, mcpURL, token string) string {
 }
 
 // AgentPrompt returns the prompt an application's setup card offers to copy into a coding
-// agent that already has Prova's MCP server (connected from Settings). The agent adds the
-// rule block to CLAUDE.md / AGENTS.md and learns how to publish proofs on pull requests.
-// app names the application; appHint, when not empty, is the line naming the app that goes
-// under the rule block (for repositories Prova cannot map to the app on its own).
-func AgentPrompt(publicURL, app, appHint string) string {
+// agent that already has Prova's MCP server (connected from Settings). The agent connects
+// the repository to the application, adds the rule block and AppHint's line to CLAUDE.md /
+// AGENTS.md, and learns how to publish proofs on pull requests (ADR 0019).
+func AgentPrompt(publicURL, app, appID string) string {
 	var b strings.Builder
 	_ = agentPromptTmpl.Execute(&b, struct {
-		PublicURL, App, AppHint, RuleBlock string
-	}{strings.TrimSuffix(publicURL, "/"), app, appHint, strings.TrimSuffix(RuleBlock(), "\n")})
+		PublicURL, App, AppID, AppHint, RuleBlock string
+	}{strings.TrimSuffix(publicURL, "/"), app, appID, AppHint(app, appID), strings.TrimSuffix(RuleBlock(), "\n")})
 	return b.String()
+}
+
+// AppHint is the line under the rule block naming the repository's application. Proofs name
+// the app by id, so they reach it from any repository and after the app is renamed.
+func AppHint(app, appID string) string {
+	return `Prova app for this repository: "` + app + `" (id ` + appID + `). Set app to "` + appID + `" on proofs.`
 }
 
 // WorkflowSnippet is a GitHub Actions job step that signs in with the job's OIDC token.

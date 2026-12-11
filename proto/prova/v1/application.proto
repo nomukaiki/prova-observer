@@ -28,6 +28,10 @@ service ApplicationService {
   // Restricts an application to its members, or opens it to the whole team, and replaces
   // its members (ADR 0018). Needs an editor of the application or a team admin.
   rpc SetApplicationAccess(SetApplicationAccessRequest) returns (SetApplicationAccessResponse) {}
+  // Connects a repository to an application at setup, for agents (ADR 0019): a repository
+  // without an application joins it; one that already belongs to another application stays
+  // there, and the response names that application. Needs an editor of the application.
+  rpc ConnectRepository(ConnectRepositoryRequest) returns (ConnectRepositoryResponse) {}
 }
 
 // A person with access to a restricted application.
@@ -188,4 +192,24 @@ message SetApplicationAccessResponse {
 // Response of ApplicationService.SetRepositoryApplication.
 message SetRepositoryApplicationResponse {
   Repository repository = 1;
+}
+
+// Request of ApplicationService.ConnectRepository.
+message ConnectRepositoryRequest {
+  // "owner/name"; added to the team's repositories when new.
+  string repository = 1;
+  // The application: its id, or its name (case-insensitive).
+  string application = 2;
+}
+
+// Response of ApplicationService.ConnectRepository.
+message ConnectRepositoryResponse {
+  Repository repository = 1;
+  // The application asked for.
+  Application application = 2;
+  // True when the repository now belongs to the application (or already did).
+  bool connected = 3;
+  // When connected is false: the application the repository belongs to. Proofs that name
+  // the application asked for still go to it; a person can move the repository in Prova.
+  string other_application = 4;
 }
