@@ -1,8 +1,11 @@
-import { proofs, date } from "../api";
+import { proofs, comments, date } from "../api";
 import { useAsync } from "../useAsync";
 import { ago, envLabel, isSensitive, shortSha } from "../format";
 import { ErrorBox, Link, Loading, RepoLinks, SensitivityBadge, StatusBadge } from "../components/ui";
-import { EvidenceGroup, Lightbox, isMedia } from "../components/Evidence";
+import { EvidenceGroup, isMedia } from "../components/Evidence";
+import { ImageViewer } from "../components/ImageViewer";
+import { CommentsSection, CopyPromptButton } from "../components/Comments";
+import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
 import { ProofFolder, ProofStatus } from "../gen/prova/v1/proof_pb";
 import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
@@ -14,6 +17,9 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const res = useAsync(() => proofs.getProof({ id }), [id]);
   const [action, setAction] = useState<"" | "move" | "delete" | "purge">("");
   const [shot, setShot] = useState(-1);
+  const [focus, setFocus] = useState<string | undefined>();
+  const thread = useAsync(() => comments.listComments({ proofId: id }), [id]);
+  const threads = thread.data?.comments ?? [];
   // Opening a proof marks it viewed for this person; "Mark as new" undoes it.
   const person = me.kind === "user" || me.kind === "operator";
   const loaded = res.data?.proof;
@@ -41,7 +47,15 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const shots = [...p.evidence]
     .filter((e) => e.kind === EvidenceKind.SCREENSHOT && isMedia(e))
     .sort((a, b) => (stepOf(a) || Infinity) - (stepOf(b) || Infinity));
-  const open = (e: Evidence) => setShot(shots.findIndex((s) => s.id === e.id));
+  const open = (e: Evidence) => (setFocus(undefined), setShot(shots.findIndex((s) => s.id === e.id)));
+  // Opens the viewer on a comment's screenshot, zoomed to its pin.
+  const openPin = (t: Comment) => {
+    const i = shots.findIndex((s) => s.id === t.evidenceId);
+    if (i < 0) return;
+    setFocus(t.id);
+    setShot(i);
+  };
+  const openCount = thread.data?.openCount ?? p.openCommentCount;
   const jump = (n: number) => (ev: React.MouseEvent) => {
     ev.preventDefault();
     document.getElementById(`step-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -58,6 +72,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         <div className="title-row">
           <h1>{p.title}</h1>
           <div className="title-actions">
+            {!trashed && <CopyPromptButton proofId={p.id} />}
             {person && !trashed && (
               <button className="button small" onClick={markNew} title="Show it as new in the inbox again">
                 Mark as new
@@ -108,6 +123,11 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
             </a>
           )}
           {p.commitSha && <code>{shortSha(p.commitSha)}</code>}
+          {openCount > 0 && (
+            <a className="pill comments-pill" href="#comments">
+              {openCount} open comment{openCount === 1 ? "" : "s"}
+            </a>
+          )}
           <span className="muted">
             by {p.author?.displayName} · {ago(date(p.updateTime))}
           </span>
@@ -183,7 +203,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
                       )}
                     </dl>
                   )}
-                  <EvidenceGroup items={p.evidence.filter((e) => e.step === i + 1)} onOpen={open} />
+                  <EvidenceGroup items={p.evidence.filter((e) => e.step === i + 1)} onOpen={open} threads={threads} onOpenPin={openPin} />
                 </div>
               </li>
             ))}
@@ -194,17 +214,22 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
       {general.length > 0 && (
         <section>
           <h2>{p.steps.length ? "More evidence" : "Evidence"}</h2>
-          <EvidenceGroup items={general} onOpen={open} />
+          <EvidenceGroup items={general} onOpen={open} threads={threads} onOpenPin={openPin} />
         </section>
       )}
       {p.evidence.length === 0 && <p className="muted">No evidence attached yet.</p>}
+      <CommentsSection proofId={p.id} threads={threads} evidence={p.evidence} stepOf={stepOf} onChange={thread.reload} onOpenPin={openPin} />
       {shot >= 0 && (
-        <Lightbox
+        <ImageViewer
           shots={shots}
           index={shot}
           onIndex={setShot}
           onClose={() => setShot(-1)}
           label={(e) => (stepOf(e) ? `Step ${stepOf(e)}` : "Evidence")}
+          proofId={p.id}
+          threads={threads}
+          onChange={thread.reload}
+          focus={focus}
         />
       )}
     </article>

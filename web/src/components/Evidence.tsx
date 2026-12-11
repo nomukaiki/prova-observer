@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import type { Comment } from "../gen/prova/v1/comment_pb";
+import { PinMarkers } from "./Comments";
 import { EvidenceKind, EvidenceState, DataSource, type Evidence, type HttpExchange } from "../gen/prova/v1/evidence_pb";
 import { bytes, kindLabel, sourceLabel } from "../format";
 
@@ -97,7 +99,7 @@ function SourceBadge({ e }: { e: Evidence }) {
  *  so a row's items share one height and fill the width (a justified layout): wide desktop
  *  shots get the whole row, tall phone shots sit side by side, and none is taller than the
  *  screen. */
-function Media({ e, onOpen }: { e: Evidence; onOpen?: (e: Evidence) => void }) {
+function Media({ e, onOpen, threads, onOpenPin }: { e: Evidence; onOpen?: (e: Evidence) => void; threads?: Comment[]; onOpenPin?: (t: Comment) => void }) {
   const [ratio, setRatio] = useState(16 / 10);
   const fit = (w: number, h: number) => w > 0 && h > 0 && setRatio(w / h);
   const style = { "--ar": ratio.toFixed(4) } as CSSProperties;
@@ -107,9 +109,12 @@ function Media({ e, onOpen }: { e: Evidence; onOpen?: (e: Evidence) => void }) {
       {video ? (
         <video src={e.url} controls preload="metadata" onLoadedMetadata={(v) => fit(v.currentTarget.videoWidth, v.currentTarget.videoHeight)} />
       ) : (
-        <button type="button" className="media-open" onClick={() => onOpen?.(e)} aria-label={`Enlarge: ${e.title || "screenshot"}`}>
-          <img src={e.url} alt={e.title || "Screenshot"} loading="lazy" onLoad={(i) => fit(i.currentTarget.naturalWidth, i.currentTarget.naturalHeight)} />
-        </button>
+        <div className="media-frame">
+          <button type="button" className="media-open" onClick={() => onOpen?.(e)} aria-label={`Open in the viewer: ${e.title || "screenshot"}`}>
+            <img src={e.url} alt={e.title || "Screenshot"} loading="lazy" onLoad={(i) => fit(i.currentTarget.naturalWidth, i.currentTarget.naturalHeight)} />
+          </button>
+          {threads && onOpenPin && <PinMarkers threads={threads.filter((t) => t.evidenceId === e.id)} onOpen={onOpenPin} />}
+        </div>
       )}
       <figcaption>
         <span className="media-title">{e.title || (video ? "Video" : "Screenshot")}</span>
@@ -122,7 +127,13 @@ function Media({ e, onOpen }: { e: Evidence; onOpen?: (e: Evidence) => void }) {
 
 /** A step's evidence: screenshots and videos large in a justified gallery, then the rest
  *  (requests, logs, notes, files) as cards. */
-export function EvidenceGroup({ items, onOpen }: { items: Evidence[]; onOpen?: (e: Evidence) => void }) {
+export function EvidenceGroup({ items, onOpen, threads, onOpenPin }: {
+  items: Evidence[];
+  onOpen?: (e: Evidence) => void;
+  /** The proof's comment threads; open pins show on their screenshots. */
+  threads?: Comment[];
+  onOpenPin?: (t: Comment) => void;
+}) {
   const media = items.filter(isMedia);
   const rest = items.filter((e) => !isMedia(e));
   if (items.length === 0) return null;
@@ -131,7 +142,7 @@ export function EvidenceGroup({ items, onOpen }: { items: Evidence[]; onOpen?: (
       {media.length > 0 && (
         <div className="gallery">
           {media.map((e) => (
-            <Media key={e.id} e={e} onOpen={onOpen} />
+            <Media key={e.id} e={e} onOpen={onOpen} threads={threads} onOpenPin={onOpenPin} />
           ))}
         </div>
       )}
@@ -143,68 +154,5 @@ export function EvidenceGroup({ items, onOpen }: { items: Evidence[]; onOpen?: (
         </div>
       )}
     </>
-  );
-}
-
-/** Full-screen view of one screenshot, with the proof's other screenshots a key press away. */
-export function Lightbox({ shots, index, label, onIndex, onClose }: {
-  shots: Evidence[];
-  index: number;
-  label: (e: Evidence) => string;
-  onIndex: (i: number) => void;
-  onClose: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [full, setFull] = useState(false);
-  const e = shots[index];
-  useEffect(() => setFull(false), [index]);
-  const go = (d: number) => onIndex((index + d + shots.length) % shots.length);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-  }, []);
-  useEffect(() => {
-    const key = (k: KeyboardEvent) => {
-      if (shots.length < 2) return;
-      if (k.key === "ArrowRight") go(1);
-      if (k.key === "ArrowLeft") go(-1);
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  });
-  if (!e) return null;
-  return (
-    <dialog ref={ref} className="lightbox" onClose={onClose} onClick={(c) => c.target === c.currentTarget && ref.current?.close()}>
-      <div className="lightbox-bar">
-        <span className="lightbox-label">{label(e)}</span>
-        <span className="strong">{e.title}</span>
-        <SourceBadge e={e} />
-        <span className="spacer" />
-        {shots.length > 1 && (
-          <span className="muted small nowrap">
-            {index + 1} / {shots.length}
-          </span>
-        )}
-        <a className="button small" href={e.url} target="_blank" rel="noreferrer">
-          Original ↗
-        </a>
-        <button className="button small" onClick={() => ref.current?.close()} autoFocus>
-          Close
-        </button>
-      </div>
-      <div className={`lightbox-stage ${full ? "full" : ""}`} onClick={(c) => c.target === c.currentTarget && ref.current?.close()}>
-        {shots.length > 1 && (
-          <button className="lightbox-nav prev" onClick={() => go(-1)} aria-label="Previous screenshot">
-            ‹
-          </button>
-        )}
-        <img src={e.url} alt={e.title || "Screenshot"} onClick={() => setFull(!full)} title={full ? "Fit to screen" : "Actual size"} />
-        {shots.length > 1 && (
-          <button className="lightbox-nav next" onClick={() => go(1)} aria-label="Next screenshot">
-            ›
-          </button>
-        )}
-      </div>
-    </dialog>
   );
 }

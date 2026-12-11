@@ -543,9 +543,11 @@ type Proof struct {
 	// Where the proof sits, from the state of its pull requests (or deleted).
 	Folder ProofFolder `protobuf:"varint,24,opt,name=folder,proto3,enum=prova.v1.ProofFolder" json:"folder,omitempty"`
 	// When the proof was moved to the trash; unset unless folder is deleted.
-	DeleteTime    *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=delete_time,json=deleteTime,proto3" json:"delete_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DeleteTime *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=delete_time,json=deleteTime,proto3" json:"delete_time,omitempty"`
+	// Review comment threads on the proof that are not resolved (ADR 0023).
+	OpenCommentCount int32 `protobuf:"varint,26,opt,name=open_comment_count,json=openCommentCount,proto3" json:"open_comment_count,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Proof) Reset() {
@@ -751,6 +753,13 @@ func (x *Proof) GetDeleteTime() *timestamppb.Timestamp {
 		return x.DeleteTime
 	}
 	return nil
+}
+
+func (x *Proof) GetOpenCommentCount() int32 {
+	if x != nil {
+		return x.OpenCommentCount
+	}
+	return 0
 }
 
 // A link from a proof to a repository and optionally a pull request.
@@ -2183,7 +2192,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06Author\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.prova.v1.AuthorKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xfc\a\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xaa\b\n" +
 	"\x05Proof\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -2215,7 +2224,8 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\tview_time\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\bviewTime\x12-\n" +
 	"\x06folder\x18\x18 \x01(\x0e2\x15.prova.v1.ProofFolderR\x06folder\x12;\n" +
 	"\vdelete_time\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"deleteTime\"\x80\x02\n" +
+	"deleteTime\x12,\n" +
+	"\x12open_comment_count\x18\x1a \x01(\x05R\x10openCommentCount\"\x80\x02\n" +
 	"\tProofLink\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+// Review comments on proofs, optionally pinned to a point on a screenshot.
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+import "prova/v1/proof.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// Reads and writes review comments on proofs (ADR 0023). Anyone who can read a proof can
+// comment on it, reply and resolve; agents comment with their sponsor's access.
+service CommentService {
+  // Lists a proof's comment threads, oldest first, each with its replies.
+  rpc ListComments(ListCommentsRequest) returns (ListCommentsResponse) {}
+  // Starts a thread (optionally pinned to a point on a screenshot) or replies to one.
+  rpc AddComment(AddCommentRequest) returns (AddCommentResponse) {}
+  // Resolves or reopens a thread.
+  rpc ResolveComment(ResolveCommentRequest) returns (ResolveCommentResponse) {}
+  // Deletes a comment (with its replies when it starts a thread). Allowed for its author,
+  // the person whose agent wrote it, and team admins.
+  rpc DeleteComment(DeleteCommentRequest) returns (DeleteCommentResponse) {}
+}
+
+// A point on an image, relative to its size: (0, 0) is the top left corner and (1, 1) the
+// bottom right, so the point stays put at any zoom or display size.
+message Pin {
+  double x = 1;
+  double y = 2;
+}
+
+// A comment. A thread is a comment without parent_id; its replies are in replies.
+message Comment {
+  string id = 1;
+  string proof_id = 2;
+  // The thread this comment replies to; empty for the comment that starts a thread.
+  string parent_id = 3;
+  // The screenshot the thread is about; empty for a comment on the whole proof, or when
+  // the screenshot was deleted.
+  string evidence_id = 4;
+  // Where on the screenshot; unset when the thread is not pinned.
+  Pin pin = 5;
+  // Markdown.
+  string body = 6;
+  Author author = 7;
+  // Threads only: whether it is resolved, by whom and when.
+  bool resolved = 8;
+  Author resolved_by = 9;
+  google.protobuf.Timestamp resolve_time = 10;
+  google.protobuf.Timestamp create_time = 11;
+  // Threads only, oldest first.
+  repeated Comment replies = 12;
+  // Threads only: 1-based position of the thread among the proof's threads, shown on its pin.
+  int32 number = 13;
+  // Whether the caller may delete the comment.
+  bool can_delete = 14;
+}
+
+// Request of CommentService.ListComments.
+message ListCommentsRequest {
+  string proof_id = 1;
+  // Leave out resolved threads.
+  bool open_only = 2;
+}
+
+// Response of CommentService.ListComments.
+message ListCommentsResponse {
+  repeated Comment comments = 1;
+  // Threads not resolved, whether or not open_only is set.
+  int32 open_count = 2;
+}
+
+// Request of CommentService.AddComment.
+message AddCommentRequest {
+  string proof_id = 1;
+  // Reply to this thread instead of starting one; the proof is then taken from it and
+  // evidence_id and pin must be empty.
+  string parent_id = 2;
+  // A screenshot of the proof the new thread is about.
+  string evidence_id = 3;
+  // Where on that screenshot, 0..1 on each axis (needs evidence_id).
+  Pin pin = 4;
+  // Markdown, at most 10,000 characters.
+  string body = 5;
+  // With parent_id: also resolve (true) the thread, for example after fixing what it asks.
+  bool resolve = 6;
+}
+
+// Response of CommentService.AddComment.
+message AddCommentResponse {
+  Comment comment = 1;
+}
+
+// Request of CommentService.ResolveComment.
+message ResolveCommentRequest {
+  // The thread, or any reply in it.
+  string id = 1;
+  // True resolves; false reopens.
+  bool resolved = 2;
+}
+
+// Response of CommentService.ResolveComment.
+message ResolveCommentResponse {
+  // The whole thread.
+  Comment comment = 1;
+}
+
+// Request of CommentService.DeleteComment.
+message DeleteCommentRequest {
+  string id = 1;
+}
+
+// Response of CommentService.DeleteComment.
+message DeleteCommentResponse {}

@@ -1,0 +1,132 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// Comment is a review comment on a proof (ADR 0023). A thread has no ParentID.
+type Comment struct {
+	ID         uuid.UUID
+	OrgID      uuid.UUID
+	ProofID    uuid.UUID
+	ParentID   uuid.UUID // uuid.Nil for a thread
+	EvidenceID uuid.UUID // uuid.Nil when not about a screenshot
+	// Pinned reports whether PinX and PinY (0..1 of the image size) are set.
+	Pinned     bool
+	PinX, PinY float64
+	Body       string
+	AuthorKind string
+	AuthorID   string
+	AuthorName string
+	// AuthorSponsorID is the person who sponsors the authoring agent (agents only).
+	AuthorSponsorID uuid.UUID
+	ResolvedAt      *time.Time
+	ResolvedByKind  string
+	ResolvedByID    string
+	ResolvedByName  string
+	CreatedAt       time.Time
+}
+
+const commentCols = `c.id, c.org_id, c.proof_id, COALESCE(c.parent_id, '00000000-0000-0000-0000-000000000000'::uuid),
+	COALESCE(c.evidence_id, '00000000-0000-0000-0000-000000000000'::uuid), c.pin_x IS NOT NULL, COALESCE(c.pin_x, 0), COALESCE(c.pin_y, 0),
+	c.body, c.author_kind, c.author_id, c.author_name,
+	COALESCE((SELECT a.sponsor_user_id FROM agents a WHERE c.author_kind = 'agent' AND a.org_id = c.org_id AND a.id::text = c.author_id), '00000000-0000-0000-0000-000000000000'::uuid),
+	c.resolved_at, c.resolved_by_kind, c.resolved_by_id, c.resolved_by_name, c.created_at`
+
+func scanComment(row pgx.Row) (Comment, error) {
+	var c Comment
+	err := row.Scan(&c.ID, &c.OrgID, &c.ProofID, &c.ParentID, &c.EvidenceID, &c.Pinned, &c.PinX, &c.PinY,
+		&c.Body, &c.AuthorKind, &c.AuthorID, &c.AuthorName, &c.AuthorSponsorID,
+		&c.ResolvedAt, &c.ResolvedByKind, &c.ResolvedByID, &c.ResolvedByName, &c.CreatedAt)
+	return c, notFound(err)
+}
+
+func nullID(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
+}
+
+// CreateComment stores a comment. A thread's evidence must belong to its proof; a reply
+// must name a thread of the same proof (otherwise ErrNotFound).
+func (s *Store) CreateComment(ctx context.Context, c Comment) (Comment, error) {
+	c.ID = newID()
+	var px, py *float64
+	if c.Pinned {
+		px, py = &c.PinX, &c.PinY
+	}
+	// The WHERE clause checks that the proof, the thread and the screenshot belong together.
+	tag, err := s.PG.Exec(ctx, `INSERT INTO proof_comments (id, org_id, proof_id, parent_id, evidence_id, pin_x, pin_y, body, author_kind, author_id, author_name)
+		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+		WHERE EXISTS (SELECT 1 FROM proofs WHERE org_id = $2 AND id = $3)
+		  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM proof_comments WHERE org_id = $2 AND proof_id = $3 AND id = $4 AND parent_id IS NULL))
+		  AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM evidence WHERE org_id = $2 AND proof_id = $3 AND id = $5))`,
+		c.ID, c.OrgID, c.ProofID, nullID(c.ParentID), nullID(c.EvidenceID), px, py, c.Body, c.AuthorKind, c.AuthorID, c.AuthorName)
+	if err != nil {
+		return c, err
+	}
+	if tag.RowsAffected() == 0 {
+		return c, ErrNotFound
+	}
+	return s.GetComment(ctx, c.OrgID, c.ID)
+}
+
+// GetComment returns one comment of the team.
+func (s *Store) GetComment(ctx context.Context, org, id uuid.UUID) (Comment, error) {
+	return scanComment(s.PG.QueryRow(ctx, `SELECT `+commentCols+` FROM proof_comments c WHERE c.org_id = $1 AND c.id = $2`, org, id))
+}
+
+// ListComments returns every comment of a proof (threads and replies), oldest first.
+func (s *Store) ListComments(ctx context.Context, org, proofID uuid.UUID) ([]Comment, error) {
+	rows, err := s.PG.Query(ctx, `SELECT `+commentCols+` FROM proof_comments c WHERE c.org_id = $1 AND c.proof_id = $2 ORDER BY c.created_at, c.id`, org, proofID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Comment
+	for rows.Next() {
+		c, err := scanComment(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// ResolveComment resolves (by is who) or reopens (by is nil) a thread.
+func (s *Store) ResolveComment(ctx context.Context, org, thread uuid.UUID, resolved bool, kind, id, name string) error {
+	var tag interface{ RowsAffected() int64 }
+	var err error
+	if resolved {
+		tag, err = s.PG.Exec(ctx, `UPDATE proof_comments SET resolved_at = COALESCE(resolved_at, now()), resolved_by_kind = $3, resolved_by_id = $4, resolved_by_name = $5
+			WHERE org_id = $1 AND id = $2 AND parent_id IS NULL`, org, thread, kind, id, name)
+	} else {
+		tag, err = s.PG.Exec(ctx, `UPDATE proof_comments SET resolved_at = NULL, resolved_by_kind = '', resolved_by_id = '', resolved_by_name = ''
+			WHERE org_id = $1 AND id = $2 AND parent_id IS NULL`, org, thread)
+	}
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// DeleteComment deletes a comment and, for a thread, its replies.
+func (s *Store) DeleteComment(ctx context.Context, org, id uuid.UUID) error {
+	tag, err := s.PG.Exec(ctx, `DELETE FROM proof_comments WHERE org_id = $1 AND id = $2`, org, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

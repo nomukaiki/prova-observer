@@ -18,7 +18,8 @@ import (
 const instructions = `Prova stores proofs that a change works: a test scenario (steps, expected and actual result, pass/fail) with evidence such as screenshots, videos, HTTP exchanges and logs, linked to the pull request it verifies.
 Typical flow: create_proof (with the pull request in pull_requests) -> add_evidence for each step (start_upload for files over 8 MiB) -> set_proof_status -> put the returned pull_request_section in the pull request description.
 Always add that "## Proof" section to the pull request description (proof links, screenshots embedded, video linked), replacing an earlier one; get_pull_request_section returns it again. Do not rely on Prova's pull request comment: it only appears where the Prova GitHub App is installed.
-Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.`
+Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.
+Reviewers comment on proofs, often pinned to a point on a screenshot. When asked to address a proof's comments: list_comments -> make the changes -> reply_to_comment on each thread (resolve: true when done).`
 
 func ptr[T any](v T) *T { return &v }
 
@@ -279,7 +280,9 @@ func (s *Server) newServer(origin string, ti *auth.TokenInfo) *mcp.Server {
 	}
 	c := s.client(origin, token)
 	addTools(srv, c)
+	addCommentTools(srv, c)
 	addResources(srv, c)
+	addCommentPrompt(srv)
 	return srv
 }
 

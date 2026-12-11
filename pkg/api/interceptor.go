@@ -28,6 +28,7 @@ var procedureScopes = map[string]string{
 	"GetUsage":         auth.ScopeProofsRead,
 	// Personal state of the caller; needs only read access to the proofs.
 	"SetProofsViewed": auth.ScopeProofsRead,
+	"ListComments":    auth.ScopeProofsRead,
 
 	"CreateProof":       auth.ScopeProofsWrite,
 	"UpdateProof":       auth.ScopeProofsWrite,
@@ -37,6 +38,10 @@ var procedureScopes = map[string]string{
 	"MoveProofs":        auth.ScopeProofsWrite,
 	"LinkPullRequest":   auth.ScopeProofsWrite,
 	"UnlinkPullRequest": auth.ScopeProofsWrite,
+	// Review comments (ADR 0023): anyone who can read the proof, agents included.
+	"AddComment":     auth.ScopeProofsWrite,
+	"ResolveComment": auth.ScopeProofsWrite,
+	"DeleteComment":  auth.ScopeProofsWrite,
 
 	"AddEvidence":    auth.ScopeEvidenceWrite,
 	"CreateUpload":   auth.ScopeEvidenceWrite,

@@ -108,8 +108,12 @@ short-lived API token and calls the same API the UI and CLI use. See
 | `get_proof` | One proof with steps, links and evidence (15-minute download links) |
 | `connect_repository` | Connect the repository to a Prova application at setup (never moves it from another app) |
 | `list_repositories` | Repositories with proofs and whether the GitHub App is installed |
+| `list_comments` | A proof's review comments, with the screenshot and point each is pinned to |
+| `reply_to_comment` | Reply to a comment thread, optionally resolving it |
+| `resolve_comment` | Resolve or reopen a comment thread |
+| `add_comment` | Start a comment thread, optionally pinned to a point on a screenshot |
 
-Also a `prova://proofs/{id}` resource and a `prove_change` prompt.
+Also a `prova://proofs/{id}` resource and the `prove_change` and `address_comments` prompts.
 
 ## Repository layout
 

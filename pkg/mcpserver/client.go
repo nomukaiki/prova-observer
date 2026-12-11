@@ -12,6 +12,7 @@ type apiClient struct {
 	evidence provav1connect.EvidenceServiceClient
 	repos    provav1connect.RepositoryServiceClient
 	apps     provav1connect.ApplicationServiceClient
+	comments provav1connect.CommentServiceClient
 }
 
 type bearerTransport struct {
@@ -43,5 +44,6 @@ func (s *Server) client(origin, token string) *apiClient {
 		evidence: provav1connect.NewEvidenceServiceClient(hc, u),
 		repos:    provav1connect.NewRepositoryServiceClient(hc, u),
 		apps:     provav1connect.NewApplicationServiceClient(hc, u),
+		comments: provav1connect.NewCommentServiceClient(hc, u),
 	}
 }

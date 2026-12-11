@@ -65,6 +65,8 @@ type Proof struct {
 	ViewedAt *time.Time
 	// DeletedAt is when the proof went to the trash; nil when it is not deleted.
 	DeletedAt *time.Time
+	// OpenComments counts the review threads that are not resolved (ADR 0023).
+	OpenComments int
 }
 
 // Proof folders (ADR 0015).
@@ -106,7 +108,8 @@ const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expect
 	(SELECT count(*) FROM evidence e WHERE e.proof_id = p.id),
 	CASE WHEN ` + nonProduction + ` THEN 'non_production' ELSE 'possibly_sensitive' END,
 	COALESCE((SELECT a.sponsor_user_id FROM agents a WHERE p.author_kind = 'agent' AND a.org_id = p.org_id AND a.id::text = p.author_id), '00000000-0000-0000-0000-000000000000'::uuid),
-	` + folderExpr + `, p.deleted_at`
+	` + folderExpr + `, p.deleted_at,
+	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL)`
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
 const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id)
@@ -116,7 +119,7 @@ func scanProof(row pgx.Row) (Proof, error) {
 	var p Proof
 	err := row.Scan(&p.ID, &p.OrgID, &p.Title, &p.Summary, &p.Preconditions, &p.ExpectedResult, &p.ActualResult, &p.Status, &p.EnvironmentKind,
 		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.App, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
-		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt)
+		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt, &p.OpenComments)
 	return p, notFound(err)
 }
 

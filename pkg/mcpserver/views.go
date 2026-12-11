@@ -62,6 +62,7 @@ type proofView struct {
 	Links            []linkView     `json:"links,omitempty"`
 	Evidence         []evidenceView `json:"evidence,omitempty"`
 	EvidenceCount    int            `json:"evidence_count"`
+	OpenComments     int            `json:"open_comments,omitempty"`
 	UpdatedAt        string         `json:"updated_at,omitempty"`
 }
 
@@ -92,7 +93,7 @@ func viewProof(p *provav1.Proof) proofView {
 		Preconditions: p.GetPreconditions(), ExpectedResult: p.GetExpectedResult(), ActualResult: p.GetActualResult(),
 		Environment: enumName(p.GetEnvironment().GetKind().String(), "ENVIRONMENT_KIND_"), EnvironmentURL: p.GetEnvironment().GetUrl(),
 		EnvironmentLabel: p.GetEnvironment().GetLabel(), CommitSHA: p.GetCommitSha(), App: p.GetApp(), Author: p.GetAuthor().GetDisplayName(),
-		EvidenceCount: int(p.GetEvidenceCount()),
+		EvidenceCount: int(p.GetEvidenceCount()), OpenComments: int(p.GetOpenCommentCount()),
 	}
 	if t := p.GetUpdateTime(); t != nil {
 		v.UpdatedAt = t.AsTime().UTC().Format("2006-01-02T15:04:05Z")

@@ -157,6 +157,8 @@ message Proof {
   ProofFolder folder = 24;
   // When the proof was moved to the trash; unset unless folder is deleted.
   google.protobuf.Timestamp delete_time = 25;
+  // Review comment threads on the proof that are not resolved (ADR 0023).
+  int32 open_comment_count = 26;
 }
 
 // A link from a proof to a repository and optionally a pull request.
