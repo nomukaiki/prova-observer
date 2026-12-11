@@ -33,11 +33,21 @@ claude plugin install prova@prova --scope project
 
 ## Sign in
 
-The MCP server authenticates with an agent token from the `PROVA_TOKEN` environment
-variable. Create the token in Prova (Settings → MCP clients → Add MCP client) and set it in
-your shell profile or your cloud environment's variables. Never paste it into a chat or
-commit it. Without `PROVA_TOKEN`, Claude Code offers to sign in to Prova with OAuth when
-you run `/mcp`.
+The MCP server signs in with OAuth: run `claude mcp login plugin:prova:prova` (or `/mcp`
+→ `plugin:prova:prova` → Authenticate) and approve access in your browser. There is no
+token to copy. Prova adds Claude Code as an MCP client sponsored by you.
+
+For CI and other headless runs, create a token instead (Settings → MCP clients → Add MCP
+client → Use a token), set it as `PROVA_TOKEN` in the environment and add the server with
+it next to the plugin's:
+
+```
+claude mcp add --transport http --scope project prova https://app.prova.observer/mcp \
+  --header 'Authorization: Bearer ${PROVA_TOKEN}'
+```
+
+Never paste the token into a chat or commit it. The plugin's own server sends no token
+because a configured `Authorization` header turns Claude Code's OAuth sign-in off.
 
 ## Options
 
@@ -65,8 +75,8 @@ generated code. The Prova GitHub App applies the same file to its pull request c
 ## What it runs and sends
 
 - **The MCP server** sends what Claude passes to the Prova tools (scenarios, evidence,
-  results) to your Prova deployment, `app.prova.observer` by default, with the
-  `PROVA_TOKEN` agent token.
+  results) to your Prova deployment, `app.prova.observer` by default, with the OAuth
+  access token Claude Code holds for it.
 - **The session-start hook** prints a fixed sentence. It reads and sends nothing.
 - **The pull request hook** (`hooks/proof-check.sh`, a plain shell script) runs `git` in
   the repository to list the files the branch changes. If `PROVA_TOKEN` is set, it asks

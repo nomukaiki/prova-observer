@@ -49,11 +49,28 @@ func agentName(n string) (string, error) {
 	return n, nil
 }
 
-// setupPrompt is the prompt for a token agent named name. It holds no secret: the token is
-// returned in its own field and reaches the agent through PROVA_TOKEN.
-func (s *Server) setupPrompt(ctx context.Context, name string) string {
+// setupPrompt is the prompt for client (see setup.Client*). With token it is the variant
+// for an agent token; it holds no secret either way: the token is returned in its own
+// field and reaches the agent through PROVA_TOKEN.
+func (s *Server) setupPrompt(ctx context.Context, client string, token bool) string {
 	origin := s.publicURL(ctx)
-	return setup.Render(setup.Options{PublicURL: origin, MCPURL: origin + "/mcp", Token: true, Client: setup.ClientFromName(name)})
+	return setup.Render(setup.Options{PublicURL: origin, MCPURL: origin + "/mcp", Token: token, Client: client})
+}
+
+func setupClient(c string) (string, error) {
+	if !setup.KnownClient(c) {
+		return "", invalid("client %q is not one of claude-code, codex, cursor, gemini-cli, copilot or empty", c)
+	}
+	return c, nil
+}
+
+// GetSetupPrompt implements AccessService: the prompt in the Add MCP client dialog.
+func (s *Server) GetSetupPrompt(ctx context.Context, req *connect.Request[provav1.GetSetupPromptRequest]) (*connect.Response[provav1.GetSetupPromptResponse], error) {
+	client, err := setupClient(req.Msg.GetClient())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.GetSetupPromptResponse{SetupPrompt: s.setupPrompt(ctx, client, req.Msg.GetToken())}), nil
 }
 
 // CreateAgent implements AccessService: "Add MCP client" in the dashboard.
@@ -62,6 +79,12 @@ func (s *Server) CreateAgent(ctx context.Context, req *connect.Request[provav1.C
 	name, err := agentName(req.Msg.GetName())
 	if err != nil {
 		return nil, err
+	}
+	client := setup.ClientFromName(name)
+	if req.Msg.Client != nil {
+		if client, err = setupClient(req.Msg.GetClient()); err != nil {
+			return nil, err
+		}
 	}
 	tok, err := tokens.New(tokens.Agent)
 	if err != nil {
@@ -72,7 +95,7 @@ func (s *Server) CreateAgent(ctx context.Context, req *connect.Request[provav1.C
 		return nil, storeErr(err, "agent")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.create", a.ID.String(), map[string]any{"name": name})
-	return connect.NewResponse(&provav1.CreateAgentResponse{Agent: toAgent(a), Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, name)}), nil
+	return connect.NewResponse(&provav1.CreateAgentResponse{Agent: toAgent(a), Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, client, true)}), nil
 }
 
 // ListAgents implements AccessService.
@@ -107,7 +130,7 @@ func (s *Server) RotateAgentToken(ctx context.Context, req *connect.Request[prov
 	if a, err := s.st.GetAgent(ctx, p.OrgID, id); err == nil {
 		name = a.Name
 	}
-	return connect.NewResponse(&provav1.RotateAgentTokenResponse{Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, name)}), nil
+	return connect.NewResponse(&provav1.RotateAgentTokenResponse{Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, setup.ClientFromName(name), true)}), nil
 }
 
 // RevokeAgent implements AccessService.

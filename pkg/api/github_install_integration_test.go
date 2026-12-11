@@ -146,7 +146,7 @@ func TestGitHubInstallButton(t *testing.T) {
 
 	// The installer: linked to team A with its repositories, back on team A's Applications page.
 	res := callback(url.Values{"installation_id": {id}, "setup_action": {"install"}, "code": {"code-acme"}, "state": {stateA}})
-	if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "http://a.test/apps?github=connected" {
+	if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "http://a.test/?github=connected" {
 		t.Fatalf("install callback = %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
 	if org, err := e.st.InstallationOrg(ctx, inst); err != nil || org != e.orgA {
@@ -189,7 +189,7 @@ func TestGitHubInstallButton(t *testing.T) {
 	}
 
 	evil := start("a.test", adminA, "?return="+url.QueryEscape("//evil.example/x"))
-	if res := callback(url.Values{"installation_id": {id}, "code": {"code-acme"}, "state": {evil}}); res.Header.Get("Location") != "http://a.test/apps?github=connected" {
+	if res := callback(url.Values{"installation_id": {id}, "code": {"code-acme"}, "state": {evil}}); res.Header.Get("Location") != "http://a.test/?github=connected" {
 		t.Fatalf("foreign return = %q", res.Header.Get("Location"))
 	}
 

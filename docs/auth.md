@@ -5,7 +5,7 @@ Every request resolves to one principal acting in one team.
 | Principal | How it signs in | Scopes |
 |---|---|---|
 | **Person** | Browser sign-in with OIDC (Google by default). The first person to sign in becomes owner (team admin); later people need an invitation from an admin or an e-mail domain in `PROVA_ALLOWED_DOMAINS` (ADR 0012). Session cookie `__Host-prova_session`; unsafe requests echo the `prova_csrf` cookie in `X-Prova-CSRF`. | all |
-| **Agent** (MCP client) | An agent token `prova_agt_…` created in Settings → *Add MCP client*, or OAuth from an MCP client. | `proofs:read`, `proofs:write`, `evidence:write` |
+| **Agent** (MCP client) | OAuth sign-in from an MCP client (Settings → *Add MCP client*, the default), or a named agent token `prova_agt_…` from the same dialog for CI and headless use. | `proofs:read`, `proofs:write`, `evidence:write` |
 | **CI workload** | A GitHub Actions OIDC token matched against a trust policy (issuer, audience, repositories, ref pattern). | the policy's scopes |
 | **API token** | `prova_tok_…`, optionally limited to repositories, expires (default 90 days). | the token's scopes |
 | **Operator** | `PROVA_ADMIN_TOKEN`, or every request in open local mode. | all |

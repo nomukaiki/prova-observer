@@ -13,6 +13,7 @@ import (
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 	"github.com/nomukaiki/prova-observer/pkg/auth"
 	"github.com/nomukaiki/prova-observer/pkg/store"
+	"github.com/nomukaiki/prova-observer/pkg/worker"
 )
 
 // commentDebounce batches PR comment updates while an agent is still adding evidence.
@@ -408,7 +409,7 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 		if err != nil {
 			return nil, storeErr(err, "proofs")
 		}
-		out.Counts = &provav1.ProofCounts{Inbox: int32(c.Inbox), InboxUnviewed: int32(c.InboxUnviewed), Merged: int32(c.Merged), Closed: int32(c.Closed)}
+		out.Counts = &provav1.ProofCounts{Inbox: int32(c.Inbox), InboxUnviewed: int32(c.InboxUnviewed), Merged: int32(c.Merged), Closed: int32(c.Closed), Deleted: int32(c.Deleted)}
 	}
 	for _, pr := range proofs {
 		v := s.toProof(origin, pr)
@@ -442,31 +443,59 @@ func (s *Server) ListApps(ctx context.Context, req *connect.Request[provav1.List
 	return connect.NewResponse(out), nil
 }
 
-// DeleteProof implements ProofService. Stored evidence objects are deleted too.
+// DeleteProof implements ProofService. It moves the proof to the trash (ADR 0022); with
+// permanent, the proof and its stored evidence objects are deleted for good.
 func (s *Server) DeleteProof(ctx context.Context, req *connect.Request[provav1.DeleteProofRequest]) (*connect.Response[provav1.DeleteProofResponse], error) {
-	pr, err := s.loadWritable(ctx, req.Msg.GetId())
+	pr, err := s.loadDeletable(ctx, req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
-	if !canDelete(principal(ctx), pr) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the proof's author, the person whose agent created it, or a team admin can delete it"))
-	}
 	prs, _ := s.st.PullRequestsOfProof(ctx, pr.ID)
-	keys, err := s.st.DeleteProof(ctx, pr.OrgID, pr.ID)
-	if err != nil {
-		return nil, storeErr(err, "proof")
-	}
-	for _, k := range keys {
-		if err := s.o.Blob.Delete(ctx, k); err != nil {
-			s.log.Warn("delete evidence object", "key", k, "err", err)
+	action := "proof.trash"
+	if req.Msg.GetPermanent() {
+		action = "proof.delete"
+		if err := worker.PurgeProof(ctx, s.st, s.o.Blob, pr.OrgID, pr.ID); err != nil {
+			return nil, storeErr(err, "proof")
 		}
+	} else if err := s.st.TrashProof(ctx, pr.OrgID, pr.ID, true); err != nil {
+		return nil, storeErr(err, "proof")
 	}
 	for _, id := range prs {
 		s.enqueueComment(ctx, id)
 	}
 	p := principal(ctx)
-	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.delete", pr.ID.String(), nil)
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, action, pr.ID.String(), nil)
 	return connect.NewResponse(&provav1.DeleteProofResponse{}), nil
+}
+
+// RestoreProof implements ProofService: the proof leaves the trash.
+func (s *Server) RestoreProof(ctx context.Context, req *connect.Request[provav1.RestoreProofRequest]) (*connect.Response[provav1.RestoreProofResponse], error) {
+	pr, err := s.loadDeletable(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.st.TrashProof(ctx, pr.OrgID, pr.ID, false); err != nil {
+		return nil, storeErr(err, "proof")
+	}
+	prs, _ := s.st.PullRequestsOfProof(ctx, pr.ID)
+	for _, id := range prs {
+		s.enqueueComment(ctx, id)
+	}
+	p := principal(ctx)
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.restore", pr.ID.String(), nil)
+	return connect.NewResponse(&provav1.RestoreProofResponse{}), nil
+}
+
+// loadDeletable loads a proof the caller may change and delete (ADR 0013).
+func (s *Server) loadDeletable(ctx context.Context, id string) (store.Proof, error) {
+	pr, err := s.loadWritable(ctx, id)
+	if err != nil {
+		return pr, err
+	}
+	if !canDelete(principal(ctx), pr) {
+		return pr, connect.NewError(connect.CodePermissionDenied, errors.New("only the proof's author, the person whose agent created it, or a team admin can delete it"))
+	}
+	return pr, nil
 }
 
 // maxMove is how many proofs one MoveProofs call may change.

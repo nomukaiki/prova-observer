@@ -26,7 +26,7 @@ import (
 // sends them back to the App's callback URL, /github/setup, with the installation id, the
 // state and an OAuth code. Prova checks with the person's own GitHub token that they can see
 // the installation, links it to the team named in the state and records its repositories,
-// then returns them to the team's Applications page (/apps). A distribution hosting many teams
+// then returns them to the team's Applications page. A distribution hosting many teams
 // serves /github/setup on one host; the state carries the team and its origin.
 
 const installStateTTL = time.Hour
@@ -191,13 +191,12 @@ func (s *Server) githubSetup(w http.ResponseWriter, r *http.Request) {
 	s.log.Info("github installation linked", "installation", inst)
 	back := st.Return
 	if back == "" {
-		back = "/apps"
+		back = "/" // Applications, the home page
 	}
 	http.Redirect(w, r, st.Origin+back+"?github=connected", http.StatusFound)
 }
 
-// returnPath keeps a same-origin path of the web UI, such as /apps/<id>, and drops anything
-// else.
+// returnPath keeps an application page of the web UI (/apps/<id>…) and drops anything else.
 func returnPath(p string) string {
 	if !strings.HasPrefix(p, "/apps") || strings.ContainsAny(p, "?#\\") || strings.Contains(p, "//") || len(p) > 200 {
 		return ""
@@ -241,7 +240,7 @@ func (s *Server) installPage(w http.ResponseWriter, status int, title, msg, orig
 	w.WriteHeader(status)
 	link := ""
 	if origin != "" {
-		link = fmt.Sprintf(`<p><a href="%s/apps">Back to Prova</a></p>`, html.EscapeString(origin))
+		link = fmt.Sprintf(`<p><a href="%s/">Back to Prova</a></p>`, html.EscapeString(origin))
 	}
 	fmt.Fprintf(w, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>%s · Prova</title><body style="font:15px system-ui;margin:3rem auto;max-width:36rem;padding:0 1rem"><h1 style="font-size:1.4rem">%s</h1><p>%s</p>%s`,
 		html.EscapeString(title), html.EscapeString(title), html.EscapeString(msg), link)

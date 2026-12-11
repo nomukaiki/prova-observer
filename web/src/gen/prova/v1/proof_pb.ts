@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/proof.proto.
  */
 export const file_prova_v1_proof: GenFile = /*@__PURE__*/
-  fileDesc("ChRwcm92YS92MS9wcm9vZi5wcm90bxIIcHJvdmEudjEiUgoLRW52aXJvbm1lbnQSJwoEa2luZBgBIAEoDjIZLnByb3ZhLnYxLkVudmlyb25tZW50S2luZBILCgN1cmwYAiABKAkSDQoFbGFiZWwYAyABKAkiZAoJUHJvb2ZTdGVwEg4KBmFjdGlvbhgBIAEoCRIQCghleHBlY3RlZBgCIAEoCRIOCgZhY3R1YWwYAyABKAkSJQoGc3RhdHVzGAQgASgOMhUucHJvdmEudjEuUHJvb2ZTdGF0dXMiTgoGQXV0aG9yEiIKBGtpbmQYASABKA4yFC5wcm92YS52MS5BdXRob3JLaW5kEgoKAmlkGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCSLRBQoFUHJvb2YSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRIVCg1wcmVjb25kaXRpb25zGAQgASgJEiIKBXN0ZXBzGAUgAygLMhMucHJvdmEudjEuUHJvb2ZTdGVwEhcKD2V4cGVjdGVkX3Jlc3VsdBgGIAEoCRIVCg1hY3R1YWxfcmVzdWx0GAcgASgJEiUKBnN0YXR1cxgIIAEoDjIVLnByb3ZhLnYxLlByb29mU3RhdHVzEioKC2Vudmlyb25tZW50GAkgASgLMhUucHJvdmEudjEuRW52aXJvbm1lbnQSEgoKY29tbWl0X3NoYRgKIAEoCRIqCgtzZW5zaXRpdml0eRgLIAEoDjIVLnByb3ZhLnYxLlNlbnNpdGl2aXR5EiAKBmF1dGhvchgMIAEoCzIQLnByb3ZhLnYxLkF1dGhvchIiCgVsaW5rcxgNIAMoCzITLnByb3ZhLnYxLlByb29mTGluaxIkCghldmlkZW5jZRgOIAMoCzISLnByb3ZhLnYxLkV2aWRlbmNlEhYKDmV2aWRlbmNlX2NvdW50GA8gASgFEgsKA3VybBgQIAEoCRIvCgtjcmVhdGVfdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA2FwcBgTIAEoCRIkCghwcmV2aWV3cxgUIAMoCzISLnByb3ZhLnYxLkV2aWRlbmNlEhIKCmNhbl9kZWxldGUYFSABKAgSDgoGdmlld2VkGBYgASgIEi0KCXZpZXdfdGltZRgXIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJQoGZm9sZGVyGBggASgOMhUucHJvdmEudjEuUHJvb2ZGb2xkZXIiogEKCVByb29mTGluaxISCgpyZXBvc2l0b3J5GAEgASgJEhsKE3B1bGxfcmVxdWVzdF9udW1iZXIYAiABKAUSGgoScHVsbF9yZXF1ZXN0X3RpdGxlGAMgASgJEhgKEHB1bGxfcmVxdWVzdF91cmwYBCABKAkSEgoKY29tbWl0X3NoYRgFIAEoCRIaChJwdWxsX3JlcXVlc3Rfc3RhdGUYBiABKAkivAIKEkNyZWF0ZVByb29mUmVxdWVzdBINCgV0aXRsZRgBIAEoCRIPCgdzdW1tYXJ5GAIgASgJEhUKDXByZWNvbmRpdGlvbnMYAyABKAkSIgoFc3RlcHMYBCADKAsyEy5wcm92YS52MS5Qcm9vZlN0ZXASFwoPZXhwZWN0ZWRfcmVzdWx0GAUgASgJEhUKDWFjdHVhbF9yZXN1bHQYBiABKAkSJQoGc3RhdHVzGAcgASgOMhUucHJvdmEudjEuUHJvb2ZTdGF0dXMSKgoLZW52aXJvbm1lbnQYCCABKAsyFS5wcm92YS52MS5FbnZpcm9ubWVudBISCgpjb21taXRfc2hhGAkgASgJEicKBWxpbmtzGAogAygLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYSCwoDYXBwGAsgASgJIjUKE0NyZWF0ZVByb29mUmVzcG9uc2USHgoFcHJvb2YYASABKAsyDy5wcm92YS52MS5Qcm9vZiKLAgoSVXBkYXRlUHJvb2ZSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg8KB3N1bW1hcnkYAyABKAkSFQoNcHJlY29uZGl0aW9ucxgEIAEoCRIiCgVzdGVwcxgFIAMoCzITLnByb3ZhLnYxLlByb29mU3RlcBIRCglzdGVwc19zZXQYBiABKAgSFwoPZXhwZWN0ZWRfcmVzdWx0GAcgASgJEhUKDWFjdHVhbF9yZXN1bHQYCCABKAkSKgoLZW52aXJvbm1lbnQYCSABKAsyFS5wcm92YS52MS5FbnZpcm9ubWVudBISCgpjb21taXRfc2hhGAogASgJEgsKA2FwcBgLIAEoCSI1ChNVcGRhdGVQcm9vZlJlc3BvbnNlEh4KBXByb29mGAEgASgLMg8ucHJvdmEudjEuUHJvb2YiYQoVU2V0UHJvb2ZTdGF0dXNSZXF1ZXN0EgoKAmlkGAEgASgJEiUKBnN0YXR1cxgCIAEoDjIVLnByb3ZhLnYxLlByb29mU3RhdHVzEhUKDWFjdHVhbF9yZXN1bHQYAyABKAkiSgoWU2V0UHJvb2ZTdGF0dXNSZXNwb25zZRIeCgVwcm9vZhgBIAEoCzIPLnByb3ZhLnYxLlByb29mEhAKCHdhcm5pbmdzGAIgAygJIh0KD0dldFByb29mUmVxdWVzdBIKCgJpZBgBIAEoCSIyChBHZXRQcm9vZlJlc3BvbnNlEh4KBXByb29mGAEgASgLMg8ucHJvdmEudjEuUHJvb2YitAIKEUxpc3RQcm9vZnNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkSGwoTcHVsbF9yZXF1ZXN0X251bWJlchgCIAEoBRIlCgZzdGF0dXMYAyABKA4yFS5wcm92YS52MS5Qcm9vZlN0YXR1cxIpCgthdXRob3Jfa2luZBgEIAEoDjIULnByb3ZhLnYxLkF1dGhvcktpbmQSKgoLc2Vuc2l0aXZpdHkYBSABKA4yFS5wcm92YS52MS5TZW5zaXRpdml0eRIRCglwYWdlX3NpemUYBiABKAUSEgoKcGFnZV90b2tlbhgHIAEoCRILCgNhcHAYCCABKAkSJQoGZm9sZGVyGAkgASgOMhUucHJvdmEudjEuUHJvb2ZGb2xkZXISFQoNdW52aWV3ZWRfb25seRgKIAEoCCJUCgtQcm9vZkNvdW50cxINCgVpbmJveBgBIAEoBRIWCg5pbmJveF91bnZpZXdlZBgCIAEoBRIOCgZtZXJnZWQYAyABKAUSDgoGY2xvc2VkGAQgASgFInUKEkxpc3RQcm9vZnNSZXNwb25zZRIfCgZwcm9vZnMYASADKAsyDy5wcm92YS52MS5Qcm9vZhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSJQoGY291bnRzGAMgASgLMhUucHJvdmEudjEuUHJvb2ZDb3VudHMiIAoSRGVsZXRlUHJvb2ZSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE0RlbGV0ZVByb29mUmVzcG9uc2UiLQoRTW92ZVByb29mc1JlcXVlc3QSCwoDaWRzGAEgAygJEgsKA2FwcBgCIAEoCSIjChJNb3ZlUHJvb2ZzUmVzcG9uc2USDQoFbW92ZWQYASABKAUiJQoPTGlzdEFwcHNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkiKAoDQXBwEgwKBG5hbWUYASABKAkSEwoLcHJvb2ZfY291bnQYAiABKAUiLwoQTGlzdEFwcHNSZXNwb25zZRIbCgRhcHBzGAEgAygLMg0ucHJvdmEudjEuQXBwIjUKFlNldFByb29mc1ZpZXdlZFJlcXVlc3QSCwoDaWRzGAEgAygJEg4KBnZpZXdlZBgCIAEoCCIZChdTZXRQcm9vZnNWaWV3ZWRSZXNwb25zZSp1CgtQcm9vZkZvbGRlchIcChhQUk9PRl9GT0xERVJfVU5TUEVDSUZJRUQQABIWChJQUk9PRl9GT0xERVJfSU5CT1gQARIXChNQUk9PRl9GT0xERVJfTUVSR0VEEAISFwoTUFJPT0ZfRk9MREVSX0NMT1NFRBADKo8BCgtQcm9vZlN0YXR1cxIcChhQUk9PRl9TVEFUVVNfVU5TUEVDSUZJRUQQABIWChJQUk9PRl9TVEFUVVNfRFJBRlQQARIXChNQUk9PRl9TVEFUVVNfUEFTU0VEEAISFwoTUFJPT0ZfU1RBVFVTX0ZBSUxFRBADEhgKFFBST09GX1NUQVRVU19CTE9DS0VEEAQqhgEKD0Vudmlyb25tZW50S2luZBIgChxFTlZJUk9OTUVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASGgoWRU5WSVJPTk1FTlRfS0lORF9MT0NBTBABEhwKGEVOVklST05NRU5UX0tJTkRfUFJFVklFVxACEhcKE0VOVklST05NRU5UX0tJTkRfQ0kQAypuCgtTZW5zaXRpdml0eRIbChdTRU5TSVRJVklUWV9VTlNQRUNJRklFRBAAEh4KGlNFTlNJVElWSVRZX05PTl9QUk9EVUNUSU9OEAESIgoeU0VOU0lUSVZJVFlfUE9TU0lCTFlfU0VOU0lUSVZFEAIqgQEKCkF1dGhvcktpbmQSGwoXQVVUSE9SX0tJTkRfVU5TUEVDSUZJRUQQABIUChBBVVRIT1JfS0lORF9VU0VSEAESFQoRQVVUSE9SX0tJTkRfQUdFTlQQAhISCg5BVVRIT1JfS0lORF9DSRADEhUKEUFVVEhPUl9LSU5EX1RPS0VOEAQyyQUKDFByb29mU2VydmljZRJMCgtDcmVhdGVQcm9vZhIcLnByb3ZhLnYxLkNyZWF0ZVByb29mUmVxdWVzdBodLnByb3ZhLnYxLkNyZWF0ZVByb29mUmVzcG9uc2UiABJMCgtVcGRhdGVQcm9vZhIcLnByb3ZhLnYxLlVwZGF0ZVByb29mUmVxdWVzdBodLnByb3ZhLnYxLlVwZGF0ZVByb29mUmVzcG9uc2UiABJVCg5TZXRQcm9vZlN0YXR1cxIfLnByb3ZhLnYxLlNldFByb29mU3RhdHVzUmVxdWVzdBogLnByb3ZhLnYxLlNldFByb29mU3RhdHVzUmVzcG9uc2UiABJDCghHZXRQcm9vZhIZLnByb3ZhLnYxLkdldFByb29mUmVxdWVzdBoaLnByb3ZhLnYxLkdldFByb29mUmVzcG9uc2UiABJJCgpMaXN0UHJvb2ZzEhsucHJvdmEudjEuTGlzdFByb29mc1JlcXVlc3QaHC5wcm92YS52MS5MaXN0UHJvb2ZzUmVzcG9uc2UiABJMCgtEZWxldGVQcm9vZhIcLnByb3ZhLnYxLkRlbGV0ZVByb29mUmVxdWVzdBodLnByb3ZhLnYxLkRlbGV0ZVByb29mUmVzcG9uc2UiABJJCgpNb3ZlUHJvb2ZzEhsucHJvdmEudjEuTW92ZVByb29mc1JlcXVlc3QaHC5wcm92YS52MS5Nb3ZlUHJvb2ZzUmVzcG9uc2UiABJDCghMaXN0QXBwcxIZLnByb3ZhLnYxLkxpc3RBcHBzUmVxdWVzdBoaLnByb3ZhLnYxLkxpc3RBcHBzUmVzcG9uc2UiABJYCg9TZXRQcm9vZnNWaWV3ZWQSIC5wcm92YS52MS5TZXRQcm9vZnNWaWV3ZWRSZXF1ZXN0GiEucHJvdmEudjEuU2V0UHJvb2ZzVmlld2VkUmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_prova_v1_evidence, file_prova_v1_repository]);
+  fileDesc("ChRwcm92YS92MS9wcm9vZi5wcm90bxIIcHJvdmEudjEiUgoLRW52aXJvbm1lbnQSJwoEa2luZBgBIAEoDjIZLnByb3ZhLnYxLkVudmlyb25tZW50S2luZBILCgN1cmwYAiABKAkSDQoFbGFiZWwYAyABKAkiZAoJUHJvb2ZTdGVwEg4KBmFjdGlvbhgBIAEoCRIQCghleHBlY3RlZBgCIAEoCRIOCgZhY3R1YWwYAyABKAkSJQoGc3RhdHVzGAQgASgOMhUucHJvdmEudjEuUHJvb2ZTdGF0dXMiTgoGQXV0aG9yEiIKBGtpbmQYASABKA4yFC5wcm92YS52MS5BdXRob3JLaW5kEgoKAmlkGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCSKCBgoFUHJvb2YSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRIVCg1wcmVjb25kaXRpb25zGAQgASgJEiIKBXN0ZXBzGAUgAygLMhMucHJvdmEudjEuUHJvb2ZTdGVwEhcKD2V4cGVjdGVkX3Jlc3VsdBgGIAEoCRIVCg1hY3R1YWxfcmVzdWx0GAcgASgJEiUKBnN0YXR1cxgIIAEoDjIVLnByb3ZhLnYxLlByb29mU3RhdHVzEioKC2Vudmlyb25tZW50GAkgASgLMhUucHJvdmEudjEuRW52aXJvbm1lbnQSEgoKY29tbWl0X3NoYRgKIAEoCRIqCgtzZW5zaXRpdml0eRgLIAEoDjIVLnByb3ZhLnYxLlNlbnNpdGl2aXR5EiAKBmF1dGhvchgMIAEoCzIQLnByb3ZhLnYxLkF1dGhvchIiCgVsaW5rcxgNIAMoCzITLnByb3ZhLnYxLlByb29mTGluaxIkCghldmlkZW5jZRgOIAMoCzISLnByb3ZhLnYxLkV2aWRlbmNlEhYKDmV2aWRlbmNlX2NvdW50GA8gASgFEgsKA3VybBgQIAEoCRIvCgtjcmVhdGVfdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLdXBkYXRlX3RpbWUYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA2FwcBgTIAEoCRIkCghwcmV2aWV3cxgUIAMoCzISLnByb3ZhLnYxLkV2aWRlbmNlEhIKCmNhbl9kZWxldGUYFSABKAgSDgoGdmlld2VkGBYgASgIEi0KCXZpZXdfdGltZRgXIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJQoGZm9sZGVyGBggASgOMhUucHJvdmEudjEuUHJvb2ZGb2xkZXISLwoLZGVsZXRlX3RpbWUYGSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqIBCglQcm9vZkxpbmsSEgoKcmVwb3NpdG9yeRgBIAEoCRIbChNwdWxsX3JlcXVlc3RfbnVtYmVyGAIgASgFEhoKEnB1bGxfcmVxdWVzdF90aXRsZRgDIAEoCRIYChBwdWxsX3JlcXVlc3RfdXJsGAQgASgJEhIKCmNvbW1pdF9zaGEYBSABKAkSGgoScHVsbF9yZXF1ZXN0X3N0YXRlGAYgASgJIrwCChJDcmVhdGVQcm9vZlJlcXVlc3QSDQoFdGl0bGUYASABKAkSDwoHc3VtbWFyeRgCIAEoCRIVCg1wcmVjb25kaXRpb25zGAMgASgJEiIKBXN0ZXBzGAQgAygLMhMucHJvdmEudjEuUHJvb2ZTdGVwEhcKD2V4cGVjdGVkX3Jlc3VsdBgFIAEoCRIVCg1hY3R1YWxfcmVzdWx0GAYgASgJEiUKBnN0YXR1cxgHIAEoDjIVLnByb3ZhLnYxLlByb29mU3RhdHVzEioKC2Vudmlyb25tZW50GAggASgLMhUucHJvdmEudjEuRW52aXJvbm1lbnQSEgoKY29tbWl0X3NoYRgJIAEoCRInCgVsaW5rcxgKIAMoCzIYLnByb3ZhLnYxLlB1bGxSZXF1ZXN0UmVmEgsKA2FwcBgLIAEoCSI1ChNDcmVhdGVQcm9vZlJlc3BvbnNlEh4KBXByb29mGAEgASgLMg8ucHJvdmEudjEuUHJvb2YiiwIKElVwZGF0ZVByb29mUmVxdWVzdBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEhUKDXByZWNvbmRpdGlvbnMYBCABKAkSIgoFc3RlcHMYBSADKAsyEy5wcm92YS52MS5Qcm9vZlN0ZXASEQoJc3RlcHNfc2V0GAYgASgIEhcKD2V4cGVjdGVkX3Jlc3VsdBgHIAEoCRIVCg1hY3R1YWxfcmVzdWx0GAggASgJEioKC2Vudmlyb25tZW50GAkgASgLMhUucHJvdmEudjEuRW52aXJvbm1lbnQSEgoKY29tbWl0X3NoYRgKIAEoCRILCgNhcHAYCyABKAkiNQoTVXBkYXRlUHJvb2ZSZXNwb25zZRIeCgVwcm9vZhgBIAEoCzIPLnByb3ZhLnYxLlByb29mImEKFVNldFByb29mU3RhdHVzUmVxdWVzdBIKCgJpZBgBIAEoCRIlCgZzdGF0dXMYAiABKA4yFS5wcm92YS52MS5Qcm9vZlN0YXR1cxIVCg1hY3R1YWxfcmVzdWx0GAMgASgJIkoKFlNldFByb29mU3RhdHVzUmVzcG9uc2USHgoFcHJvb2YYASABKAsyDy5wcm92YS52MS5Qcm9vZhIQCgh3YXJuaW5ncxgCIAMoCSIdCg9HZXRQcm9vZlJlcXVlc3QSCgoCaWQYASABKAkiMgoQR2V0UHJvb2ZSZXNwb25zZRIeCgVwcm9vZhgBIAEoCzIPLnByb3ZhLnYxLlByb29mIrQCChFMaXN0UHJvb2ZzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEhsKE3B1bGxfcmVxdWVzdF9udW1iZXIYAiABKAUSJQoGc3RhdHVzGAMgASgOMhUucHJvdmEudjEuUHJvb2ZTdGF0dXMSKQoLYXV0aG9yX2tpbmQYBCABKA4yFC5wcm92YS52MS5BdXRob3JLaW5kEioKC3NlbnNpdGl2aXR5GAUgASgOMhUucHJvdmEudjEuU2Vuc2l0aXZpdHkSEQoJcGFnZV9zaXplGAYgASgFEhIKCnBhZ2VfdG9rZW4YByABKAkSCwoDYXBwGAggASgJEiUKBmZvbGRlchgJIAEoDjIVLnByb3ZhLnYxLlByb29mRm9sZGVyEhUKDXVudmlld2VkX29ubHkYCiABKAgiZQoLUHJvb2ZDb3VudHMSDQoFaW5ib3gYASABKAUSFgoOaW5ib3hfdW52aWV3ZWQYAiABKAUSDgoGbWVyZ2VkGAMgASgFEg4KBmNsb3NlZBgEIAEoBRIPCgdkZWxldGVkGAUgASgFInUKEkxpc3RQcm9vZnNSZXNwb25zZRIfCgZwcm9vZnMYASADKAsyDy5wcm92YS52MS5Qcm9vZhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSJQoGY291bnRzGAMgASgLMhUucHJvdmEudjEuUHJvb2ZDb3VudHMiMwoSRGVsZXRlUHJvb2ZSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXBlcm1hbmVudBgCIAEoCCIVChNEZWxldGVQcm9vZlJlc3BvbnNlIiEKE1Jlc3RvcmVQcm9vZlJlcXVlc3QSCgoCaWQYASABKAkiFgoUUmVzdG9yZVByb29mUmVzcG9uc2UiLQoRTW92ZVByb29mc1JlcXVlc3QSCwoDaWRzGAEgAygJEgsKA2FwcBgCIAEoCSIjChJNb3ZlUHJvb2ZzUmVzcG9uc2USDQoFbW92ZWQYASABKAUiJQoPTGlzdEFwcHNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkiKAoDQXBwEgwKBG5hbWUYASABKAkSEwoLcHJvb2ZfY291bnQYAiABKAUiLwoQTGlzdEFwcHNSZXNwb25zZRIbCgRhcHBzGAEgAygLMg0ucHJvdmEudjEuQXBwIjUKFlNldFByb29mc1ZpZXdlZFJlcXVlc3QSCwoDaWRzGAEgAygJEg4KBnZpZXdlZBgCIAEoCCIZChdTZXRQcm9vZnNWaWV3ZWRSZXNwb25zZSqqAQoLUHJvb2ZGb2xkZXISHAoYUFJPT0ZfRk9MREVSX1VOU1BFQ0lGSUVEEAASFgoSUFJPT0ZfRk9MREVSX0lOQk9YEAESFwoTUFJPT0ZfRk9MREVSX01FUkdFRBACEhcKE1BST09GX0ZPTERFUl9DTE9TRUQQAxIYChRQUk9PRl9GT0xERVJfREVMRVRFRBAEEhkKFVBST09GX0ZPTERFUl9BUkNISVZFRBAFKo8BCgtQcm9vZlN0YXR1cxIcChhQUk9PRl9TVEFUVVNfVU5TUEVDSUZJRUQQABIWChJQUk9PRl9TVEFUVVNfRFJBRlQQARIXChNQUk9PRl9TVEFUVVNfUEFTU0VEEAISFwoTUFJPT0ZfU1RBVFVTX0ZBSUxFRBADEhgKFFBST09GX1NUQVRVU19CTE9DS0VEEAQqhgEKD0Vudmlyb25tZW50S2luZBIgChxFTlZJUk9OTUVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASGgoWRU5WSVJPTk1FTlRfS0lORF9MT0NBTBABEhwKGEVOVklST05NRU5UX0tJTkRfUFJFVklFVxACEhcKE0VOVklST05NRU5UX0tJTkRfQ0kQAypuCgtTZW5zaXRpdml0eRIbChdTRU5TSVRJVklUWV9VTlNQRUNJRklFRBAAEh4KGlNFTlNJVElWSVRZX05PTl9QUk9EVUNUSU9OEAESIgoeU0VOU0lUSVZJVFlfUE9TU0lCTFlfU0VOU0lUSVZFEAIqgQEKCkF1dGhvcktpbmQSGwoXQVVUSE9SX0tJTkRfVU5TUEVDSUZJRUQQABIUChBBVVRIT1JfS0lORF9VU0VSEAESFQoRQVVUSE9SX0tJTkRfQUdFTlQQAhISCg5BVVRIT1JfS0lORF9DSRADEhUKEUFVVEhPUl9LSU5EX1RPS0VOEAQymgYKDFByb29mU2VydmljZRJMCgtDcmVhdGVQcm9vZhIcLnByb3ZhLnYxLkNyZWF0ZVByb29mUmVxdWVzdBodLnByb3ZhLnYxLkNyZWF0ZVByb29mUmVzcG9uc2UiABJMCgtVcGRhdGVQcm9vZhIcLnByb3ZhLnYxLlVwZGF0ZVByb29mUmVxdWVzdBodLnByb3ZhLnYxLlVwZGF0ZVByb29mUmVzcG9uc2UiABJVCg5TZXRQcm9vZlN0YXR1cxIfLnByb3ZhLnYxLlNldFByb29mU3RhdHVzUmVxdWVzdBogLnByb3ZhLnYxLlNldFByb29mU3RhdHVzUmVzcG9uc2UiABJDCghHZXRQcm9vZhIZLnByb3ZhLnYxLkdldFByb29mUmVxdWVzdBoaLnByb3ZhLnYxLkdldFByb29mUmVzcG9uc2UiABJJCgpMaXN0UHJvb2ZzEhsucHJvdmEudjEuTGlzdFByb29mc1JlcXVlc3QaHC5wcm92YS52MS5MaXN0UHJvb2ZzUmVzcG9uc2UiABJMCgtEZWxldGVQcm9vZhIcLnByb3ZhLnYxLkRlbGV0ZVByb29mUmVxdWVzdBodLnByb3ZhLnYxLkRlbGV0ZVByb29mUmVzcG9uc2UiABJPCgxSZXN0b3JlUHJvb2YSHS5wcm92YS52MS5SZXN0b3JlUHJvb2ZSZXF1ZXN0Gh4ucHJvdmEudjEuUmVzdG9yZVByb29mUmVzcG9uc2UiABJJCgpNb3ZlUHJvb2ZzEhsucHJvdmEudjEuTW92ZVByb29mc1JlcXVlc3QaHC5wcm92YS52MS5Nb3ZlUHJvb2ZzUmVzcG9uc2UiABJDCghMaXN0QXBwcxIZLnByb3ZhLnYxLkxpc3RBcHBzUmVxdWVzdBoaLnByb3ZhLnYxLkxpc3RBcHBzUmVzcG9uc2UiABJYCg9TZXRQcm9vZnNWaWV3ZWQSIC5wcm92YS52MS5TZXRQcm9vZnNWaWV3ZWRSZXF1ZXN0GiEucHJvdmEudjEuU2V0UHJvb2ZzVmlld2VkUmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_prova_v1_evidence, file_prova_v1_repository]);
 
 /**
  * Where a proof ran.
@@ -256,11 +256,18 @@ export type Proof = Message<"prova.v1.Proof"> & {
   viewTime?: Timestamp | undefined;
 
   /**
-   * Where the proof sits, from the state of its pull requests.
+   * Where the proof sits, from the state of its pull requests (or deleted).
    *
    * @generated from field: prova.v1.ProofFolder folder = 24;
    */
   folder: ProofFolder;
+
+  /**
+   * When the proof was moved to the trash; unset unless folder is deleted.
+   *
+   * @generated from field: google.protobuf.Timestamp delete_time = 25;
+   */
+  deleteTime?: Timestamp | undefined;
 };
 
 /**
@@ -651,7 +658,7 @@ export type ListProofsRequest = Message<"prova.v1.ListProofsRequest"> & {
   app: string;
 
   /**
-   * Only proofs in this folder; unspecified lists all.
+   * Only proofs in this folder; unspecified lists all but deleted ones.
    *
    * @generated from field: prova.v1.ProofFolder folder = 9;
    */
@@ -700,6 +707,13 @@ export type ProofCounts = Message<"prova.v1.ProofCounts"> & {
    * @generated from field: int32 closed = 4;
    */
   closed: number;
+
+  /**
+   * Proofs in the trash.
+   *
+   * @generated from field: int32 deleted = 5;
+   */
+  deleted: number;
 };
 
 /**
@@ -750,6 +764,13 @@ export type DeleteProofRequest = Message<"prova.v1.DeleteProofRequest"> & {
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * Delete the proof and its evidence for good instead of moving it to the trash.
+   *
+   * @generated from field: bool permanent = 2;
+   */
+  permanent: boolean;
 };
 
 /**
@@ -773,6 +794,40 @@ export type DeleteProofResponse = Message<"prova.v1.DeleteProofResponse"> & {
  */
 export const DeleteProofResponseSchema: GenMessage<DeleteProofResponse> = /*@__PURE__*/
   messageDesc(file_prova_v1_proof, 17);
+
+/**
+ * Request of ProofService.RestoreProof.
+ *
+ * @generated from message prova.v1.RestoreProofRequest
+ */
+export type RestoreProofRequest = Message<"prova.v1.RestoreProofRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message prova.v1.RestoreProofRequest.
+ * Use `create(RestoreProofRequestSchema)` to create a new message.
+ */
+export const RestoreProofRequestSchema: GenMessage<RestoreProofRequest> = /*@__PURE__*/
+  messageDesc(file_prova_v1_proof, 18);
+
+/**
+ * Response of ProofService.RestoreProof.
+ *
+ * @generated from message prova.v1.RestoreProofResponse
+ */
+export type RestoreProofResponse = Message<"prova.v1.RestoreProofResponse"> & {
+};
+
+/**
+ * Describes the message prova.v1.RestoreProofResponse.
+ * Use `create(RestoreProofResponseSchema)` to create a new message.
+ */
+export const RestoreProofResponseSchema: GenMessage<RestoreProofResponse> = /*@__PURE__*/
+  messageDesc(file_prova_v1_proof, 19);
 
 /**
  * Request of ProofService.MoveProofs.
@@ -800,7 +855,7 @@ export type MoveProofsRequest = Message<"prova.v1.MoveProofsRequest"> & {
  * Use `create(MoveProofsRequestSchema)` to create a new message.
  */
 export const MoveProofsRequestSchema: GenMessage<MoveProofsRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_proof, 18);
+  messageDesc(file_prova_v1_proof, 20);
 
 /**
  * Response of ProofService.MoveProofs.
@@ -821,7 +876,7 @@ export type MoveProofsResponse = Message<"prova.v1.MoveProofsResponse"> & {
  * Use `create(MoveProofsResponseSchema)` to create a new message.
  */
 export const MoveProofsResponseSchema: GenMessage<MoveProofsResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_proof, 19);
+  messageDesc(file_prova_v1_proof, 21);
 
 /**
  * Request of ProofService.ListApps.
@@ -842,7 +897,7 @@ export type ListAppsRequest = Message<"prova.v1.ListAppsRequest"> & {
  * Use `create(ListAppsRequestSchema)` to create a new message.
  */
 export const ListAppsRequestSchema: GenMessage<ListAppsRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_proof, 20);
+  messageDesc(file_prova_v1_proof, 22);
 
 /**
  * An app name used on proofs.
@@ -866,7 +921,7 @@ export type App = Message<"prova.v1.App"> & {
  * Use `create(AppSchema)` to create a new message.
  */
 export const AppSchema: GenMessage<App> = /*@__PURE__*/
-  messageDesc(file_prova_v1_proof, 21);
+  messageDesc(file_prova_v1_proof, 23);
 
 /**
  * Response of ProofService.ListApps.
@@ -887,7 +942,7 @@ export type ListAppsResponse = Message<"prova.v1.ListAppsResponse"> & {
  * Use `create(ListAppsResponseSchema)` to create a new message.
  */
 export const ListAppsResponseSchema: GenMessage<ListAppsResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_proof, 22);
+  messageDesc(file_prova_v1_proof, 24);
 
 /**
  * Request of ProofService.SetProofsViewed.
@@ -915,7 +970,7 @@ export type SetProofsViewedRequest = Message<"prova.v1.SetProofsViewedRequest"> 
  * Use `create(SetProofsViewedRequestSchema)` to create a new message.
  */
 export const SetProofsViewedRequestSchema: GenMessage<SetProofsViewedRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_proof, 23);
+  messageDesc(file_prova_v1_proof, 25);
 
 /**
  * Response of ProofService.SetProofsViewed.
@@ -930,7 +985,7 @@ export type SetProofsViewedResponse = Message<"prova.v1.SetProofsViewedResponse"
  * Use `create(SetProofsViewedResponseSchema)` to create a new message.
  */
 export const SetProofsViewedResponseSchema: GenMessage<SetProofsViewedResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_proof, 24);
+  messageDesc(file_prova_v1_proof, 26);
 
 /**
  * Where a proof sits in the review workflow, from the state of its pull requests.
@@ -966,6 +1021,21 @@ export enum ProofFolder {
    * @generated from enum value: PROOF_FOLDER_CLOSED = 3;
    */
   CLOSED = 3,
+
+  /**
+   * Deleted proofs, kept for 30 days before they are deleted for good. Lists without a
+   * folder leave them out.
+   *
+   * @generated from enum value: PROOF_FOLDER_DELETED = 4;
+   */
+  DELETED = 4,
+
+  /**
+   * Merged or closed: a filter for ListProofs only; proofs carry MERGED or CLOSED.
+   *
+   * @generated from enum value: PROOF_FOLDER_ARCHIVED = 5;
+   */
+  ARCHIVED = 5,
 }
 
 /**
@@ -1178,8 +1248,10 @@ export const ProofService: GenService<{
     output: typeof ListProofsResponseSchema;
   },
   /**
-   * Deletes a proof and its evidence. Allowed for the proof's author, the person whose
-   * agent created it, and team admins (can_delete on the proof says which applies).
+   * Moves a proof to the Deleted folder (the trash), or with permanent deletes it and its
+   * evidence for good. Allowed for the proof's author, the person whose agent created it,
+   * and team admins (can_delete on the proof says which applies). Proofs stay in the trash
+   * for 30 days, then they are deleted for good.
    *
    * @generated from rpc prova.v1.ProofService.DeleteProof
    */
@@ -1187,6 +1259,17 @@ export const ProofService: GenService<{
     methodKind: "unary";
     input: typeof DeleteProofRequestSchema;
     output: typeof DeleteProofResponseSchema;
+  },
+  /**
+   * Takes a proof out of the trash, back to the folder its pull requests put it in. Same
+   * permission as DeleteProof.
+   *
+   * @generated from rpc prova.v1.ProofService.RestoreProof
+   */
+  restoreProof: {
+    methodKind: "unary";
+    input: typeof RestoreProofRequestSchema;
+    output: typeof RestoreProofResponseSchema;
   },
   /**
    * Moves proofs to another app (sets their app label); an empty app removes the label.
