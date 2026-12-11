@@ -169,14 +169,22 @@ func (s *Server) GetApplication(ctx context.Context, req *connect.Request[provav
 	if err != nil {
 		return nil, err
 	}
+	appHint := `Prova app for this repository: "` + a.Name + `" (set app to "` + a.Name + `" on proofs).`
+	// Proofs on a mapped repository are filed under the app on their own; without one the
+	// agent has to name it, so the prompt puts the hint next to the rule.
+	promptHint := ""
+	if len(full.GetRepositories()) == 0 {
+		promptHint = appHint
+	}
 	return connect.NewResponse(&provav1.GetApplicationResponse{
 		Application: full,
 		Setup: &provav1.ApplicationSetup{
 			AgentRule:           setup.RuleBlock(),
 			PrProofSection:      setup.PRProofSection(),
-			AppHint:             `Prova app for this repository: "` + a.Name + `" (set app to "` + a.Name + `" on proofs).`,
+			AppHint:             appHint,
 			GithubAppInstallUrl: s.installURL(ctx),
 			McpUrl:              origin + "/mcp",
+			AgentPrompt:         setup.AgentPrompt(origin, a.Name, promptHint),
 		},
 	}), nil
 }

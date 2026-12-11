@@ -94,3 +94,27 @@ func TestClientFromName(t *testing.T) {
 		}
 	}
 }
+
+func TestAgentPrompt(t *testing.T) {
+	p := AgentPrompt("https://prova.example.com/", "Shop", `Prova app for this repository: "Shop" (set app to "Shop" on proofs).`)
+	for _, want := range []string{
+		`Prova app "Shop"`,
+		"https://prova.example.com/settings?add=mcp",
+		"https://prova.example.com/setup/skill.md",
+		RuleStart, RuleEnd, Rule,
+		`Prova app for this repository: "Shop"`,
+		`"## Proof" section`,
+		"get_pull_request_section",
+		"Always add it, even when Prova also comments",
+	} {
+		if !strings.Contains(p, want) {
+			t.Errorf("prompt lacks %q:\n%s", want, p)
+		}
+	}
+	if strings.Contains(p, "PROVA_TOKEN") || strings.Contains(p, "prova_agt_") {
+		t.Error("prompt mentions a token")
+	}
+	if q := AgentPrompt("https://prova.example.com", "Shop", ""); strings.Contains(q, "Prova app for this repository") {
+		t.Errorf("prompt without a hint names the app line:\n%s", q)
+	}
+}

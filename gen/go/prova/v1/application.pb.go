@@ -326,7 +326,10 @@ type ApplicationSetup struct {
 	// Where to install the GitHub App; empty when this server has no App configured.
 	GithubAppInstallUrl string `protobuf:"bytes,4,opt,name=github_app_install_url,json=githubAppInstallUrl,proto3" json:"github_app_install_url,omitempty"`
 	// Hosted MCP server URL agents connect to.
-	McpUrl        string `protobuf:"bytes,5,opt,name=mcp_url,json=mcpUrl,proto3" json:"mcp_url,omitempty"`
+	McpUrl string `protobuf:"bytes,5,opt,name=mcp_url,json=mcpUrl,proto3" json:"mcp_url,omitempty"`
+	// A prompt to paste into a coding agent that already has Prova's MCP server: it adds the
+	// rule block to CLAUDE.md / AGENTS.md and says how to publish proofs on pull requests.
+	AgentPrompt   string `protobuf:"bytes,6,opt,name=agent_prompt,json=agentPrompt,proto3" json:"agent_prompt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -392,6 +395,13 @@ func (x *ApplicationSetup) GetGithubAppInstallUrl() string {
 func (x *ApplicationSetup) GetMcpUrl() string {
 	if x != nil {
 		return x.McpUrl
+	}
+	return ""
+}
+
+func (x *ApplicationSetup) GetAgentPrompt() string {
+	if x != nil {
+		return x.AgentPrompt
 	}
 	return ""
 }
@@ -1245,14 +1255,15 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"restricted\x18\v \x01(\bR\n" +
 	"restricted\x125\n" +
 	"\amembers\x18\f \x03(\v2\x1b.prova.v1.ApplicationMemberR\amembers\x12\x17\n" +
-	"\amy_role\x18\r \x01(\tR\x06myRole\"\xc4\x01\n" +
+	"\amy_role\x18\r \x01(\tR\x06myRole\"\xe7\x01\n" +
 	"\x10ApplicationSetup\x12\x1d\n" +
 	"\n" +
 	"agent_rule\x18\x01 \x01(\tR\tagentRule\x12(\n" +
 	"\x10pr_proof_section\x18\x02 \x01(\tR\x0eprProofSection\x12\x19\n" +
 	"\bapp_hint\x18\x03 \x01(\tR\aappHint\x123\n" +
 	"\x16github_app_install_url\x18\x04 \x01(\tR\x13githubAppInstallUrl\x12\x17\n" +
-	"\amcp_url\x18\x05 \x01(\tR\x06mcpUrl\"\x19\n" +
+	"\amcp_url\x18\x05 \x01(\tR\x06mcpUrl\x12!\n" +
+	"\fagent_prompt\x18\x06 \x01(\tR\vagentPrompt\"\x19\n" +
 	"\x17ListApplicationsRequest\"\xd9\x01\n" +
 	"\x18ListApplicationsResponse\x129\n" +
 	"\fapplications\x18\x01 \x03(\v2\x15.prova.v1.ApplicationR\fapplications\x12M\n" +

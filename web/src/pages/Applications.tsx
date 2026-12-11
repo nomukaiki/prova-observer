@@ -7,7 +7,6 @@ import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import type { Application, ApplicationAutomation, ApplicationMember, ApplicationSetup } from "../gen/prova/v1/application_pb";
 import type { Repository } from "../gen/prova/v1/repository_pb";
 import { CopyField, Dialog, DoneMark, Empty, ErrorBox, Link, Loading } from "../components/ui";
-import { AddClientDialog } from "../components/AddClient";
 
 const docsURL = "https://github.com/nomukaiki/prova-observer/blob/main/docs/github-app.md";
 
@@ -316,7 +315,7 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
         </div>
       </div>
       <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} />
-      {a.proofCount === 0 && <Onboarding a={a} setup={setup} me={me} manage={manage} onChange={res.reload} />}
+      {a.proofCount === 0 && <Onboarding a={a} setup={setup} manage={manage} onChange={res.reload} />}
       <Repositories a={a} installUrl={setup.githubAppInstallUrl} manage={manage} onChange={res.reload} />
       <Automation a={a} manage={manage} onChange={res.reload} />
       <Access a={a} me={me} manage={manage} onChange={res.reload} />
@@ -334,12 +333,12 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
   );
 }
 
-/** What an app shows until its first proof: connect the repository, the agent, and the
- * instructions agents follow. */
-function Onboarding({ a, setup, me, manage, onChange }: { a: Application; setup: ApplicationSetup; me: GetMeResponse; manage: boolean; onChange: () => void }) {
+/** What an app shows until its first proof: connect the repository, check the coding agent
+ * is connected (that happens once, in Settings), and hand the agent a prompt. */
+function Onboarding({ a, setup, manage, onChange }: { a: Application; setup: ApplicationSetup; manage: boolean; onChange: () => void }) {
   const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage]);
-  const [adding, setAdding] = useState(false);
-  const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
+  const names = agentNames(agents.data?.agents.filter((x) => !x.revokeTime).map((x) => x.name) ?? []);
+  const agentDone = names.length > 0;
   const repoDone = a.repositories.length > 0 && a.repositories.every((r) => r.connection === "github_app" || r.connection === "public");
   return (
     <section className="card onboarding" aria-label={`Set up ${a.name}`}>
@@ -373,46 +372,53 @@ function Onboarding({ a, setup, me, manage, onChange }: { a: Application; setup:
               </p>
             ))}
         </li>
-        <li className={active.length ? "done" : ""}>
-          <StepHead n={2} done={active.length > 0} title="Connect your coding agent" />
-          {active.length > 0 ? (
+        <li className={agentDone ? "done" : ""}>
+          <StepHead n={2} done={agentDone} title="Connect your coding agent" />
+          {agentDone ? (
             <p className="muted">
-              {active.map((x) => x.name).join(", ")} {active.length === 1 ? "is" : "are"} connected.{" "}
-              <button className="link" onClick={() => setAdding(true)}>
-                Add another agent
-              </button>
+              {joinNames(names)} {names.length === 1 ? "is" : "are"} connected. <Link to="/settings">Manage in Settings</Link>
             </p>
-          ) : (
+          ) : manage ? (
             <>
-              <p className="muted">Give the agent a token and paste the setup prompt into it. Claude Code can also install the prova plugin.</p>
-              {manage && (
-                <button className="button small primary" onClick={() => setAdding(true)}>
-                  Add MCP client
-                </button>
-              )}
+              <p className="muted">Connect it to Prova once, in Settings. Every application then shares it.</p>
+              <Link to="/settings?add=mcp" className="button small primary">
+                Connect in Settings
+              </Link>
             </>
+          ) : (
+            <p className="muted">Skip this if your agent already has Prova's MCP server. If not, a team admin connects it in Settings.</p>
           )}
-          <CopyField label="MCP server" value={setup.mcpUrl} />
         </li>
         <li>
-          <StepHead n={3} title="Add the rule to CLAUDE.md or AGENTS.md" />
+          <StepHead n={3} title="Tell your agent to use Prova" />
           <p className="muted">
-            Commit it at the root of each repository so every agent session follows it. <code>prova init</code> writes the same block.
+            Paste this prompt into your coding agent in the repository. It adds the Proofs rule to CLAUDE.md or AGENTS.md and commits
+            it. From then on, every pull request that changes what people see gets a proof, and a Proof section with its link,
+            screenshots and video.
           </p>
-          <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(a, setup)} multiline />
+          <CopyField label="Prompt" value={setup.agentPrompt} multiline primary="Copy prompt" />
+          <details className="setup-details">
+            <summary>Add the rule yourself instead</summary>
+            <p className="muted small">
+              Commit it at the root of each repository so every agent session follows it. <code>prova init</code> writes the same block.
+            </p>
+            <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(a, setup)} multiline />
+          </details>
         </li>
       </ol>
-      {adding && (
-        <AddClientDialog
-          mcpUrl={me.mcpUrl}
-          onClose={() => setAdding(false)}
-          onCreated={() => {
-            agents.reload();
-          }}
-        />
-      )}
     </section>
   );
+}
+
+/** Agent names without repeats: three agents named "Claude Code", "Claude Code" and "Claude"
+ * read "Claude Code and Claude". */
+function agentNames(names: string[]): string[] {
+  return [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+}
+
+function joinNames(names: string[]): string {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 /** The rule block, followed by a line naming the app when its repositories hold other apps too. */

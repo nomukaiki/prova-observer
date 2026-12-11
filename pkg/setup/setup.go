@@ -18,6 +18,11 @@ var promptSrc string
 
 var promptTmpl = template.Must(template.New("prompt").Parse(promptSrc))
 
+//go:embed agent-prompt.md.tmpl
+var agentPromptSrc string
+
+var agentPromptTmpl = template.Must(template.New("agent-prompt").Parse(agentPromptSrc))
+
 // Skill returns the drop-in agent skill.
 func Skill() string { return skill }
 
@@ -92,6 +97,19 @@ func Render(o Options) string {
 // token variant; the token itself is never included (see Render).
 func Prompt(publicURL, mcpURL, token string) string {
 	return Render(Options{PublicURL: publicURL, MCPURL: mcpURL, Token: token != ""})
+}
+
+// AgentPrompt returns the prompt an application's setup card offers to copy into a coding
+// agent that already has Prova's MCP server (connected from Settings). The agent adds the
+// rule block to CLAUDE.md / AGENTS.md and learns how to publish proofs on pull requests.
+// app names the application; appHint, when not empty, is the line naming the app that goes
+// under the rule block (for repositories Prova cannot map to the app on its own).
+func AgentPrompt(publicURL, app, appHint string) string {
+	var b strings.Builder
+	_ = agentPromptTmpl.Execute(&b, struct {
+		PublicURL, App, AppHint, RuleBlock string
+	}{strings.TrimSuffix(publicURL, "/"), app, appHint, strings.TrimSuffix(RuleBlock(), "\n")})
+	return b.String()
 }
 
 // WorkflowSnippet is a GitHub Actions job step that signs in with the job's OIDC token.

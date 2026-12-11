@@ -86,6 +86,9 @@ message ApplicationSetup {
   string github_app_install_url = 4;
   // Hosted MCP server URL agents connect to.
   string mcp_url = 5;
+  // A prompt to paste into a coding agent that already has Prova's MCP server: it adds the
+  // rule block to CLAUDE.md / AGENTS.md and says how to publish proofs on pull requests.
+  string agent_prompt = 6;
 }
 
 // Request of ApplicationService.ListApplications.
