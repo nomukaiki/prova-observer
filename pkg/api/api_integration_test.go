@@ -211,6 +211,9 @@ func TestScopes(t *testing.T) {
 	if _, err := acc.CreateAgent(ctx, connect.NewRequest(&provav1.CreateAgentRequest{Name: "sneaky"})); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("agent creating an agent: %v", err)
 	}
+	if _, err := acc.GetSetupPrompt(ctx, connect.NewRequest(&provav1.GetSetupPromptRequest{Client: "codex"})); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("agent reading the setup prompt: %v", err)
+	}
 	if _, err := acc.ListApiTokens(ctx, connect.NewRequest(&provav1.ListApiTokensRequest{})); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("agent listing tokens: %v", err)
 	}

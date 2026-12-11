@@ -20,6 +20,9 @@ service AccessService {
   rpc RotateAgentToken(RotateAgentTokenRequest) returns (RotateAgentTokenResponse) {}
   // Revokes an agent: its token and OAuth grants stop working.
   rpc RevokeAgent(RevokeAgentRequest) returns (RevokeAgentResponse) {}
+  // The setup prompt for an MCP client, for OAuth sign-in or an agent token. It holds no
+  // secret.
+  rpc GetSetupPrompt(GetSetupPromptRequest) returns (GetSetupPromptResponse) {}
   // Creates an API token for CI systems without OIDC; returned once.
   rpc CreateApiToken(CreateApiTokenRequest) returns (CreateApiTokenResponse) {}
   rpc ListApiTokens(ListApiTokensRequest) returns (ListApiTokensResponse) {}
@@ -87,8 +90,11 @@ message Agent {
 
 // Request of AccessService.CreateAgent.
 message CreateAgentRequest {
-  // For example "Claude".
+  // For example "Claude Code" or "Claude Code (CI)".
   string name = 1;
+  // The MCP client the setup prompt is tailored to: "claude-code", "codex", "cursor",
+  // "gemini-cli", "copilot", or "" for any client. Unset, it is guessed from the name.
+  optional string client = 2;
 }
 
 // Response of AccessService.CreateAgent.
@@ -120,6 +126,19 @@ message RotateAgentTokenResponse {
   string token = 1;
   // As in CreateAgentResponse; holds no secret.
   string setup_prompt = 2;
+}
+
+// Request of AccessService.GetSetupPrompt.
+message GetSetupPromptRequest {
+  // As in CreateAgentRequest.client; "" for any MCP client.
+  string client = 1;
+  // The variant for an agent token read from PROVA_TOKEN instead of OAuth sign-in.
+  bool token = 2;
+}
+
+// Response of AccessService.GetSetupPrompt.
+message GetSetupPromptResponse {
+  string setup_prompt = 1;
 }
 
 // Request of AccessService.RevokeAgent.

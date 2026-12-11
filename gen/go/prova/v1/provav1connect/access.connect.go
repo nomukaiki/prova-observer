@@ -49,6 +49,9 @@ const (
 	// AccessServiceRevokeAgentProcedure is the fully-qualified name of the AccessService's RevokeAgent
 	// RPC.
 	AccessServiceRevokeAgentProcedure = "/prova.v1.AccessService/RevokeAgent"
+	// AccessServiceGetSetupPromptProcedure is the fully-qualified name of the AccessService's
+	// GetSetupPrompt RPC.
+	AccessServiceGetSetupPromptProcedure = "/prova.v1.AccessService/GetSetupPrompt"
 	// AccessServiceCreateApiTokenProcedure is the fully-qualified name of the AccessService's
 	// CreateApiToken RPC.
 	AccessServiceCreateApiTokenProcedure = "/prova.v1.AccessService/CreateApiToken"
@@ -96,6 +99,9 @@ type AccessServiceClient interface {
 	RotateAgentToken(context.Context, *connect.Request[v1.RotateAgentTokenRequest]) (*connect.Response[v1.RotateAgentTokenResponse], error)
 	// Revokes an agent: its token and OAuth grants stop working.
 	RevokeAgent(context.Context, *connect.Request[v1.RevokeAgentRequest]) (*connect.Response[v1.RevokeAgentResponse], error)
+	// The setup prompt for an MCP client, for OAuth sign-in or an agent token. It holds no
+	// secret.
+	GetSetupPrompt(context.Context, *connect.Request[v1.GetSetupPromptRequest]) (*connect.Response[v1.GetSetupPromptResponse], error)
 	// Creates an API token for CI systems without OIDC; returned once.
 	CreateApiToken(context.Context, *connect.Request[v1.CreateApiTokenRequest]) (*connect.Response[v1.CreateApiTokenResponse], error)
 	ListApiTokens(context.Context, *connect.Request[v1.ListApiTokensRequest]) (*connect.Response[v1.ListApiTokensResponse], error)
@@ -159,6 +165,12 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+AccessServiceRevokeAgentProcedure,
 			connect.WithSchema(accessServiceMethods.ByName("RevokeAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		getSetupPrompt: connect.NewClient[v1.GetSetupPromptRequest, v1.GetSetupPromptResponse](
+			httpClient,
+			baseURL+AccessServiceGetSetupPromptProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("GetSetupPrompt")),
 			connect.WithClientOptions(opts...),
 		),
 		createApiToken: connect.NewClient[v1.CreateApiTokenRequest, v1.CreateApiTokenResponse](
@@ -237,6 +249,7 @@ type accessServiceClient struct {
 	listAgents        *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
 	rotateAgentToken  *connect.Client[v1.RotateAgentTokenRequest, v1.RotateAgentTokenResponse]
 	revokeAgent       *connect.Client[v1.RevokeAgentRequest, v1.RevokeAgentResponse]
+	getSetupPrompt    *connect.Client[v1.GetSetupPromptRequest, v1.GetSetupPromptResponse]
 	createApiToken    *connect.Client[v1.CreateApiTokenRequest, v1.CreateApiTokenResponse]
 	listApiTokens     *connect.Client[v1.ListApiTokensRequest, v1.ListApiTokensResponse]
 	revokeApiToken    *connect.Client[v1.RevokeApiTokenRequest, v1.RevokeApiTokenResponse]
@@ -273,6 +286,11 @@ func (c *accessServiceClient) RotateAgentToken(ctx context.Context, req *connect
 // RevokeAgent calls prova.v1.AccessService.RevokeAgent.
 func (c *accessServiceClient) RevokeAgent(ctx context.Context, req *connect.Request[v1.RevokeAgentRequest]) (*connect.Response[v1.RevokeAgentResponse], error) {
 	return c.revokeAgent.CallUnary(ctx, req)
+}
+
+// GetSetupPrompt calls prova.v1.AccessService.GetSetupPrompt.
+func (c *accessServiceClient) GetSetupPrompt(ctx context.Context, req *connect.Request[v1.GetSetupPromptRequest]) (*connect.Response[v1.GetSetupPromptResponse], error) {
+	return c.getSetupPrompt.CallUnary(ctx, req)
 }
 
 // CreateApiToken calls prova.v1.AccessService.CreateApiToken.
@@ -342,6 +360,9 @@ type AccessServiceHandler interface {
 	RotateAgentToken(context.Context, *connect.Request[v1.RotateAgentTokenRequest]) (*connect.Response[v1.RotateAgentTokenResponse], error)
 	// Revokes an agent: its token and OAuth grants stop working.
 	RevokeAgent(context.Context, *connect.Request[v1.RevokeAgentRequest]) (*connect.Response[v1.RevokeAgentResponse], error)
+	// The setup prompt for an MCP client, for OAuth sign-in or an agent token. It holds no
+	// secret.
+	GetSetupPrompt(context.Context, *connect.Request[v1.GetSetupPromptRequest]) (*connect.Response[v1.GetSetupPromptResponse], error)
 	// Creates an API token for CI systems without OIDC; returned once.
 	CreateApiToken(context.Context, *connect.Request[v1.CreateApiTokenRequest]) (*connect.Response[v1.CreateApiTokenResponse], error)
 	ListApiTokens(context.Context, *connect.Request[v1.ListApiTokensRequest]) (*connect.Response[v1.ListApiTokensResponse], error)
@@ -401,6 +422,12 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		AccessServiceRevokeAgentProcedure,
 		svc.RevokeAgent,
 		connect.WithSchema(accessServiceMethods.ByName("RevokeAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceGetSetupPromptHandler := connect.NewUnaryHandler(
+		AccessServiceGetSetupPromptProcedure,
+		svc.GetSetupPrompt,
+		connect.WithSchema(accessServiceMethods.ByName("GetSetupPrompt")),
 		connect.WithHandlerOptions(opts...),
 	)
 	accessServiceCreateApiTokenHandler := connect.NewUnaryHandler(
@@ -481,6 +508,8 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 			accessServiceRotateAgentTokenHandler.ServeHTTP(w, r)
 		case AccessServiceRevokeAgentProcedure:
 			accessServiceRevokeAgentHandler.ServeHTTP(w, r)
+		case AccessServiceGetSetupPromptProcedure:
+			accessServiceGetSetupPromptHandler.ServeHTTP(w, r)
 		case AccessServiceCreateApiTokenProcedure:
 			accessServiceCreateApiTokenHandler.ServeHTTP(w, r)
 		case AccessServiceListApiTokensProcedure:
@@ -530,6 +559,10 @@ func (UnimplementedAccessServiceHandler) RotateAgentToken(context.Context, *conn
 
 func (UnimplementedAccessServiceHandler) RevokeAgent(context.Context, *connect.Request[v1.RevokeAgentRequest]) (*connect.Response[v1.RevokeAgentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.RevokeAgent is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) GetSetupPrompt(context.Context, *connect.Request[v1.GetSetupPromptRequest]) (*connect.Response[v1.GetSetupPromptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.GetSetupPrompt is not implemented"))
 }
 
 func (UnimplementedAccessServiceHandler) CreateApiToken(context.Context, *connect.Request[v1.CreateApiTokenRequest]) (*connect.Response[v1.CreateApiTokenResponse], error) {
