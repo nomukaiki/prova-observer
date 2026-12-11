@@ -157,3 +157,107 @@ func TestApplications(t *testing.T) {
 		t.Fatalf("after delete: %v %v", p, err)
 	}
 }
+
+// TestApplicationAccess: a restricted app and its proofs are visible only to team admins,
+// its members and their agents; viewers read, editors change; credentials without a person
+// see everything.
+func TestApplicationAccess(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	owner := e.join(t, e.orgA, store.RoleOwner)
+	alice, bob := e.join(t, e.orgA, store.RoleMember), e.join(t, e.orgA, store.RoleMember)
+	secret, repo := "Secret"+e.suffix, "acme/secret"+e.suffix
+	created, err := e.personApps("a.test", alice).CreateApplication(ctx, connect.NewRequest(&provav1.CreateApplicationRequest{Name: secret}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := created.Msg.GetApplication()
+	res, err := e.proofs("a.test", alice.agent).CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{
+		Title: "Hidden", App: secret, Links: []*provav1.PullRequestRef{{Repository: repo, Number: 1}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proofID := res.Msg.GetProof().GetId()
+
+	// Bob cannot restrict what he cannot edit once it is restricted; Alice restricts it and
+	// stays an editor without listing herself.
+	set, err := e.personApps("a.test", alice).SetApplicationAccess(ctx, connect.NewRequest(&provav1.SetApplicationAccessRequest{Id: app.GetId(), Restricted: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := set.Msg.GetApplication().GetMembers(); len(m) != 1 || m[0].GetUserId() != alice.id.String() || m[0].GetRole() != "editor" {
+		t.Fatalf("members after restricting: %v", m)
+	}
+
+	sees := func(c provav1connect.ProofServiceClient) bool {
+		t.Helper()
+		_, getErr := c.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: proofID}))
+		if getErr != nil && code(getErr) != connect.CodeNotFound {
+			t.Fatal(getErr)
+		}
+		ids, err := listIDs(t, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ids[proofID] != (getErr == nil) {
+			t.Fatalf("list (%v) and get (%v) disagree", ids[proofID], getErr)
+		}
+		return ids[proofID]
+	}
+	for name, c := range map[string]provav1connect.ProofServiceClient{
+		"alice": e.personProofs("a.test", alice), "alice's agent": e.proofs("a.test", alice.agent),
+		"owner": e.personProofs("a.test", owner), "unsponsored agent": e.proofs("a.test", e.agentA), "alice's API token": e.proofs("a.test", alice.apiTok),
+	} {
+		if !sees(c) {
+			t.Errorf("%s does not see the restricted proof", name)
+		}
+	}
+	for name, c := range map[string]provav1connect.ProofServiceClient{"bob": e.personProofs("a.test", bob), "bob's agent": e.proofs("a.test", bob.agent), "bob's API token": e.proofs("a.test", bob.apiTok)} {
+		if sees(c) {
+			t.Errorf("%s sees the restricted proof", name)
+		}
+	}
+	bobApps := e.personApps("a.test", bob)
+	if _, err := bobApps.GetApplication(ctx, connect.NewRequest(&provav1.GetApplicationRequest{Application: app.GetId()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("bob get app: %v", err)
+	}
+	if list, err := bobApps.ListApplications(ctx, connect.NewRequest(&provav1.ListApplicationsRequest{})); err != nil || len(list.Msg.GetApplications()) != 0 {
+		t.Fatalf("bob list apps: %v %v", list, err)
+	}
+	if _, err := e.proofs("a.test", bob.agent).CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{Title: "x", App: secret})); code(err) != connect.CodeNotFound {
+		t.Fatalf("bob's agent naming the app: %v", err)
+	}
+	if prs, err := provav1connect.NewRepositoryServiceClient(e.asPerson("a.test", bob), e.srv.URL+"/api").ListPullRequests(ctx, connect.NewRequest(&provav1.ListPullRequestsRequest{Repository: repo})); err != nil || len(prs.Msg.GetPullRequests()) != 0 {
+		t.Fatalf("bob lists the pull request: %v %v", prs, err)
+	}
+	if _, err := bobApps.SetApplicationAccess(ctx, connect.NewRequest(&provav1.SetApplicationAccessRequest{Id: app.GetId()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("bob opening the app: %v", err)
+	}
+
+	// As a viewer Bob reads but does not change the app or move its proofs.
+	if _, err := e.personApps("a.test", alice).SetApplicationAccess(ctx, connect.NewRequest(&provav1.SetApplicationAccessRequest{Id: app.GetId(), Restricted: true,
+		Members: []*provav1.ApplicationMember{{UserId: alice.id.String(), Role: "editor"}, {UserId: bob.id.String(), Role: "viewer"}}})); err != nil {
+		t.Fatal(err)
+	}
+	if !sees(e.personProofs("a.test", bob)) {
+		t.Fatal("viewer does not see the proof")
+	}
+	got, err := bobApps.GetApplication(ctx, connect.NewRequest(&provav1.GetApplicationRequest{Application: app.GetId()}))
+	if err != nil || got.Msg.GetApplication().GetMyRole() != "viewer" {
+		t.Fatalf("viewer get app: %v %v", got, err)
+	}
+	desc := "changed"
+	if _, err := bobApps.UpdateApplication(ctx, connect.NewRequest(&provav1.UpdateApplicationRequest{Id: app.GetId(), Description: &desc})); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("viewer updating: %v", err)
+	}
+	if _, err := e.personProofs("a.test", bob).MoveProofs(ctx, connect.NewRequest(&provav1.MoveProofsRequest{Ids: []string{proofID}})); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("viewer moving: %v", err)
+	}
+	// Someone outside the team cannot be a member.
+	other := e.join(t, e.orgB, store.RoleOwner)
+	if _, err := e.personApps("a.test", alice).SetApplicationAccess(ctx, connect.NewRequest(&provav1.SetApplicationAccessRequest{Id: app.GetId(), Restricted: true,
+		Members: []*provav1.ApplicationMember{{UserId: other.id.String(), Role: "viewer"}}})); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("outsider as member: %v", err)
+	}
+}

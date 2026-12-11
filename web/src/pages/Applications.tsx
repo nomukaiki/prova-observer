@@ -4,7 +4,7 @@ import { useAsync } from "../useAsync";
 import { ago } from "../format";
 import { navigate } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
-import type { Application, ApplicationAutomation, ApplicationSetup } from "../gen/prova/v1/application_pb";
+import type { Application, ApplicationAutomation, ApplicationMember, ApplicationSetup } from "../gen/prova/v1/application_pb";
 import type { Repository } from "../gen/prova/v1/repository_pb";
 import { CopyField, Dialog, DoneMark, Empty, ErrorBox, Link, Loading } from "../components/ui";
 import { AddClientDialog } from "../components/AddClient";
@@ -117,7 +117,10 @@ function AppCard({ a }: { a: Application }) {
   return (
     <Link to={`/apps/${a.id}`} className="card app-card">
       <div className="app-card-head">
-        <span className="app-card-name">{a.name}</span>
+        <span className="app-card-name">
+          {a.name}
+          {a.restricted && <LockBadge />}
+        </span>
         {!setUp && <span className="chip on">Set up</span>}
       </div>
       {a.description && <p className="app-card-desc">{a.description}</p>}
@@ -282,10 +285,11 @@ function CreateDialog({ repos, onClose, onCreated }: { repos: Repository[]; onCl
 
 export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const res = useAsync(() => applications.getApplication({ application: id }), [id]);
-  const manage = canManage(me);
   if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
   if (!res.data?.application) return <Loading />;
   const a = res.data.application;
+  // Viewers of a restricted app read it; editors (and anyone on an open app) change it.
+  const manage = canManage(me) && a.myRole === "editor";
   const setup = res.data.setup!;
   const proofsHref = `/?app=${encodeURIComponent(a.name)}`;
 
@@ -296,8 +300,12 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
       </div>
       <div className="title-row">
         <div>
-          <h1>{a.name}</h1>
+          <h1>
+            {a.name}
+            {a.restricted && <LockBadge />}
+          </h1>
           {a.description && <p className="muted">{a.description}</p>}
+          {a.myRole === "viewer" && <p className="muted small">You can view this application. Its editors change its settings.</p>}
         </div>
         <div className="title-actions">
           {a.proofCount > 0 && (
@@ -311,6 +319,7 @@ export function ApplicationDetail({ id, me }: { id: string; me: GetMeResponse })
       {a.proofCount === 0 && <Onboarding a={a} setup={setup} me={me} manage={manage} onChange={res.reload} />}
       <Repositories a={a} installUrl={setup.githubAppInstallUrl} manage={manage} onChange={res.reload} />
       <Automation a={a} manage={manage} onChange={res.reload} />
+      <Access a={a} me={me} manage={manage} onChange={res.reload} />
       {a.proofCount > 0 && (
         <section>
           <h2>Agent setup</h2>
@@ -724,5 +733,156 @@ function MergeDialog({ a, onClose }: { a: Application; onClose: () => void }) {
         </div>
       </form>
     </Dialog>
+  );
+}
+
+function LockBadge() {
+  return (
+    <span className="lock-badge" title="Restricted: only its members and team admins see this application">
+      <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+        <rect x="3" y="7" width="10" height="7" rx="1.5" />
+        <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+      </svg>
+      Restricted
+    </span>
+  );
+}
+
+type Draft = { userId: string; email: string; name: string; role: string };
+
+/** Who can see the app: the whole team, or only its members (viewers and editors). Team
+ * admins always see every app. */
+function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse; manage: boolean; onChange: () => void }) {
+  const team = useAsync(async () => (manage ? access.listMembers({}) : undefined), [manage]);
+  const fromApp = (ms: ApplicationMember[]): Draft[] => ms.map((m) => ({ userId: m.userId, email: m.email, name: m.name, role: m.role }));
+  const [restricted, setRestricted] = useState(a.restricted);
+  const [members, setMembers] = useState<Draft[]>(fromApp(a.members));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const key = (r: boolean, ms: Draft[]) => JSON.stringify([r, ms.map((m) => [m.userId, m.role]).sort()]);
+  const dirty = key(restricted, members) !== key(a.restricted, fromApp(a.members));
+  const admins = team.data?.members.filter((m) => m.role === "owner") ?? [];
+  const candidates = team.data?.members.filter((m) => m.role !== "owner" && !members.some((x) => x.userId === m.userId)) ?? [];
+  const change = (f: () => void) => {
+    setSaved(false);
+    f();
+  };
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await applications.setApplicationAccess({ id: a.id, restricted, members: restricted ? members.map((m) => ({ userId: m.userId, role: m.role })) : [] });
+      setSaved(true);
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>Access</h2>
+          <p className="muted">Who can see {a.name} and its proofs. Agents see what the person who set them up can see. Team admins always see every app.</p>
+        </div>
+      </div>
+      <div className="card access">
+        <div className="access-modes" role="radiogroup" aria-label="Who can see this application">
+          <label className={`access-mode ${!restricted ? "on" : ""}`}>
+            <input type="radio" name="access" checked={!restricted} disabled={!manage} onChange={() => change(() => setRestricted(false))} />
+            <span>
+              <strong>Everyone in the team</strong>
+              <span className="muted small">Every member sees and edits it.</span>
+            </span>
+          </label>
+          <label className={`access-mode ${restricted ? "on" : ""}`}>
+            <input type="radio" name="access" checked={restricted} disabled={!manage} onChange={() => change(() => setRestricted(true))} />
+            <span>
+              <strong>Only people you add</strong>
+              <span className="muted small">Viewers read its proofs; editors also change its settings and move its proofs.</span>
+            </span>
+          </label>
+        </div>
+        {restricted && (
+          <table className="table stack access-table">
+            <thead>
+              <tr>
+                <th>Person</th>
+                <th>Access</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {admins.map((m) => (
+                <tr key={m.userId} className="muted">
+                  <td className="primary">
+                    {m.displayName || m.email} <span className="small">{m.email}</span>
+                  </td>
+                  <td data-label="Access">Team admin</td>
+                  <td />
+                </tr>
+              ))}
+              {members.map((m) => (
+                <tr key={m.userId}>
+                  <td className="strong primary">
+                    {m.name || m.email} <span className="muted small">{m.email}</span>
+                    {m.userId === me.id && <span className="muted small"> (you)</span>}
+                  </td>
+                  <td data-label="Access">
+                    <select
+                      value={m.role}
+                      disabled={!manage}
+                      onChange={(e) => change(() => setMembers(members.map((x) => (x.userId === m.userId ? { ...x, role: e.target.value } : x))))}
+                      aria-label={`Access for ${m.name || m.email}`}
+                    >
+                      <option value="viewer">Viewer</option>
+                      <option value="editor">Editor</option>
+                    </select>
+                  </td>
+                  <td className="actions">
+                    {manage && (
+                      <button className="link danger" onClick={() => change(() => setMembers(members.filter((x) => x.userId !== m.userId)))}>
+                        Remove
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {restricted && manage && candidates.length > 0 && (
+          <div className="inline-form access-add">
+            <select
+              value=""
+              aria-label="Add a person"
+              onChange={(e) => {
+                const m = candidates.find((x) => x.userId === e.target.value);
+                if (m) change(() => setMembers([...members, { userId: m.userId, email: m.email, name: m.displayName, role: "viewer" }]));
+              }}
+            >
+              <option value="">Add a person…</option>
+              {candidates.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.displayName ? `${m.displayName} (${m.email})` : m.email}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {error && <p className="error-text">{error}</p>}
+        {manage && (
+          <div className="dialog-actions">
+            {saved && !dirty && <span className="muted small saved">Saved</span>}
+            <button className="button primary" disabled={!dirty || busy} onClick={save}>
+              {busy ? "Saving…" : "Save access"}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

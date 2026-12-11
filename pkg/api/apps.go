@@ -37,7 +37,7 @@ func toApplication(a store.App, repos []store.Repository) *provav1.Application {
 			PrComment: a.Automation.PRComment, ProofCheck: a.Automation.ProofCheck,
 		},
 		ProofCount: int32(a.ProofCount), InboxCount: int32(a.InboxCount), InboxUnviewedCount: int32(a.InboxUnviewed),
-		CreateTime: ts(a.CreatedAt), LastProofTime: tsp(a.LastProofAt),
+		CreateTime: ts(a.CreatedAt), LastProofTime: tsp(a.LastProofAt), Restricted: a.Restricted,
 	}
 	for _, r := range repos {
 		if r.AppID == a.ID {
@@ -63,12 +63,50 @@ func (s *Server) installURL(ctx context.Context) string {
 
 func (s *Server) loadApp(ctx context.Context, ref string) (store.App, []store.Repository, error) {
 	p := principal(ctx)
-	a, err := s.st.GetApp(ctx, p.OrgID, strings.TrimSpace(ref), viewer(p))
+	rd, err := s.reader(ctx)
+	if err != nil {
+		return store.App{}, nil, err
+	}
+	a, err := s.st.GetApp(ctx, p.OrgID, strings.TrimSpace(ref), viewer(p), rd)
 	if err != nil {
 		return a, nil, storeErr(err, "application")
 	}
 	repos, err := s.st.ListRepositories(ctx, p.OrgID)
 	return a, repos, storeErr(err, "repositories")
+}
+
+// editableApp loads an application the caller may change (an editor of it, or any person
+// when it is not restricted; team admins always).
+func (s *Server) editableApp(ctx context.Context, ref string) (store.App, error) {
+	a, _, err := s.loadApp(ctx, ref)
+	if err != nil {
+		return a, err
+	}
+	role, err := s.appRole(ctx, a.Name)
+	if err != nil {
+		return a, err
+	}
+	return a, roleErr(role, true, "application")
+}
+
+// fullApplication is an application with its members and the caller's role.
+func (s *Server) fullApplication(ctx context.Context, a store.App, repos []store.Repository) (*provav1.Application, error) {
+	out := toApplication(a, repos)
+	role, err := s.appRole(ctx, a.Name)
+	if err != nil {
+		return nil, err
+	}
+	out.MyRole = role
+	if a.Restricted {
+		ms, err := s.st.AppMembers(ctx, a.OrgID, a.ID)
+		if err != nil {
+			return nil, storeErr(err, "members")
+		}
+		for _, m := range ms {
+			out.Members = append(out.Members, &provav1.ApplicationMember{UserId: m.UserID.String(), Email: m.Email, Name: m.Name, Role: m.Role})
+		}
+	}
+	return out, nil
 }
 
 func appNameArg(v string) (string, error) {
@@ -92,7 +130,11 @@ func appStoreErr(err error) error {
 // ListApplications implements ApplicationService.
 func (s *Server) ListApplications(ctx context.Context, _ *connect.Request[provav1.ListApplicationsRequest]) (*connect.Response[provav1.ListApplicationsResponse], error) {
 	p := principal(ctx)
-	apps, err := s.st.ListApps(ctx, p.OrgID, viewer(p))
+	rd, err := s.reader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	apps, err := s.st.ListApps(ctx, p.OrgID, viewer(p), rd)
 	if err != nil {
 		return nil, storeErr(err, "applications")
 	}
@@ -102,7 +144,11 @@ func (s *Server) ListApplications(ctx context.Context, _ *connect.Request[provav
 	}
 	out := &provav1.ListApplicationsResponse{GithubAppInstallUrl: s.installURL(ctx)}
 	for _, a := range apps {
-		out.Applications = append(out.Applications, toApplication(a, repos))
+		v := toApplication(a, repos)
+		if v.MyRole, err = s.appRole(ctx, a.Name); err != nil {
+			return nil, err
+		}
+		out.Applications = append(out.Applications, v)
 	}
 	for _, r := range repos {
 		if r.AppID == uuid.Nil {
@@ -119,8 +165,12 @@ func (s *Server) GetApplication(ctx context.Context, req *connect.Request[provav
 		return nil, err
 	}
 	origin := s.publicURL(ctx)
+	full, err := s.fullApplication(ctx, a, repos)
+	if err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(&provav1.GetApplicationResponse{
-		Application: toApplication(a, repos),
+		Application: full,
 		Setup: &provav1.ApplicationSetup{
 			AgentRule:           setup.RuleBlock(),
 			PrProofSection:      setup.PRProofSection(),
@@ -201,6 +251,9 @@ func (s *Server) UpdateApplication(ctx context.Context, req *connect.Request[pro
 		u.Automation = &store.Automation{ArchiveOnMerge: au.GetArchiveOnMerge(), ArchiveOnClose: au.GetArchiveOnClose(), PRComment: au.GetPrComment(), ProofCheck: au.GetProofCheck()}
 	}
 	p := principal(ctx)
+	if _, err := s.editableApp(ctx, id.String()); err != nil {
+		return nil, err
+	}
 	if err := s.st.UpdateApp(ctx, p.OrgID, id, u); err != nil {
 		return nil, appStoreErr(err)
 	}
@@ -219,6 +272,9 @@ func (s *Server) DeleteApplication(ctx context.Context, req *connect.Request[pro
 		return nil, err
 	}
 	p := principal(ctx)
+	if _, err := s.editableApp(ctx, id.String()); err != nil {
+		return nil, err
+	}
 	if err := s.st.DeleteApp(ctx, p.OrgID, id); err != nil {
 		return nil, storeErr(err, "application")
 	}
@@ -240,6 +296,11 @@ func (s *Server) MergeApplication(ctx context.Context, req *connect.Request[prov
 		return nil, invalid("an application cannot merge into itself")
 	}
 	p := principal(ctx)
+	for _, ref := range []uuid.UUID{id, into} {
+		if _, err := s.editableApp(ctx, ref.String()); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.st.MergeApp(ctx, p.OrgID, id, into); err != nil {
 		return nil, storeErr(err, "application")
 	}
@@ -265,9 +326,24 @@ func (s *Server) SetRepositoryApplication(ctx context.Context, req *connect.Requ
 		}
 	}
 	p := principal(ctx)
+	if app != uuid.Nil {
+		if _, err := s.editableApp(ctx, app.String()); err != nil {
+			return nil, err
+		}
+	}
 	repo, err := s.st.EnsureRepository(ctx, p.OrgID, owner, name)
 	if err != nil {
 		return nil, storeErr(err, "repository")
+	}
+	// Taking a repository away from an app needs an editor of that app too.
+	if repos, err := s.st.ListRepositories(ctx, p.OrgID); err == nil {
+		for _, r := range repos {
+			if r.ID == repo.ID && r.AppID != uuid.Nil && r.AppID != app {
+				if _, err := s.editableApp(ctx, r.AppID.String()); err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	if err := s.st.SetRepositoryApp(ctx, p.OrgID, repo.ID, app); err != nil {
 		return nil, storeErr(err, "application")
@@ -283,4 +359,62 @@ func (s *Server) SetRepositoryApplication(ctx context.Context, req *connect.Requ
 		}
 	}
 	return nil, storeErr(store.ErrNotFound, "repository")
+}
+
+// SetApplicationAccess implements ApplicationService.
+func (s *Server) SetApplicationAccess(ctx context.Context, req *connect.Request[provav1.SetApplicationAccessRequest]) (*connect.Response[provav1.SetApplicationAccessResponse], error) {
+	m := req.Msg
+	id, err := parseID("id", m.GetId())
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.editableApp(ctx, id.String())
+	if err != nil {
+		return nil, err
+	}
+	p := principal(ctx)
+	var members []store.AppMember
+	seen := map[uuid.UUID]bool{}
+	for _, x := range m.GetMembers() {
+		uid, err := parseID("members.user_id", x.GetUserId())
+		if err != nil {
+			return nil, err
+		}
+		if x.GetRole() != store.AppViewer && x.GetRole() != store.AppEditor {
+			return nil, invalid("members.role must be viewer or editor")
+		}
+		if !seen[uid] {
+			seen[uid] = true
+			members = append(members, store.AppMember{UserID: uid, Role: x.GetRole()})
+		}
+	}
+	// A person who restricts an app they only see as a member keeps editing it.
+	rd, err := s.reader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if m.GetRestricted() && rd.Limited() && !seen[rd.UserID] {
+		members = append(members, store.AppMember{UserID: rd.UserID, Role: store.AppEditor})
+	}
+	for i, x := range members {
+		if m.GetRestricted() && rd.Limited() && x.UserID == rd.UserID && x.Role != store.AppEditor {
+			members[i].Role = store.AppEditor
+		}
+	}
+	if err := s.st.SetAppAccess(ctx, p.OrgID, a.ID, m.GetRestricted(), members); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, invalid("every member must belong to the team")
+		}
+		return nil, storeErr(err, "application")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.access", a.ID.String(), map[string]any{"restricted": m.GetRestricted(), "members": len(members)})
+	a, repos, err := s.loadApp(ctx, a.ID.String())
+	if err != nil {
+		return nil, err
+	}
+	full, err := s.fullApplication(ctx, a, repos)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.SetApplicationAccessResponse{Application: full}), nil
 }

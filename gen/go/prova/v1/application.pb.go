@@ -24,6 +24,77 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// A person with access to a restricted application.
+type ApplicationMember struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Email  string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	Name   string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// "viewer" (reads the app's proofs and publishes their own) or "editor" (also changes the
+	// app's settings, repositories and access, and moves its proofs).
+	Role          string `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplicationMember) Reset() {
+	*x = ApplicationMember{}
+	mi := &file_prova_v1_application_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplicationMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplicationMember) ProtoMessage() {}
+
+func (x *ApplicationMember) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_application_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplicationMember.ProtoReflect.Descriptor instead.
+func (*ApplicationMember) Descriptor() ([]byte, []int) {
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ApplicationMember) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ApplicationMember) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *ApplicationMember) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ApplicationMember) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
 // What Prova does on its own for an application's proofs and pull requests.
 type ApplicationAutomation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -42,7 +113,7 @@ type ApplicationAutomation struct {
 
 func (x *ApplicationAutomation) Reset() {
 	*x = ApplicationAutomation{}
-	mi := &file_prova_v1_application_proto_msgTypes[0]
+	mi := &file_prova_v1_application_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -54,7 +125,7 @@ func (x *ApplicationAutomation) String() string {
 func (*ApplicationAutomation) ProtoMessage() {}
 
 func (x *ApplicationAutomation) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[0]
+	mi := &file_prova_v1_application_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -67,7 +138,7 @@ func (x *ApplicationAutomation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationAutomation.ProtoReflect.Descriptor instead.
 func (*ApplicationAutomation) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{0}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ApplicationAutomation) GetArchiveOnMerge() bool {
@@ -112,13 +183,19 @@ type Application struct {
 	InboxUnviewedCount int32                  `protobuf:"varint,8,opt,name=inbox_unviewed_count,json=inboxUnviewedCount,proto3" json:"inbox_unviewed_count,omitempty"`
 	CreateTime         *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	LastProofTime      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=last_proof_time,json=lastProofTime,proto3" json:"last_proof_time,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Restricted applications and their proofs are visible only to team admins and members.
+	Restricted bool `protobuf:"varint,11,opt,name=restricted,proto3" json:"restricted,omitempty"`
+	// The members of a restricted application (GetApplication only).
+	Members []*ApplicationMember `protobuf:"bytes,12,rep,name=members,proto3" json:"members,omitempty"`
+	// The caller's role: "editor" or "viewer".
+	MyRole        string `protobuf:"bytes,13,opt,name=my_role,json=myRole,proto3" json:"my_role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Application) Reset() {
 	*x = Application{}
-	mi := &file_prova_v1_application_proto_msgTypes[1]
+	mi := &file_prova_v1_application_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -130,7 +207,7 @@ func (x *Application) String() string {
 func (*Application) ProtoMessage() {}
 
 func (x *Application) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[1]
+	mi := &file_prova_v1_application_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -143,7 +220,7 @@ func (x *Application) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Application.ProtoReflect.Descriptor instead.
 func (*Application) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{1}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Application) GetId() string {
@@ -216,6 +293,27 @@ func (x *Application) GetLastProofTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Application) GetRestricted() bool {
+	if x != nil {
+		return x.Restricted
+	}
+	return false
+}
+
+func (x *Application) GetMembers() []*ApplicationMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+func (x *Application) GetMyRole() string {
+	if x != nil {
+		return x.MyRole
+	}
+	return ""
+}
+
 // How to set up agents to publish proofs for an application.
 type ApplicationSetup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -235,7 +333,7 @@ type ApplicationSetup struct {
 
 func (x *ApplicationSetup) Reset() {
 	*x = ApplicationSetup{}
-	mi := &file_prova_v1_application_proto_msgTypes[2]
+	mi := &file_prova_v1_application_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -247,7 +345,7 @@ func (x *ApplicationSetup) String() string {
 func (*ApplicationSetup) ProtoMessage() {}
 
 func (x *ApplicationSetup) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[2]
+	mi := &file_prova_v1_application_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -260,7 +358,7 @@ func (x *ApplicationSetup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplicationSetup.ProtoReflect.Descriptor instead.
 func (*ApplicationSetup) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{2}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ApplicationSetup) GetAgentRule() string {
@@ -307,7 +405,7 @@ type ListApplicationsRequest struct {
 
 func (x *ListApplicationsRequest) Reset() {
 	*x = ListApplicationsRequest{}
-	mi := &file_prova_v1_application_proto_msgTypes[3]
+	mi := &file_prova_v1_application_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -319,7 +417,7 @@ func (x *ListApplicationsRequest) String() string {
 func (*ListApplicationsRequest) ProtoMessage() {}
 
 func (x *ListApplicationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[3]
+	mi := &file_prova_v1_application_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -332,7 +430,7 @@ func (x *ListApplicationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListApplicationsRequest.ProtoReflect.Descriptor instead.
 func (*ListApplicationsRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{3}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{4}
 }
 
 // Response of ApplicationService.ListApplications.
@@ -349,7 +447,7 @@ type ListApplicationsResponse struct {
 
 func (x *ListApplicationsResponse) Reset() {
 	*x = ListApplicationsResponse{}
-	mi := &file_prova_v1_application_proto_msgTypes[4]
+	mi := &file_prova_v1_application_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -361,7 +459,7 @@ func (x *ListApplicationsResponse) String() string {
 func (*ListApplicationsResponse) ProtoMessage() {}
 
 func (x *ListApplicationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[4]
+	mi := &file_prova_v1_application_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -374,7 +472,7 @@ func (x *ListApplicationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListApplicationsResponse.ProtoReflect.Descriptor instead.
 func (*ListApplicationsResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{4}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListApplicationsResponse) GetApplications() []*Application {
@@ -409,7 +507,7 @@ type GetApplicationRequest struct {
 
 func (x *GetApplicationRequest) Reset() {
 	*x = GetApplicationRequest{}
-	mi := &file_prova_v1_application_proto_msgTypes[5]
+	mi := &file_prova_v1_application_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +519,7 @@ func (x *GetApplicationRequest) String() string {
 func (*GetApplicationRequest) ProtoMessage() {}
 
 func (x *GetApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[5]
+	mi := &file_prova_v1_application_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +532,7 @@ func (x *GetApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetApplicationRequest.ProtoReflect.Descriptor instead.
 func (*GetApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{5}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetApplicationRequest) GetApplication() string {
@@ -455,7 +553,7 @@ type GetApplicationResponse struct {
 
 func (x *GetApplicationResponse) Reset() {
 	*x = GetApplicationResponse{}
-	mi := &file_prova_v1_application_proto_msgTypes[6]
+	mi := &file_prova_v1_application_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -467,7 +565,7 @@ func (x *GetApplicationResponse) String() string {
 func (*GetApplicationResponse) ProtoMessage() {}
 
 func (x *GetApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[6]
+	mi := &file_prova_v1_application_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -480,7 +578,7 @@ func (x *GetApplicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetApplicationResponse.ProtoReflect.Descriptor instead.
 func (*GetApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{6}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetApplicationResponse) GetApplication() *Application {
@@ -511,7 +609,7 @@ type CreateApplicationRequest struct {
 
 func (x *CreateApplicationRequest) Reset() {
 	*x = CreateApplicationRequest{}
-	mi := &file_prova_v1_application_proto_msgTypes[7]
+	mi := &file_prova_v1_application_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -523,7 +621,7 @@ func (x *CreateApplicationRequest) String() string {
 func (*CreateApplicationRequest) ProtoMessage() {}
 
 func (x *CreateApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[7]
+	mi := &file_prova_v1_application_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -536,7 +634,7 @@ func (x *CreateApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateApplicationRequest.ProtoReflect.Descriptor instead.
 func (*CreateApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{7}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateApplicationRequest) GetName() string {
@@ -570,7 +668,7 @@ type CreateApplicationResponse struct {
 
 func (x *CreateApplicationResponse) Reset() {
 	*x = CreateApplicationResponse{}
-	mi := &file_prova_v1_application_proto_msgTypes[8]
+	mi := &file_prova_v1_application_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +680,7 @@ func (x *CreateApplicationResponse) String() string {
 func (*CreateApplicationResponse) ProtoMessage() {}
 
 func (x *CreateApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[8]
+	mi := &file_prova_v1_application_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +693,7 @@ func (x *CreateApplicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateApplicationResponse.ProtoReflect.Descriptor instead.
 func (*CreateApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{8}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateApplicationResponse) GetApplication() *Application {
@@ -619,7 +717,7 @@ type UpdateApplicationRequest struct {
 
 func (x *UpdateApplicationRequest) Reset() {
 	*x = UpdateApplicationRequest{}
-	mi := &file_prova_v1_application_proto_msgTypes[9]
+	mi := &file_prova_v1_application_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +729,7 @@ func (x *UpdateApplicationRequest) String() string {
 func (*UpdateApplicationRequest) ProtoMessage() {}
 
 func (x *UpdateApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[9]
+	mi := &file_prova_v1_application_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +742,7 @@ func (x *UpdateApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateApplicationRequest.ProtoReflect.Descriptor instead.
 func (*UpdateApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{9}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateApplicationRequest) GetId() string {
@@ -685,7 +783,7 @@ type UpdateApplicationResponse struct {
 
 func (x *UpdateApplicationResponse) Reset() {
 	*x = UpdateApplicationResponse{}
-	mi := &file_prova_v1_application_proto_msgTypes[10]
+	mi := &file_prova_v1_application_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +795,7 @@ func (x *UpdateApplicationResponse) String() string {
 func (*UpdateApplicationResponse) ProtoMessage() {}
 
 func (x *UpdateApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[10]
+	mi := &file_prova_v1_application_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +808,7 @@ func (x *UpdateApplicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateApplicationResponse.ProtoReflect.Descriptor instead.
 func (*UpdateApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{10}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateApplicationResponse) GetApplication() *Application {
@@ -730,7 +828,7 @@ type DeleteApplicationRequest struct {
 
 func (x *DeleteApplicationRequest) Reset() {
 	*x = DeleteApplicationRequest{}
-	mi := &file_prova_v1_application_proto_msgTypes[11]
+	mi := &file_prova_v1_application_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -742,7 +840,7 @@ func (x *DeleteApplicationRequest) String() string {
 func (*DeleteApplicationRequest) ProtoMessage() {}
 
 func (x *DeleteApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[11]
+	mi := &file_prova_v1_application_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -755,7 +853,7 @@ func (x *DeleteApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteApplicationRequest.ProtoReflect.Descriptor instead.
 func (*DeleteApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{11}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteApplicationRequest) GetId() string {
@@ -774,7 +872,7 @@ type DeleteApplicationResponse struct {
 
 func (x *DeleteApplicationResponse) Reset() {
 	*x = DeleteApplicationResponse{}
-	mi := &file_prova_v1_application_proto_msgTypes[12]
+	mi := &file_prova_v1_application_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -786,7 +884,7 @@ func (x *DeleteApplicationResponse) String() string {
 func (*DeleteApplicationResponse) ProtoMessage() {}
 
 func (x *DeleteApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[12]
+	mi := &file_prova_v1_application_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -799,7 +897,7 @@ func (x *DeleteApplicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteApplicationResponse.ProtoReflect.Descriptor instead.
 func (*DeleteApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{12}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{13}
 }
 
 // Request of ApplicationService.MergeApplication.
@@ -815,7 +913,7 @@ type MergeApplicationRequest struct {
 
 func (x *MergeApplicationRequest) Reset() {
 	*x = MergeApplicationRequest{}
-	mi := &file_prova_v1_application_proto_msgTypes[13]
+	mi := &file_prova_v1_application_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -827,7 +925,7 @@ func (x *MergeApplicationRequest) String() string {
 func (*MergeApplicationRequest) ProtoMessage() {}
 
 func (x *MergeApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[13]
+	mi := &file_prova_v1_application_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -840,7 +938,7 @@ func (x *MergeApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeApplicationRequest.ProtoReflect.Descriptor instead.
 func (*MergeApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{13}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MergeApplicationRequest) GetId() string {
@@ -867,7 +965,7 @@ type MergeApplicationResponse struct {
 
 func (x *MergeApplicationResponse) Reset() {
 	*x = MergeApplicationResponse{}
-	mi := &file_prova_v1_application_proto_msgTypes[14]
+	mi := &file_prova_v1_application_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -879,7 +977,7 @@ func (x *MergeApplicationResponse) String() string {
 func (*MergeApplicationResponse) ProtoMessage() {}
 
 func (x *MergeApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[14]
+	mi := &file_prova_v1_application_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -892,7 +990,7 @@ func (x *MergeApplicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeApplicationResponse.ProtoReflect.Descriptor instead.
 func (*MergeApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{14}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MergeApplicationResponse) GetApplication() *Application {
@@ -915,7 +1013,7 @@ type SetRepositoryApplicationRequest struct {
 
 func (x *SetRepositoryApplicationRequest) Reset() {
 	*x = SetRepositoryApplicationRequest{}
-	mi := &file_prova_v1_application_proto_msgTypes[15]
+	mi := &file_prova_v1_application_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -927,7 +1025,7 @@ func (x *SetRepositoryApplicationRequest) String() string {
 func (*SetRepositoryApplicationRequest) ProtoMessage() {}
 
 func (x *SetRepositoryApplicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[15]
+	mi := &file_prova_v1_application_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -940,7 +1038,7 @@ func (x *SetRepositoryApplicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRepositoryApplicationRequest.ProtoReflect.Descriptor instead.
 func (*SetRepositoryApplicationRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{15}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SetRepositoryApplicationRequest) GetRepository() string {
@@ -957,6 +1055,113 @@ func (x *SetRepositoryApplicationRequest) GetApplicationId() string {
 	return ""
 }
 
+// Request of ApplicationService.SetApplicationAccess.
+type SetApplicationAccessRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Restricted bool                   `protobuf:"varint,2,opt,name=restricted,proto3" json:"restricted,omitempty"`
+	// Replaces the members; each needs user_id and role.
+	Members       []*ApplicationMember `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetApplicationAccessRequest) Reset() {
+	*x = SetApplicationAccessRequest{}
+	mi := &file_prova_v1_application_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetApplicationAccessRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetApplicationAccessRequest) ProtoMessage() {}
+
+func (x *SetApplicationAccessRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_application_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetApplicationAccessRequest.ProtoReflect.Descriptor instead.
+func (*SetApplicationAccessRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SetApplicationAccessRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetApplicationAccessRequest) GetRestricted() bool {
+	if x != nil {
+		return x.Restricted
+	}
+	return false
+}
+
+func (x *SetApplicationAccessRequest) GetMembers() []*ApplicationMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+// Response of ApplicationService.SetApplicationAccess.
+type SetApplicationAccessResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Application   *Application           `protobuf:"bytes,1,opt,name=application,proto3" json:"application,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetApplicationAccessResponse) Reset() {
+	*x = SetApplicationAccessResponse{}
+	mi := &file_prova_v1_application_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetApplicationAccessResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetApplicationAccessResponse) ProtoMessage() {}
+
+func (x *SetApplicationAccessResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_application_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetApplicationAccessResponse.ProtoReflect.Descriptor instead.
+func (*SetApplicationAccessResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetApplicationAccessResponse) GetApplication() *Application {
+	if x != nil {
+		return x.Application
+	}
+	return nil
+}
+
 // Response of ApplicationService.SetRepositoryApplication.
 type SetRepositoryApplicationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -967,7 +1172,7 @@ type SetRepositoryApplicationResponse struct {
 
 func (x *SetRepositoryApplicationResponse) Reset() {
 	*x = SetRepositoryApplicationResponse{}
-	mi := &file_prova_v1_application_proto_msgTypes[16]
+	mi := &file_prova_v1_application_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -979,7 +1184,7 @@ func (x *SetRepositoryApplicationResponse) String() string {
 func (*SetRepositoryApplicationResponse) ProtoMessage() {}
 
 func (x *SetRepositoryApplicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_application_proto_msgTypes[16]
+	mi := &file_prova_v1_application_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -992,7 +1197,7 @@ func (x *SetRepositoryApplicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRepositoryApplicationResponse.ProtoReflect.Descriptor instead.
 func (*SetRepositoryApplicationResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_application_proto_rawDescGZIP(), []int{16}
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetRepositoryApplicationResponse) GetRepository() *Repository {
@@ -1006,14 +1211,19 @@ var File_prova_v1_application_proto protoreflect.FileDescriptor
 
 const file_prova_v1_application_proto_rawDesc = "" +
 	"\n" +
-	"\x1aprova/v1/application.proto\x12\bprova.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19prova/v1/repository.proto\"\xab\x01\n" +
+	"\x1aprova/v1/application.proto\x12\bprova.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19prova/v1/repository.proto\"j\n" +
+	"\x11ApplicationMember\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"\xab\x01\n" +
 	"\x15ApplicationAutomation\x12(\n" +
 	"\x10archive_on_merge\x18\x01 \x01(\bR\x0earchiveOnMerge\x12(\n" +
 	"\x10archive_on_close\x18\x02 \x01(\bR\x0earchiveOnClose\x12\x1d\n" +
 	"\n" +
 	"pr_comment\x18\x03 \x01(\bR\tprComment\x12\x1f\n" +
 	"\vproof_check\x18\x04 \x01(\tR\n" +
-	"proofCheck\"\xc3\x03\n" +
+	"proofCheck\"\xb3\x04\n" +
 	"\vApplication\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1030,7 +1240,12 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\vcreate_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12B\n" +
 	"\x0flast_proof_time\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\rlastProofTime\"\xc4\x01\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\rlastProofTime\x12\x1e\n" +
+	"\n" +
+	"restricted\x18\v \x01(\bR\n" +
+	"restricted\x125\n" +
+	"\amembers\x18\f \x03(\v2\x1b.prova.v1.ApplicationMemberR\amembers\x12\x17\n" +
+	"\amy_role\x18\r \x01(\tR\x06myRole\"\xc4\x01\n" +
 	"\x10ApplicationSetup\x12\x1d\n" +
 	"\n" +
 	"agent_rule\x18\x01 \x01(\tR\tagentRule\x12(\n" +
@@ -1077,11 +1292,19 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12%\n" +
-	"\x0eapplication_id\x18\x02 \x01(\tR\rapplicationId\"X\n" +
+	"\x0eapplication_id\x18\x02 \x01(\tR\rapplicationId\"\x84\x01\n" +
+	"\x1bSetApplicationAccessRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
+	"\n" +
+	"restricted\x18\x02 \x01(\bR\n" +
+	"restricted\x125\n" +
+	"\amembers\x18\x03 \x03(\v2\x1b.prova.v1.ApplicationMemberR\amembers\"W\n" +
+	"\x1cSetApplicationAccessResponse\x127\n" +
+	"\vapplication\x18\x01 \x01(\v2\x15.prova.v1.ApplicationR\vapplication\"X\n" +
 	" SetRepositoryApplicationResponse\x124\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2\x14.prova.v1.RepositoryR\n" +
-	"repository2\xba\x05\n" +
+	"repository2\xa3\x06\n" +
 	"\x12ApplicationService\x12[\n" +
 	"\x10ListApplications\x12!.prova.v1.ListApplicationsRequest\x1a\".prova.v1.ListApplicationsResponse\"\x00\x12U\n" +
 	"\x0eGetApplication\x12\x1f.prova.v1.GetApplicationRequest\x1a .prova.v1.GetApplicationResponse\"\x00\x12^\n" +
@@ -1089,7 +1312,8 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\x11UpdateApplication\x12\".prova.v1.UpdateApplicationRequest\x1a#.prova.v1.UpdateApplicationResponse\"\x00\x12^\n" +
 	"\x11DeleteApplication\x12\".prova.v1.DeleteApplicationRequest\x1a#.prova.v1.DeleteApplicationResponse\"\x00\x12[\n" +
 	"\x10MergeApplication\x12!.prova.v1.MergeApplicationRequest\x1a\".prova.v1.MergeApplicationResponse\"\x00\x12s\n" +
-	"\x18SetRepositoryApplication\x12).prova.v1.SetRepositoryApplicationRequest\x1a*.prova.v1.SetRepositoryApplicationResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
+	"\x18SetRepositoryApplication\x12).prova.v1.SetRepositoryApplicationRequest\x1a*.prova.v1.SetRepositoryApplicationResponse\"\x00\x12g\n" +
+	"\x14SetApplicationAccess\x12%.prova.v1.SetApplicationAccessRequest\x1a&.prova.v1.SetApplicationAccessResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
 	file_prova_v1_application_proto_rawDescOnce sync.Once
@@ -1103,61 +1327,69 @@ func file_prova_v1_application_proto_rawDescGZIP() []byte {
 	return file_prova_v1_application_proto_rawDescData
 }
 
-var file_prova_v1_application_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_prova_v1_application_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_prova_v1_application_proto_goTypes = []any{
-	(*ApplicationAutomation)(nil),            // 0: prova.v1.ApplicationAutomation
-	(*Application)(nil),                      // 1: prova.v1.Application
-	(*ApplicationSetup)(nil),                 // 2: prova.v1.ApplicationSetup
-	(*ListApplicationsRequest)(nil),          // 3: prova.v1.ListApplicationsRequest
-	(*ListApplicationsResponse)(nil),         // 4: prova.v1.ListApplicationsResponse
-	(*GetApplicationRequest)(nil),            // 5: prova.v1.GetApplicationRequest
-	(*GetApplicationResponse)(nil),           // 6: prova.v1.GetApplicationResponse
-	(*CreateApplicationRequest)(nil),         // 7: prova.v1.CreateApplicationRequest
-	(*CreateApplicationResponse)(nil),        // 8: prova.v1.CreateApplicationResponse
-	(*UpdateApplicationRequest)(nil),         // 9: prova.v1.UpdateApplicationRequest
-	(*UpdateApplicationResponse)(nil),        // 10: prova.v1.UpdateApplicationResponse
-	(*DeleteApplicationRequest)(nil),         // 11: prova.v1.DeleteApplicationRequest
-	(*DeleteApplicationResponse)(nil),        // 12: prova.v1.DeleteApplicationResponse
-	(*MergeApplicationRequest)(nil),          // 13: prova.v1.MergeApplicationRequest
-	(*MergeApplicationResponse)(nil),         // 14: prova.v1.MergeApplicationResponse
-	(*SetRepositoryApplicationRequest)(nil),  // 15: prova.v1.SetRepositoryApplicationRequest
-	(*SetRepositoryApplicationResponse)(nil), // 16: prova.v1.SetRepositoryApplicationResponse
-	(*Repository)(nil),                       // 17: prova.v1.Repository
-	(*timestamppb.Timestamp)(nil),            // 18: google.protobuf.Timestamp
+	(*ApplicationMember)(nil),                // 0: prova.v1.ApplicationMember
+	(*ApplicationAutomation)(nil),            // 1: prova.v1.ApplicationAutomation
+	(*Application)(nil),                      // 2: prova.v1.Application
+	(*ApplicationSetup)(nil),                 // 3: prova.v1.ApplicationSetup
+	(*ListApplicationsRequest)(nil),          // 4: prova.v1.ListApplicationsRequest
+	(*ListApplicationsResponse)(nil),         // 5: prova.v1.ListApplicationsResponse
+	(*GetApplicationRequest)(nil),            // 6: prova.v1.GetApplicationRequest
+	(*GetApplicationResponse)(nil),           // 7: prova.v1.GetApplicationResponse
+	(*CreateApplicationRequest)(nil),         // 8: prova.v1.CreateApplicationRequest
+	(*CreateApplicationResponse)(nil),        // 9: prova.v1.CreateApplicationResponse
+	(*UpdateApplicationRequest)(nil),         // 10: prova.v1.UpdateApplicationRequest
+	(*UpdateApplicationResponse)(nil),        // 11: prova.v1.UpdateApplicationResponse
+	(*DeleteApplicationRequest)(nil),         // 12: prova.v1.DeleteApplicationRequest
+	(*DeleteApplicationResponse)(nil),        // 13: prova.v1.DeleteApplicationResponse
+	(*MergeApplicationRequest)(nil),          // 14: prova.v1.MergeApplicationRequest
+	(*MergeApplicationResponse)(nil),         // 15: prova.v1.MergeApplicationResponse
+	(*SetRepositoryApplicationRequest)(nil),  // 16: prova.v1.SetRepositoryApplicationRequest
+	(*SetApplicationAccessRequest)(nil),      // 17: prova.v1.SetApplicationAccessRequest
+	(*SetApplicationAccessResponse)(nil),     // 18: prova.v1.SetApplicationAccessResponse
+	(*SetRepositoryApplicationResponse)(nil), // 19: prova.v1.SetRepositoryApplicationResponse
+	(*Repository)(nil),                       // 20: prova.v1.Repository
+	(*timestamppb.Timestamp)(nil),            // 21: google.protobuf.Timestamp
 }
 var file_prova_v1_application_proto_depIdxs = []int32{
-	0,  // 0: prova.v1.Application.automation:type_name -> prova.v1.ApplicationAutomation
-	17, // 1: prova.v1.Application.repositories:type_name -> prova.v1.Repository
-	18, // 2: prova.v1.Application.create_time:type_name -> google.protobuf.Timestamp
-	18, // 3: prova.v1.Application.last_proof_time:type_name -> google.protobuf.Timestamp
-	1,  // 4: prova.v1.ListApplicationsResponse.applications:type_name -> prova.v1.Application
-	17, // 5: prova.v1.ListApplicationsResponse.unassigned_repositories:type_name -> prova.v1.Repository
-	1,  // 6: prova.v1.GetApplicationResponse.application:type_name -> prova.v1.Application
-	2,  // 7: prova.v1.GetApplicationResponse.setup:type_name -> prova.v1.ApplicationSetup
-	1,  // 8: prova.v1.CreateApplicationResponse.application:type_name -> prova.v1.Application
-	0,  // 9: prova.v1.UpdateApplicationRequest.automation:type_name -> prova.v1.ApplicationAutomation
-	1,  // 10: prova.v1.UpdateApplicationResponse.application:type_name -> prova.v1.Application
-	1,  // 11: prova.v1.MergeApplicationResponse.application:type_name -> prova.v1.Application
-	17, // 12: prova.v1.SetRepositoryApplicationResponse.repository:type_name -> prova.v1.Repository
-	3,  // 13: prova.v1.ApplicationService.ListApplications:input_type -> prova.v1.ListApplicationsRequest
-	5,  // 14: prova.v1.ApplicationService.GetApplication:input_type -> prova.v1.GetApplicationRequest
-	7,  // 15: prova.v1.ApplicationService.CreateApplication:input_type -> prova.v1.CreateApplicationRequest
-	9,  // 16: prova.v1.ApplicationService.UpdateApplication:input_type -> prova.v1.UpdateApplicationRequest
-	11, // 17: prova.v1.ApplicationService.DeleteApplication:input_type -> prova.v1.DeleteApplicationRequest
-	13, // 18: prova.v1.ApplicationService.MergeApplication:input_type -> prova.v1.MergeApplicationRequest
-	15, // 19: prova.v1.ApplicationService.SetRepositoryApplication:input_type -> prova.v1.SetRepositoryApplicationRequest
-	4,  // 20: prova.v1.ApplicationService.ListApplications:output_type -> prova.v1.ListApplicationsResponse
-	6,  // 21: prova.v1.ApplicationService.GetApplication:output_type -> prova.v1.GetApplicationResponse
-	8,  // 22: prova.v1.ApplicationService.CreateApplication:output_type -> prova.v1.CreateApplicationResponse
-	10, // 23: prova.v1.ApplicationService.UpdateApplication:output_type -> prova.v1.UpdateApplicationResponse
-	12, // 24: prova.v1.ApplicationService.DeleteApplication:output_type -> prova.v1.DeleteApplicationResponse
-	14, // 25: prova.v1.ApplicationService.MergeApplication:output_type -> prova.v1.MergeApplicationResponse
-	16, // 26: prova.v1.ApplicationService.SetRepositoryApplication:output_type -> prova.v1.SetRepositoryApplicationResponse
-	20, // [20:27] is the sub-list for method output_type
-	13, // [13:20] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	1,  // 0: prova.v1.Application.automation:type_name -> prova.v1.ApplicationAutomation
+	20, // 1: prova.v1.Application.repositories:type_name -> prova.v1.Repository
+	21, // 2: prova.v1.Application.create_time:type_name -> google.protobuf.Timestamp
+	21, // 3: prova.v1.Application.last_proof_time:type_name -> google.protobuf.Timestamp
+	0,  // 4: prova.v1.Application.members:type_name -> prova.v1.ApplicationMember
+	2,  // 5: prova.v1.ListApplicationsResponse.applications:type_name -> prova.v1.Application
+	20, // 6: prova.v1.ListApplicationsResponse.unassigned_repositories:type_name -> prova.v1.Repository
+	2,  // 7: prova.v1.GetApplicationResponse.application:type_name -> prova.v1.Application
+	3,  // 8: prova.v1.GetApplicationResponse.setup:type_name -> prova.v1.ApplicationSetup
+	2,  // 9: prova.v1.CreateApplicationResponse.application:type_name -> prova.v1.Application
+	1,  // 10: prova.v1.UpdateApplicationRequest.automation:type_name -> prova.v1.ApplicationAutomation
+	2,  // 11: prova.v1.UpdateApplicationResponse.application:type_name -> prova.v1.Application
+	2,  // 12: prova.v1.MergeApplicationResponse.application:type_name -> prova.v1.Application
+	0,  // 13: prova.v1.SetApplicationAccessRequest.members:type_name -> prova.v1.ApplicationMember
+	2,  // 14: prova.v1.SetApplicationAccessResponse.application:type_name -> prova.v1.Application
+	20, // 15: prova.v1.SetRepositoryApplicationResponse.repository:type_name -> prova.v1.Repository
+	4,  // 16: prova.v1.ApplicationService.ListApplications:input_type -> prova.v1.ListApplicationsRequest
+	6,  // 17: prova.v1.ApplicationService.GetApplication:input_type -> prova.v1.GetApplicationRequest
+	8,  // 18: prova.v1.ApplicationService.CreateApplication:input_type -> prova.v1.CreateApplicationRequest
+	10, // 19: prova.v1.ApplicationService.UpdateApplication:input_type -> prova.v1.UpdateApplicationRequest
+	12, // 20: prova.v1.ApplicationService.DeleteApplication:input_type -> prova.v1.DeleteApplicationRequest
+	14, // 21: prova.v1.ApplicationService.MergeApplication:input_type -> prova.v1.MergeApplicationRequest
+	16, // 22: prova.v1.ApplicationService.SetRepositoryApplication:input_type -> prova.v1.SetRepositoryApplicationRequest
+	17, // 23: prova.v1.ApplicationService.SetApplicationAccess:input_type -> prova.v1.SetApplicationAccessRequest
+	5,  // 24: prova.v1.ApplicationService.ListApplications:output_type -> prova.v1.ListApplicationsResponse
+	7,  // 25: prova.v1.ApplicationService.GetApplication:output_type -> prova.v1.GetApplicationResponse
+	9,  // 26: prova.v1.ApplicationService.CreateApplication:output_type -> prova.v1.CreateApplicationResponse
+	11, // 27: prova.v1.ApplicationService.UpdateApplication:output_type -> prova.v1.UpdateApplicationResponse
+	13, // 28: prova.v1.ApplicationService.DeleteApplication:output_type -> prova.v1.DeleteApplicationResponse
+	15, // 29: prova.v1.ApplicationService.MergeApplication:output_type -> prova.v1.MergeApplicationResponse
+	19, // 30: prova.v1.ApplicationService.SetRepositoryApplication:output_type -> prova.v1.SetRepositoryApplicationResponse
+	18, // 31: prova.v1.ApplicationService.SetApplicationAccess:output_type -> prova.v1.SetApplicationAccessResponse
+	24, // [24:32] is the sub-list for method output_type
+	16, // [16:24] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_application_proto_init() }
@@ -1166,14 +1398,14 @@ func file_prova_v1_application_proto_init() {
 		return
 	}
 	file_prova_v1_repository_proto_init()
-	file_prova_v1_application_proto_msgTypes[9].OneofWrappers = []any{}
+	file_prova_v1_application_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_application_proto_rawDesc), len(file_prova_v1_application_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

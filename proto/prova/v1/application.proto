@@ -25,6 +25,19 @@ service ApplicationService {
   rpc MergeApplication(MergeApplicationRequest) returns (MergeApplicationResponse) {}
   // Adds a repository to an application (moving it from another app), or removes it.
   rpc SetRepositoryApplication(SetRepositoryApplicationRequest) returns (SetRepositoryApplicationResponse) {}
+  // Restricts an application to its members, or opens it to the whole team, and replaces
+  // its members (ADR 0018). Needs an editor of the application or a team admin.
+  rpc SetApplicationAccess(SetApplicationAccessRequest) returns (SetApplicationAccessResponse) {}
+}
+
+// A person with access to a restricted application.
+message ApplicationMember {
+  string user_id = 1;
+  string email = 2;
+  string name = 3;
+  // "viewer" (reads the app's proofs and publishes their own) or "editor" (also changes the
+  // app's settings, repositories and access, and moves its proofs).
+  string role = 4;
 }
 
 // What Prova does on its own for an application's proofs and pull requests.
@@ -53,6 +66,12 @@ message Application {
   int32 inbox_unviewed_count = 8;
   google.protobuf.Timestamp create_time = 9;
   google.protobuf.Timestamp last_proof_time = 10;
+  // Restricted applications and their proofs are visible only to team admins and members.
+  bool restricted = 11;
+  // The members of a restricted application (GetApplication only).
+  repeated ApplicationMember members = 12;
+  // The caller's role: "editor" or "viewer".
+  string my_role = 13;
 }
 
 // How to set up agents to publish proofs for an application.
@@ -148,6 +167,19 @@ message SetRepositoryApplicationRequest {
   string repository = 1;
   // The application id; empty removes the repository from its application.
   string application_id = 2;
+}
+
+// Request of ApplicationService.SetApplicationAccess.
+message SetApplicationAccessRequest {
+  string id = 1;
+  bool restricted = 2;
+  // Replaces the members; each needs user_id and role.
+  repeated ApplicationMember members = 3;
+}
+
+// Response of ApplicationService.SetApplicationAccess.
+message SetApplicationAccessResponse {
+  Application application = 1;
 }
 
 // Response of ApplicationService.SetRepositoryApplication.

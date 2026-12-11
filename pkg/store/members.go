@@ -212,6 +212,7 @@ func (s *Store) RemoveMember(ctx context.Context, org, user uuid.UUID) error {
 	for _, q := range []string{
 		`DELETE FROM memberships WHERE org_id = $1 AND user_id = $2`,
 		`DELETE FROM sessions WHERE org_id = $1 AND user_id = $2`,
+		`DELETE FROM app_members WHERE user_id = $2 AND app_id IN (SELECT id FROM apps WHERE org_id = $1)`,
 		`UPDATE oauth_tokens SET revoked_at = now() WHERE revoked_at IS NULL
 			AND agent_id IN (SELECT id FROM agents WHERE org_id = $1 AND sponsor_user_id = $2)`,
 		`UPDATE agents SET revoked_at = now(), token_public_id = NULL, token_hash = NULL
