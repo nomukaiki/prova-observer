@@ -64,7 +64,6 @@ export function SlackSettings({
     [appId],
   );
   const { query } = useLocation();
-  const what = appId ? (appName ?? "this application") : "new applications";
   return (
     <section className="slack-settings">
       <div className="section-head">
@@ -95,7 +94,6 @@ export function SlackSettings({
         <Body
           s={res.data}
           appId={appId}
-          what={what}
           me={me}
           back={back}
           reload={res.reload}
@@ -108,14 +106,12 @@ export function SlackSettings({
 function Body({
   s,
   appId,
-  what,
   me,
   back,
   reload,
 }: {
   s: GetSlackSettingsResponse;
   appId?: string;
-  what: string;
   me: GetMeResponse;
   back: string;
   reload: () => void;
@@ -276,27 +272,21 @@ function Body({
           )}
         />
         <div className="inline-form">
-          {me.kind === "user" &&
-            (mine ? (
-              <span className="muted small">
-                You get direct messages
-                {appId ? ` about ${what}` : " about new applications"}.
-              </span>
-            ) : (
-              <button
-                className="button small primary"
-                onClick={() =>
-                  run(() =>
-                    slack.addSlackSubscription({
-                      applicationId: appId ?? "",
-                      userId: me.id,
-                    }),
-                  )
-                }
-              >
-                Notify me in Slack
-              </button>
-            ))}
+          {me.kind === "user" && !mine && (
+            <button
+              className="button small primary"
+              onClick={() =>
+                run(() =>
+                  slack.addSlackSubscription({
+                    applicationId: appId ?? "",
+                    userId: me.id,
+                  }),
+                )
+              }
+            >
+              Notify me in Slack
+            </button>
+          )}
           {s.canManage && (
             <AddPerson
               appId={appId}
