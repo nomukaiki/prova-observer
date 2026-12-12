@@ -63,6 +63,8 @@ const (
 	// ProofServiceReviewProofProcedure is the fully-qualified name of the ProofService's ReviewProof
 	// RPC.
 	ProofServiceReviewProofProcedure = "/prova.v1.ProofService/ReviewProof"
+	// ProofServiceCloseProofProcedure is the fully-qualified name of the ProofService's CloseProof RPC.
+	ProofServiceCloseProofProcedure = "/prova.v1.ProofService/CloseProof"
 )
 
 // ProofServiceClient is a client for the prova.v1.ProofService service.
@@ -92,10 +94,14 @@ type ProofServiceClient interface {
 	// Marks proofs as viewed or not viewed by the calling person. Opening a proof in the web
 	// UI marks it viewed. Agents and tokens have no viewed state.
 	SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error)
-	// Approves or rejects a proof, or clears its review (ADR 0024). People only: agents read
-	// reviews but never give them. A reviewed proof no longer changes; an agent answers a
-	// rejection with a new proof that supersedes it (CreateProofRequest.supersedes).
+	// Approves a proof, requests changes or rejects it, or clears its review (ADR 0024).
+	// People only: agents read reviews but never give them. A reviewed proof no longer
+	// changes; an agent answers requested changes or a rejection with a new proof that
+	// supersedes it (CreateProofRequest.supersedes).
 	ReviewProof(context.Context, *connect.Request[v1.ReviewProofRequest]) (*connect.Response[v1.ReviewProofResponse], error)
+	// Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
+	// Closed folder whatever its pull requests say. Closing is separate from review. People only.
+	CloseProof(context.Context, *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error)
 }
 
 // NewProofServiceClient constructs a client for the prova.v1.ProofService service. By default, it
@@ -175,6 +181,12 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("ReviewProof")),
 			connect.WithClientOptions(opts...),
 		),
+		closeProof: connect.NewClient[v1.CloseProofRequest, v1.CloseProofResponse](
+			httpClient,
+			baseURL+ProofServiceCloseProofProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("CloseProof")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -191,6 +203,7 @@ type proofServiceClient struct {
 	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
 	setProofsViewed *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
 	reviewProof     *connect.Client[v1.ReviewProofRequest, v1.ReviewProofResponse]
+	closeProof      *connect.Client[v1.CloseProofRequest, v1.CloseProofResponse]
 }
 
 // CreateProof calls prova.v1.ProofService.CreateProof.
@@ -248,6 +261,11 @@ func (c *proofServiceClient) ReviewProof(ctx context.Context, req *connect.Reque
 	return c.reviewProof.CallUnary(ctx, req)
 }
 
+// CloseProof calls prova.v1.ProofService.CloseProof.
+func (c *proofServiceClient) CloseProof(ctx context.Context, req *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error) {
+	return c.closeProof.CallUnary(ctx, req)
+}
+
 // ProofServiceHandler is an implementation of the prova.v1.ProofService service.
 type ProofServiceHandler interface {
 	// Creates a proof (status draft unless given) and optionally links it to pull requests.
@@ -275,10 +293,14 @@ type ProofServiceHandler interface {
 	// Marks proofs as viewed or not viewed by the calling person. Opening a proof in the web
 	// UI marks it viewed. Agents and tokens have no viewed state.
 	SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error)
-	// Approves or rejects a proof, or clears its review (ADR 0024). People only: agents read
-	// reviews but never give them. A reviewed proof no longer changes; an agent answers a
-	// rejection with a new proof that supersedes it (CreateProofRequest.supersedes).
+	// Approves a proof, requests changes or rejects it, or clears its review (ADR 0024).
+	// People only: agents read reviews but never give them. A reviewed proof no longer
+	// changes; an agent answers requested changes or a rejection with a new proof that
+	// supersedes it (CreateProofRequest.supersedes).
 	ReviewProof(context.Context, *connect.Request[v1.ReviewProofRequest]) (*connect.Response[v1.ReviewProofResponse], error)
+	// Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
+	// Closed folder whatever its pull requests say. Closing is separate from review. People only.
+	CloseProof(context.Context, *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error)
 }
 
 // NewProofServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -354,6 +376,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("ReviewProof")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceCloseProofHandler := connect.NewUnaryHandler(
+		ProofServiceCloseProofProcedure,
+		svc.CloseProof,
+		connect.WithSchema(proofServiceMethods.ByName("CloseProof")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ProofService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProofServiceCreateProofProcedure:
@@ -378,6 +406,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceSetProofsViewedHandler.ServeHTTP(w, r)
 		case ProofServiceReviewProofProcedure:
 			proofServiceReviewProofHandler.ServeHTTP(w, r)
+		case ProofServiceCloseProofProcedure:
+			proofServiceCloseProofHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -429,4 +459,8 @@ func (UnimplementedProofServiceHandler) SetProofsViewed(context.Context, *connec
 
 func (UnimplementedProofServiceHandler) ReviewProof(context.Context, *connect.Request[v1.ReviewProofRequest]) (*connect.Response[v1.ReviewProofResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.ReviewProof is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) CloseProof(context.Context, *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.CloseProof is not implemented"))
 }

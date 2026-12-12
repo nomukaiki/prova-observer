@@ -16,14 +16,30 @@ import (
 // answer a rejection with a new proof that supersedes the old one.
 
 var verdictNames = map[provav1.ReviewVerdict]string{
-	provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED: store.ReviewApproved,
-	provav1.ReviewVerdict_REVIEW_VERDICT_REJECTED: store.ReviewRejected,
+	provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED:          store.ReviewApproved,
+	provav1.ReviewVerdict_REVIEW_VERDICT_REJECTED:          store.ReviewRejected,
+	provav1.ReviewVerdict_REVIEW_VERDICT_CHANGES_REQUESTED: store.ReviewChangesRequested,
 }
 
 var reviewFilters = map[provav1.ReviewFilter]string{
-	provav1.ReviewFilter_REVIEW_FILTER_NOT_REVIEWED: store.ReviewNone,
-	provav1.ReviewFilter_REVIEW_FILTER_APPROVED:     store.ReviewApproved,
-	provav1.ReviewFilter_REVIEW_FILTER_REJECTED:     store.ReviewRejected,
+	provav1.ReviewFilter_REVIEW_FILTER_NOT_REVIEWED:      store.ReviewNone,
+	provav1.ReviewFilter_REVIEW_FILTER_APPROVED:          store.ReviewApproved,
+	provav1.ReviewFilter_REVIEW_FILTER_REJECTED:          store.ReviewRejected,
+	provav1.ReviewFilter_REVIEW_FILTER_CHANGES_REQUESTED: store.ReviewChangesRequested,
+}
+
+// reviewWords says what a verdict did, for messages: "approved", "rejected" or "sent back
+// with changes requested".
+func reviewWords(v string) string {
+	if v == store.ReviewChangesRequested {
+		return "sent back with changes requested"
+	}
+	return v
+}
+
+// isPerson reports whether p is a person (or the operator) rather than an agent, CI or token.
+func isPerson(p *auth.Principal) bool {
+	return p.Kind == auth.KindOperator || (p.Kind == auth.KindUser && p.UserID != uuid.Nil)
 }
 
 // maxReviewNote is the longest review note, in bytes.
@@ -33,12 +49,12 @@ const maxReviewNote = 4000
 func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.ReviewProofRequest]) (*connect.Response[provav1.ReviewProofResponse], error) {
 	p, m := principal(ctx), req.Msg
 	// People review; agents, CI and tokens act for someone and never approve their own work.
-	if p.Kind != auth.KindOperator && (p.Kind != auth.KindUser || p.UserID == uuid.Nil) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people approve or reject proofs"))
+	if !isPerson(p) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people review proofs"))
 	}
 	verdict, ok := verdictNames[m.GetVerdict()]
 	if !ok && m.GetVerdict() != provav1.ReviewVerdict_REVIEW_VERDICT_UNSPECIFIED {
-		return nil, invalid("verdict must be approved, rejected or unspecified (clears the review)")
+		return nil, invalid("verdict must be approved, changes requested, rejected or unspecified (clears the review)")
 	}
 	if err := validateText("note", m.GetNote(), maxReviewNote); err != nil {
 		return nil, err
@@ -72,6 +88,39 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		return nil, err
 	}
 	return connect.NewResponse(&provav1.ReviewProofResponse{Proof: out}), nil
+}
+
+// CloseProof implements ProofService: a person closes a proof (it moves to Closed) or
+// reopens one a person closed. Closing is separate from review (ADR 0024).
+func (s *Server) CloseProof(ctx context.Context, req *connect.Request[provav1.CloseProofRequest]) (*connect.Response[provav1.CloseProofResponse], error) {
+	p, m := principal(ctx), req.Msg
+	if !isPerson(p) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people close proofs"))
+	}
+	pr, err := s.loadWritable(ctx, m.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkProofAccess(ctx, pr, true); err != nil {
+		return nil, err
+	}
+	if pr.DeletedAt != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("restore the proof before closing or reopening it"))
+	}
+	if err := s.st.CloseProof(ctx, p.OrgID, pr.ID, !m.GetReopen(), p.AuthorKind(), p.ID, p.Name); err != nil {
+		return nil, storeErr(err, "proof")
+	}
+	action := "proof.close"
+	if m.GetReopen() {
+		action = "proof.reopen"
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, action, pr.ID.String(), nil)
+	s.touch(ctx, pr.ID)
+	out, err := s.getProof(ctx, pr.ID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.CloseProofResponse{Proof: out}), nil
 }
 
 func (s *Server) toReview(p store.Proof) *provav1.ProofReview {

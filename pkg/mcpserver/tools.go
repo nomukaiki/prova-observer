@@ -20,7 +20,7 @@ Typical flow: create_proof (with the pull request in pull_requests) -> add_evide
 Always add that "## Proof" section to the pull request description (proof links, screenshots embedded, video linked), replacing an earlier one; get_pull_request_section returns it again. Do not rely on Prova's pull request comment: it only appears where the Prova GitHub App is installed.
 Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.
 Reviewers comment on proofs, often pinned to a point on a screenshot. When asked to address a proof's comments: list_comments -> make the changes -> reply_to_comment on each thread (resolve: true when done).
-People approve or reject proofs (review in get_proof and list_proofs). A reviewed proof never changes. To answer a rejection: read review.note and list_comments -> fix the change -> create_proof with supersedes set to the rejected proof's id (it keeps the app and pull requests) -> evidence -> set_proof_status -> reply to the comments.`
+People review proofs (review in get_proof and list_proofs): approved, changes_requested (change the code, then prove it again) or rejected (the proof does not show the change works: prove it again). A reviewed proof never changes. To answer changes_requested or rejected: read review.note and list_comments -> fix what they ask -> create_proof with supersedes set to the reviewed proof's id (it keeps the app and pull requests) -> evidence -> set_proof_status -> reply to the comments.`
 
 func ptr[T any](v T) *T { return &v }
 
@@ -178,7 +178,7 @@ type ListProofsIn struct {
 	PullRequestNumber int    `json:"pull_request_number,omitempty" jsonschema:"needs repository"`
 	Status            string `json:"status,omitempty" jsonschema:"draft, passed, failed or blocked"`
 	App               string `json:"app,omitempty" jsonschema:"only proofs of this app"`
-	Review            string `json:"review,omitempty" jsonschema:"none (not reviewed yet), approved or rejected"`
+	Review            string `json:"review,omitempty" jsonschema:"none (not reviewed yet), approved, changes_requested or rejected"`
 	PageSize          int    `json:"page_size,omitempty" jsonschema:"default 20, at most 100"`
 	PageToken         string `json:"page_token,omitempty" jsonschema:"next_page_token from the previous call"`
 }
@@ -291,7 +291,7 @@ func (s *Server) newServer(origin string, ti *auth.TokenInfo) *mcp.Server {
 
 func addTools(srv *mcp.Server, c *apiClient) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "create_proof", Title: "Create proof",
-		Description: "Create a proof: a test scenario showing that a change works, optionally linked to the pull requests it verifies. Returns the proof with its id and url. Add evidence next, then set the status. To answer a rejected proof, or to replace any reviewed proof, set supersedes to its id.",
+		Description: "Create a proof: a test scenario showing that a change works, optionally linked to the pull requests it verifies. Returns the proof with its id and url. Add evidence next, then set the status. To answer a proof sent back with changes requested or rejected, or to replace any reviewed proof, set supersedes to its id.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CreateProofIn) (*mcp.CallToolResult, ProofOut, error) {
 		st, err := steps(in.Steps)
@@ -320,7 +320,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "update_proof", Title: "Update proof",
-		Description: "Change a proof's text, steps, environment, commit or app. Fields you leave out stay as they are; steps, when given, replace all steps. A proof that a person approved or rejected no longer changes: create a new proof with supersedes instead.",
+		Description: "Change a proof's text, steps, environment, commit or app. Fields you leave out stay as they are; steps, when given, replace all steps. A proof that a person reviewed no longer changes: create a new proof with supersedes instead.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in UpdateProofIn) (*mcp.CallToolResult, ProofOut, error) {
 		env, err := environment(in.Environment)
@@ -462,7 +462,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_proofs", Title: "List proofs",
-		Description: "List proofs, newest first, optionally for one repository, pull request or app, with one status, or with one review (none, approved or rejected). Each proof carries its review and the proofs it supersedes or is superseded by. Evidence is not included; use get_proof for that.",
+		Description: "List proofs, newest first, optionally for one repository, pull request or app, with one status, or with one review (none, approved, changes_requested or rejected). Each proof carries its review and the proofs it supersedes or is superseded by. Evidence is not included; use get_proof for that.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ListProofsIn) (*mcp.CallToolResult, ProofListOut, error) {
 		st, ok := statuses[strings.ToLower(in.Status)]
@@ -471,7 +471,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		}
 		rv, ok := reviewFilters[strings.ToLower(in.Review)]
 		if in.Review != "" && !ok {
-			return nil, ProofListOut{}, errors.New("review must be none, approved or rejected")
+			return nil, ProofListOut{}, errors.New("review must be none, approved, changes_requested or rejected")
 		}
 		res, err := c.proofs.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: in.Repository, PullRequestNumber: int32(in.PullRequestNumber),
 			Status: st, App: in.App, Review: rv, PageSize: int32(in.PageSize), PageToken: in.PageToken}))
@@ -486,7 +486,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "get_proof", Title: "Get proof",
-		Description: "Read one proof with its steps, links, evidence and review (approved or rejected, by whom, with the reviewer's note), and the proofs it supersedes or is superseded by. Evidence urls download the files for 15 minutes.",
+		Description: "Read one proof with its steps, links, evidence and review (approved, changes_requested or rejected, by whom, with the reviewer's note), whether a person closed it,, and the proofs it supersedes or is superseded by. Evidence urls download the files for 15 minutes.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in GetProofIn) (*mcp.CallToolResult, ProofOut, error) {
 		res, err := c.proofs.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: in.ID}))

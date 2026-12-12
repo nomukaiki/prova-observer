@@ -108,6 +108,11 @@ function ProofRow({ p, showLinks, selection, showApp, fresh }: { p: Proof; showL
         <div className="row-top">
           <StatusBadge status={p.status} />
           <ReviewBadge verdict={p.review?.verdict} by={p.review?.reviewer?.displayName} />
+          {p.closeTime && (
+            <span className="badge closed-badge" title={`Closed by ${p.closedBy?.displayName ?? "someone"}`}>
+              closed
+            </span>
+          )}
           {p.supersededBy.length > 0 && (
             <span className="badge superseded" title={`Replaced by “${p.supersededBy[p.supersededBy.length - 1].title}”`}>
               replaced

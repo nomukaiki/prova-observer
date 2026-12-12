@@ -228,19 +228,19 @@ const addressComments = `Use Prova to read the review comments on proof %s (list
 - Reply with what you changed, or explain why you did not change it.
 - When the change affects what the proof shows, run the scenario again and update the proof's evidence.`
 
-const addressRejection = `Proof %s was rejected in Prova. Use Prova to read why, fix the change, and prove it again.
+const addressRejection = `Proof %s was reviewed in Prova and sent back (changes requested or rejected). Use Prova to read why, fix it, and prove it again.
 
-1. get_proof: read review.note (what the reviewer wants changed), the steps and the evidence.
+1. get_proof: read review.verdict and review.note (what the reviewer wants), the steps and the evidence. changes_requested means the code needs work; rejected means the proof does not show the change works (wrong scenario, missing or unconvincing evidence).
 2. list_comments: read the open review comments; a comment with an image and a pin points at a spot on that screenshot.
-3. Make the changes in the code.
-4. A rejected proof never changes. Create a new proof with create_proof and supersedes set to %[1]q (it keeps the app and the pull requests), run the scenario again, attach fresh evidence and set its status.
+3. Make the changes the review asks for.
+4. A reviewed proof never changes. Create a new proof with create_proof and supersedes set to %[1]q (it keeps the app and the pull requests), run the scenario again, attach fresh evidence and set its status.
 5. Reply to each comment on the rejected proof with what you changed (reply_to_comment, resolve: true when done).
 6. Update the "## Proof" section of the pull request description with the new proof, and reply with its url.`
 
 func addCommentPrompt(srv *mcp.Server) {
 	srv.AddPrompt(&mcp.Prompt{Name: "address_rejection", Title: "Address a rejected proof",
-		Description: "Read why a Prova proof was rejected (note and comments), fix the change and publish a new proof that supersedes it.",
-		Arguments:   []*mcp.PromptArgument{{Name: "proof_id", Description: "the rejected proof's id", Required: true}},
+		Description: "Read why a Prova proof was sent back (changes requested or rejected: note and comments), fix it and publish a new proof that supersedes it.",
+		Arguments:   []*mcp.PromptArgument{{Name: "proof_id", Description: "the reviewed proof's id", Required: true}},
 	}, func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		id := req.Params.Arguments["proof_id"]
 		if id == "" {

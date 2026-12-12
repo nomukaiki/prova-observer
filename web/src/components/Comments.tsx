@@ -10,15 +10,17 @@ export function agentPrompt(proofId: string): string {
   return `Use Prova to read the review comments on proof ${proofId}, make the changes they ask for, and reply to each comment with what you changed.`;
 }
 
-/** The prompt a person pastes into their coding agent to answer a rejected proof: read the
- *  note and the comments, fix the change, and prove it again with a proof that replaces it. */
-export function rejectionPrompt(proofId: string, note: string, openComments: number): string {
+/** The prompt a person pastes into their coding agent to answer a proof sent back with
+ *  changes requested or rejected: read the note and the comments, fix it, and prove it again
+ *  with a proof that replaces it. */
+export function reviewPrompt(proofId: string, verdict: "changes requested" | "rejected", note: string, openComments: number): string {
   const n = note.trim();
   const why = n ? ` The reviewer wrote: "${n}"${/[.!?]$/.test(n) ? "" : "."}` : "";
   const notes = openComments > 0 ? ` and the ${openComments} open review comment${openComments === 1 ? "" : "s"} (list_comments)` : "";
   const reply = openComments > 0 ? ", and reply to each comment with what you changed" : "";
+  const what = verdict === "rejected" ? "was rejected in Prova: it does not show the change works." : "was sent back in Prova with changes requested.";
   return (
-    `Proof ${proofId} was rejected in Prova.${why} Use Prova to read the review (get_proof)${notes}, fix the change, ` +
+    `Proof ${proofId} ${what}${why} Use Prova to read the review (get_proof)${notes}, make the changes, ` +
     `then prove it again with a new proof that supersedes it (create_proof with supersedes "${proofId}")${reply}.`
   );
 }
@@ -231,12 +233,10 @@ export function PinMarkers({ threads, onOpen }: { threads: Comment[]; onOpen: (t
   );
 }
 
-/** The proof's review comments: every thread, a box for a comment on the whole proof, and
- *  the prompt that hands them to a coding agent. */
-export function CommentsSection({ proofId, prompt, threads, evidence, stepOf, onChange, onOpenPin }: {
+/** The proof's review comments: every thread and a box for a comment on the whole proof.
+ *  The proof page's agent box hands them to a coding agent. */
+export function CommentsSection({ proofId, threads, evidence, stepOf, onChange, onOpenPin }: {
   proofId: string;
-  /** The hand-off prompt, when not the comments' own (a rejected proof's). */
-  prompt?: string;
   threads: Comment[];
   evidence: Evidence[];
   stepOf: (e: Evidence) => number;
@@ -259,16 +259,6 @@ export function CommentsSection({ proofId, prompt, threads, evidence, stepOf, on
             <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} /> Show {resolved} resolved
           </label>
         )}
-      </div>
-      <div className="agent-hand-off">
-        <div>
-          <strong>Hand the comments to your coding agent.</strong>{" "}
-          <span className="muted">Paste this prompt into it: it reads every comment with its position on the screenshot through Prova's MCP server, makes the changes and replies to each one.</span>
-          <code className="prompt-preview">{prompt ?? agentPrompt(proofId)}</code>
-        </div>
-        <CopyPromptButton proofId={proofId} prompt={prompt} className="button primary">
-          Copy prompt
-        </CopyPromptButton>
       </div>
       {shown.length === 0 && (
         <p className="muted">

@@ -97,14 +97,14 @@ short-lived API token and calls the same API the UI and CLI use. See
 
 | Tool | What it does |
 |---|---|
-| `create_proof` | New proof: title, steps, expected/actual result, environment, linked PRs; `supersedes` replaces a rejected proof |
-| `update_proof` | Change text, steps, environment or commit (not once a person approved or rejected the proof) |
+| `create_proof` | New proof: title, steps, expected/actual result, environment, linked PRs; `supersedes` replaces a reviewed proof |
+| `update_proof` | Change text, steps, environment or commit (not once a person reviewed the proof) |
 | `set_proof_status` | passed / failed / blocked / draft, with warnings about gaps |
 | `add_evidence` | Note, log, HTTP exchange, or a file up to 8 MiB (base64) |
 | `start_upload` | Resumable (tus) upload for large screenshots, videos, logs, files |
 | `get_upload_status` | Bytes received and readiness of an upload |
 | `link_pull_request` | Link or unlink a proof and a GitHub pull request |
-| `list_proofs` | Proofs by repository, pull request, status or review (approved, rejected, none) |
+| `list_proofs` | Proofs by repository, pull request, status or review (approved, changes requested, rejected, none) |
 | `get_proof` | One proof with steps, links, evidence (15-minute download links), review and replacements |
 | `connect_repository` | Connect the repository to a Prova application at setup (never moves it from another app) |
 | `list_repositories` | Repositories with proofs and whether the GitHub App is installed |

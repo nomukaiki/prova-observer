@@ -129,7 +129,7 @@ func (s *Server) loadUnreviewed(ctx context.Context, idStr string) (store.Proof,
 		by = "a reviewer"
 	}
 	return pr, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-		"proof %s was %s by %s, so it no longer changes. Prove the change again with a new proof: create_proof with supersedes %q", pr.ID, pr.Review, by, pr.ID.String()))
+		"proof %s was %s by %s, so it no longer changes. Prove the change again with a new proof: create_proof with supersedes %q", pr.ID, reviewWords(pr.Review), by, pr.ID.String()))
 }
 
 // touch schedules PR comment updates for every pull request the proof links to.

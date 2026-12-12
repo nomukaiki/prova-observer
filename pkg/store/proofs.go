@@ -79,6 +79,11 @@ type Proof struct {
 	// Supersedes and SupersededBy are set by GetProof and ListProofs (see ProofRefs).
 	Supersedes   *ProofRef
 	SupersededBy []ProofRef
+	// ClosedAt is when a person closed the proof; nil when open. Closer* say who.
+	ClosedAt   *time.Time
+	CloserKind string
+	CloserID   string
+	CloserName string
 }
 
 // ProofRef is a short reference to another proof.
@@ -97,6 +102,8 @@ type ProofRef struct {
 const (
 	ReviewApproved = "approved"
 	ReviewRejected = "rejected"
+	// ReviewChangesRequested asks the agent to change the code and prove it again.
+	ReviewChangesRequested = "changes_requested"
 	// ReviewNone is a list filter: proofs nobody has reviewed.
 	ReviewNone = "none"
 )
@@ -124,6 +131,7 @@ const live = "p.deleted_at IS NULL"
 // merge (or close) stays in the inbox (ADR 0017).
 const folderExpr = `(SELECT CASE
 	WHEN p.deleted_at IS NOT NULL THEN 'deleted'
+	WHEN p.closed_at IS NOT NULL THEN 'closed'
 	WHEN f.v = 'merged' AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND NOT fa.archive_on_merge) THEN 'inbox'
 	WHEN f.v = 'closed' AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND NOT fa.archive_on_close) THEN 'inbox'
 	ELSE f.v END FROM (SELECT ` + prFolderExpr + ` AS v) f)`
@@ -143,7 +151,8 @@ const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expect
 	` + folderExpr + `, p.deleted_at,
 	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL),
 	p.review, p.reviewed_at, p.reviewer_kind, p.reviewer_id, p.reviewer_name, p.review_note,
-	COALESCE(p.supersedes_id, '00000000-0000-0000-0000-000000000000'::uuid)`
+	COALESCE(p.supersedes_id, '00000000-0000-0000-0000-000000000000'::uuid),
+	p.closed_at, p.closer_kind, p.closer_id, p.closer_name`
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
 const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id)
@@ -154,7 +163,8 @@ func scanProof(row pgx.Row) (Proof, error) {
 	err := row.Scan(&p.ID, &p.OrgID, &p.Title, &p.Summary, &p.Preconditions, &p.ExpectedResult, &p.ActualResult, &p.Status, &p.EnvironmentKind,
 		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.App, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
 		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt, &p.OpenComments,
-		&p.Review, &p.ReviewedAt, &p.ReviewerKind, &p.ReviewerID, &p.ReviewerName, &p.ReviewNote, &p.SupersedesID)
+		&p.Review, &p.ReviewedAt, &p.ReviewerKind, &p.ReviewerID, &p.ReviewerName, &p.ReviewNote, &p.SupersedesID,
+		&p.ClosedAt, &p.CloserKind, &p.CloserID, &p.CloserName)
 	return p, notFound(err)
 }
 
@@ -351,7 +361,7 @@ func filterWhere(org uuid.UUID, f ProofFilter) ([]string, func(any) string, *[]a
 	switch f.Review {
 	case ReviewNone:
 		where = append(where, "p.review = ''")
-	case ReviewApproved, ReviewRejected:
+	case ReviewApproved, ReviewRejected, ReviewChangesRequested:
 		where = append(where, "p.review = "+arg(f.Review))
 	}
 	switch f.Sensitivity {
@@ -734,6 +744,24 @@ func (s *Store) ProofRefs(ctx context.Context, org uuid.UUID, proofs []Proof, rd
 			p.Supersedes = &x
 		}
 		p.SupersededBy = later[p.ID]
+	}
+	return nil
+}
+
+// CloseProof closes a proof of the team (closed = true, recording who) or reopens it.
+func (s *Store) CloseProof(ctx context.Context, org, id uuid.UUID, closed bool, kind, closerID, name string) error {
+	q := `UPDATE proofs SET closed_at = NULL, closer_kind = '', closer_id = '', closer_name = '' WHERE org_id = $1 AND id = $2`
+	args := []any{org, id}
+	if closed {
+		q = `UPDATE proofs SET closed_at = COALESCE(closed_at, now()), closer_kind = $3, closer_id = $4, closer_name = $5 WHERE org_id = $1 AND id = $2`
+		args = append(args, kind, closerID, name)
+	}
+	tag, err := s.PG.Exec(ctx, q, args...)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
 	}
 	return nil
 }

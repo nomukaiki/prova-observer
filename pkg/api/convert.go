@@ -141,6 +141,10 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 		DeleteTime:       tsp(p.DeletedAt),
 		OpenCommentCount: int32(p.OpenComments),
 		Review:           s.toReview(p),
+		CloseTime:        tsp(p.ClosedAt),
+	}
+	if p.ClosedAt != nil {
+		out.ClosedBy = &provav1.Author{Kind: reverse(authorNames, p.CloserKind), Id: p.CloserID, DisplayName: p.CloserName}
 	}
 	if p.Supersedes != nil {
 		out.Supersedes = s.toProofRef(origin, *p.Supersedes)

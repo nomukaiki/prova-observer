@@ -85,7 +85,7 @@ func renderProof(b *strings.Builder, p proofView) {
 		if r.Reviewer != "" {
 			by = " by " + mdText(r.Reviewer)
 		}
-		meta = append(meta, r.Verdict+by)
+		meta = append(meta, strings.ReplaceAll(r.Verdict, "_", " ")+by)
 	}
 	if len(p.SupersededBy) > 0 {
 		last := p.SupersededBy[len(p.SupersededBy)-1]

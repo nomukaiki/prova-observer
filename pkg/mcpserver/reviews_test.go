@@ -31,7 +31,7 @@ func TestViewReview(t *testing.T) {
 
 func TestAddressRejectionPrompt(t *testing.T) {
 	got := fmt.Sprintf(addressRejection, "abc")
-	if !strings.Contains(got, "Proof abc was rejected") || !strings.Contains(got, `supersedes set to "abc"`) || strings.Contains(got, "%!") {
+	if !strings.Contains(got, "Proof abc was reviewed") || !strings.Contains(got, `supersedes set to "abc"`) || strings.Contains(got, "%!") {
 		t.Fatal(got)
 	}
 }

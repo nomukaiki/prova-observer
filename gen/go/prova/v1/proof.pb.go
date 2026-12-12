@@ -31,7 +31,11 @@ const (
 	// Not reviewed.
 	ReviewVerdict_REVIEW_VERDICT_UNSPECIFIED ReviewVerdict = 0
 	ReviewVerdict_REVIEW_VERDICT_APPROVED    ReviewVerdict = 1
-	ReviewVerdict_REVIEW_VERDICT_REJECTED    ReviewVerdict = 2
+	// The proof does not show the change works (wrong scenario, missing or unconvincing
+	// evidence): prove it again.
+	ReviewVerdict_REVIEW_VERDICT_REJECTED ReviewVerdict = 2
+	// The change needs work: change the code, then prove it again.
+	ReviewVerdict_REVIEW_VERDICT_CHANGES_REQUESTED ReviewVerdict = 3
 )
 
 // Enum value maps for ReviewVerdict.
@@ -40,11 +44,13 @@ var (
 		0: "REVIEW_VERDICT_UNSPECIFIED",
 		1: "REVIEW_VERDICT_APPROVED",
 		2: "REVIEW_VERDICT_REJECTED",
+		3: "REVIEW_VERDICT_CHANGES_REQUESTED",
 	}
 	ReviewVerdict_value = map[string]int32{
-		"REVIEW_VERDICT_UNSPECIFIED": 0,
-		"REVIEW_VERDICT_APPROVED":    1,
-		"REVIEW_VERDICT_REJECTED":    2,
+		"REVIEW_VERDICT_UNSPECIFIED":       0,
+		"REVIEW_VERDICT_APPROVED":          1,
+		"REVIEW_VERDICT_REJECTED":          2,
+		"REVIEW_VERDICT_CHANGES_REQUESTED": 3,
 	}
 )
 
@@ -82,9 +88,10 @@ const (
 	// Every proof.
 	ReviewFilter_REVIEW_FILTER_UNSPECIFIED ReviewFilter = 0
 	// Proofs nobody has approved or rejected yet.
-	ReviewFilter_REVIEW_FILTER_NOT_REVIEWED ReviewFilter = 1
-	ReviewFilter_REVIEW_FILTER_APPROVED     ReviewFilter = 2
-	ReviewFilter_REVIEW_FILTER_REJECTED     ReviewFilter = 3
+	ReviewFilter_REVIEW_FILTER_NOT_REVIEWED      ReviewFilter = 1
+	ReviewFilter_REVIEW_FILTER_APPROVED          ReviewFilter = 2
+	ReviewFilter_REVIEW_FILTER_REJECTED          ReviewFilter = 3
+	ReviewFilter_REVIEW_FILTER_CHANGES_REQUESTED ReviewFilter = 4
 )
 
 // Enum value maps for ReviewFilter.
@@ -94,12 +101,14 @@ var (
 		1: "REVIEW_FILTER_NOT_REVIEWED",
 		2: "REVIEW_FILTER_APPROVED",
 		3: "REVIEW_FILTER_REJECTED",
+		4: "REVIEW_FILTER_CHANGES_REQUESTED",
 	}
 	ReviewFilter_value = map[string]int32{
-		"REVIEW_FILTER_UNSPECIFIED":  0,
-		"REVIEW_FILTER_NOT_REVIEWED": 1,
-		"REVIEW_FILTER_APPROVED":     2,
-		"REVIEW_FILTER_REJECTED":     3,
+		"REVIEW_FILTER_UNSPECIFIED":       0,
+		"REVIEW_FILTER_NOT_REVIEWED":      1,
+		"REVIEW_FILTER_APPROVED":          2,
+		"REVIEW_FILTER_REJECTED":          3,
+		"REVIEW_FILTER_CHANGES_REQUESTED": 4,
 	}
 )
 
@@ -141,7 +150,8 @@ const (
 	ProofFolder_PROOF_FOLDER_INBOX ProofFolder = 1
 	// Every linked pull request is merged or closed, and at least one is merged.
 	ProofFolder_PROOF_FOLDER_MERGED ProofFolder = 2
-	// Every linked pull request is closed without merging.
+	// Every linked pull request is closed without merging, or a person closed the proof
+	// (close_time is set).
 	ProofFolder_PROOF_FOLDER_CLOSED ProofFolder = 3
 	// Deleted proofs, kept for 30 days before they are deleted for good. Lists without a
 	// folder leave them out.
@@ -657,7 +667,11 @@ type Proof struct {
 	// The earlier proof this one replaces, such as one that was rejected; unset when none.
 	Supersedes *ProofRef `protobuf:"bytes,28,opt,name=supersedes,proto3" json:"supersedes,omitempty"`
 	// Later proofs that replace this one, oldest first.
-	SupersededBy  []*ProofRef `protobuf:"bytes,29,rep,name=superseded_by,json=supersededBy,proto3" json:"superseded_by,omitempty"`
+	SupersededBy []*ProofRef `protobuf:"bytes,29,rep,name=superseded_by,json=supersededBy,proto3" json:"superseded_by,omitempty"`
+	// When a person closed the proof (CloseProof); unset when it is open.
+	CloseTime *timestamppb.Timestamp `protobuf:"bytes,30,opt,name=close_time,json=closeTime,proto3" json:"close_time,omitempty"`
+	// Who closed it.
+	ClosedBy      *Author `protobuf:"bytes,31,opt,name=closed_by,json=closedBy,proto3" json:"closed_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -895,13 +909,27 @@ func (x *Proof) GetSupersededBy() []*ProofRef {
 	return nil
 }
 
+func (x *Proof) GetCloseTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CloseTime
+	}
+	return nil
+}
+
+func (x *Proof) GetClosedBy() *Author {
+	if x != nil {
+		return x.ClosedBy
+	}
+	return nil
+}
+
 // Who approved or rejected a proof, when, and why.
 type ProofReview struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Verdict    ReviewVerdict          `protobuf:"varint,1,opt,name=verdict,proto3,enum=prova.v1.ReviewVerdict" json:"verdict,omitempty"`
 	Reviewer   *Author                `protobuf:"bytes,2,opt,name=reviewer,proto3" json:"reviewer,omitempty"`
 	ReviewTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=review_time,json=reviewTime,proto3" json:"review_time,omitempty"`
-	// What the reviewer wants changed (rejections); may be empty.
+	// What the reviewer wants changed (requested changes and rejections); may be empty.
 	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2496,7 +2524,8 @@ func (*SetProofsViewedResponse) Descriptor() ([]byte, []int) {
 type ReviewProofRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Approved or rejected; unspecified clears the review, so the proof can change again.
+	// Approved, changes requested or rejected; unspecified clears the review, so the proof
+	// can change again.
 	Verdict ReviewVerdict `protobuf:"varint,2,opt,name=verdict,proto3,enum=prova.v1.ReviewVerdict" json:"verdict,omitempty"`
 	// What should change, for the agent that answers a rejection. At most 4000 bytes.
 	Note          string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
@@ -2600,6 +2629,105 @@ func (x *ReviewProofResponse) GetProof() *Proof {
 	return nil
 }
 
+// Request of ProofService.CloseProof.
+type CloseProofRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Reopen a proof a person closed instead of closing it.
+	Reopen        bool `protobuf:"varint,2,opt,name=reopen,proto3" json:"reopen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseProofRequest) Reset() {
+	*x = CloseProofRequest{}
+	mi := &file_prova_v1_proof_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseProofRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseProofRequest) ProtoMessage() {}
+
+func (x *CloseProofRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseProofRequest.ProtoReflect.Descriptor instead.
+func (*CloseProofRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *CloseProofRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CloseProofRequest) GetReopen() bool {
+	if x != nil {
+		return x.Reopen
+	}
+	return false
+}
+
+// Response of ProofService.CloseProof.
+type CloseProofResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Proof         *Proof                 `protobuf:"bytes,1,opt,name=proof,proto3" json:"proof,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CloseProofResponse) Reset() {
+	*x = CloseProofResponse{}
+	mi := &file_prova_v1_proof_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CloseProofResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CloseProofResponse) ProtoMessage() {}
+
+func (x *CloseProofResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CloseProofResponse.ProtoReflect.Descriptor instead.
+func (*CloseProofResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *CloseProofResponse) GetProof() *Proof {
+	if x != nil {
+		return x.Proof
+	}
+	return nil
+}
+
 var File_prova_v1_proof_proto protoreflect.FileDescriptor
 
 const file_prova_v1_proof_proto_rawDesc = "" +
@@ -2617,7 +2745,8 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06Author\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.prova.v1.AuthorKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xc6\t\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xb0\n" +
+	"\n" +
 	"\x05Proof\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -2655,7 +2784,10 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\n" +
 	"supersedes\x18\x1c \x01(\v2\x12.prova.v1.ProofRefR\n" +
 	"supersedes\x127\n" +
-	"\rsuperseded_by\x18\x1d \x03(\v2\x12.prova.v1.ProofRefR\fsupersededBy\"\xbf\x01\n" +
+	"\rsuperseded_by\x18\x1d \x03(\v2\x12.prova.v1.ProofRefR\fsupersededBy\x129\n" +
+	"\n" +
+	"close_time\x18\x1e \x01(\v2\x1a.google.protobuf.TimestampR\tcloseTime\x12-\n" +
+	"\tclosed_by\x18\x1f \x01(\v2\x10.prova.v1.AuthorR\bclosedBy\"\xbf\x01\n" +
 	"\vProofReview\x121\n" +
 	"\averdict\x18\x01 \x01(\x0e2\x17.prova.v1.ReviewVerdictR\averdict\x12,\n" +
 	"\breviewer\x18\x02 \x01(\v2\x10.prova.v1.AuthorR\breviewer\x12;\n" +
@@ -2785,16 +2917,23 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\averdict\x18\x02 \x01(\x0e2\x17.prova.v1.ReviewVerdictR\averdict\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\"<\n" +
 	"\x13ReviewProofResponse\x12%\n" +
-	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof*i\n" +
+	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\";\n" +
+	"\x11CloseProofRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06reopen\x18\x02 \x01(\bR\x06reopen\";\n" +
+	"\x12CloseProofResponse\x12%\n" +
+	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof*\x8f\x01\n" +
 	"\rReviewVerdict\x12\x1e\n" +
 	"\x1aREVIEW_VERDICT_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17REVIEW_VERDICT_APPROVED\x10\x01\x12\x1b\n" +
-	"\x17REVIEW_VERDICT_REJECTED\x10\x02*\x85\x01\n" +
+	"\x17REVIEW_VERDICT_REJECTED\x10\x02\x12$\n" +
+	" REVIEW_VERDICT_CHANGES_REQUESTED\x10\x03*\xaa\x01\n" +
 	"\fReviewFilter\x12\x1d\n" +
 	"\x19REVIEW_FILTER_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aREVIEW_FILTER_NOT_REVIEWED\x10\x01\x12\x1a\n" +
 	"\x16REVIEW_FILTER_APPROVED\x10\x02\x12\x1a\n" +
-	"\x16REVIEW_FILTER_REJECTED\x10\x03*\xaa\x01\n" +
+	"\x16REVIEW_FILTER_REJECTED\x10\x03\x12#\n" +
+	"\x1fREVIEW_FILTER_CHANGES_REQUESTED\x10\x04*\xaa\x01\n" +
 	"\vProofFolder\x12\x1c\n" +
 	"\x18PROOF_FOLDER_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12PROOF_FOLDER_INBOX\x10\x01\x12\x17\n" +
@@ -2823,7 +2962,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x10AUTHOR_KIND_USER\x10\x01\x12\x15\n" +
 	"\x11AUTHOR_KIND_AGENT\x10\x02\x12\x12\n" +
 	"\x0eAUTHOR_KIND_CI\x10\x03\x12\x15\n" +
-	"\x11AUTHOR_KIND_TOKEN\x10\x042\xe8\x06\n" +
+	"\x11AUTHOR_KIND_TOKEN\x10\x042\xb3\a\n" +
 	"\fProofService\x12L\n" +
 	"\vCreateProof\x12\x1c.prova.v1.CreateProofRequest\x1a\x1d.prova.v1.CreateProofResponse\"\x00\x12L\n" +
 	"\vUpdateProof\x12\x1c.prova.v1.UpdateProofRequest\x1a\x1d.prova.v1.UpdateProofResponse\"\x00\x12U\n" +
@@ -2837,7 +2976,9 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"MoveProofs\x12\x1b.prova.v1.MoveProofsRequest\x1a\x1c.prova.v1.MoveProofsResponse\"\x00\x12C\n" +
 	"\bListApps\x12\x19.prova.v1.ListAppsRequest\x1a\x1a.prova.v1.ListAppsResponse\"\x00\x12X\n" +
 	"\x0fSetProofsViewed\x12 .prova.v1.SetProofsViewedRequest\x1a!.prova.v1.SetProofsViewedResponse\"\x00\x12L\n" +
-	"\vReviewProof\x12\x1c.prova.v1.ReviewProofRequest\x1a\x1d.prova.v1.ReviewProofResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
+	"\vReviewProof\x12\x1c.prova.v1.ReviewProofRequest\x1a\x1d.prova.v1.ReviewProofResponse\"\x00\x12I\n" +
+	"\n" +
+	"CloseProof\x12\x1b.prova.v1.CloseProofRequest\x1a\x1c.prova.v1.CloseProofResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
 	file_prova_v1_proof_proto_rawDescOnce sync.Once
@@ -2852,7 +2993,7 @@ func file_prova_v1_proof_proto_rawDescGZIP() []byte {
 }
 
 var file_prova_v1_proof_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_prova_v1_proof_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_prova_v1_proof_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_prova_v1_proof_proto_goTypes = []any{
 	(ReviewVerdict)(0),              // 0: prova.v1.ReviewVerdict
 	(ReviewFilter)(0),               // 1: prova.v1.ReviewFilter
@@ -2892,9 +3033,11 @@ var file_prova_v1_proof_proto_goTypes = []any{
 	(*SetProofsViewedResponse)(nil), // 35: prova.v1.SetProofsViewedResponse
 	(*ReviewProofRequest)(nil),      // 36: prova.v1.ReviewProofRequest
 	(*ReviewProofResponse)(nil),     // 37: prova.v1.ReviewProofResponse
-	(*Evidence)(nil),                // 38: prova.v1.Evidence
-	(*timestamppb.Timestamp)(nil),   // 39: google.protobuf.Timestamp
-	(*PullRequestRef)(nil),          // 40: prova.v1.PullRequestRef
+	(*CloseProofRequest)(nil),       // 38: prova.v1.CloseProofRequest
+	(*CloseProofResponse)(nil),      // 39: prova.v1.CloseProofResponse
+	(*Evidence)(nil),                // 40: prova.v1.Evidence
+	(*timestamppb.Timestamp)(nil),   // 41: google.protobuf.Timestamp
+	(*PullRequestRef)(nil),          // 42: prova.v1.PullRequestRef
 }
 var file_prova_v1_proof_proto_depIdxs = []int32{
 	4,  // 0: prova.v1.Environment.kind:type_name -> prova.v1.EnvironmentKind
@@ -2906,71 +3049,76 @@ var file_prova_v1_proof_proto_depIdxs = []int32{
 	5,  // 6: prova.v1.Proof.sensitivity:type_name -> prova.v1.Sensitivity
 	9,  // 7: prova.v1.Proof.author:type_name -> prova.v1.Author
 	13, // 8: prova.v1.Proof.links:type_name -> prova.v1.ProofLink
-	38, // 9: prova.v1.Proof.evidence:type_name -> prova.v1.Evidence
-	39, // 10: prova.v1.Proof.create_time:type_name -> google.protobuf.Timestamp
-	39, // 11: prova.v1.Proof.update_time:type_name -> google.protobuf.Timestamp
-	38, // 12: prova.v1.Proof.previews:type_name -> prova.v1.Evidence
-	39, // 13: prova.v1.Proof.view_time:type_name -> google.protobuf.Timestamp
+	40, // 9: prova.v1.Proof.evidence:type_name -> prova.v1.Evidence
+	41, // 10: prova.v1.Proof.create_time:type_name -> google.protobuf.Timestamp
+	41, // 11: prova.v1.Proof.update_time:type_name -> google.protobuf.Timestamp
+	40, // 12: prova.v1.Proof.previews:type_name -> prova.v1.Evidence
+	41, // 13: prova.v1.Proof.view_time:type_name -> google.protobuf.Timestamp
 	2,  // 14: prova.v1.Proof.folder:type_name -> prova.v1.ProofFolder
-	39, // 15: prova.v1.Proof.delete_time:type_name -> google.protobuf.Timestamp
+	41, // 15: prova.v1.Proof.delete_time:type_name -> google.protobuf.Timestamp
 	11, // 16: prova.v1.Proof.review:type_name -> prova.v1.ProofReview
 	12, // 17: prova.v1.Proof.supersedes:type_name -> prova.v1.ProofRef
 	12, // 18: prova.v1.Proof.superseded_by:type_name -> prova.v1.ProofRef
-	0,  // 19: prova.v1.ProofReview.verdict:type_name -> prova.v1.ReviewVerdict
-	9,  // 20: prova.v1.ProofReview.reviewer:type_name -> prova.v1.Author
-	39, // 21: prova.v1.ProofReview.review_time:type_name -> google.protobuf.Timestamp
-	3,  // 22: prova.v1.ProofRef.status:type_name -> prova.v1.ProofStatus
-	0,  // 23: prova.v1.ProofRef.review:type_name -> prova.v1.ReviewVerdict
-	39, // 24: prova.v1.ProofRef.create_time:type_name -> google.protobuf.Timestamp
-	2,  // 25: prova.v1.ProofRef.folder:type_name -> prova.v1.ProofFolder
-	8,  // 26: prova.v1.CreateProofRequest.steps:type_name -> prova.v1.ProofStep
-	3,  // 27: prova.v1.CreateProofRequest.status:type_name -> prova.v1.ProofStatus
-	7,  // 28: prova.v1.CreateProofRequest.environment:type_name -> prova.v1.Environment
-	40, // 29: prova.v1.CreateProofRequest.links:type_name -> prova.v1.PullRequestRef
-	10, // 30: prova.v1.CreateProofResponse.proof:type_name -> prova.v1.Proof
-	8,  // 31: prova.v1.UpdateProofRequest.steps:type_name -> prova.v1.ProofStep
-	7,  // 32: prova.v1.UpdateProofRequest.environment:type_name -> prova.v1.Environment
-	10, // 33: prova.v1.UpdateProofResponse.proof:type_name -> prova.v1.Proof
-	3,  // 34: prova.v1.SetProofStatusRequest.status:type_name -> prova.v1.ProofStatus
-	10, // 35: prova.v1.SetProofStatusResponse.proof:type_name -> prova.v1.Proof
-	10, // 36: prova.v1.GetProofResponse.proof:type_name -> prova.v1.Proof
-	3,  // 37: prova.v1.ListProofsRequest.status:type_name -> prova.v1.ProofStatus
-	6,  // 38: prova.v1.ListProofsRequest.author_kind:type_name -> prova.v1.AuthorKind
-	5,  // 39: prova.v1.ListProofsRequest.sensitivity:type_name -> prova.v1.Sensitivity
-	2,  // 40: prova.v1.ListProofsRequest.folder:type_name -> prova.v1.ProofFolder
-	1,  // 41: prova.v1.ListProofsRequest.review:type_name -> prova.v1.ReviewFilter
-	10, // 42: prova.v1.ListProofsResponse.proofs:type_name -> prova.v1.Proof
-	23, // 43: prova.v1.ListProofsResponse.counts:type_name -> prova.v1.ProofCounts
-	32, // 44: prova.v1.ListAppsResponse.apps:type_name -> prova.v1.App
-	0,  // 45: prova.v1.ReviewProofRequest.verdict:type_name -> prova.v1.ReviewVerdict
-	10, // 46: prova.v1.ReviewProofResponse.proof:type_name -> prova.v1.Proof
-	14, // 47: prova.v1.ProofService.CreateProof:input_type -> prova.v1.CreateProofRequest
-	16, // 48: prova.v1.ProofService.UpdateProof:input_type -> prova.v1.UpdateProofRequest
-	18, // 49: prova.v1.ProofService.SetProofStatus:input_type -> prova.v1.SetProofStatusRequest
-	20, // 50: prova.v1.ProofService.GetProof:input_type -> prova.v1.GetProofRequest
-	22, // 51: prova.v1.ProofService.ListProofs:input_type -> prova.v1.ListProofsRequest
-	25, // 52: prova.v1.ProofService.DeleteProof:input_type -> prova.v1.DeleteProofRequest
-	27, // 53: prova.v1.ProofService.RestoreProof:input_type -> prova.v1.RestoreProofRequest
-	29, // 54: prova.v1.ProofService.MoveProofs:input_type -> prova.v1.MoveProofsRequest
-	31, // 55: prova.v1.ProofService.ListApps:input_type -> prova.v1.ListAppsRequest
-	34, // 56: prova.v1.ProofService.SetProofsViewed:input_type -> prova.v1.SetProofsViewedRequest
-	36, // 57: prova.v1.ProofService.ReviewProof:input_type -> prova.v1.ReviewProofRequest
-	15, // 58: prova.v1.ProofService.CreateProof:output_type -> prova.v1.CreateProofResponse
-	17, // 59: prova.v1.ProofService.UpdateProof:output_type -> prova.v1.UpdateProofResponse
-	19, // 60: prova.v1.ProofService.SetProofStatus:output_type -> prova.v1.SetProofStatusResponse
-	21, // 61: prova.v1.ProofService.GetProof:output_type -> prova.v1.GetProofResponse
-	24, // 62: prova.v1.ProofService.ListProofs:output_type -> prova.v1.ListProofsResponse
-	26, // 63: prova.v1.ProofService.DeleteProof:output_type -> prova.v1.DeleteProofResponse
-	28, // 64: prova.v1.ProofService.RestoreProof:output_type -> prova.v1.RestoreProofResponse
-	30, // 65: prova.v1.ProofService.MoveProofs:output_type -> prova.v1.MoveProofsResponse
-	33, // 66: prova.v1.ProofService.ListApps:output_type -> prova.v1.ListAppsResponse
-	35, // 67: prova.v1.ProofService.SetProofsViewed:output_type -> prova.v1.SetProofsViewedResponse
-	37, // 68: prova.v1.ProofService.ReviewProof:output_type -> prova.v1.ReviewProofResponse
-	58, // [58:69] is the sub-list for method output_type
-	47, // [47:58] is the sub-list for method input_type
-	47, // [47:47] is the sub-list for extension type_name
-	47, // [47:47] is the sub-list for extension extendee
-	0,  // [0:47] is the sub-list for field type_name
+	41, // 19: prova.v1.Proof.close_time:type_name -> google.protobuf.Timestamp
+	9,  // 20: prova.v1.Proof.closed_by:type_name -> prova.v1.Author
+	0,  // 21: prova.v1.ProofReview.verdict:type_name -> prova.v1.ReviewVerdict
+	9,  // 22: prova.v1.ProofReview.reviewer:type_name -> prova.v1.Author
+	41, // 23: prova.v1.ProofReview.review_time:type_name -> google.protobuf.Timestamp
+	3,  // 24: prova.v1.ProofRef.status:type_name -> prova.v1.ProofStatus
+	0,  // 25: prova.v1.ProofRef.review:type_name -> prova.v1.ReviewVerdict
+	41, // 26: prova.v1.ProofRef.create_time:type_name -> google.protobuf.Timestamp
+	2,  // 27: prova.v1.ProofRef.folder:type_name -> prova.v1.ProofFolder
+	8,  // 28: prova.v1.CreateProofRequest.steps:type_name -> prova.v1.ProofStep
+	3,  // 29: prova.v1.CreateProofRequest.status:type_name -> prova.v1.ProofStatus
+	7,  // 30: prova.v1.CreateProofRequest.environment:type_name -> prova.v1.Environment
+	42, // 31: prova.v1.CreateProofRequest.links:type_name -> prova.v1.PullRequestRef
+	10, // 32: prova.v1.CreateProofResponse.proof:type_name -> prova.v1.Proof
+	8,  // 33: prova.v1.UpdateProofRequest.steps:type_name -> prova.v1.ProofStep
+	7,  // 34: prova.v1.UpdateProofRequest.environment:type_name -> prova.v1.Environment
+	10, // 35: prova.v1.UpdateProofResponse.proof:type_name -> prova.v1.Proof
+	3,  // 36: prova.v1.SetProofStatusRequest.status:type_name -> prova.v1.ProofStatus
+	10, // 37: prova.v1.SetProofStatusResponse.proof:type_name -> prova.v1.Proof
+	10, // 38: prova.v1.GetProofResponse.proof:type_name -> prova.v1.Proof
+	3,  // 39: prova.v1.ListProofsRequest.status:type_name -> prova.v1.ProofStatus
+	6,  // 40: prova.v1.ListProofsRequest.author_kind:type_name -> prova.v1.AuthorKind
+	5,  // 41: prova.v1.ListProofsRequest.sensitivity:type_name -> prova.v1.Sensitivity
+	2,  // 42: prova.v1.ListProofsRequest.folder:type_name -> prova.v1.ProofFolder
+	1,  // 43: prova.v1.ListProofsRequest.review:type_name -> prova.v1.ReviewFilter
+	10, // 44: prova.v1.ListProofsResponse.proofs:type_name -> prova.v1.Proof
+	23, // 45: prova.v1.ListProofsResponse.counts:type_name -> prova.v1.ProofCounts
+	32, // 46: prova.v1.ListAppsResponse.apps:type_name -> prova.v1.App
+	0,  // 47: prova.v1.ReviewProofRequest.verdict:type_name -> prova.v1.ReviewVerdict
+	10, // 48: prova.v1.ReviewProofResponse.proof:type_name -> prova.v1.Proof
+	10, // 49: prova.v1.CloseProofResponse.proof:type_name -> prova.v1.Proof
+	14, // 50: prova.v1.ProofService.CreateProof:input_type -> prova.v1.CreateProofRequest
+	16, // 51: prova.v1.ProofService.UpdateProof:input_type -> prova.v1.UpdateProofRequest
+	18, // 52: prova.v1.ProofService.SetProofStatus:input_type -> prova.v1.SetProofStatusRequest
+	20, // 53: prova.v1.ProofService.GetProof:input_type -> prova.v1.GetProofRequest
+	22, // 54: prova.v1.ProofService.ListProofs:input_type -> prova.v1.ListProofsRequest
+	25, // 55: prova.v1.ProofService.DeleteProof:input_type -> prova.v1.DeleteProofRequest
+	27, // 56: prova.v1.ProofService.RestoreProof:input_type -> prova.v1.RestoreProofRequest
+	29, // 57: prova.v1.ProofService.MoveProofs:input_type -> prova.v1.MoveProofsRequest
+	31, // 58: prova.v1.ProofService.ListApps:input_type -> prova.v1.ListAppsRequest
+	34, // 59: prova.v1.ProofService.SetProofsViewed:input_type -> prova.v1.SetProofsViewedRequest
+	36, // 60: prova.v1.ProofService.ReviewProof:input_type -> prova.v1.ReviewProofRequest
+	38, // 61: prova.v1.ProofService.CloseProof:input_type -> prova.v1.CloseProofRequest
+	15, // 62: prova.v1.ProofService.CreateProof:output_type -> prova.v1.CreateProofResponse
+	17, // 63: prova.v1.ProofService.UpdateProof:output_type -> prova.v1.UpdateProofResponse
+	19, // 64: prova.v1.ProofService.SetProofStatus:output_type -> prova.v1.SetProofStatusResponse
+	21, // 65: prova.v1.ProofService.GetProof:output_type -> prova.v1.GetProofResponse
+	24, // 66: prova.v1.ProofService.ListProofs:output_type -> prova.v1.ListProofsResponse
+	26, // 67: prova.v1.ProofService.DeleteProof:output_type -> prova.v1.DeleteProofResponse
+	28, // 68: prova.v1.ProofService.RestoreProof:output_type -> prova.v1.RestoreProofResponse
+	30, // 69: prova.v1.ProofService.MoveProofs:output_type -> prova.v1.MoveProofsResponse
+	33, // 70: prova.v1.ProofService.ListApps:output_type -> prova.v1.ListAppsResponse
+	35, // 71: prova.v1.ProofService.SetProofsViewed:output_type -> prova.v1.SetProofsViewedResponse
+	37, // 72: prova.v1.ProofService.ReviewProof:output_type -> prova.v1.ReviewProofResponse
+	39, // 73: prova.v1.ProofService.CloseProof:output_type -> prova.v1.CloseProofResponse
+	62, // [62:74] is the sub-list for method output_type
+	50, // [50:62] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_proof_proto_init() }
@@ -2986,7 +3134,7 @@ func file_prova_v1_proof_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_proof_proto_rawDesc), len(file_prova_v1_proof_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   31,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

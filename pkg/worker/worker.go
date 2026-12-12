@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -252,7 +253,7 @@ func (w *Worker) comment(ctx context.Context, id uuid.UUID) error {
 			row.PreviewURL = p.EnvironmentURL
 		}
 		if p.Review != "" && p.ReviewerName != "" {
-			row.Author += " · " + p.Review + " by " + p.ReviewerName
+			row.Author += " · " + strings.ReplaceAll(p.Review, "_", " ") + " by " + p.ReviewerName
 		}
 		if p.CommitSHA != "" && pr.HeadSHA != "" && p.CommitSHA != pr.HeadSHA {
 			row.Author += fmt.Sprintf(" · ran on %.7s, head is %.7s", p.CommitSHA, pr.HeadSHA)

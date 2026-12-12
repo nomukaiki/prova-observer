@@ -22,7 +22,7 @@ type View = (typeof views)[number];
 const hints: Record<string, string> = {
   new: "Proofs in the inbox you have not opened yet.",
   "": "Proofs whose pull requests are still open, or that have none.",
-  archived: "Proofs whose pull requests were merged or closed.",
+  archived: "Proofs whose pull requests were merged or closed, and proofs someone closed.",
   deleted: "Deleted proofs stay here for 30 days, then they are deleted for good.",
 };
 
@@ -112,6 +112,7 @@ export function ProofFilters({ path, pq, repositories }: { path: string; pq: Pro
         <option value={0}>Any review</option>
         <option value={ReviewFilter.NOT_REVIEWED}>Not reviewed</option>
         <option value={ReviewFilter.APPROVED}>Approved</option>
+        <option value={ReviewFilter.CHANGES_REQUESTED}>Changes requested</option>
         <option value={ReviewFilter.REJECTED}>Rejected</option>
       </select>
       <select value={pq.sensitivity} onChange={(e) => set("data", e.target.value)} aria-label="Data">
@@ -308,7 +309,7 @@ function emptyTitle(key: string, filtered: boolean): string {
 
 function emptyHint(key: string): string {
   if (key === "new") return "You have opened every proof in the inbox.";
-  if (key === "archived") return "Proofs move here when their pull requests are merged or closed.";
+  if (key === "archived") return "Proofs move here when their pull requests are merged or closed, or when someone closes them.";
   if (key === "deleted") return "Deleted proofs can be restored from here for 30 days.";
   return "Every proof belongs to a merged or closed pull request.";
 }

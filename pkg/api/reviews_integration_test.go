@@ -116,6 +116,38 @@ func TestReviews(t *testing.T) {
 		t.Fatalf("update after clearing: %v", err)
 	}
 
+	// Request changes locks the proof too, with its own filter.
+	if _, err := people.ReviewProof(ctx, connect.NewRequest(&provav1.ReviewProofRequest{Id: old.GetId(), Verdict: provav1.ReviewVerdict_REVIEW_VERDICT_CHANGES_REQUESTED, Note: "Also handle SAVE-10"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := agent.UpdateProof(ctx, connect.NewRequest(&provav1.UpdateProofRequest{Id: old.GetId(), Title: "Again"})); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "changes requested") {
+		t.Fatalf("updating after changes requested: %v", err)
+	}
+	if got := ids(provav1.ReviewFilter_REVIEW_FILTER_CHANGES_REQUESTED); len(got) != 1 || got[0] != old.GetId() {
+		t.Fatalf("changes requested: %v", got)
+	}
+
+	// Closing is separate from review: people close a proof into Closed and reopen it.
+	if _, err := agent.CloseProof(ctx, connect.NewRequest(&provav1.CloseProofRequest{Id: n.GetId()})); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("agent closing: %v", err)
+	}
+	closed, err := people.CloseProof(ctx, connect.NewRequest(&provav1.CloseProofRequest{Id: n.GetId()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := closed.Msg.GetProof()
+	if c.GetFolder() != provav1.ProofFolder_PROOF_FOLDER_CLOSED || c.GetCloseTime() == nil || c.GetClosedBy().GetId() != alice.id.String() || c.GetReview().GetVerdict() != provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED {
+		t.Fatalf("closed proof: %v", c)
+	}
+	archived, err := agent.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: repo, Folder: provav1.ProofFolder_PROOF_FOLDER_ARCHIVED}))
+	if err != nil || len(archived.Msg.GetProofs()) != 1 || archived.Msg.GetProofs()[0].GetId() != n.GetId() {
+		t.Fatalf("archived: %v %v", archived, err)
+	}
+	reopened, err := people.CloseProof(ctx, connect.NewRequest(&provav1.CloseProofRequest{Id: n.GetId(), Reopen: true}))
+	if err != nil || reopened.Msg.GetProof().GetFolder() != provav1.ProofFolder_PROOF_FOLDER_INBOX || reopened.Msg.GetProof().GetCloseTime() != nil {
+		t.Fatalf("reopened: %v %v", reopened, err)
+	}
+
 	// Trashed proofs are not reviewed; other teams get not_found, also as supersedes.
 	if _, err := people.DeleteProof(ctx, connect.NewRequest(&provav1.DeleteProofRequest{Id: old.GetId()})); err != nil {
 		t.Fatal(err)

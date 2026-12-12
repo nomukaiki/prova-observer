@@ -68,6 +68,13 @@ type proofView struct {
 	Review       *reviewView `json:"review,omitempty"`
 	Supersedes   *refView    `json:"supersedes,omitempty"`
 	SupersededBy []refView   `json:"superseded_by,omitempty"`
+	// Closed is set when a person closed the proof (separate from review).
+	Closed *closedView `json:"closed,omitempty"`
+}
+
+type closedView struct {
+	By string `json:"by,omitempty"`
+	At string `json:"at,omitempty"`
 }
 
 type reviewView struct {
@@ -145,12 +152,15 @@ func viewProof(p *provav1.Proof) proofView {
 	for _, r := range p.GetSupersededBy() {
 		v.SupersededBy = append(v.SupersededBy, viewRef(r))
 	}
+	if t := p.GetCloseTime(); t != nil {
+		v.Closed = &closedView{By: p.GetClosedBy().GetDisplayName(), At: t.AsTime().UTC().Format("2006-01-02T15:04:05Z")}
+	}
 	return v
 }
 
 var reviewFilters = map[string]provav1.ReviewFilter{
 	"none": provav1.ReviewFilter_REVIEW_FILTER_NOT_REVIEWED, "approved": provav1.ReviewFilter_REVIEW_FILTER_APPROVED,
-	"rejected": provav1.ReviewFilter_REVIEW_FILTER_REJECTED,
+	"rejected": provav1.ReviewFilter_REVIEW_FILTER_REJECTED, "changes_requested": provav1.ReviewFilter_REVIEW_FILTER_CHANGES_REQUESTED,
 }
 
 var statuses = map[string]provav1.ProofStatus{
