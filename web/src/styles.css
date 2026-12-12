@@ -831,3 +831,10 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .end-status { margin: 0.75rem 0 1rem; }
 .end-status .agent-box { margin-bottom: 0; }
 .end-pr { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+
+/* iPhone Safari zooms the whole page in when a field under 16px takes the focus (the comment
+   box in the viewer does, as soon as you tap the screenshot) and leaves it zoomed, so the
+   page looks slightly too big for the screen. Touch screens get 16px fields. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]), select, textarea, .composer textarea, .step-pick { font-size: max(16px, 1em) !important; }
+}
