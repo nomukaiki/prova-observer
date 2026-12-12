@@ -71,7 +71,8 @@ the code needs work; `rejected` means the proof does not show the change works (
 scenario, missing or unconvincing evidence). A reviewed proof never changes: `update_proof`,
 `set_proof_status` and `add_evidence` refuse it. Closing a proof (`closed`) is separate from
 review. When asked to address a proof that was sent back ("Proof <id> was sent back in Prova…"
-or "…was rejected in Prova…"):
+or "…was rejected in Prova…"), including from a Prova comment on a pull request you are
+working on (it starts with `<!-- prova:handoff -->` and is posted by Prova's GitHub App):
 
 1. `get_proof` for `review.verdict` and `review.note`, and `list_comments` for the open
    comments.

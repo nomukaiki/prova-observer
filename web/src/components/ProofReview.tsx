@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { date, errorMessage, proofs as api } from "../api";
+import { applications, date, errorMessage, proofs as api } from "../api";
 import { ago } from "../format";
 import { ProofFolder, ReviewVerdict, type Proof, type ProofRef } from "../gen/prova/v1/proof_pb";
 import { agentPrompt, CopyPromptButton, reviewPrompt } from "./Comments";
@@ -148,7 +148,7 @@ export function ReviewBanner({ p }: { p: Proof }) {
 
 /** What the prompt for the coding agent carries (the review, the open comments, what to do
  *  next), with the prompt itself and a button to copy it. */
-export function AgentBox({ p, openComments }: { p: Proof; openComments: number }) {
+export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proof; openComments: number; admin?: boolean; onChange?: () => void }) {
   const r = p.review;
   const back = sentBack(p);
   const replaced = p.supersededBy.length > 0;
@@ -192,15 +192,103 @@ export function AgentBox({ p, openComments }: { p: Proof; openComments: number }
             ) : (
               <p className="muted small">Nothing for your agent yet. Request changes, reject the proof or comment on it, then copy the prompt.</p>
             )}
+            {back && <HandoffStatus p={p} admin={admin} onChange={onChange} />}
           </>
         )}
       </div>
       {prompt && !replaced && (
-        <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
-          Copy prompt
-        </CopyPromptButton>
+        <div className="agent-box-actions">
+          <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
+            Copy prompt
+          </CopyPromptButton>
+          {back && <PostHandoffButton p={p} onChange={onChange} />}
+        </div>
       )}
     </section>
+  );
+}
+
+/** The proof's pull requests a hand-off can go to: linked and not merged or closed. */
+const openPulls = (p: Proof) => p.links.filter((l) => l.pullRequestNumber > 0 && l.pullRequestState !== "merged" && l.pullRequestState !== "closed");
+
+/** Posts the hand-off as a comment on the proof's open pull requests, so an agent watching
+ *  them picks up the review (ADR 0031). Shown when the GitHub App can post there. */
+function PostHandoffButton({ p, onChange }: { p: Proof; onChange?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const h = p.handoff;
+  if (!h?.available) return null;
+  const pulls = openPulls(p);
+  const target = pulls.length === 1 ? `PR #${pulls[0].pullRequestNumber}` : "the pull requests";
+  const post = async () => {
+    setBusy(true);
+    try {
+      await api.postHandoff({ id: p.id });
+      onChange?.();
+    } catch (e) {
+      window.alert(errorMessage(e));
+    }
+    setBusy(false);
+  };
+  const again = h.posted.length > 0;
+  return (
+    <button
+      className="button"
+      disabled={busy}
+      onClick={post}
+      title={`Post this hand-off as a comment on ${target}, so the agent watching it picks up the review. The comment links to the proof and does not repeat the note or the comments.`}
+    >
+      {busy ? "Posting…" : again ? `Post again on ${target}` : `Post on ${target}`}
+    </button>
+  );
+}
+
+/** Where the hand-off was posted for this review, and whether Prova posts it on its own. */
+function HandoffStatus({ p, admin, onChange }: { p: Proof; admin: boolean; onChange?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const h = p.handoff;
+  const hasPull = openPulls(p).length > 0;
+  if (!h || (!h.available && h.posted.length === 0)) {
+    if (!hasPull) return null;
+    return <p className="handoff-status muted small">Install the GitHub App on the repository to post this hand-off on the pull request.</p>;
+  }
+  const setAuto = async (on: boolean) => {
+    setBusy(true);
+    setError("");
+    try {
+      const { application: a } = await applications.getApplication({ application: p.app });
+      if (!a?.automation) throw new Error("Application not found");
+      await applications.updateApplication({ id: a.id, automation: { ...a.automation, prHandoff: on } });
+      onChange?.();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="handoff-status small">
+      {h.posted.map((x, i) => (
+        <div key={i} className="handoff-posted">
+          <span aria-hidden>✓</span> Posted on{" "}
+          <a href={x.commentUrl} target="_blank" rel="noreferrer">
+            {x.repository}#{x.pullRequestNumber} ↗
+          </a>{" "}
+          <span className="muted">
+            {x.poster ? `by ${x.poster.displayName}` : "automatically"} · {ago(date(x.postTime))}
+          </span>
+        </div>
+      ))}
+      {h.available &&
+        (admin && p.app ? (
+          <label className="handoff-auto">
+            <input type="checkbox" checked={h.automatic} disabled={busy} onChange={(e) => setAuto(e.target.checked)} />
+            <span>Post on the pull request automatically whenever a {p.app} proof is sent back</span>
+          </label>
+        ) : (
+          h.automatic && <div className="muted">Prova posts this on the pull request automatically when a proof is sent back.</div>
+        ))}
+      {error && <p className="error-text">{error}</p>}
+    </div>
   );
 }
 

@@ -48,6 +48,10 @@ service ProofService {
   // Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
   // Closed folder whatever its pull requests say. Closing is separate from review. People only.
   rpc CloseProof(CloseProofRequest) returns (CloseProofResponse) {}
+  // Posts the hand-off for the coding agent as a comment on the proof's open pull requests
+  // (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
+  // (changes requested or rejected); needs the GitHub App on the repository. People only.
+  rpc PostHandoff(PostHandoffRequest) returns (PostHandoffResponse) {}
 }
 
 // A person's verdict on a proof.
@@ -208,6 +212,33 @@ message Proof {
   // Who moved the proof to the trash; unset unless folder is deleted (and for proofs
   // deleted before this was recorded).
   Author deleted_by = 32;
+  // Posting the hand-off on pull requests for the current review (ADR 0031); GetProof only,
+  // and only for a proof sent back.
+  ProofHandoff handoff = 33;
+}
+
+// The hand-off for the coding agent, posted as a comment on a proof's pull requests.
+message ProofHandoff {
+  // Whether it can be posted: a linked pull request is open and its repository has the
+  // GitHub App.
+  bool available = 1;
+  // Whether Prova posts it on its own when a person sends the proof back (the application's
+  // automation pr_handoff).
+  bool automatic = 2;
+  // Where it was posted for the current review, oldest first.
+  repeated PostedHandoff posted = 3;
+}
+
+// One hand-off comment on a pull request.
+message PostedHandoff {
+  // "owner/name".
+  string repository = 1;
+  int32 pull_request_number = 2;
+  // The comment on GitHub.
+  string comment_url = 3;
+  google.protobuf.Timestamp post_time = 4;
+  // Who posted it; unset when Prova posted it on its own.
+  Author poster = 5;
 }
 
 // What is left of a proof deleted for good (ADR 0028).
@@ -472,5 +503,15 @@ message CloseProofRequest {
 
 // Response of ProofService.CloseProof.
 message CloseProofResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.PostHandoff.
+message PostHandoffRequest {
+  string id = 1;
+}
+
+// Response of ProofService.PostHandoff.
+message PostHandoffResponse {
   Proof proof = 1;
 }
