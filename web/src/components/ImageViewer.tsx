@@ -39,6 +39,35 @@ function autoFit(img: Size, stage: Size): "fit" | "width" {
   return fitScale("fit", img, stage) < fitScale("width", img, stage) * 0.55 ? "width" : "fit";
 }
 
+/** How screenshots open, chosen by the person in this browser: "fit", "width", or unset (auto). */
+const FIT_KEY = "prova.viewer.fit";
+const ASK_KEY = "prova.viewer.fit.noask";
+const store = {
+  get: (k: string) => {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set: (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* private mode: the choice lasts until the page closes */
+    }
+  },
+};
+const savedFit = (): "fit" | "width" | null => {
+  const v = store.get(FIT_KEY);
+  return v === "fit" || v === "width" ? v : null;
+};
+// Modes already answered "Not now" for, until the page reloads.
+const declined = new Set<string>();
+
+/** A click moves the pointer a little, more so on a trackpad; past this it is a drag. */
+const CLICK_SLOP = 6;
+
 const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.closest("textarea, input, select") !== null || t.isContentEditable);
@@ -71,6 +100,9 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   const [panel, setPanel] = useState(() => window.innerWidth >= 1100);
   const [showResolved, setShowResolved] = useState(false);
   const focusPending = useRef(focus);
+  // After Fit or Width is pressed: asks whether screenshots should open that way next time.
+  const [askFit, setAskFit] = useState<"fit" | "width" | null>(null);
+  const [noAsk, setNoAsk] = useState(false);
   // Shown until the first comment box or zoom, so people learn the controls.
   const [hint, setHint] = useState(true);
   useEffect(() => {
@@ -99,6 +131,8 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   useEffect(() => {
     const d = dialog.current;
     if (d && !d.open) d.showModal();
+    // The screenshot takes the focus, not the Close button, so the first click on it acts.
+    stageRef.current?.focus({ preventScroll: true });
   }, []);
 
   // A new image starts unmeasured, fitted once it loads.
@@ -150,7 +184,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
       setSelected(t.id);
       setPanel(true);
       centerOn(t, im, st);
-    } else applyFit(autoFit(im, st), im, st);
+    } else applyFit(savedFit() ?? autoFit(im, st), im, st);
   };
 
   const zoomAt = useCallback((factor: number, cx: number, cy: number) => {
@@ -165,6 +199,21 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   const zoomCenter = (factor: number) => zoomAt(factor, stage.w / 2, stage.h / 2);
   const actualSize = () => img && zoomAt(1 / view.s, stage.w / 2, stage.h / 2);
   const fitTo = (mode: "fit" | "width") => img && applyFit(mode, img, stage);
+  // The buttons (not the keys) offer to make the mode the default, unless it already is or
+  // the person asked not to be asked.
+  const pressFit = (mode: "fit" | "width") => {
+    fitTo(mode);
+    if (savedFit() === mode || declined.has(mode) || store.get(ASK_KEY)) return setAskFit(null);
+    setNoAsk(false);
+    setAskFit(mode);
+  };
+  const answerFit = (yes: boolean) => {
+    if (!askFit) return;
+    if (yes) store.set(FIT_KEY, askFit);
+    else declined.add(askFit);
+    if (noAsk) store.set(ASK_KEY, "1");
+    setAskFit(null);
+  };
 
   // Like Figma and Canva: scrolling (two fingers, or the mouse wheel) pans, Shift + wheel pans
   // sideways; Ctrl or Cmd + scroll and trackpad pinch zoom at the pointer. Listening on the
@@ -228,6 +277,8 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   const gestureScale = useRef<number | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ start: View; ax: number; ay: number; dist: number; moved: boolean } | null>(null);
+  // Where the press started on screen, to tell a click from a drag.
+  const press = useRef<{ x: number; y: number } | null>(null);
   const local = (ev: { clientX: number; clientY: number }) => {
     const r = stageRef.current!.getBoundingClientRect();
     return { x: ev.clientX - r.left, y: ev.clientY - r.top };
@@ -241,9 +292,20 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   };
   const onPointerDown = (ev: React.PointerEvent) => {
     if (ev.button !== 0 || (ev.target as HTMLElement).closest(".pin, .pin-draft, .viewer-pop")) return;
-    stageRef.current!.setPointerCapture(ev.pointerId);
+    // A new primary pointer means every earlier one has ended, even if the browser never
+    // said so (a lost pointerup would otherwise turn the next click into a two-finger gesture).
+    if (ev.isPrimary) {
+      pointers.current.clear();
+      gesture.current = null;
+      press.current = { x: ev.clientX, y: ev.clientY };
+    }
+    setAskFit(null);
+    try {
+      stageRef.current!.setPointerCapture(ev.pointerId);
+    } catch {
+      /* the pointer is already gone */
+    }
     pointers.current.set(ev.pointerId, local(ev));
-    if (pointers.current.size === 1) gesture.current = null;
     startGesture();
   };
   const onPointerMove = (ev: React.PointerEvent) => {
@@ -253,10 +315,12 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
     const pts = [...pointers.current.values()];
     const ax = pts.reduce((a, p) => a + p.x, 0) / pts.length;
     const ay = pts.reduce((a, p) => a + p.y, 0) / pts.length;
-    if (Math.hypot(ax - g.ax, ay - g.ay) > 3 && !g.moved) {
+    const p0 = press.current;
+    if (!g.moved && (pts.length > 1 || (p0 && Math.hypot(ev.clientX - p0.x, ev.clientY - p0.y) > CLICK_SLOP))) {
       g.moved = true;
       setDragging(true);
     }
+    if (!g.moved) return;
     let s = g.start.s;
     if (pts.length > 1 && g.dist > 0) {
       g.moved = true;
@@ -268,6 +332,13 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
     const iy = (g.ay - g.start.y) / g.start.s;
     setView(clampView({ s, x: ax - ix * s, y: ay - iy * s }, img, stage));
     if (g.moved) setFit(null);
+  };
+  const onLostCapture = (ev: React.PointerEvent) => {
+    // Some browsers drop the capture without a pointerup; forget the pointer either way.
+    if (pointers.current.delete(ev.pointerId) && pointers.current.size === 0) {
+      gesture.current = null;
+      setDragging(false);
+    }
   };
   const onPointerUp = (ev: React.PointerEvent) => {
     if (!pointers.current.has(ev.pointerId)) return;
@@ -381,7 +452,10 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
       onClose={onClose}
       onCancel={(c) => {
         // Escape first drops a comment being placed, then leaves comment mode, then closes.
-        if (draft) {
+        if (askFit) {
+          c.preventDefault();
+          setAskFit(null);
+        } else if (draft) {
           c.preventDefault();
           setDraft(null);
         }
@@ -393,6 +467,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
           <span className="strong">{e.title}</span>
           <span className={`badge ${synthetic ? "synthetic" : "sensitive"}`}>{sourceLabel[e.dataSource]}</span>
         </div>
+        <div className="zoom-wrap">
         <div className="zoom-controls" role="group" aria-label="Zoom">
           <button type="button" className="zoom-btn" onClick={() => zoomCenter(1 / STEP)} aria-label="Zoom out" title="Zoom out (−)">
             −
@@ -403,12 +478,29 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
           <button type="button" className="zoom-btn" onClick={() => zoomCenter(STEP)} aria-label="Zoom in" title="Zoom in (+)">
             +
           </button>
-          <button type="button" className={`zoom-text ${fit === "fit" ? "on" : ""}`} onClick={() => fitTo("fit")} title="Fit to screen (0)" aria-pressed={fit === "fit"}>
+          <button type="button" className={`zoom-text ${fit === "fit" ? "on" : ""}`} onClick={() => pressFit("fit")} title="Fit to screen (0)" aria-pressed={fit === "fit"}>
             Fit
           </button>
-          <button type="button" className={`zoom-text width ${fit === "width" ? "on" : ""}`} onClick={() => fitTo("width")} title="Fit width (W)" aria-pressed={fit === "width"}>
+          <button type="button" className={`zoom-text width ${fit === "width" ? "on" : ""}`} onClick={() => pressFit("width")} title="Fit width (W)" aria-pressed={fit === "width"}>
             Width
           </button>
+        </div>
+        {askFit && (
+          <div className="fit-ask" role="dialog" aria-label="Default zoom">
+            <p>Open screenshots at <strong>{askFit === "width" ? "full width" : "fit to screen"}</strong> from now on?</p>
+            <div className="fit-ask-actions">
+              <button type="button" className="button small primary" onClick={() => answerFit(true)} autoFocus>
+                Make default
+              </button>
+              <button type="button" className="button small" onClick={() => answerFit(false)}>
+                Not now
+              </button>
+            </div>
+            <label className="check small">
+              <input type="checkbox" checked={noAsk} onChange={(c) => setNoAsk(c.target.checked)} /> Don't ask again
+            </label>
+          </div>
+        )}
         </div>
         <div className="viewer-actions">
           <button type="button" className={`button small ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} aria-pressed={panel} title="Show the comments on this screenshot">
@@ -426,7 +518,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
           <a className="button small" href={e.url} target="_blank" rel="noreferrer">
             Original ↗
           </a>
-          <button className="button small" onClick={() => dialog.current?.close()} autoFocus>
+          <button className="button small" onClick={() => dialog.current?.close()}>
             Close
           </button>
         </div>
@@ -439,6 +531,9 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
+          onLostPointerCapture={onLostCapture}
+          tabIndex={-1}
+          aria-label="Screenshot: click to comment"
         >
           <div
             className="viewer-canvas"

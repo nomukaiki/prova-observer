@@ -4,6 +4,8 @@
    label. */
 :root {
   color-scheme: light;
+  /* Eyes on screenshots in the proof page: they open the viewer, with its comments. */
+  --look-cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><text x='16' y='24' font-size='22' text-anchor='middle'>%F0%9F%91%80</text></svg>") 16 16;
   --comment-cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 25V12C3 6.5 7.5 3 13 3h2c5.5 0 10 3.5 10 9s-4.5 9-10 9H9l-6 4z' fill='%235b3df5' stroke='white' stroke-width='2' stroke-linejoin='round'/><path d='M9 10.5h10M9 14.5h7' stroke='white' stroke-width='2' stroke-linecap='round'/></svg>") 3 25;
   --bg: #f6f6fa;
   --surface: #ffffff;
@@ -279,7 +281,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus
 .media { margin: 0; min-width: 0; flex: var(--ar) 1 calc(var(--ar) * var(--row)); max-width: min(100%, calc(var(--ar) * var(--max-h))); }
 .media-frame { position: relative; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
 .media-frame:hover { border-color: var(--muted); }
-.media-open { display: block; width: 100%; padding: 0; border: none; border-radius: 9px; overflow: hidden; background: none; cursor: zoom-in; }
+.media-open { display: block; width: 100%; padding: 0; border: none; border-radius: 9px; overflow: hidden; background: none; cursor: var(--look-cursor), pointer; }
 .media img, .media video { display: block; width: 100%; height: auto; }
 .media video { border-radius: 10px; background: #000; }
 .media figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; margin-top: 0.5rem; font-size: 0.88rem; }
@@ -655,6 +657,11 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .zoom-btn { font-size: 1.25rem !important; line-height: 1; min-width: 2.4rem; }
 .zoom-pct { min-width: 4.2rem; font-variant-numeric: tabular-nums; font-weight: 600; }
 .zoom-text { font-size: 0.88rem !important; }
+.zoom-wrap { position: relative; }
+.fit-ask { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 6; width: 16.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.8rem; box-shadow: 0 10px 30px rgba(10, 11, 18, 0.25); display: flex; flex-direction: column; gap: 0.55rem; font-size: 0.88rem; }
+.fit-ask p { margin: 0; }
+.fit-ask-actions { display: flex; gap: 0.4rem; }
+.viewer-stage:focus { outline: none; }
 .zoom-text.on { background: var(--accent-soft) !important; color: var(--accent-ink) !important; font-weight: 600; }
 .viewer-body { flex: 1; min-height: 0; display: flex; }
 .viewer-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; cursor: var(--comment-cursor), crosshair; user-select: none; background:
@@ -718,6 +725,7 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
   .viewer-actions { margin-left: auto; gap: 0.3rem; }
   .viewer-actions .nowrap, .viewer-actions a.button, .zoom-text.width, .hide-sm { display: none; }
   .zoom-controls button { padding: 0 0.5rem; }
+  .fit-ask { left: 0; transform: none; }
   .zoom-pct { min-width: 3.4rem; }
   .viewer-body { flex-direction: column; }
   .viewer-stage { min-height: 0; }
