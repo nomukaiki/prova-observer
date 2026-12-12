@@ -102,7 +102,7 @@ func setup(t *testing.T, opts ...func(*api.Options)) *env {
 		Auth:         &auth.Authenticator{Store: st, OrgID: orgOf, Sessions: sessions},
 		StorageQuota: func(_ context.Context, org uuid.UUID) (api.StorageQuota, error) {
 			if org == e.orgA {
-				return api.StorageQuota{LimitBytes: 5 << 30, Label: "Test plan"}, nil
+				return api.StorageQuota{LimitBytes: 5 << 30, Label: "Test plan", UsedBytes: 2400, Detail: "Shared by 2 teams"}, nil
 			}
 			return api.StorageQuota{}, nil
 		},

@@ -1,5 +1,13 @@
 Prova
 Copyright 2026 The Prova Authors
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+This product is licensed under the Functional Source License, Version 1.1, ALv2 Future
+License (FSL-1.1-ALv2, see LICENSE.md): you may use, modify and redistribute it for any
+purpose except a Competing Use, such as offering it as a commercial hosted service. Each
+version becomes available under the Apache License, Version 2.0 two years after it is
+released. Versions released before 2026-12-12 remain under the Apache License 2.0.
+
+plugins/prova/ and skills/ are licensed under the Apache License, Version 2.0 (see the
+LICENSE file in each).
+
 "The Prova Authors" means the copyright holders listed in the git history.

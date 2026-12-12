@@ -1,6 +1,6 @@
 # Contributing to Prova
 
-Thanks for helping! Prova is the open-source engine that lets AI coding agents publish
+Thanks for helping! Prova is the source-available engine that lets AI coding agents publish
 proofs (test scenarios with evidence) linked to pull requests: API, MCP server, worker,
 web UI, CLI, protocols and deployment files. Bug reports, docs fixes, UI improvements,
 storage adapters and agent integrations are all welcome.
@@ -61,6 +61,7 @@ there in `DOWNSTREAM_APP_ID` and `DOWNSTREAM_APP_PRIVATE_KEY`).
 
 ## Sign-off (DCO)
 
-Contributions are accepted under the Apache License 2.0 with a
+Contributions are accepted under the project's licenses (FSL-1.1-ALv2, see `LICENSE.md`;
+Apache-2.0 for `plugins/prova` and `skills/`) with a
 [Developer Certificate of Origin](https://developercertificate.org/) sign-off. Sign every
 commit with `git commit -s`; CI checks it.

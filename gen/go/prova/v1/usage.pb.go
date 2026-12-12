@@ -143,7 +143,13 @@ type StorageQuota struct {
 	// A short name for the limit, e.g. the plan's.
 	Label string `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
 	// Where an admin changes the limit; empty when there is no such page.
-	ManageUrl     string `protobuf:"bytes,4,opt,name=manage_url,json=manageUrl,proto3" json:"manage_url,omitempty"`
+	ManageUrl string `protobuf:"bytes,4,opt,name=manage_url,json=manageUrl,proto3" json:"manage_url,omitempty"`
+	// What counts against the limit when it is not just this team, e.g. an account's storage
+	// shared by several teams; 0 means team_bytes.
+	UsedBytes int64 `protobuf:"varint,5,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	// One line on how the limit is made up and what it covers, e.g. "500 MB free + 1 GB from
+	// 2 invites, shared by 2 teams"; empty for none.
+	Detail        string `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -202,6 +208,20 @@ func (x *StorageQuota) GetLabel() string {
 func (x *StorageQuota) GetManageUrl() string {
 	if x != nil {
 		return x.ManageUrl
+	}
+	return ""
+}
+
+func (x *StorageQuota) GetUsedBytes() int64 {
+	if x != nil {
+		return x.UsedBytes
+	}
+	return 0
+}
+
+func (x *StorageQuota) GetDetail() string {
+	if x != nil {
+		return x.Detail
 	}
 	return ""
 }
@@ -990,7 +1010,7 @@ const file_prova_v1_usage_proto_rawDesc = "" +
 	"\x04days\x18\x02 \x01(\x05R\x04days\";\n" +
 	"\rStorageAmount\x12\x14\n" +
 	"\x05bytes\x18\x01 \x01(\x03R\x05bytes\x12\x14\n" +
-	"\x05items\x18\x02 \x01(\x03R\x05items\"\x83\x01\n" +
+	"\x05items\x18\x02 \x01(\x03R\x05items\"\xba\x01\n" +
 	"\fStorageQuota\x12\x1f\n" +
 	"\vlimit_bytes\x18\x01 \x01(\x03R\n" +
 	"limitBytes\x12\x1d\n" +
@@ -998,7 +1018,10 @@ const file_prova_v1_usage_proto_rawDesc = "" +
 	"team_bytes\x18\x02 \x01(\x03R\tteamBytes\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12\x1d\n" +
 	"\n" +
-	"manage_url\x18\x04 \x01(\tR\tmanageUrl\"\x98\x01\n" +
+	"manage_url\x18\x04 \x01(\tR\tmanageUrl\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\x05 \x01(\x03R\tusedBytes\x12\x16\n" +
+	"\x06detail\x18\x06 \x01(\tR\x06detail\"\x98\x01\n" +
 	"\x10ApplicationUsage\x12%\n" +
 	"\x0eapplication_id\x18\x01 \x01(\tR\rapplicationId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x121\n" +

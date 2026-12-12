@@ -38,6 +38,12 @@ message StorageQuota {
   string label = 3;
   // Where an admin changes the limit; empty when there is no such page.
   string manage_url = 4;
+  // What counts against the limit when it is not just this team, e.g. an account's storage
+  // shared by several teams; 0 means team_bytes.
+  int64 used_bytes = 5;
+  // One line on how the limit is made up and what it covers, e.g. "500 MB free + 1 GB from
+  // 2 invites, shared by 2 teams"; empty for none.
+  string detail = 6;
 }
 
 // Storage of one application. An empty id is proofs without an application.

@@ -27,7 +27,7 @@ rest of the evidence in Prova.
 - Runs anywhere: Docker Compose or the Helm chart, Postgres, local disk or any
   GCS-compatible object storage.
 
-Prova is Apache-2.0. One deployment serves one team.
+Prova is source-available under the [Functional Source License](LICENSE.md) (FSL-1.1-ALv2): run it for your own team, modify it and share it, but not offer it as a competing commercial service. Each release becomes Apache-2.0 two years later. One deployment serves one team.
 
 ## Quickstart
 
@@ -152,4 +152,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[FSL-1.1-ALv2](LICENSE.md): free to use, modify and self-host for any purpose except a competing commercial service; each version becomes Apache-2.0 two years after release. The Claude Code plugin (`plugins/prova`) and the agent skill (`skills/`) are Apache-2.0.

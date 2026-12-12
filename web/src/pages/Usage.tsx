@@ -3,7 +3,7 @@ import { useAsync } from "../useAsync";
 import { bytes } from "../format";
 import { navigate, useLocation } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
-import type { ActivityDay, AuthorActivity, GetUsageResponse } from "../gen/prova/v1/usage_pb";
+import type { ActivityDay, AuthorActivity, GetUsageResponse, StorageQuota } from "../gen/prova/v1/usage_pb";
 import { Empty, ErrorBox, Link, Loading } from "../components/ui";
 import { AreaChart, BarList, ColumnChart, Meter, SegmentedBar, TableView, type Segment } from "../components/charts";
 
@@ -125,6 +125,12 @@ export function Usage({ me }: { me: GetMeResponse }) {
   );
 }
 
+// What counts against the limit: the distribution's figure when the limit is shared beyond
+// this team, otherwise the whole team's storage.
+function quotaUsed(q: StorageQuota): number {
+  return n(q.usedBytes > 0n ? q.usedBytes : q.teamBytes);
+}
+
 function UsageBody({ u, days, app, select }: { u: GetUsageResponse; days: number; app: string; select: (id: string) => void }) {
   const total = n(u.storage?.bytes ?? 0n);
   const hist = u.history.map((d) => ({ label: shortDay(d.day), value: n(d.storage?.bytes ?? 0n), day: d.day }));
@@ -185,12 +191,13 @@ function UsageBody({ u, days, app, select }: { u: GetUsageResponse; days: number
           <div className="card stat">
             <h3>{q.label ? `${q.label} limit` : "Storage limit"}</h3>
             <div className="stat-value">
-              {Math.round((n(q.teamBytes) / n(q.limitBytes)) * 100)}
+              {Math.round((quotaUsed(q) / n(q.limitBytes)) * 100)}
               <span className="stat-unit">%</span>
             </div>
-            <Meter used={n(q.teamBytes)} limit={n(q.limitBytes)} label="Team storage used" />
+            <Meter used={quotaUsed(q)} limit={n(q.limitBytes)} label="Storage used" />
             <div className="muted small">
-              {b(n(q.teamBytes))} of {b(n(q.limitBytes))}, whole team
+              {b(quotaUsed(q))} of {b(n(q.limitBytes))}
+              {q.usedBytes > 0n ? "" : ", whole team"}
               {q.manageUrl && (
                 <>
                   {" · "}
@@ -198,6 +205,7 @@ function UsageBody({ u, days, app, select }: { u: GetUsageResponse; days: number
                 </>
               )}
             </div>
+            {q.detail && <div className="muted small">{q.detail}</div>}
           </div>
         ) : null}
       </div>
