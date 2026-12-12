@@ -106,27 +106,10 @@ func (w *Worker) slackEvent(ctx context.Context, e store.SlackEvent) error {
 		if !slices.Contains(sub.Events, notify) {
 			continue
 		}
-		target := sub.ChannelID
-		if sub.UserID != uuid.Nil {
-			// People hear only about what they can see, and only while in the team.
-			role, err := st.Role(ctx, e.Org, sub.UserID)
-			if err != nil {
-				return err
-			}
-			if role == "" {
-				continue
-			}
-			if role != store.RoleOwner {
-				ar, err := st.AppRole(ctx, e.Org, app.Name, sub.UserID)
-				if err != nil {
-					return err
-				}
-				if ar == "" {
-					continue
-				}
-			}
-			target = sub.SlackUserID
+		if sub.ChannelID == "" {
+			continue // direct messages are no longer offered (ADR 0026)
 		}
+		target := sub.ChannelID
 		key := fmt.Sprintf("%s:%s:%s", e.Kind, e.ID, sub.ID)
 		if err := st.Enqueue(ctx, store.JobSlackPost, key, store.SlackPost{Org: e.Org, Subscription: sub.ID, Channel: target, Text: text, Blocks: raw}, 0); err != nil {
 			return err
@@ -249,7 +232,7 @@ func reviewMessage(origin string, app store.App, pr store.Proof) (string, []any)
 }
 
 func commentMessage(origin string, app store.App, pr store.Proof, c store.Comment) (string, []any) {
-	link := fmt.Sprintf("%s/proofs/%s", origin, pr.ID)
+	link := fmt.Sprintf("%s/proofs/%s?comment=%s", origin, pr.ID, c.ID)
 	title := clip(pr.Title, 200)
 	who := c.AuthorName
 	if who == "" {
@@ -265,7 +248,7 @@ func commentMessage(origin string, app store.App, pr store.Proof, c store.Commen
 	return text, []any{
 		map[string]any{"type": "context", "elements": []any{map[string]any{"type": "mrkdwn", "text": fmt.Sprintf("Comment in *%s*", slack.Escape(app.Name))}}},
 		map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": body}},
-		map[string]any{"type": "actions", "elements": []any{button("Open proof", link)}},
+		map[string]any{"type": "actions", "elements": []any{button("Open comment", link)}},
 	}
 }
 

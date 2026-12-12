@@ -1,7 +1,7 @@
 # Slack notifications
 
-Prova can post to Slack when a proof is published, reviewed or commented on in an
-application, and when a new application appears ([ADR 0026](adr/0026-slack-notifications.md)). Prova Cloud has this set
+Prova can post to Slack channels when a proof is published, reviewed or commented on in an
+application ([ADR 0026](adr/0026-slack-notifications.md)). Prova Cloud has this set
 up; on your own deployment, create a Slack app once:
 
 1. Open <https://api.slack.com/apps>, **Create New App** > **From an app manifest**, pick a
@@ -50,11 +50,13 @@ settings:
   token_rotation_enabled: false
 ```
 
-Then, for each application, its **Slack** section lists the channels and people that hear
-about it, each with the notifications it gets: **New proofs**, **Reviews** (approved, sent
-back, rejected) and **Comments**. Anyone who can see the application can turn on direct
-messages for themselves; its editors add channels and other people. **Settings > Slack**
-holds the connection and lists who hears about new applications. For a private channel, invite the app first (`/invite @Prova`).
+Then a team admin connects the workspace in **Settings > Slack**, and each application picks
+its channels in its own **Slack** section, each with the notifications it gets: **New
+proofs**, **Reviews** (approved, sent back, rejected) and **Comments**. Editors of the
+application add and change them; Settings > Slack lists every application's channels. For a
+private channel, invite the app first (`/invite @Prova`). A channel gets a short hello from
+Prova as soon as it is added, so you can see it works. Prova only posts these notifications:
+it does not answer mentions or messages.
 
 | Variable | |
 |---|---|
