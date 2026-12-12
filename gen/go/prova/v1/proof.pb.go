@@ -933,7 +933,7 @@ func (x *Proof) GetDeletedBy() *Author {
 	return nil
 }
 
-// What is left of a proof deleted for good (ADR 0027).
+// What is left of a proof deleted for good (ADR 0028).
 type DeletedProof struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`

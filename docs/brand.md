@@ -33,7 +33,7 @@ Rules:
 Prova has a pet: a line-drawn cat with a cardboard box, from Schrödinger's thought
 experiment (Prova is an observer). It appears on pages where something is or might be gone:
 a deleted proof (the cat looks into an empty box), a proof in the trash (it peeks out, the
-tick half there) and 404 (asleep on a closed box). See ADR 0027 and
+tick half there) and 404 (asleep on a closed box). See ADR 0028 and
 `web/src/components/Quantum.tsx`.
 
 - It's an illustration, never the logo: the tick tile stays the mark.

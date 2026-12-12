@@ -1,4 +1,4 @@
-# 0027. Schrödinger's proof: pages for deleted proofs and 404s, and Prova's cat
+# 0028. Schrödinger's proof: pages for deleted proofs and 404s, and Prova's cat
 
 Status: Proposed (2026-12-12)
 

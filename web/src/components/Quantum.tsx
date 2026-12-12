@@ -6,7 +6,7 @@ import { useAsync } from "../useAsync";
 import { Link, Loading, ErrorBox } from "./ui";
 import type { DeletedProof, Proof } from "../gen/prova/v1/proof_pb";
 
-// Schrödinger's proof (ADR 0027): pages for proofs that are gone and for pages that never
+// Schrödinger's proof (ADR 0028): pages for proofs that are gone and for pages that never
 // were, with Prova's cat. A proof in the trash is in superposition (restore it and it
 // lives); one deleted for good did not survive observation; a page nobody has observed is a
 // closed box with the cat asleep on it.

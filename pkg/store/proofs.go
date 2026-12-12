@@ -555,7 +555,7 @@ func decodeCursor(c string) (time.Time, uuid.UUID, error) {
 }
 
 // DeleteProof deletes a proof of the team for good and returns the storage keys of its
-// evidence. It leaves a DeletedProof behind (ADR 0027); by is who deleted it, or the zero
+// evidence. It leaves a DeletedProof behind (ADR 0028); by is who deleted it, or the zero
 // Actor when the trash emptied itself.
 func (s *Store) DeleteProof(ctx context.Context, org, id uuid.UUID, by Actor) ([]string, error) {
 	tx, err := s.PG.Begin(ctx)
@@ -620,7 +620,7 @@ func (s *Store) TrashProof(ctx context.Context, org, id uuid.UUID, deleted bool,
 	return nil
 }
 
-// DeletedProof is what is left of a proof deleted for good (ADR 0027): enough for an old
+// DeletedProof is what is left of a proof deleted for good (ADR 0028): enough for an old
 // link to say what it was, who deleted it and when.
 type DeletedProof struct {
 	ID        uuid.UUID

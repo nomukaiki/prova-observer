@@ -91,7 +91,7 @@ type ProofServiceClient interface {
 	// permission as DeleteProof.
 	RestoreProof(context.Context, *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error)
 	// Returns what is left of a proof deleted for good: its title, application, links and who
-	// deleted it when (ADR 0027). not_found when GetProof still finds the proof (it may be in
+	// deleted it when (ADR 0028). not_found when GetProof still finds the proof (it may be in
 	// the trash) or when the team never had it.
 	GetDeletedProof(context.Context, *connect.Request[v1.GetDeletedProofRequest]) (*connect.Response[v1.GetDeletedProofResponse], error)
 	// Moves proofs to another app (sets their app label); an empty app removes the label.
@@ -306,7 +306,7 @@ type ProofServiceHandler interface {
 	// permission as DeleteProof.
 	RestoreProof(context.Context, *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error)
 	// Returns what is left of a proof deleted for good: its title, application, links and who
-	// deleted it when (ADR 0027). not_found when GetProof still finds the proof (it may be in
+	// deleted it when (ADR 0028). not_found when GetProof still finds the proof (it may be in
 	// the trash) or when the team never had it.
 	GetDeletedProof(context.Context, *connect.Request[v1.GetDeletedProofRequest]) (*connect.Response[v1.GetDeletedProofResponse], error)
 	// Moves proofs to another app (sets their app label); an empty app removes the label.

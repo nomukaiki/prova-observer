@@ -426,7 +426,7 @@ func (s *Server) GetProof(ctx context.Context, req *connect.Request[provav1.GetP
 }
 
 // GetDeletedProof implements ProofService: what is left of a proof deleted for good, for
-// old links (ADR 0027). Application access applies as for GetProof.
+// old links (ADR 0028). Application access applies as for GetProof.
 func (s *Server) GetDeletedProof(ctx context.Context, req *connect.Request[provav1.GetDeletedProofRequest]) (*connect.Response[provav1.GetDeletedProofResponse], error) {
 	id, err := parseID("id", req.Msg.GetId())
 	if err != nil {

@@ -268,7 +268,7 @@ func toAuthor(a store.Actor) *provav1.Author {
 	return &provav1.Author{Kind: reverse(authorNames, a.Kind), Id: a.ID, DisplayName: a.Name}
 }
 
-// toDeletedProof converts the record of a proof deleted for good (ADR 0027).
+// toDeletedProof converts the record of a proof deleted for good (ADR 0028).
 func toDeletedProof(d store.DeletedProof) *provav1.DeletedProof {
 	out := &provav1.DeletedProof{
 		Id:         d.ID.String(),

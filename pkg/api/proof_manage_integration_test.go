@@ -342,7 +342,7 @@ func TestTrash(t *testing.T) {
 	if by := got.Msg.GetProof().GetDeletedBy(); by.GetId() != alice.id.String() || by.GetKind() != provav1.AuthorKind_AUTHOR_KIND_USER {
 		t.Fatalf("deleted_by = %+v, want alice", by)
 	}
-	// A proof in the trash has no deleted-proof record yet (ADR 0027).
+	// A proof in the trash has no deleted-proof record yet (ADR 0028).
 	if _, err := c.GetDeletedProof(ctx, connect.NewRequest(&provav1.GetDeletedProofRequest{Id: p.GetId()})); code(err) != connect.CodeNotFound {
 		t.Fatalf("deleted proof while in the trash: %v", err)
 	}
@@ -383,7 +383,7 @@ func TestTrash(t *testing.T) {
 		t.Fatalf("get after the trash expired: %v", err)
 	}
 
-	// What is left (ADR 0027): who deleted it, that the trash emptied itself, its links.
+	// What is left (ADR 0028): who deleted it, that the trash emptied itself, its links.
 	gone, err := c.GetDeletedProof(ctx, connect.NewRequest(&provav1.GetDeletedProofRequest{Id: p.GetId()}))
 	if err != nil {
 		t.Fatal(err)

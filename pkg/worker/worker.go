@@ -273,7 +273,7 @@ func (w *Worker) comment(ctx context.Context, id uuid.UUID) error {
 }
 
 // PurgeProof deletes a proof for good with its stored evidence objects (ADR 0022). by is
-// who deleted it; the zero Actor when the trash empties itself (ADR 0027).
+// who deleted it; the zero Actor when the trash empties itself (ADR 0028).
 func PurgeProof(ctx context.Context, st *store.Store, blobs blob.Store, org, id uuid.UUID, by store.Actor) error {
 	keys, err := st.DeleteProof(ctx, org, id, by)
 	if err != nil {

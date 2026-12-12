@@ -1,5 +1,5 @@
 -- Who moved a proof to the trash, and a short record of every proof deleted for good, so an
--- old link to it (a pull request's Proof section) can say what happened (ADR 0027).
+-- old link to it (a pull request's Proof section) can say what happened (ADR 0028).
 ALTER TABLE proofs
     ADD COLUMN deleter_kind text NOT NULL DEFAULT '',
     ADD COLUMN deleter_id   text NOT NULL DEFAULT '',

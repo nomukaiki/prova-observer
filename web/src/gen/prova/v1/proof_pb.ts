@@ -328,7 +328,7 @@ export const ProofSchema: GenMessage<Proof> = /*@__PURE__*/
   messageDesc(file_prova_v1_proof, 3);
 
 /**
- * What is left of a proof deleted for good (ADR 0027).
+ * What is left of a proof deleted for good (ADR 0028).
  *
  * @generated from message prova.v1.DeletedProof
  */
@@ -1717,7 +1717,7 @@ export const ProofService: GenService<{
   },
   /**
    * Returns what is left of a proof deleted for good: its title, application, links and who
-   * deleted it when (ADR 0027). not_found when GetProof still finds the proof (it may be in
+   * deleted it when (ADR 0028). not_found when GetProof still finds the proof (it may be in
    * the trash) or when the team never had it.
    *
    * @generated from rpc prova.v1.ProofService.GetDeletedProof
