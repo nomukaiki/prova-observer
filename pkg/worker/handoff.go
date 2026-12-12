@@ -59,6 +59,14 @@ func HandoffTargets(ctx context.Context, st *store.Store, proofID uuid.UUID) ([]
 	return out, nil
 }
 
+// HandoffComment renders the comment that hands a proof sent back to the coding agent.
+func HandoffComment(origin string, p store.Proof) string {
+	return github.RenderHandoff(github.Handoff{
+		ProofID: p.ID.String(), Title: p.Title, URL: origin + "/proofs/" + p.ID.String(),
+		Verdict: p.Review, Reviewer: p.ReviewerName, OpenComments: p.OpenComments,
+	})
+}
+
 // PostHandoff posts the hand-off for p's current review as a new comment on each target and
 // records it. by is who posted it; the zero Actor when Prova posts it on its own. It goes on
 // with the other pull requests when one fails and returns what it posted with the errors.
@@ -66,10 +74,7 @@ func PostHandoff(ctx context.Context, st *store.Store, gh *github.App, origin st
 	if gh == nil || !SentBack(p) {
 		return nil, nil
 	}
-	body := github.RenderHandoff(github.Handoff{
-		ProofID: p.ID.String(), Title: p.Title, URL: origin + "/proofs/" + p.ID.String(),
-		Verdict: p.Review, Reviewer: p.ReviewerName, OpenComments: p.OpenComments,
-	})
+	body := HandoffComment(origin, p)
 	var posted []store.Handoff
 	var errs []error
 	for _, t := range targets {

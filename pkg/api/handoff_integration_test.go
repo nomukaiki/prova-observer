@@ -119,7 +119,7 @@ func TestPostHandoff(t *testing.T) {
 	if err := e.st.SetRepositoryInstallation(ctx, e.orgA, "acme", name, time.Now().UnixNano()%1e9, time.Now().UnixNano()%1e12, "main"); err != nil {
 		t.Fatal(err)
 	}
-	if h := get().GetHandoff(); !h.GetAvailable() || h.GetAutomatic() {
+	if h := get().GetHandoff(); !h.GetAvailable() || h.GetAutomatic() || !strings.Contains(h.GetComment(), `supersedes "`+id+`"`) {
 		t.Fatalf("hand-off with the App: %v", h)
 	}
 

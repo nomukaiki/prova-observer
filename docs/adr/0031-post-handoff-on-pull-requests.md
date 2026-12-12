@@ -10,9 +10,10 @@ and asked for an option to post that hand-off on the pull request, so the agent 
 review without anyone pasting a prompt.
 
 ## Decision
-- **Post on PR.** Under the prompt, at the bottom left of the hand-off next to Copy prompt,
-  a proof sent back (changes requested or rejected) has *Post on PR #n* (*Post on the pull
-  requests* for several). It opens a dialog that says where the comment goes and what it
+- **Post on PR.** A proof sent back (changes requested or rejected) with an open pull
+  request shows two options side by side under the review summary: the prompt with *Copy
+  prompt*, and the GitHub comment as it will read (`ProofHandoff.comment`) with *Post on PR
+  #n* (*Post on the pull requests* for several), each button under its text. It opens a dialog that says where the comment goes and what it
   carries. Its checkbox, "Don't ask again", turns on the app's automatic posting for team
   admins (so later send-backs post on their own and the button posts without asking), and
   for others stops the dialog in that browser (`localStorage` `prova.handoff.noask`). `ProofService.PostHandoff`

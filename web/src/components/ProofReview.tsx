@@ -187,24 +187,86 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
                 </li>
               ))}
             </ul>
-            {prompt ? (
-              <code className="prompt-preview">{prompt}</code>
+            {back && prompt && openPulls(p).length > 0 ? (
+              <div className="handoff-options">
+                <div className="handoff-option">
+                  <h4>Give it to your agent</h4>
+                  <code className="prompt-preview">{prompt}</code>
+                  <div className="agent-box-actions">
+                    <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
+                      Copy prompt
+                    </CopyPromptButton>
+                  </div>
+                </div>
+                <div className="handoff-option">
+                  <h4>Or post it on the pull request</h4>
+                  {p.handoff?.available && p.handoff.comment ? (
+                    <>
+                      <CommentPreview md={p.handoff.comment} />
+                      <div className="agent-box-actions">
+                        <PostHandoffButton p={p} admin={admin} onChange={onChange} />
+                      </div>
+                    </>
+                  ) : null}
+                  <HandoffStatus p={p} />
+                </div>
+              </div>
+            ) : prompt ? (
+              <>
+                <code className="prompt-preview">{prompt}</code>
+                <div className="agent-box-actions">
+                  <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
+                    Copy prompt
+                  </CopyPromptButton>
+                </div>
+              </>
             ) : (
               <p className="muted small">Nothing for your agent yet. Request changes, reject the proof or comment on it, then copy the prompt.</p>
             )}
-            {prompt && (
-              <div className="agent-box-actions">
-                <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
-                  Copy prompt
-                </CopyPromptButton>
-                {back && <PostHandoffButton p={p} admin={admin} onChange={onChange} />}
-              </div>
-            )}
-            {back && <HandoffStatus p={p} />}
           </>
         )}
       </div>
     </section>
+  );
+}
+
+/** Inline Markdown of the hand-off comment: **bold** and [links](url), as GitHub shows them. */
+function inline(text: string): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  const re = /\*\*(.+?)\*\*|\[((?:\\.|[^\]])+)\]\(([^)\s]+)\)/g;
+  let last = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    out.push(text.slice(last, m.index));
+    if (m[1] !== undefined) out.push(<strong key={m.index}>{m[1]}</strong>);
+    else out.push(<span key={m.index} className="comment-link">{m[2].replace(/\\(.)/g, "$1")}</span>);
+    last = m.index + m[0].length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
+/** The hand-off comment as it reads on GitHub (the few Markdown forms it uses), without the
+ *  hidden marker. */
+function CommentPreview({ md }: { md: string }) {
+  const blocks = md
+    .replace(/^<!--.*?-->\n/, "")
+    .replace(/<\/?sub>/g, "")
+    .trim()
+    .split(/\n\n+/);
+  return (
+    <div className="comment-preview" aria-label="The comment Prova posts on GitHub">
+      {blocks.map((b, i) =>
+        b.startsWith("### ") ? (
+          <h5 key={i}>{b.slice(4)}</h5>
+        ) : b.startsWith("> ") ? (
+          <blockquote key={i}>{inline(b.slice(2))}</blockquote>
+        ) : (
+          <p key={i} className={i === blocks.length - 1 ? "muted small" : undefined}>
+            {inline(b)}
+          </p>
+        ),
+      )}
+    </div>
   );
 }
 

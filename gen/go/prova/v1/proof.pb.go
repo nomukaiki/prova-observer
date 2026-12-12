@@ -953,7 +953,9 @@ type ProofHandoff struct {
 	// automation pr_handoff).
 	Automatic bool `protobuf:"varint,2,opt,name=automatic,proto3" json:"automatic,omitempty"`
 	// Where it was posted for the current review, oldest first.
-	Posted        []*PostedHandoff `protobuf:"bytes,3,rep,name=posted,proto3" json:"posted,omitempty"`
+	Posted []*PostedHandoff `protobuf:"bytes,3,rep,name=posted,proto3" json:"posted,omitempty"`
+	// The comment Prova posts (Markdown), shown before posting; set when available.
+	Comment       string `protobuf:"bytes,4,opt,name=comment,proto3" json:"comment,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1007,6 +1009,13 @@ func (x *ProofHandoff) GetPosted() []*PostedHandoff {
 		return x.Posted
 	}
 	return nil
+}
+
+func (x *ProofHandoff) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
 }
 
 // One hand-off comment on a pull request.
@@ -3250,11 +3259,12 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\tclosed_by\x18\x1f \x01(\v2\x10.prova.v1.AuthorR\bclosedBy\x12/\n" +
 	"\n" +
 	"deleted_by\x18  \x01(\v2\x10.prova.v1.AuthorR\tdeletedBy\x120\n" +
-	"\ahandoff\x18! \x01(\v2\x16.prova.v1.ProofHandoffR\ahandoff\"{\n" +
+	"\ahandoff\x18! \x01(\v2\x16.prova.v1.ProofHandoffR\ahandoff\"\x95\x01\n" +
 	"\fProofHandoff\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x1c\n" +
 	"\tautomatic\x18\x02 \x01(\bR\tautomatic\x12/\n" +
-	"\x06posted\x18\x03 \x03(\v2\x17.prova.v1.PostedHandoffR\x06posted\"\xe3\x01\n" +
+	"\x06posted\x18\x03 \x03(\v2\x17.prova.v1.PostedHandoffR\x06posted\x12\x18\n" +
+	"\acomment\x18\x04 \x01(\tR\acomment\"\xe3\x01\n" +
 	"\rPostedHandoff\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

@@ -227,6 +227,8 @@ message ProofHandoff {
   bool automatic = 2;
   // Where it was posted for the current review, oldest first.
   repeated PostedHandoff posted = 3;
+  // The comment Prova posts (Markdown), shown before posting; set when available.
+  string comment = 4;
 }
 
 // One hand-off comment on a pull request.

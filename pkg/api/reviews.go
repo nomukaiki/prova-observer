@@ -193,6 +193,9 @@ func (s *Server) toHandoff(ctx context.Context, pr store.Proof) (*provav1.ProofH
 			return nil, err
 		}
 		out.Available = len(targets) > 0
+		if out.Available {
+			out.Comment = worker.HandoffComment(s.publicURL(ctx), pr)
+		}
 		for _, t := range targets {
 			out.Automatic = out.Automatic || t.Automatic
 		}
