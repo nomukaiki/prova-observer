@@ -3,7 +3,7 @@
 Read `README.md`, `docs/architecture.md`, `docs/auth.md` and `docs/open-core.md` before
 larger changes.
 
-This is the **public, Apache-2.0 engine**: one team per deployment. Website, sign-up,
+This is the **public, source-available engine (FSL-1.1-ALv2, ADR 0030)**: one team per deployment. Website, sign-up,
 team names and subdomains, multi-team hosting and billing live in the private
 prova-cloud repository — never add them here; add an extension point in `pkg/` instead
 (ADR 0002).
