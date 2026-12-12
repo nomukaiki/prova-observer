@@ -648,6 +648,12 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .viewer-bar { justify-content: space-between; }
 .viewer-title { display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1 1 14rem; }
 .viewer-title .strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shot-nav { display: inline-flex; align-items: center; gap: 0.15rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); flex: none; }
+.shot-nav button { font: inherit; font-size: 1.25rem; line-height: 1; border: none; background: none; color: var(--text); cursor: pointer; padding: 0 0.6rem 0.15rem; min-height: 2.25rem; border-radius: 9px; }
+.shot-nav button:hover { background: var(--surface-2); }
+.step-pick { font: inherit; font-size: 0.82rem; max-width: 15rem; min-width: 0; padding: 0.3rem 0.4rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); text-overflow: ellipsis; }
+.viewer-step { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; padding: 0.45rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+.viewer-step-action { font-weight: 600; }
 .viewer-actions { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
 .zoom-controls { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
@@ -726,6 +732,8 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
   .viewer-actions .nowrap, .viewer-actions a.button, .zoom-text.width, .hide-sm { display: none; }
   .zoom-controls button { padding: 0 0.5rem; }
   .fit-ask { left: 0; transform: none; }
+  .viewer-step { max-height: 4.8em; overflow-y: auto; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
+  .step-pick { max-width: 42vw; }
   .zoom-pct { min-width: 3.4rem; }
   .viewer-body { flex-direction: column; }
   .viewer-stage { min-height: 0; }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { comments as api } from "../api";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import type { Evidence } from "../gen/prova/v1/evidence_pb";
+import type { ProofStep } from "../gen/prova/v1/proof_pb";
+import { StatusBadge } from "./ui";
 import { DataSource } from "../gen/prova/v1/evidence_pb";
 import { sourceLabel } from "../format";
 import { Composer, Thread } from "./Comments";
@@ -75,7 +77,7 @@ const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.closest
 /** Full-screen screenshot viewer: fits the image to the screen, zooms continuously (buttons,
  *  wheel, pinch, keyboard) and pans by dragging; comments are pinned to points on the image
  *  in relative coordinates, so they stay put at any zoom. */
-export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, threads, onChange, focus }: {
+export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, threads, onChange, focus, steps = [] }: {
   shots: Evidence[];
   index: number;
   label: (e: Evidence) => string;
@@ -87,6 +89,8 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   onChange: () => void;
   /** A thread to show when the viewer opens. */
   focus?: string;
+  /** The proof's steps: the bar shows the current screenshot's step and moves between steps. */
+  steps?: ProofStep[];
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -291,7 +295,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
     gesture.current = { start: live.current.view, ax, ay, dist, moved: gesture.current?.moved ?? false };
   };
   const onPointerDown = (ev: React.PointerEvent) => {
-    if (ev.button !== 0 || (ev.target as HTMLElement).closest(".pin, .pin-draft, .viewer-pop")) return;
+    if (ev.button !== 0 || (ev.target as HTMLElement).closest("button, a, .pin-draft, .viewer-pop")) return;
     // A new primary pointer means every earlier one has ended, even if the browser never
     // said so (a lost pointerup would otherwise turn the next click into a two-finger gesture).
     if (ev.isPrimary) {
@@ -443,6 +447,10 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   const at = (p: { x: number; y: number }) => (img ? { left: view.x + p.x * img.w * view.s, top: view.y + p.y * img.h * view.s } : { left: 0, top: 0 });
   const pct = Math.round(view.s * 100);
   const synthetic = e.dataSource === DataSource.SYNTHETIC;
+  const stepNo = e.step >= 1 && e.step <= steps.length ? e.step : 0;
+  const step = stepNo ? steps[stepNo - 1] : undefined;
+  // Steps that have a screenshot, in order, for the step picker.
+  const stepList = [...new Set(shots.map((s) => s.step).filter((n) => n >= 1 && n <= steps.length))].sort((a, b) => a - b);
 
   return (
     <dialog
@@ -463,8 +471,40 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
     >
       <div className="lightbox-bar viewer-bar">
         <div className="viewer-title">
-          <span className="lightbox-label">{label(e)}</span>
-          <span className="strong">{e.title}</span>
+          {shots.length > 1 && (
+            <div className="shot-nav" role="group" aria-label="Screenshots">
+              <button type="button" onClick={() => go(-1)} aria-label="Previous screenshot" title="Previous screenshot (←)">
+                ‹
+              </button>
+              <span className="muted small nowrap" aria-live="polite">
+                {index + 1} / {shots.length}
+              </span>
+              <button type="button" onClick={() => go(1)} aria-label="Next screenshot" title="Next screenshot (→)">
+                ›
+              </button>
+            </div>
+          )}
+          {stepList.length > 1 ? (
+            <select
+              className="step-pick"
+              value={stepNo || ""}
+              onChange={(c) => {
+                const i = shots.findIndex((s) => s.step === Number(c.target.value));
+                if (i >= 0) onIndex(i);
+              }}
+              aria-label="Go to step"
+            >
+              {!stepNo && <option value="">{label(e)}</option>}
+              {stepList.map((n) => (
+                <option key={n} value={n}>
+                  Step {n} of {steps.length}: {steps[n - 1].action}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="lightbox-label">{stepNo ? `Step ${stepNo} of ${steps.length}` : label(e)}</span>
+          )}
+          <span className="strong" title={e.title}>{e.title}</span>
           <span className={`badge ${synthetic ? "synthetic" : "sensitive"}`}>{sourceLabel[e.dataSource]}</span>
         </div>
         <div className="zoom-wrap">
@@ -510,11 +550,6 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
               {mine.filter((t) => !t.resolved).length}
             </span>
           </button>
-          {shots.length > 1 && (
-            <span className="muted small nowrap">
-              {index + 1} / {shots.length}
-            </span>
-          )}
           <a className="button small" href={e.url} target="_blank" rel="noreferrer">
             Original ↗
           </a>
@@ -523,6 +558,22 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
           </button>
         </div>
       </div>
+      {step && (
+        <div className="viewer-step">
+          {step.status !== 0 && <StatusBadge status={step.status} />}
+          <span className="viewer-step-action">{step.action}</span>
+          {step.expected && (
+            <span>
+              <span className="muted">Expected</span> {step.expected}
+            </span>
+          )}
+          {step.actual && (
+            <span>
+              <span className="muted">Actual</span> {step.actual}
+            </span>
+          )}
+        </div>
+      )}
       <div className="viewer-body">
         <div
           ref={stageRef}
@@ -572,16 +623,6 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
           )}
           {hint && !draft && (
             <div className="viewer-hint">Click the screenshot to comment · scroll to move · {mod} + scroll or pinch to zoom</div>
-          )}
-          {shots.length > 1 && (
-            <>
-              <button className="lightbox-nav prev" onClick={() => go(-1)} aria-label="Previous screenshot">
-                ‹
-              </button>
-              <button className="lightbox-nav next" onClick={() => go(1)} aria-label="Next screenshot">
-                ›
-              </button>
-            </>
           )}
         </div>
         {panel && (

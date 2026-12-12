@@ -27,6 +27,10 @@ placed a pin. Reviewers use Figma and Canva every day and expect the same hands 
 - **Default zoom per person**: screenshots open at the saved choice, else Fit (Width for tall
   pages). Pressing Fit or Width asks once whether to make it the default, with "Don't ask
   again". The choice lives in the browser's local storage, so it is per browser, not per account.
+- **Step navigation in the top bar**: previous / next and the screenshot count sit at the top
+  left (the arrows over the image are gone, and a click on any button in the stage never opens
+  a comment box). A step picker jumps to a step's screenshot, and a strip under the bar shows
+  the step's action, expected and actual result and its status.
 - Screenshots in the proof page show an eyes cursor (look at it and its comments), not a
   magnifying glass.
 
