@@ -4,6 +4,7 @@
    label. */
 :root {
   color-scheme: light;
+  --comment-cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'><path d='M3 25V12C3 6.5 7.5 3 13 3h2c5.5 0 10 3.5 10 9s-4.5 9-10 9H9l-6 4z' fill='%235b3df5' stroke='white' stroke-width='2' stroke-linejoin='round'/><path d='M9 10.5h10M9 14.5h7' stroke='white' stroke-width='2' stroke-linecap='round'/></svg>") 3 25;
   --bg: #f6f6fa;
   --surface: #ffffff;
   --surface-2: #ededf4;
@@ -656,10 +657,12 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .zoom-text { font-size: 0.88rem !important; }
 .zoom-text.on { background: var(--accent-soft) !important; color: var(--accent-ink) !important; font-weight: 600; }
 .viewer-body { flex: 1; min-height: 0; display: flex; }
-.viewer-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; cursor: grab; user-select: none; background:
+.viewer-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; cursor: var(--comment-cursor), crosshair; user-select: none; background:
   repeating-conic-gradient(var(--surface-2) 0% 25%, transparent 0% 50%) 0 0 / 24px 24px, var(--bg); }
-.viewer-stage:active { cursor: grabbing; }
-.viewer-stage.commenting, .viewer-stage.commenting:active { cursor: crosshair; }
+.viewer-stage.panning { cursor: grab; }
+.viewer-stage.dragging { cursor: grabbing; }
+.viewer-stage .pin { cursor: pointer; }
+.viewer-pop { cursor: auto; }
 .viewer-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; box-shadow: 0 0 0 1px var(--border), 0 8px 30px rgba(10, 11, 18, 0.18); }
 .viewer-canvas img { display: block; width: 100%; height: 100%; image-rendering: auto; pointer-events: none; }
 .viewer-hint { position: absolute; left: 50%; top: 0.75rem; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 0.35rem 0.8rem; border-radius: 999px; font-size: 0.85rem; pointer-events: none; z-index: 2; }
@@ -784,3 +787,41 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .slack-events { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .slack-events .chip:disabled { cursor: default; }
 @media (max-width: 640px) { .slack-list li { flex-wrap: wrap; } .slack-events { order: 3; width: 100%; } }
+
+/* Schrödinger's proof (ADR 0028): the cat and the box on pages for deleted proofs and 404s.
+   Line drawn in the text colour on the page ground, the tick in iris; no gradients or glows. */
+.qcat { display: block; color: var(--text-2); }
+.qcat .q-fill, .qcat .q-line { stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.qcat .q-fill { fill: var(--bg); }
+.qcat .q-line { fill: none; }
+.qcat .q-tick, .qcat .q-ghost { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.qcat .q-tick { stroke: var(--accent); }
+.qcat .q-ghost { stroke: var(--muted); opacity: 0.7; }
+.qcat .q-dots { stroke-dasharray: 1 8; }
+.qcat text { font-family: var(--mono); fill: currentColor; }
+.qcat .q-mark { fill: var(--muted); }
+.qcat .q-flicker { animation: q-flicker 3.2s ease-in-out infinite; }
+.qcat .q-zz { animation: q-drift 4s ease-in-out infinite; }
+.qcat .q-zz2 { animation-delay: 0.6s; }
+@keyframes q-flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes q-drift { 0%, 100% { opacity: 0.9; transform: translateY(0); } 50% { opacity: 0.4; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .qcat .q-flicker, .qcat .q-zz { animation: none; } }
+
+.quantum { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 520px); gap: 2.5rem; align-items: center; justify-content: center; padding: 3.5rem 1rem 2rem; }
+.quantum .qcat { width: 100%; height: auto; }
+.quantum-code { font-family: var(--mono); font-size: 0.85rem; color: var(--muted); margin: 0 0 0.6rem; }
+.quantum h1 { font-size: 1.9rem; margin-bottom: 0.5rem; }
+.quantum .lead { font-size: 1.1rem; color: var(--text-2); margin: 0 0 1rem; }
+.quantum-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0 0 1rem; padding: 0.85rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.quantum-facts dt { color: var(--muted); }
+.quantum-facts dd { margin: 0; overflow-wrap: anywhere; }
+.quantum-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+@media (max-width: 720px) {
+  .quantum { grid-template-columns: 1fr; gap: 1rem; padding-top: 1.5rem; }
+  .quantum .qcat { max-width: 240px; margin: 0 auto; }
+  .quantum h1 { font-size: 1.5rem; }
+  .quantum-facts { grid-template-columns: 1fr; }
+  .quantum-facts dt { margin-top: 0.35rem; }
+}
+
+.thread-scope { display: inline-block; margin-top: 0.3rem; font-size: 0.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 0.45rem; }

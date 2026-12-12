@@ -31,7 +31,7 @@ to read, and feedback lived outside Prova.
 - **Viewer**: screenshots open in a full-screen viewer that fits the image (tall full-page
   screenshots fit the width instead), zooms continuously with buttons, the mouse wheel,
   trackpad or touch pinch and the keyboard (+, -, 0, 1, W), and pans by dragging or scrolling.
-  Comment mode (C) places a pin with a click; pins are drawn at screen size over the image.
+  A click places a pin (ADR 0027 changed the controls); pins are drawn at screen size over the image.
   Open pins also show on the gallery images and clicking one opens the viewer at it.
 - `Proof.open_comment_count` counts unresolved threads for lists and the proof header.
 

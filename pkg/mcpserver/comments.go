@@ -95,7 +95,7 @@ type CommentOut struct {
 	NextStep string      `json:"next_step,omitempty"`
 }
 
-const commentsHowTo = "Each comment is a reviewer's request. A comment with image and pin points at a spot on that screenshot (open image.url to see it). Make the changes, then call reply_to_comment on each thread with what you changed (resolve: true when done), or explain why not. Update the proof's evidence if the screenshots changed."
+const commentsHowTo = "Each comment is a reviewer's request. A comment with image and pin points at a spot on that screenshot (open image.url to see it); with image but no pin it is about the whole screenshot; without image, about the whole proof. Read the replies too: other reviewers may add to or change the request. Make the changes, then call reply_to_comment on each thread with what you changed (resolve: true when done), or explain why not. Update the proof's evidence if the screenshots changed."
 
 func pinWords(x, y float64) string {
 	horiz := "center"

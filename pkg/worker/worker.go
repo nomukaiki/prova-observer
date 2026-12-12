@@ -285,9 +285,10 @@ func (w *Worker) comment(ctx context.Context, id uuid.UUID) error {
 	return w.o.Store.SavePRComment(ctx, id, newID, h)
 }
 
-// PurgeProof deletes a proof for good with its stored evidence objects (ADR 0022).
-func PurgeProof(ctx context.Context, st *store.Store, blobs blob.Store, org, id uuid.UUID) error {
-	keys, err := st.DeleteProof(ctx, org, id)
+// PurgeProof deletes a proof for good with its stored evidence objects (ADR 0022). by is
+// who deleted it; the zero Actor when the trash empties itself (ADR 0028).
+func PurgeProof(ctx context.Context, st *store.Store, blobs blob.Store, org, id uuid.UUID, by store.Actor) error {
+	keys, err := st.DeleteProof(ctx, org, id, by)
 	if err != nil {
 		return err
 	}
@@ -308,7 +309,7 @@ func (w *Worker) emptyTrash(ctx context.Context) {
 		return
 	}
 	for _, t := range expired {
-		if err := PurgeProof(ctx, w.o.Store, w.o.Blob, t.OrgID, t.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
+		if err := PurgeProof(ctx, w.o.Store, w.o.Blob, t.OrgID, t.ID, store.Actor{}); err != nil && !errors.Is(err, store.ErrNotFound) {
 			w.log.Warn("empty trash", "proof", t.ID, "err", err)
 			continue
 		}
