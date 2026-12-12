@@ -10,8 +10,12 @@ and asked for an option to post that hand-off on the pull request, so the agent 
 review without anyone pasting a prompt.
 
 ## Decision
-- **Post on PR.** Next to Copy prompt, a proof sent back (changes requested or rejected) has
-  *Post on PR #n* (*Post on the pull requests* for several). `ProofService.PostHandoff`
+- **Post on PR.** Under the prompt, at the bottom left of the hand-off next to Copy prompt,
+  a proof sent back (changes requested or rejected) has *Post on PR #n* (*Post on the pull
+  requests* for several). It opens a dialog that says where the comment goes and what it
+  carries. Its checkbox, "Don't ask again", turns on the app's automatic posting for team
+  admins (so later send-backs post on their own and the button posts without asking), and
+  for others stops the dialog in that browser (`localStorage` `prova.handoff.noask`). `ProofService.PostHandoff`
   posts a new comment, as the GitHub App, on each linked pull request that is not merged or
   closed and whose repository has the App. People only (editors of a restricted app, as for
   reviewing). It answers `failed_precondition` when the proof was not sent back, the server
@@ -27,7 +31,7 @@ review without anyone pasting a prompt.
   never repeats the review note or the comments: comments on public repositories are public,
   while Prova requires sign-in. The agent reads them through Prova's MCP server.
 - **Automatically.** The application automation `pr_handoff` (off by default; Applications →
-  Automation, or the checkbox in the hand-off for team admins) posts it on its own: a review
+  Automation, or "Don't ask again" in the Post on PR dialog for team admins) posts it on its own: a review
   that sends a proof back queues `pr_handoff` for 15 seconds, like the Slack notification,
   and the worker posts on that app's pull requests unless the review was undone or changed,
   or the pull request already has a hand-off for this review.

@@ -780,7 +780,10 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .agent-box-main { flex: 1; min-width: 0; }
 .agent-box h3 { margin: 0 0 0.45rem; font-size: 0.95rem; }
 .agent-box .button { flex: none; }
-.agent-box-actions { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 0.45rem; }
+.agent-box-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.7rem; }
+.handoff-dialog p { margin: 0 0 0.6rem; }
+.handoff-dialog .handoff-auto { align-items: flex-start; margin: 0.4rem 0 0.2rem; }
+.handoff-dialog .handoff-auto input { margin-top: 0.2rem; }
 .handoff-status { margin-top: 0.6rem; display: grid; gap: 0.35rem; }
 .handoff-posted a { font-weight: 500; }
 .handoff-auto { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; }

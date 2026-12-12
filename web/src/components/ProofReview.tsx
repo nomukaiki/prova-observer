@@ -192,18 +192,18 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
             ) : (
               <p className="muted small">Nothing for your agent yet. Request changes, reject the proof or comment on it, then copy the prompt.</p>
             )}
-            {back && <HandoffStatus p={p} admin={admin} onChange={onChange} />}
+            {prompt && (
+              <div className="agent-box-actions">
+                <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
+                  Copy prompt
+                </CopyPromptButton>
+                {back && <PostHandoffButton p={p} admin={admin} onChange={onChange} />}
+              </div>
+            )}
+            {back && <HandoffStatus p={p} />}
           </>
         )}
       </div>
-      {prompt && !replaced && (
-        <div className="agent-box-actions">
-          <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
-            Copy prompt
-          </CopyPromptButton>
-          {back && <PostHandoffButton p={p} onChange={onChange} />}
-        </div>
-      )}
     </section>
   );
 }
@@ -211,10 +211,23 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
 /** The proof's pull requests a hand-off can go to: linked and not merged or closed. */
 const openPulls = (p: Proof) => p.links.filter((l) => l.pullRequestNumber > 0 && l.pullRequestState !== "merged" && l.pullRequestState !== "closed");
 
+/** Set when a person ticked "Don't ask me again" in the Post on PR dialog (this browser). */
+const NO_ASK_KEY = "prova.handoff.noask";
+const noAsk = () => {
+  try {
+    return localStorage.getItem(NO_ASK_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
 /** Posts the hand-off as a comment on the proof's open pull requests, so an agent watching
- *  them picks up the review (ADR 0031). Shown when the GitHub App can post there. */
-function PostHandoffButton({ p, onChange }: { p: Proof; onChange?: () => void }) {
+ *  them picks up the review (ADR 0031). Shown when the GitHub App can post there. It asks
+ *  first, in a dialog that can make posting automatic for the app (team admins) or stop
+ *  asking in this browser; once posting is automatic it posts straight away. */
+function PostHandoffButton({ p, admin, onChange }: { p: Proof; admin: boolean; onChange?: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const h = p.handoff;
   if (!h?.available) return null;
   const pulls = openPulls(p);
@@ -231,40 +244,101 @@ function PostHandoffButton({ p, onChange }: { p: Proof; onChange?: () => void })
   };
   const again = h.posted.length > 0;
   return (
-    <button
-      className="button"
-      disabled={busy}
-      onClick={post}
-      title={`Post this hand-off as a comment on ${target}, so the agent watching it picks up the review. The comment links to the proof and does not repeat the note or the comments.`}
-    >
-      {busy ? "Posting…" : again ? `Post again on ${target}` : `Post on ${target}`}
-    </button>
+    <>
+      <button
+        className="button"
+        disabled={busy}
+        onClick={() => (h.automatic || noAsk() ? post() : setAsking(true))}
+        title={`Post this hand-off as a comment on ${target}, so the agent watching it picks up the review.`}
+      >
+        {busy ? "Posting…" : again ? `Post again on ${target}` : `Post on ${target}`}
+      </button>
+      {asking && <PostHandoffDialog p={p} target={target} canAuto={admin && !!p.app} onClose={() => setAsking(false)} onDone={() => (setAsking(false), onChange?.())} />}
+    </>
+  );
+}
+
+/** Confirms posting the hand-off. Team admins can make it automatic for the proof's app
+ *  (the app's Automation setting), so it is posted on its own and this dialog no longer
+ *  shows; others can stop it asking in this browser. */
+function PostHandoffDialog({ p, target, canAuto, onClose, onDone }: { p: Proof; target: string; canAuto: boolean; onClose: () => void; onDone: () => void }) {
+  const [always, setAlways] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pulls = openPulls(p);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api.postHandoff({ id: p.id });
+      if (always && canAuto) {
+        const { application: a } = await applications.getApplication({ application: p.app });
+        if (a?.automation) await applications.updateApplication({ id: a.id, automation: { ...a.automation, prHandoff: true } });
+      } else if (always) {
+        try {
+          localStorage.setItem(NO_ASK_KEY, "1");
+        } catch {
+          /* private mode: it asks again next time */
+        }
+      }
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title={`Post the hand-off on ${target}`} onClose={onClose}>
+      <form onSubmit={submit} className="handoff-dialog">
+        <p>
+          Prova's GitHub App adds a comment on{" "}
+          {pulls.map((l, i) => (
+            <span key={i}>
+              {i > 0 && ", "}
+              <strong>
+                {l.repository}#{l.pullRequestNumber}
+              </strong>
+            </span>
+          ))}{" "}
+          asking the coding agent watching it to address this review and publish a new proof that replaces this one.
+        </p>
+        <p className="muted small">The comment links to this proof. Your review note and comments stay in Prova, where the agent reads them.</p>
+        <label className="handoff-auto">
+          <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
+          <span>
+            {canAuto ? (
+              <>
+                Don't ask again: post automatically whenever a {p.app} proof is sent back. You can change this in the {p.app} Automation settings.
+              </>
+            ) : (
+              "Don't ask me again in this browser"
+            )}
+          </span>
+        </label>
+        {error && <p className="error-text">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={busy}>
+            {busy ? "Posting…" : `Post on ${target}`}
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
 /** Where the hand-off was posted for this review, and whether Prova posts it on its own. */
-function HandoffStatus({ p, admin, onChange }: { p: Proof; admin: boolean; onChange?: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+function HandoffStatus({ p }: { p: Proof }) {
   const h = p.handoff;
   const hasPull = openPulls(p).length > 0;
   if (!h || (!h.available && h.posted.length === 0)) {
     if (!hasPull) return null;
     return <p className="handoff-status muted small">Install the GitHub App on the repository to post this hand-off on the pull request.</p>;
   }
-  const setAuto = async (on: boolean) => {
-    setBusy(true);
-    setError("");
-    try {
-      const { application: a } = await applications.getApplication({ application: p.app });
-      if (!a?.automation) throw new Error("Application not found");
-      await applications.updateApplication({ id: a.id, automation: { ...a.automation, prHandoff: on } });
-      onChange?.();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-    setBusy(false);
-  };
+  if (h.posted.length === 0 && !h.automatic) return null;
   return (
     <div className="handoff-status small">
       {h.posted.map((x, i) => (
@@ -278,16 +352,18 @@ function HandoffStatus({ p, admin, onChange }: { p: Proof; admin: boolean; onCha
           </span>
         </div>
       ))}
-      {h.available &&
-        (admin && p.app ? (
-          <label className="handoff-auto">
-            <input type="checkbox" checked={h.automatic} disabled={busy} onChange={(e) => setAuto(e.target.checked)} />
-            <span>Post on the pull request automatically whenever a {p.app} proof is sent back</span>
-          </label>
-        ) : (
-          h.automatic && <div className="muted">Prova posts this on the pull request automatically when a proof is sent back.</div>
-        ))}
-      {error && <p className="error-text">{error}</p>}
+      {h.automatic && h.available && (
+        <div className="muted">
+          Prova posts this on the pull request automatically when a proof is sent back
+          {p.app && (
+            <>
+              {" "}
+              (<Link to={`/apps/${encodeURIComponent(p.app)}/automation`}>{p.app} Automation settings</Link>)
+            </>
+          )}
+          .
+        </div>
+      )}
     </div>
   );
 }
