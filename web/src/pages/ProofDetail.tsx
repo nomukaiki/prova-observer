@@ -15,12 +15,12 @@ import { useEffect, useState } from "react";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
-  const res = useAsync(() => proofs.getProof({ id }), [id]);
+  const res = useAsync(() => proofs.getProof({ id }), [id], ["proofs", "pulls"]);
   const [action, setAction] = useState<"" | "move" | "delete" | "purge">("");
   const [asking, setAsking] = useState<ReviewVerdict>(ReviewVerdict.UNSPECIFIED);
   const [shot, setShot] = useState(-1);
   const [focus, setFocus] = useState<string | undefined>();
-  const thread = useAsync(() => comments.listComments({ proofId: id }), [id]);
+  const thread = useAsync(() => comments.listComments({ proofId: id }), [id], ["comments"]);
   const threads = thread.data?.comments ?? [];
   // Opening a proof marks it viewed for this person.
   const person = me.kind === "user" || me.kind === "operator";

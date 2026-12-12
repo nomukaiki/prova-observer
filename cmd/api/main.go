@@ -47,6 +47,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/db"
 	"github.com/nomukaiki/prova-observer/pkg/github"
 	"github.com/nomukaiki/prova-observer/pkg/httpserver"
+	"github.com/nomukaiki/prova-observer/pkg/live"
 	"github.com/nomukaiki/prova-observer/pkg/oauth"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 	"github.com/nomukaiki/prova-observer/web"
@@ -141,6 +142,9 @@ func run(ctx context.Context, log *slog.Logger) error {
 		gh.WebURL = os.Getenv("PROVA_GITHUB_WEB_URL")
 	}
 
+	hub := live.NewHub(pg, log)
+	go hub.Run(ctx)
+
 	webFS := web.FS()
 	if dir := os.Getenv("PROVA_WEB_DIR"); dir != "" {
 		webFS = os.DirFS(dir)
@@ -154,6 +158,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 			MaxUploadBytes: int64(config.Int("PROVA_MAX_UPLOAD_MB", 5120)) << 20,
 			UploadTTL:      config.Duration("PROVA_UPLOAD_TTL", 0),
 		},
+		Live:   hub,
 		Logger: log,
 	})
 	if err != nil {

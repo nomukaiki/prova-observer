@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ProofFolder, ProofStatus, ReviewFilter, Sensitivity, type Proof, type ProofCounts } from "../gen/prova/v1/proof_pb";
 import { access, date, proofs, repos } from "../api";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
@@ -128,16 +128,30 @@ export function ProofFilters({ path, pq, repositories }: { path: string; pq: Pro
 export function useProofList(pq: ProofQuery, app: string) {
   const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
   const params = { repository: pq.repo, app, status: pq.status, sensitivity: pq.sensitivity, review: pq.review, folder: pq.view.folder, unviewedOnly: pq.view.unviewed };
-  const list = useAsync(async () => {
-    setMore({ items: [], token: "" });
-    return proofs.listProofs({ ...params, pageSize: 50 });
-  }, [pq.repo, app, pq.status, pq.sensitivity, pq.review, pq.view.key]);
+  // A live reload (ADR 0025) fetches as many proofs as are on screen, so pages loaded with
+  // "Load more" stay; a new view starts again at 50.
+  const shown = useRef(0);
+  const viewKey = [pq.repo, app, pq.status, pq.sensitivity, pq.review, pq.view.key].join("\u0000");
+  const lastView = useRef(viewKey);
+  const list = useAsync(
+    async (signal) => {
+      const sameView = lastView.current === viewKey;
+      lastView.current = viewKey;
+      const pageSize = sameView ? Math.min(200, Math.max(50, shown.current)) : 50;
+      const res = await proofs.listProofs({ ...params, pageSize }, { signal });
+      setMore({ items: [], token: "" });
+      return res;
+    },
+    [pq.repo, app, pq.status, pq.sensitivity, pq.review, pq.view.key],
+    ["proofs", "pulls"],
+  );
   const loadMore = async () => {
     const token = more.token || list.data?.nextPageToken || "";
     const res = await proofs.listProofs({ ...params, pageSize: 50, pageToken: token });
     setMore((m) => ({ items: [...m.items, ...res.proofs], token: res.nextPageToken || "end" }));
   };
   const items = [...(list.data?.proofs ?? []), ...more.items];
+  shown.current = items.length;
   const hasMore = more.token ? more.token !== "end" : !!list.data?.nextPageToken;
   return { list, items, hasMore, loadMore, params };
 }
@@ -317,10 +331,10 @@ function emptyHint(key: string): string {
 /** All proofs, across applications, for searching and filtering the whole team's work. */
 export function Proofs({ me }: { me: GetMeResponse }) {
   const pq = useProofQuery(me);
-  const repoList = useAsync(() => repos.listRepositories({}), []);
-  const appList = useAsync(() => proofs.listApps({ repository: pq.repo }), [pq.repo]);
+  const repoList = useAsync(() => repos.listRepositories({}), [], ["apps"]);
+  const appList = useAsync(() => proofs.listApps({ repository: pq.repo }), [pq.repo], ["apps", "proofs"]);
   const data = useProofList(pq, pq.app);
-  const agents = useAsync(async () => (isPerson(me) && me.scopes.includes("admin") ? access.listAgents({}) : undefined), [me]);
+  const agents = useAsync(async () => (isPerson(me) && me.scopes.includes("admin") ? access.listAgents({}) : undefined), [me], ["agents"]);
   const active = agents.data?.agents.filter((a) => !a.revokeTime) ?? [];
   const filtered = !!(pq.repo || pq.app || pq.status || pq.sensitivity || pq.review);
   const path = "/proofs";
