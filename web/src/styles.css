@@ -701,7 +701,7 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 /* Comment threads */
 .thread-list { display: flex; flex-direction: column; gap: 0.6rem; }
 .thread { border: 1px solid var(--border); border-radius: 10px; padding: 0.65rem 0.75rem; background: var(--surface); scroll-margin: 1rem; }
-.thread.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.thread.active, .thread.linked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .thread.resolved { opacity: 0.75; }
 .thread-head { display: flex; align-items: center; gap: 0.5rem; }
 .comment-who { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.45rem; min-width: 0; font-size: 0.88rem; }
@@ -804,6 +804,11 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .slack-target { flex: 1; min-width: 0; }
 .slack-events { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .slack-events .chip:disabled { cursor: default; }
+.slack-events .chip.static { cursor: default; }
+.slack-overview { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.slack-overview-app { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 0.25rem; }
+.slack-overview .slack-list { margin: 0; }
+.slack-empty { margin: 0; }
 @media (max-width: 640px) { .slack-list li { flex-wrap: wrap; } .slack-events { order: 3; width: 100%; } }
 
 /* Schrödinger's proof (ADR 0028): the cat and the box on pages for deleted proofs and 404s.

@@ -202,7 +202,6 @@ func (s *Server) CreateApplication(ctx context.Context, req *connect.Request[pro
 		}
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.create", a.ID.String(), map[string]any{"name": name})
-	s.announce(ctx, store.SlackEventApp, a.ID, 0)
 	a, repos, err := s.loadApp(ctx, a.ID.String())
 	if err != nil {
 		return nil, err

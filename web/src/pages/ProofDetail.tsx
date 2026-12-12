@@ -10,7 +10,7 @@ import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
 import { ProofFolder, ProofStatus, ReviewVerdict, type Proof } from "../gen/prova/v1/proof_pb";
 import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
-import { cameFrom, navigate } from "../router";
+import { cameFrom, navigate, useLocation } from "../router";
 import { useEffect, useRef, useState } from "react";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { MissingProof, ProofInBox } from "../components/Quantum";
@@ -39,6 +39,28 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
     actedAtEnd.current = false;
     document.querySelector(".end-status")?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [loaded]);
+  // A link to a comment (?comment=<id>, from Slack): open its screenshot at the pin, or
+  // scroll to the thread, once the proof and its comments are loaded.
+  const { query } = useLocation();
+  const linked = query.get("comment");
+  const followed = useRef("");
+  useEffect(() => {
+    if (!linked || !loaded || !thread.data || followed.current === linked) return;
+    followed.current = linked;
+    const t = thread.data.comments.find((c) => c.id === linked || c.replies.some((r) => r.id === linked));
+    if (!t) return;
+    const i = t.evidenceId ? shotsOf(loaded).findIndex((s) => s.id === t.evidenceId) : -1;
+    if (i >= 0) {
+      setFocus(t.id);
+      setShot(i);
+      return;
+    }
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`comment-${linked}`) ?? document.getElementById(`comment-${t.id}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.classList.add("linked");
+    });
+  }, [linked, loaded, thread.data]);
   // Where the proof is listed: its application's page, or All proofs.
   const home = loaded?.app ? `/apps/${encodeURIComponent(loaded.app)}` : "/proofs";
   // The list the person opened the proof from (with its view and filters), else home.
@@ -54,11 +76,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   if (trashed && !peek) return <ProofInBox p={p} until={purgeDate(p.deleteTime)} onOpen={() => setPeek(true)} onRestore={restore} />;
   const general = p.evidence.filter((e) => e.step === 0 || e.step > p.steps.length);
   const env = p.environment;
-  const stepOf = (e: Evidence) => (e.step >= 1 && e.step <= p.steps.length ? e.step : 0);
-  // Every screenshot in page order, for the lightbox's previous / next.
-  const shots = [...p.evidence]
-    .filter((e) => e.kind === EvidenceKind.SCREENSHOT && isMedia(e))
-    .sort((a, b) => (stepOf(a) || Infinity) - (stepOf(b) || Infinity));
+  const stepOf = (e: Evidence) => stepOfIn(p, e);
+  const shots = shotsOf(p);
   const open = (e: Evidence) => (setFocus(undefined), setShot(shots.findIndex((s) => s.id === e.id)));
   // Opens the viewer on a comment's screenshot, zoomed to its pin.
   const openPin = (t: Comment) => {
@@ -315,4 +334,13 @@ function purgeDate(t?: Parameters<typeof date>[0]): string {
   const d = date(t);
   if (!d) return "30 days after it was deleted";
   return new Date(d.getTime() + 30 * 86400_000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+}
+
+const stepOfIn = (p: Proof, e: Evidence) => (e.step >= 1 && e.step <= p.steps.length ? e.step : 0);
+
+/** Every screenshot in page order, for the lightbox's previous / next. */
+function shotsOf(p: Proof) {
+  return [...p.evidence]
+    .filter((e) => e.kind === EvidenceKind.SCREENSHOT && isMedia(e))
+    .sort((a, b) => (stepOfIn(p, a) || Infinity) - (stepOfIn(p, b) || Infinity));
 }

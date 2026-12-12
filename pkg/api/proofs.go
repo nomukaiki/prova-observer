@@ -83,7 +83,6 @@ func (s *Server) resolveApp(ctx context.Context, name string) (string, error) {
 	}
 	if created {
 		s.st.Audit(ctx, principal(ctx).OrgID, string(principal(ctx).Kind), principal(ctx).ID, "app.create", a.ID.String(), map[string]any{"name": a.Name, "by_proof": true})
-		s.announce(ctx, store.SlackEventApp, a.ID, 0)
 	}
 	return a.Name, nil
 }
