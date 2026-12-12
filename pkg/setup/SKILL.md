@@ -63,6 +63,25 @@ address the comments on a proof ("Use Prova to read the review comments on proof
    done), or why you did not change it. Re-run the scenario and update the proof's evidence
    when the screenshots changed.
 
+## Reviewed proofs
+
+People review proofs in Prova, as on a pull request; `get_proof` and `list_proofs` show
+`review` (`verdict`, `reviewer`, `note`). `approved` needs nothing; `changes_requested` means
+the code needs work; `rejected` means the proof does not show the change works (wrong
+scenario, missing or unconvincing evidence). A reviewed proof never changes: `update_proof`,
+`set_proof_status` and `add_evidence` refuse it. Closing a proof (`closed`) is separate from
+review. When asked to address a proof that was sent back ("Proof <id> was sent back in Prova…"
+or "…was rejected in Prova…"):
+
+1. `get_proof` for `review.verdict` and `review.note`, and `list_comments` for the open
+   comments.
+2. Make the changes the review asks for.
+3. `create_proof` with `supersedes` set to the reviewed proof's id. Without `app` or
+   `pull_requests` it keeps the reviewed proof's. Run the scenario again, attach fresh
+   evidence and set the status, as for any proof.
+4. `reply_to_comment` on the reviewed proof's threads with what you changed, and refresh the
+   pull request's `## Proof` section.
+
 ## Rules
 
 - Only publish what you observed. Never mark a proof `passed` without running it.

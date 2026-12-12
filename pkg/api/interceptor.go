@@ -38,6 +38,9 @@ var procedureScopes = map[string]string{
 	"MoveProofs":        auth.ScopeProofsWrite,
 	"LinkPullRequest":   auth.ScopeProofsWrite,
 	"UnlinkPullRequest": auth.ScopeProofsWrite,
+	// People only (reviews.go): agents read reviews but never give them (ADR 0024).
+	"ReviewProof": auth.ScopeProofsWrite,
+	"CloseProof":  auth.ScopeProofsWrite,
 	// Review comments (ADR 0023): anyone who can read the proof, agents included.
 	"AddComment":     auth.ScopeProofsWrite,
 	"ResolveComment": auth.ScopeProofsWrite,

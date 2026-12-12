@@ -140,6 +140,17 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 		ViewTime:         tsp(p.ViewedAt),
 		DeleteTime:       tsp(p.DeletedAt),
 		OpenCommentCount: int32(p.OpenComments),
+		Review:           s.toReview(p),
+		CloseTime:        tsp(p.ClosedAt),
+	}
+	if p.ClosedAt != nil {
+		out.ClosedBy = &provav1.Author{Kind: reverse(authorNames, p.CloserKind), Id: p.CloserID, DisplayName: p.CloserName}
+	}
+	if p.Supersedes != nil {
+		out.Supersedes = s.toProofRef(origin, *p.Supersedes)
+	}
+	for _, x := range p.SupersededBy {
+		out.SupersededBy = append(out.SupersededBy, s.toProofRef(origin, x))
 	}
 	if p.Sensitivity == "non_production" {
 		out.Sensitivity = provav1.Sensitivity_SENSITIVITY_NON_PRODUCTION

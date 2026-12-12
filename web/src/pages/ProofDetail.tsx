@@ -1,26 +1,28 @@
 import { proofs, comments, date } from "../api";
 import { useAsync } from "../useAsync";
 import { ago, envLabel, isSensitive, shortSha } from "../format";
-import { ErrorBox, Link, Loading, RepoLinks, SensitivityBadge, StatusBadge } from "../components/ui";
+import { ErrorBox, Link, Loading, MoveIcon, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon } from "../components/ui";
 import { EvidenceGroup, isMedia } from "../components/Evidence";
 import { ImageViewer } from "../components/ImageViewer";
-import { CommentsSection, CopyPromptButton } from "../components/Comments";
+import { CommentsSection } from "../components/Comments";
+import { AgentBox, CloseButton, ReviewBanner, ReviewButtons, ReviewDialog, SupersedeLinks } from "../components/ProofReview";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
-import { ProofFolder, ProofStatus } from "../gen/prova/v1/proof_pb";
+import { ProofFolder, ProofStatus, ReviewVerdict, type Proof } from "../gen/prova/v1/proof_pb";
 import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
-import { navigate } from "../router";
+import { cameFrom, navigate } from "../router";
 import { useEffect, useState } from "react";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const res = useAsync(() => proofs.getProof({ id }), [id]);
   const [action, setAction] = useState<"" | "move" | "delete" | "purge">("");
+  const [asking, setAsking] = useState<ReviewVerdict>(ReviewVerdict.UNSPECIFIED);
   const [shot, setShot] = useState(-1);
   const [focus, setFocus] = useState<string | undefined>();
   const thread = useAsync(() => comments.listComments({ proofId: id }), [id]);
   const threads = thread.data?.comments ?? [];
-  // Opening a proof marks it viewed for this person; "Mark as new" undoes it.
+  // Opening a proof marks it viewed for this person.
   const person = me.kind === "user" || me.kind === "operator";
   const loaded = res.data?.proof;
   useEffect(() => {
@@ -28,10 +30,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   }, [person, loaded]);
   // Where the proof is listed: its application's page, or All proofs.
   const home = loaded?.app ? `/apps/${encodeURIComponent(loaded.app)}` : "/proofs";
-  const markNew = async () => {
-    await proofs.setProofsViewed({ ids: [id], viewed: false });
-    navigate(home);
-  };
+  // The list the person opened the proof from (with its view and filters), else home.
+  const back = () => navigate(cameFrom() ?? home);
   const restore = async () => {
     await proofs.restoreProof({ id });
     res.reload();
@@ -56,6 +56,9 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
     setShot(i);
   };
   const openCount = thread.data?.openCount ?? p.openCommentCount;
+  const bar = (where: "top" | "bottom") => (
+    <ActionBar where={where} p={p} person={person} trashed={trashed} onAction={setAction} onAsk={setAsking} onRestore={restore} onChange={res.reload} />
+  );
   const jump = (n: number) => (ev: React.MouseEvent) => {
     ev.preventDefault();
     document.getElementById(`step-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -69,45 +72,20 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         <RepoLinks links={p.links} app={p.app} prTitles />
       </div>
       <header className="proof-head">
-        <div className="title-row">
-          <h1>{p.title}</h1>
-          <div className="title-actions">
-            {!trashed && <CopyPromptButton proofId={p.id} />}
-            {person && !trashed && (
-              <button className="button small" onClick={markNew} title="Show it as new in the inbox again">
-                Mark as new
-              </button>
-            )}
-            <button className="button small" onClick={() => setAction("move")}>
-              {p.app ? "Move to app…" : "Add to app…"}
-            </button>
-            {p.canDelete && !trashed && (
-              <button className="button small" onClick={() => setAction("delete")}>
-                Delete…
-              </button>
-            )}
-          </div>
-        </div>
+        <h1>{p.title}</h1>
         {trashed && (
           <div className="banner warn trash-banner" role="status">
             <span>
               <strong>This proof is deleted.</strong> It stays in Deleted until {purgeDate(p.deleteTime)}, then it is deleted for good with its evidence.
             </span>
-            {p.canDelete && (
-              <span className="banner-actions">
-                <button className="button small" onClick={restore}>
-                  Restore
-                </button>
-                <button className="button small" onClick={() => setAction("purge")}>
-                  Delete forever…
-                </button>
-              </span>
-            )}
           </div>
         )}
         {action === "move" && <MoveDialog proofs={[p]} onClose={() => setAction("")} onDone={() => (setAction(""), res.reload())} />}
-        {action === "delete" && <DeleteDialog proofs={[p]} onClose={() => setAction("")} onDone={() => (setAction(""), res.reload())} />}
-        {action === "purge" && <PurgeDialog proofs={[p]} onClose={() => setAction("")} onDone={() => navigate(home)} />}
+        {action === "delete" && <DeleteDialog proofs={[p]} onClose={() => setAction("")} onDone={back} />}
+        {action === "purge" && <PurgeDialog proofs={[p]} onClose={() => setAction("")} onDone={back} />}
+        {asking !== ReviewVerdict.UNSPECIFIED && (
+          <ReviewDialog p={p} verdict={asking} onClose={() => setAsking(ReviewVerdict.UNSPECIFIED)} onDone={() => (setAsking(ReviewVerdict.UNSPECIFIED), res.reload())} />
+        )}
         <div className="meta">
           <StatusBadge status={p.status} />
           <SensitivityBadge sensitivity={p.sensitivity} />
@@ -123,6 +101,11 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
             </a>
           )}
           {p.commitSha && <code>{shortSha(p.commitSha)}</code>}
+          {p.closeTime && (
+            <span className="badge closed-badge" title={`Closed by ${p.closedBy?.displayName ?? "someone"} ${ago(date(p.closeTime))}`}>
+              closed by {p.closedBy?.displayName || "someone"}
+            </span>
+          )}
           {openCount > 0 && (
             <a className="pill comments-pill" href="#comments">
               {openCount} open comment{openCount === 1 ? "" : "s"}
@@ -132,6 +115,10 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
             by {p.author?.displayName} · {ago(date(p.updateTime))}
           </span>
         </div>
+        {bar("top")}
+        <SupersedeLinks p={p} />
+        <ReviewBanner p={p} />
+        {!trashed && <AgentBox p={p} openComments={openCount} />}
       </header>
 
       {isSensitive(p.sensitivity) && p.evidence.length > 0 && (
@@ -219,6 +206,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
       )}
       {p.evidence.length === 0 && <p className="muted">No evidence attached yet.</p>}
       <CommentsSection proofId={p.id} threads={threads} evidence={p.evidence} stepOf={stepOf} onChange={thread.reload} onOpenPin={openPin} />
+      {bar("bottom")}
       {shot >= 0 && (
         <ImageViewer
           shots={shots}
@@ -233,6 +221,56 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         />
       )}
     </article>
+  );
+}
+
+/** The proof's actions, at the top of the page and again at the end, where a reviewer
+ * finishes reading. The review on the left (Approve, Request changes, Reject); Close or
+ * Reopen, Move and Delete on the right (Restore and Delete forever in the trash). */
+function ActionBar({
+  where,
+  p,
+  person,
+  trashed,
+  onAction,
+  onAsk,
+  onRestore,
+  onChange,
+}: {
+  where: "top" | "bottom";
+  p: Proof;
+  person: boolean;
+  trashed: boolean;
+  onAction: (a: "move" | "delete" | "purge") => void;
+  onAsk: (v: ReviewVerdict) => void;
+  onRestore: () => void;
+  onChange: () => void;
+}) {
+  return (
+    <div className={`action-bar ${where}`} role="toolbar" aria-label={where === "top" ? "Proof actions" : "Proof actions (end of proof)"}>
+      {!trashed ? <ReviewButtons p={p} canReview={person} onAsk={onAsk} onChange={onChange} /> : <div />}
+      <div className="action-bar-right">
+        {person && !trashed && <CloseButton p={p} onChange={onChange} />}
+        <button className="button small icon-only" onClick={() => onAction("move")} title={p.app ? "Move to another app" : "Add to an app"} aria-label={p.app ? "Move to app…" : "Add to app…"}>
+          <MoveIcon />
+        </button>
+        {p.canDelete && !trashed && (
+          <button className="button small icon-only" onClick={() => onAction("delete")} title="Delete" aria-label="Delete…">
+            <TrashIcon />
+          </button>
+        )}
+        {p.canDelete && trashed && (
+          <>
+            <button className="button small" onClick={onRestore}>
+              Restore
+            </button>
+            <button className="button small" onClick={() => onAction("purge")}>
+              Delete forever…
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

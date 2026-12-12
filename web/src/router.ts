@@ -12,10 +12,27 @@ export function navigate(path: string, replace = false) {
     else window.location.assign(path);
     return;
   }
-  if (replace) window.history.replaceState(null, "", path);
-  else window.history.pushState(null, "", path);
+  if (replace) window.history.replaceState(window.history.state, "", path);
+  else window.history.pushState({ from: listFrom() }, "", path);
   listeners.forEach((l) => l());
   window.scrollTo(0, 0);
+}
+
+const here = () => window.location.pathname + window.location.search;
+const isProofPage = (path: string) => /^\/proofs\/[^/?]+/.test(path);
+
+/** The list the person came from: the page before this one, or, from one proof to another
+ * (an earlier or later version), the list the first proof was opened from. */
+function listFrom(): string {
+  const prev = (window.history.state as { from?: string } | null)?.from;
+  return isProofPage(here()) && prev ? prev : here();
+}
+
+/** The in-app page this one was opened from, such as an app's Ready list; undefined when
+ * the page was opened directly (a link from GitHub, a new tab). */
+export function cameFrom(): string | undefined {
+  const from = (window.history.state as { from?: string } | null)?.from;
+  return from && from.startsWith("/") && !isProofPage(from) ? from : undefined;
 }
 
 export function useLocation(): { parts: string[]; query: URLSearchParams } {

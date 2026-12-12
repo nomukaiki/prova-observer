@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -116,6 +117,21 @@ func (s *Server) loadWritable(ctx context.Context, idStr string) (store.Proof, e
 	return pr, nil
 }
 
+// loadUnreviewed returns a proof the caller may change whose content may still change: a
+// reviewed proof stays as it was reviewed (ADR 0024).
+func (s *Server) loadUnreviewed(ctx context.Context, idStr string) (store.Proof, error) {
+	pr, err := s.loadWritable(ctx, idStr)
+	if err != nil || pr.Review == "" {
+		return pr, err
+	}
+	by := pr.ReviewerName
+	if by == "" {
+		by = "a reviewer"
+	}
+	return pr, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+		"proof %s was %s by %s, so it no longer changes. Prove the change again with a new proof: create_proof with supersedes %q", pr.ID, reviewWords(pr.Review), by, pr.ID.String()))
+}
+
 // touch schedules PR comment updates for every pull request the proof links to.
 func (s *Server) touch(ctx context.Context, proofID uuid.UUID) {
 	prs, err := s.st.PullRequestsOfProof(ctx, proofID)
@@ -149,6 +165,15 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 	if pr.ViewedAt, err = s.st.ProofViewedAt(ctx, viewer(p), id); err != nil {
 		return nil, storeErr(err, "proof")
 	}
+	rd, err := s.reader(ctx)
+	if err != nil {
+		return nil, err
+	}
+	one := []store.Proof{pr}
+	if err := s.st.ProofRefs(ctx, p.OrgID, one, rd); err != nil {
+		return nil, storeErr(err, "proof")
+	}
+	pr = one[0]
 	out := s.toProof(s.publicURL(ctx), pr)
 	out.CanDelete = canDelete(p, pr)
 	return out, nil
@@ -197,7 +222,34 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 	if err != nil {
 		return nil, err
 	}
-	if p.Repositories != nil && len(m.GetLinks()) == 0 {
+	refs := m.GetLinks()
+	appName := m.GetApp()
+	var older store.Proof
+	if raw := strings.TrimSpace(m.GetSupersedes()); raw != "" {
+		// The earlier proof must be one the caller can read. A new proof without its own
+		// app or links answers for the same pull requests (ADR 0024).
+		id, err := parseID("supersedes", raw)
+		if err != nil {
+			return nil, err
+		}
+		if older, err = s.st.GetProof(ctx, p.OrgID, id); err != nil {
+			return nil, storeErr(err, "superseded proof")
+		}
+		if err := s.checkProofAccess(ctx, older, false); err != nil {
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("superseded proof not found"))
+		}
+		if appName == "" {
+			appName = older.App
+		}
+		if len(refs) == 0 {
+			for _, l := range older.Links {
+				if l.PRNumber > 0 {
+					refs = append(refs, &provav1.PullRequestRef{Repository: l.Repository, Number: int32(l.PRNumber)})
+				}
+			}
+		}
+	}
+	if p.Repositories != nil && len(refs) == 0 {
 		return nil, invalid("this credential is limited to repositories: link the proof to one in links")
 	}
 	type link struct {
@@ -205,7 +257,7 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 		number      int
 	}
 	var links []link
-	for _, ref := range m.GetLinks() {
+	for _, ref := range refs {
 		owner, name, n, err := prRef(ref)
 		if err != nil {
 			return nil, err
@@ -215,13 +267,13 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 		}
 		links = append(links, link{owner, name, n})
 	}
-	app, err := s.resolveApp(ctx, m.GetApp())
+	app, err := s.resolveApp(ctx, appName)
 	if err != nil {
 		return nil, err
 	}
 	env := m.GetEnvironment()
 	id, err := s.st.CreateProof(ctx, store.Proof{
-		App:   app,
+		App: app, SupersedesID: older.ID,
 		OrgID: p.OrgID, Title: m.GetTitle(), Summary: m.GetSummary(), Preconditions: m.GetPreconditions(),
 		ExpectedResult: m.GetExpectedResult(), ActualResult: m.GetActualResult(), Status: statusNames[m.GetStatus()],
 		EnvironmentKind: envNames[env.GetKind()], EnvironmentURL: env.GetUrl(), EnvironmentLabel: env.GetLabel(),
@@ -235,7 +287,12 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 			return nil, err
 		}
 	}
-	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.create", id.String(), nil)
+	var detail map[string]any
+	if older.ID != uuid.Nil {
+		detail = map[string]any{"supersedes": older.ID.String()}
+		s.touch(ctx, older.ID)
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.create", id.String(), detail)
 	out, err := s.getProof(ctx, id)
 	if err != nil {
 		return nil, err
@@ -253,7 +310,7 @@ func strp(v string) *string {
 // UpdateProof implements ProofService. Empty fields stay unchanged.
 func (s *Server) UpdateProof(ctx context.Context, req *connect.Request[provav1.UpdateProofRequest]) (*connect.Response[provav1.UpdateProofResponse], error) {
 	m := req.Msg
-	pr, err := s.loadWritable(ctx, m.GetId())
+	pr, err := s.loadUnreviewed(ctx, m.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +358,7 @@ func (s *Server) SetProofStatus(ctx context.Context, req *connect.Request[provav
 	if !ok {
 		return nil, invalid("status must be draft, passed, failed or blocked")
 	}
-	pr, err := s.loadWritable(ctx, m.GetId())
+	pr, err := s.loadUnreviewed(ctx, m.GetId())
 	if err != nil {
 		return nil, err
 	}
@@ -375,6 +432,7 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 		PRNumber: int(m.GetPullRequestNumber()), Status: statusNames[m.GetStatus()], AuthorKind: authorNames[m.GetAuthorKind()],
 		PageSize: m.GetPageSize(), PageToken: m.GetPageToken(), App: strings.TrimSpace(m.GetApp()),
 		Folder: folderNames[m.GetFolder()], Viewer: viewer(p), UnviewedOnly: m.GetUnviewedOnly(),
+		Review: reviewFilters[m.GetReview()],
 	}
 	switch m.GetSensitivity() {
 	case provav1.Sensitivity_SENSITIVITY_NON_PRODUCTION:
@@ -400,6 +458,9 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 		if strings.Contains(err.Error(), "page token") {
 			return nil, invalid("invalid page_token")
 		}
+		return nil, storeErr(err, "proofs")
+	}
+	if err := s.st.ProofRefs(ctx, p.OrgID, proofs, f.Reader); err != nil {
 		return nil, storeErr(err, "proofs")
 	}
 	origin := s.publicURL(ctx)

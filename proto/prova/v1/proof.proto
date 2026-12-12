@@ -36,6 +36,37 @@ service ProofService {
   // Marks proofs as viewed or not viewed by the calling person. Opening a proof in the web
   // UI marks it viewed. Agents and tokens have no viewed state.
   rpc SetProofsViewed(SetProofsViewedRequest) returns (SetProofsViewedResponse) {}
+  // Approves a proof, requests changes or rejects it, or clears its review (ADR 0024).
+  // People only: agents read reviews but never give them. A reviewed proof no longer
+  // changes; an agent answers requested changes or a rejection with a new proof that
+  // supersedes it (CreateProofRequest.supersedes).
+  rpc ReviewProof(ReviewProofRequest) returns (ReviewProofResponse) {}
+  // Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
+  // Closed folder whatever its pull requests say. Closing is separate from review. People only.
+  rpc CloseProof(CloseProofRequest) returns (CloseProofResponse) {}
+}
+
+// A person's verdict on a proof.
+enum ReviewVerdict {
+  // Not reviewed.
+  REVIEW_VERDICT_UNSPECIFIED = 0;
+  REVIEW_VERDICT_APPROVED = 1;
+  // The proof does not show the change works (wrong scenario, missing or unconvincing
+  // evidence): prove it again.
+  REVIEW_VERDICT_REJECTED = 2;
+  // The change needs work: change the code, then prove it again.
+  REVIEW_VERDICT_CHANGES_REQUESTED = 3;
+}
+
+// Which reviews ListProofs keeps.
+enum ReviewFilter {
+  // Every proof.
+  REVIEW_FILTER_UNSPECIFIED = 0;
+  // Proofs nobody has approved or rejected yet.
+  REVIEW_FILTER_NOT_REVIEWED = 1;
+  REVIEW_FILTER_APPROVED = 2;
+  REVIEW_FILTER_REJECTED = 3;
+  REVIEW_FILTER_CHANGES_REQUESTED = 4;
 }
 
 // Where a proof sits in the review workflow, from the state of its pull requests.
@@ -47,7 +78,8 @@ enum ProofFolder {
   PROOF_FOLDER_INBOX = 1;
   // Every linked pull request is merged or closed, and at least one is merged.
   PROOF_FOLDER_MERGED = 2;
-  // Every linked pull request is closed without merging.
+  // Every linked pull request is closed without merging, or a person closed the proof
+  // (close_time is set).
   PROOF_FOLDER_CLOSED = 3;
   // Deleted proofs, kept for 30 days before they are deleted for good. Lists without a
   // folder leave them out.
@@ -159,6 +191,38 @@ message Proof {
   google.protobuf.Timestamp delete_time = 25;
   // Review comment threads on the proof that are not resolved (ADR 0023).
   int32 open_comment_count = 26;
+  // The approval or rejection; unset when nobody has reviewed the proof (ADR 0024).
+  ProofReview review = 27;
+  // The earlier proof this one replaces, such as one that was rejected; unset when none.
+  ProofRef supersedes = 28;
+  // Later proofs that replace this one, oldest first.
+  repeated ProofRef superseded_by = 29;
+  // When a person closed the proof (CloseProof); unset when it is open.
+  google.protobuf.Timestamp close_time = 30;
+  // Who closed it.
+  Author closed_by = 31;
+}
+
+// Who approved or rejected a proof, when, and why.
+message ProofReview {
+  ReviewVerdict verdict = 1;
+  Author reviewer = 2;
+  google.protobuf.Timestamp review_time = 3;
+  // What the reviewer wants changed (requested changes and rejections); may be empty.
+  string note = 4;
+}
+
+// A short reference to another proof.
+message ProofRef {
+  string id = 1;
+  string title = 2;
+  ProofStatus status = 3;
+  ReviewVerdict review = 4;
+  // Web UI link.
+  string url = 5;
+  google.protobuf.Timestamp create_time = 6;
+  // Deleted when the other proof is in the trash.
+  ProofFolder folder = 7;
 }
 
 // A link from a proof to a repository and optionally a pull request.
@@ -191,6 +255,9 @@ message CreateProofRequest {
   repeated PullRequestRef links = 10;
   // The application or component tested, such as "web" or "api". Optional.
   string app = 11;
+  // Id of an earlier proof this one replaces, such as one that was rejected. Without app
+  // or links, the new proof takes the earlier proof's app and pull requests.
+  string supersedes = 12;
 }
 
 // Response of ProofService.CreateProof.
@@ -260,6 +327,8 @@ message ListProofsRequest {
   ProofFolder folder = 9;
   // Only proofs the calling person has not opened yet.
   bool unviewed_only = 10;
+  // Only proofs with this review.
+  ReviewFilter review = 11;
 }
 
 // How many proofs each folder holds, with the same filters as the list except folder and
@@ -342,3 +411,30 @@ message SetProofsViewedRequest {
 
 // Response of ProofService.SetProofsViewed.
 message SetProofsViewedResponse {}
+
+// Request of ProofService.ReviewProof.
+message ReviewProofRequest {
+  string id = 1;
+  // Approved, changes requested or rejected; unspecified clears the review, so the proof
+  // can change again.
+  ReviewVerdict verdict = 2;
+  // What should change, for the agent that answers a rejection. At most 4000 bytes.
+  string note = 3;
+}
+
+// Response of ProofService.ReviewProof.
+message ReviewProofResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.CloseProof.
+message CloseProofRequest {
+  string id = 1;
+  // Reopen a proof a person closed instead of closing it.
+  bool reopen = 2;
+}
+
+// Response of ProofService.CloseProof.
+message CloseProofResponse {
+  Proof proof = 1;
+}

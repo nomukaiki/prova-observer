@@ -2,6 +2,7 @@ import type { Proof } from "../gen/prova/v1/proof_pb";
 import { date } from "../api";
 import { ago, envLabel } from "../format";
 import { Link, RepoLinks, SensitivityBadge, StatusBadge } from "./ui";
+import { ReviewBadge } from "./ProofReview";
 
 /** Selection of proofs in a list, for moving or deleting several at once. */
 export interface Selection {
@@ -106,6 +107,22 @@ function ProofRow({ p, showLinks, selection, showApp, fresh }: { p: Proof; showL
       <div className="row-main">
         <div className="row-top">
           <StatusBadge status={p.status} />
+          <ReviewBadge verdict={p.review?.verdict} by={p.review?.reviewer?.displayName} />
+          {p.closeTime && (
+            <span className="badge closed-badge" title={`Closed by ${p.closedBy?.displayName ?? "someone"}`}>
+              closed
+            </span>
+          )}
+          {p.supersededBy.length > 0 && (
+            <span className="badge superseded" title={`Replaced by “${p.supersededBy[p.supersededBy.length - 1].title}”`}>
+              replaced
+            </span>
+          )}
+          {p.supersedes && (
+            <span className="badge replaces" title={`Replaces “${p.supersedes.title}”`}>
+              new version
+            </span>
+          )}
           {showLinks && <RepoLinks links={p.links} app={showApp ? p.app : undefined} />}
           {!showLinks && showApp && p.app && <RepoLinks links={[]} app={p.app} hideNone />}
         </div>
