@@ -70,7 +70,7 @@ var procedureScopes = map[string]string{
 	"RemoveMember":     auth.ScopeAdmin,
 	"SetMemberRole":    auth.ScopeAdmin,
 
-	// Slack (ADR 0025): people only; slack.go checks who may change what.
+	// Slack (ADR 0026): people only; slack.go checks who may change what.
 	"GetSlackSettings":        auth.ScopeAdmin,
 	"ListSlackChannels":       auth.ScopeAdmin,
 	"AddSlackSubscription":    auth.ScopeAdmin,

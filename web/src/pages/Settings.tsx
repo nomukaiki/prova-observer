@@ -9,7 +9,7 @@ import { SlackSettings } from "../components/Slack";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 function Agents({ me }: { me: GetMeResponse }) {
-  const list = useAsync(() => access.listAgents({}), []);
+  const list = useAsync(() => access.listAgents({}), [], ["agents"]);
   // The app setup card links here with ?add=mcp to open the dialog straight away.
   const [adding, setAdding] = useState(() => new URLSearchParams(window.location.search).get("add") === "mcp");
   const close = () => {

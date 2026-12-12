@@ -19,7 +19,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
-// Slack (ADR 0025). A team admin opens /slack/install on the team's origin; Prova sends
+// Slack (ADR 0026). A team admin opens /slack/install on the team's origin; Prova sends
 // them to Slack's install page with a state signed like the GitHub install state (team,
 // person, origin, page to return to). Slack returns to the redirect URL, /slack/oauth, where
 // Prova exchanges the code for the workspace's bot token, seals it and stores it for the team

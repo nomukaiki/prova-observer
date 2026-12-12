@@ -390,7 +390,7 @@ export const DisconnectSlackResponseSchema: GenMessage<DisconnectSlackResponse> 
   messageDesc(file_prova_v1_slack, 12);
 
 /**
- * The team's Slack workspace and who hears about what (ADR 0025). A team connects one
+ * The team's Slack workspace and who hears about what (ADR 0026). A team connects one
  * workspace with Add to Slack (/slack/install, team admins). Each application has its own
  * channels and people who hear about its new proofs; the team's own list (an empty
  * application_id) hears about new applications. People only: agents never manage Slack.

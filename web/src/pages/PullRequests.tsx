@@ -6,7 +6,7 @@ import { Empty, ErrorBox, Link, Loading, PRState } from "../components/ui";
 import { ProofList } from "../components/ProofList";
 
 export function PullRequests() {
-  const list = useAsync(() => repos.listPullRequests({ pageSize: 100 }), []);
+  const list = useAsync(() => repos.listPullRequests({ pageSize: 100 }), [], ["pulls", "proofs"]);
   if (list.error) return <ErrorBox error={list.error} retry={list.reload} />;
   if (!list.data) return <Loading />;
   return (
@@ -58,8 +58,8 @@ export function PullRequests() {
 
 export function PullRequestDetail({ owner, name, number }: { owner: string; name: string; number: number }) {
   const repository = `${owner}/${name}`;
-  const pr = useAsync(() => repos.getPullRequest({ pullRequest: { repository, number } }), [repository, number]);
-  const list = useAsync(() => proofs.listProofs({ repository, pullRequestNumber: number, pageSize: 100 }), [repository, number]);
+  const pr = useAsync(() => repos.getPullRequest({ pullRequest: { repository, number } }), [repository, number], ["pulls"]);
+  const list = useAsync(() => proofs.listProofs({ repository, pullRequestNumber: number, pageSize: 100 }), [repository, number], ["proofs", "pulls"]);
   const err = pr.error ?? list.error;
   if (err) return <ErrorBox error={err} />;
   if (!pr.data || !list.data) return <Loading />;

@@ -14,7 +14,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
-// Slack notifications (ADR 0025). A slack_event job (a new proof, a new application) finds
+// Slack notifications (ADR 0026). A slack_event job (a new proof, a new application) finds
 // who hears about it and queues one slack_post job per channel or person, so a failure in
 // one does not repeat the message to the others.
 

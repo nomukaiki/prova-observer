@@ -1,7 +1,7 @@
 # Slack notifications
 
 Prova can post to Slack when a proof is published in an application, and when a new
-application appears ([ADR 0025](adr/0025-slack-notifications.md)). Prova Cloud has this set
+application appears ([ADR 0026](adr/0026-slack-notifications.md)). Prova Cloud has this set
 up; on your own deployment, create a Slack app once:
 
 1. Open <https://api.slack.com/apps>, **Create New App** > **From an app manifest**, pick a

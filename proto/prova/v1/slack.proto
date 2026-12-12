@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
 
-// The team's Slack workspace and who hears about what (ADR 0025). A team connects one
+// The team's Slack workspace and who hears about what (ADR 0026). A team connects one
 // workspace with Add to Slack (/slack/install, team admins). Each application has its own
 // channels and people who hear about its new proofs; the team's own list (an empty
 // application_id) hears about new applications. People only: agents never manage Slack.

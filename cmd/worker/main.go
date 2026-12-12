@@ -56,7 +56,7 @@ func main() {
 	}
 	w := worker.New(worker.Options{
 		Store: store.New(pg), Blob: blobs, GitHub: gh,
-		// Slack notifications (ADR 0025): the same client as the api, to open stored tokens.
+		// Slack notifications (ADR 0026): the same client as the api, to open stored tokens.
 		Slack:     slack.New(os.Getenv("PROVA_SLACK_CLIENT_ID"), os.Getenv("PROVA_SLACK_CLIENT_SECRET"), "").WithBaseURL(os.Getenv("PROVA_SLACK_URL")),
 		PublicURL: config.String("PROVA_PUBLIC_URL", "http://localhost:8080"),
 		Cleanups:  []func(context.Context) error{oauth.NewStore(pg).Cleanup},

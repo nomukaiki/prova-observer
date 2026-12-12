@@ -27,6 +27,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/auth"
 	"github.com/nomukaiki/prova-observer/pkg/blob"
 	"github.com/nomukaiki/prova-observer/pkg/github"
+	"github.com/nomukaiki/prova-observer/pkg/live"
 	"github.com/nomukaiki/prova-observer/pkg/oauth"
 	"github.com/nomukaiki/prova-observer/pkg/setup"
 	"github.com/nomukaiki/prova-observer/pkg/slack"
@@ -66,7 +67,7 @@ type Options struct {
 	OAuth    *oauth.Server  // optional
 	Sessions *auth.Sessions // optional
 	GitHub   *github.App    // optional
-	// Slack is the Slack app for notifications (ADR 0025); nil turns Slack off.
+	// Slack is the Slack app for notifications (ADR 0026); nil turns Slack off.
 	Slack *slack.App
 	// InstallationOrg chooses the team for a new GitHub App installation that arrives by
 	// webhook. Nil means the team ResolveOrganization returns for the webhook request
@@ -94,6 +95,10 @@ type Options struct {
 	// (Interceptors, Middleware), which can read the team's total with
 	// store.TeamStorageBytes.
 	StorageQuota func(ctx context.Context, org uuid.UUID) (StorageQuota, error)
+	// Live fans database changes out to open pages through GET /api/events (ADR 0025).
+	// The caller runs it (Hub.Run). Nil turns live updates off: pages show what they
+	// loaded until reloaded.
+	Live *live.Hub
 
 	Logger *slog.Logger
 }
@@ -150,6 +155,7 @@ func NewHandler(o Options) (http.Handler, error) {
 	api.Handle(provav1connect.NewUsageServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewCommentServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewSlackServiceHandler(s, opts...))
+	api.HandleFunc("GET /events", s.events)
 
 	mux := http.NewServeMux()
 	mux.Handle("/api/", http.StripPrefix("/api", noStore(o.Auth.Middleware(api))))

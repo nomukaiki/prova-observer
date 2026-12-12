@@ -1,5 +1,5 @@
 // Package slack is Prova's Slack app: Add to Slack (OAuth v2), the few Web API methods
-// Prova calls, and sealing the workspace's bot token for storage (ADR 0025).
+// Prova calls, and sealing the workspace's bot token for storage (ADR 0026).
 package slack
 
 import (

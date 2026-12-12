@@ -28,7 +28,7 @@ type Options struct {
 	Blob  blob.Store
 	// GitHub is the App; without it PR jobs are dropped.
 	GitHub *github.App
-	// Slack is the Slack app (ADR 0025); without it Slack notifications are dropped.
+	// Slack is the Slack app (ADR 0026); without it Slack notifications are dropped.
 	Slack *slack.App
 	// PublicURL is the origin used for proof links in comments.
 	PublicURL string

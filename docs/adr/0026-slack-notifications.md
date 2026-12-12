@@ -1,4 +1,4 @@
-# 0025. Slack notifications for new proofs and new applications
+# 0026. Slack notifications for new proofs and new applications
 
 Status: Accepted (2026-12-12)
 

@@ -98,7 +98,7 @@ function ConnectedBanner() {
 
 /** The home page: every application, with its new and ready proofs. */
 export function Applications({ me }: { me: GetMeResponse }) {
-  const list = useAsync(() => applications.listApplications({}), []);
+  const list = useAsync(() => applications.listApplications({}), [], ["apps", "proofs"]);
   const [creating, setCreating] = useState(false);
   const manage = canManage(me);
   // A team with no apps, no repositories and no agents is welcomed to connect its agent.
@@ -203,8 +203,13 @@ function AppCard({ a }: { a: Application }) {
   );
 }
 
+/** The select value that opens the New application dialog instead of picking an app. */
+const newApp = "__new__";
+
 function Unassigned({ repos, apps, manage, onChange }: { repos: Repository[]; apps: Application[]; manage: boolean; onChange: () => void }) {
   const [error, setError] = useState("");
+  // The repository whose "New application…" dialog is open.
+  const [creatingFor, setCreatingFor] = useState("");
   const assign = async (repository: string, applicationId: string) => {
     setError("");
     try {
@@ -230,7 +235,7 @@ function Unassigned({ repos, apps, manage, onChange }: { repos: Repository[]; ap
               <th>Repository</th>
               <th>Pull requests</th>
               <th className="num">Proofs</th>
-              {manage && apps.length > 0 && <th />}
+              {manage && <th />}
             </tr>
           </thead>
           <tbody>
@@ -243,15 +248,25 @@ function Unassigned({ repos, apps, manage, onChange }: { repos: Repository[]; ap
                 <td className="num" data-label="Proofs">
                   {r.proofCount}
                 </td>
-                {manage && apps.length > 0 && (
+                {manage && (
                   <td className="actions">
-                    <select value="" onChange={(e) => e.target.value && assign(r.fullName, e.target.value)} aria-label={`Add ${r.fullName} to an application`}>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v === newApp) setCreatingFor(r.fullName);
+                        else if (v) assign(r.fullName, v);
+                      }}
+                      aria-label={`Add ${r.fullName} to an application`}
+                    >
                       <option value="">Add to…</option>
                       {apps.map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.name}
                         </option>
                       ))}
+                      {apps.length > 0 && <option disabled>──────────</option>}
+                      <option value={newApp}>New application…</option>
                     </select>
                   </td>
                 )}
@@ -260,14 +275,36 @@ function Unassigned({ repos, apps, manage, onChange }: { repos: Repository[]; ap
           </tbody>
         </table>
       </div>
+      {creatingFor && (
+        <CreateDialog
+          repos={repos}
+          initial={[creatingFor]}
+          onClose={() => setCreatingFor("")}
+          onCreated={() => {
+            setCreatingFor("");
+            onChange();
+          }}
+        />
+      )}
     </section>
   );
 }
 
-function CreateDialog({ repos, onClose, onCreated }: { repos: Repository[]; onClose: () => void; onCreated: (a: Application) => void }) {
+function CreateDialog({
+  repos,
+  initial = [],
+  onClose,
+  onCreated,
+}: {
+  repos: Repository[];
+  /** Repositories ticked when the dialog opens. */
+  initial?: string[];
+  onClose: () => void;
+  onCreated: (a: Application) => void;
+}) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(initial));
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -345,7 +382,7 @@ const sections = [
 ];
 
 export function ApplicationDetail({ id, section, me }: { id: string; section: string; me: GetMeResponse }) {
-  const res = useAsync(() => applications.getApplication({ application: id }), [id]);
+  const res = useAsync(() => applications.getApplication({ application: id }), [id], ["apps", "proofs"]);
   // Until the first proof, check every 10 s so the card follows the agent's setup: the
   // repository it connects and then the first proof, which replaces the card.
   const waiting = res.data?.application?.proofCount === 0;
@@ -468,7 +505,7 @@ function Onboarding({
   tick: number;
   onChange: () => void;
 }) {
-  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick]);
+  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick], ["agents"]);
   const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
   const names = agentNames(active.map((x) => x.name));
   // An agent that has called Prova means proofs can already come in: no step for it.
@@ -852,7 +889,7 @@ function EditDialog({ a, onClose, onDone }: { a: Application; onClose: () => voi
 }
 
 function MergeDialog({ a, onClose }: { a: Application; onClose: () => void }) {
-  const list = useAsync(() => applications.listApplications({}), []);
+  const list = useAsync(() => applications.listApplications({}), [], ["apps", "proofs"]);
   const [into, setInto] = useState("");
   const [error, setError] = useState("");
   const others = list.data?.applications.filter((x) => x.id !== a.id) ?? [];

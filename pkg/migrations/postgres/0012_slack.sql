@@ -1,4 +1,4 @@
--- Slack notifications (ADR 0025). A team connects one Slack workspace; its bot token is
+-- Slack notifications (ADR 0026). A team connects one Slack workspace; its bot token is
 -- stored sealed (AES-GCM, key derived from the Slack app's client secret).
 CREATE TABLE slack_workspaces (
     org_id       uuid PRIMARY KEY REFERENCES organizations (id) ON DELETE CASCADE,

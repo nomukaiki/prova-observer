@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Slack notifications (ADR 0025).
+// Slack notifications (ADR 0026).
 
 // JobSlackEvent fans a new proof or a new application out to its subscriptions;
 // JobSlackPost sends one message.
