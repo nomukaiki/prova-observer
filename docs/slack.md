@@ -55,6 +55,8 @@ about it, each with the notifications it gets: **New proofs**, **Reviews** (appr
 back, rejected) and **Comments**. Anyone who can see the application can turn on direct
 messages for themselves; its editors add channels and other people. **Settings > Slack**
 holds the connection and lists who hears about new applications. For a private channel, invite the app first (`/invite @Prova`).
+A channel or person added gets a short hello from Prova at once, so you can see it works. Prova
+only posts these notifications: it does not answer mentions or messages.
 
 | Variable | |
 |---|---|

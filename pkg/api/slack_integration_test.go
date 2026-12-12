@@ -237,6 +237,10 @@ func TestSlack(t *testing.T) {
 	if ev := c1.GetEvents(); len(ev) != 1 || ev[0] != "proofs" {
 		t.Fatalf("default notifications: %v", ev)
 	}
+	// The channel hears from Prova at once, saying what will follow.
+	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["C1"], "new proofs in Web"+e.suffix) {
+		t.Fatalf("welcome message: %v", posts)
+	}
 	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, ChannelId: "C2", Events: []string{"deploys"}}); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("unknown notification: %v", err)
 	}
@@ -253,6 +257,9 @@ func TestSlack(t *testing.T) {
 	aliceWeb, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, UserId: alice.id.String(), Events: []string{"reviews", "proofs"}})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if posts := channels(f.take()); len(posts) != 2 || !strings.Contains(posts["D-UALICE"], "send you new proofs and reviews in Web") || posts["D-UBOB"] == "" {
+		t.Fatalf("welcome messages: %v", posts)
 	}
 	// Nobody keeps an empty list.
 	upd := func(p *person, id string, ev ...string) error {
@@ -306,6 +313,10 @@ func TestSlack(t *testing.T) {
 	// Other teams cannot touch team A's subscriptions; Alice cannot remove Bob's, Bob can.
 	if _, err := e.personSlack("b.test", adminB).RemoveSlackSubscription(ctx, connect.NewRequest(&provav1.RemoveSlackSubscriptionRequest{Id: bobSub.GetId()})); code(err) != connect.CodeNotFound {
 		t.Fatalf("team B removes: %v", err)
+	}
+
+	if posts := channels(f.take()); !strings.Contains(posts["C1"], "new applications in this channel") {
+		t.Fatalf("team list welcome: %v", posts)
 	}
 
 	// Notifications. A new proof in Web: the channel, Alice and Bob.

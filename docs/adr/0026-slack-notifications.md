@@ -32,6 +32,10 @@ Slack app for all of them, as it does with the GitHub App (ADR 0021).
   notifications (team admins for the team's list); anyone who can see it adds, changes or
   removes themselves. People are matched to Slack by e-mail address and messaged directly by
   the bot. A private channel needs the bot invited.
+- **Adding a channel or person says hello.** Prova posts a short message there at once
+  ("Prova will post new proofs in Checkout in this channel"), before saving the subscription,
+  so people see it works and a refusal (for example a channel Prova cannot post in) shows in
+  the settings instead of as silence. The bot does not answer mentions or messages.
 - **Delivery by the worker.** A new proof queues a `slack_event` job a minute later (so the
   agent has attached evidence), a review 15 seconds later (a verdict changed straight back is
   sent once), a comment or a new application at once. The job finds the subscriptions and

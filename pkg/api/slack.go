@@ -317,6 +317,27 @@ func (s *Server) AddSlackSubscription(ctx context.Context, req *connect.Request[
 		}
 		sub.UserID, sub.SlackUserID, sub.UserName, sub.UserEmail = user, sid, u.Name, u.Email
 	}
+	existing, err := s.st.ListSlackSubscriptions(ctx, p.OrgID, sc.app.ID)
+	if err != nil {
+		return nil, storeErr(err, "subscription")
+	}
+	for _, e := range existing {
+		if (sub.ChannelID != "" && e.ChannelID == sub.ChannelID) || (sub.UserID != uuid.Nil && e.UserID == sub.UserID) {
+			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("already subscribed"))
+		}
+	}
+	// Say hello first: the channel or person sees at once that Prova can reach them, and a
+	// refusal shows up here instead of as silence later.
+	target := sub.ChannelID
+	if target == "" {
+		target = sub.SlackUserID
+	}
+	if err := s.o.Slack.Post(ctx, tok, slack.Message{Channel: target, Text: slackWelcome(sc, events, sub.ChannelID == "")}); err != nil {
+		if code := slack.Code(err); code != "" && !slack.Revoked(err) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("Slack refused Prova's message (%s)", code))
+		}
+		return nil, s.slackCallErr(err, "post")
+	}
 	out, err := s.st.AddSlackSubscription(ctx, sub)
 	if errors.Is(err, store.ErrSubscriptionExists) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("already subscribed"))
@@ -327,6 +348,28 @@ func (s *Server) AddSlackSubscription(ctx context.Context, req *connect.Request[
 	out.UserName, out.UserEmail = sub.UserName, sub.UserEmail
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "slack.subscribe", out.ID.String(), map[string]any{"app": sc.app.ID.String(), "channel": sub.ChannelID, "user": m.GetUserId()})
 	return connect.NewResponse(&provav1.AddSlackSubscriptionResponse{Subscription: toSlackSubscription(out, true)}), nil
+}
+
+// slackWelcome is the first message a new channel or person gets, saying what will follow.
+func slackWelcome(sc slackScope, events []string, person bool) string {
+	labels := map[string]string{store.SlackNotifyProofs: "new proofs", store.SlackNotifyReviews: "reviews",
+		store.SlackNotifyComments: "comments", store.SlackNotifyApps: "new applications"}
+	var what []string
+	for _, e := range events {
+		what = append(what, labels[e])
+	}
+	list := strings.Join(what, ", ")
+	if n := len(what); n > 1 {
+		list = strings.Join(what[:n-1], ", ") + " and " + what[n-1]
+	}
+	where := ""
+	if sc.app.ID != uuid.Nil {
+		where = " in " + slack.Escape(sc.app.Name)
+	}
+	if person {
+		return "Hi! Prova will send you " + list + where + " here."
+	}
+	return "Hi! Prova will post " + list + where + " in this channel."
 }
 
 // appNotifications are the notifications an application's subscriptions can get.
