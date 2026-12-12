@@ -2,7 +2,7 @@
 //
 // Source: prova/v1/slack.proto
 
-// Slack: notifications about new proofs and new applications in a Slack workspace.
+// Slack: notifications about proofs, reviews and comments in a Slack workspace.
 package provav1connect
 
 import (
@@ -61,7 +61,7 @@ type SlackServiceClient interface {
 	// Lists the workspace's channels the bot can post in: public channels and private ones
 	// it was invited to.
 	ListSlackChannels(context.Context, *connect.Request[v1.ListSlackChannelsRequest]) (*connect.Response[v1.ListSlackChannelsResponse], error)
-	// Sends notifications to a channel or to a person's direct messages.
+	// Sends an application's notifications to a channel.
 	AddSlackSubscription(context.Context, *connect.Request[v1.AddSlackSubscriptionRequest]) (*connect.Response[v1.AddSlackSubscriptionResponse], error)
 	// Changes which notifications a subscription gets.
 	UpdateSlackSubscription(context.Context, *connect.Request[v1.UpdateSlackSubscriptionRequest]) (*connect.Response[v1.UpdateSlackSubscriptionResponse], error)
@@ -168,7 +168,7 @@ type SlackServiceHandler interface {
 	// Lists the workspace's channels the bot can post in: public channels and private ones
 	// it was invited to.
 	ListSlackChannels(context.Context, *connect.Request[v1.ListSlackChannelsRequest]) (*connect.Response[v1.ListSlackChannelsResponse], error)
-	// Sends notifications to a channel or to a person's direct messages.
+	// Sends an application's notifications to a channel.
 	AddSlackSubscription(context.Context, *connect.Request[v1.AddSlackSubscriptionRequest]) (*connect.Response[v1.AddSlackSubscriptionResponse], error)
 	// Changes which notifications a subscription gets.
 	UpdateSlackSubscription(context.Context, *connect.Request[v1.UpdateSlackSubscriptionRequest]) (*connect.Response[v1.UpdateSlackSubscriptionResponse], error)

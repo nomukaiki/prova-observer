@@ -131,9 +131,8 @@ type slackScope struct {
 }
 
 func (s *Server) slackScope(ctx context.Context, appRef string) (slackScope, error) {
-	p := principal(ctx)
 	if appRef == "" {
-		return slackScope{canManage: isTeamAdmin(p)}, nil
+		return slackScope{}, nil // the overview, read-only
 	}
 	if _, err := uuid.Parse(appRef); err != nil {
 		return slackScope{}, invalid("application_id must be an id")
@@ -216,12 +215,41 @@ func (s *Server) GetSlackSettings(ctx context.Context, req *connect.Request[prov
 	}
 	out.Workspace = &provav1.SlackWorkspace{TeamId: ws.TeamID, Name: ws.TeamName, Url: ws.TeamURL, ConnectedBy: ws.ConnectedByName,
 		ConnectTime: timestamppb.New(ws.CreatedAt)}
+	if sc.app.ID == uuid.Nil {
+		// The overview: every application the caller can see, read-only.
+		rd, err := s.reader(ctx)
+		if err != nil {
+			return nil, err
+		}
+		apps, err := s.st.ListApps(ctx, p.OrgID, viewer(p), rd)
+		if err != nil {
+			return nil, storeErr(err, "applications")
+		}
+		for _, a := range apps {
+			subs, err := s.st.ListSlackSubscriptions(ctx, p.OrgID, a.ID)
+			if err != nil {
+				return nil, storeErr(err, "subscriptions")
+			}
+			for _, v := range subs {
+				if v.ChannelID == "" {
+					continue // direct messages are no longer offered
+				}
+				sub := toSlackSubscription(v, false)
+				sub.ApplicationName = a.Name
+				out.Subscriptions = append(out.Subscriptions, sub)
+			}
+		}
+		return connect.NewResponse(out), nil
+	}
 	subs, err := s.st.ListSlackSubscriptions(ctx, p.OrgID, sc.app.ID)
 	if err != nil {
 		return nil, storeErr(err, "subscriptions")
 	}
 	for _, v := range subs {
-		out.Subscriptions = append(out.Subscriptions, toSlackSubscription(v, sc.canManage || (v.UserID != uuid.Nil && v.UserID == p.UserID)))
+		if v.ChannelID == "" {
+			continue // direct messages are no longer offered
+		}
+		out.Subscriptions = append(out.Subscriptions, toSlackSubscription(v, sc.canManage))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -246,14 +274,17 @@ func (s *Server) ListSlackChannels(ctx context.Context, _ *connect.Request[prova
 // AddSlackSubscription implements SlackService.
 func (s *Server) AddSlackSubscription(ctx context.Context, req *connect.Request[provav1.AddSlackSubscriptionRequest]) (*connect.Response[provav1.AddSlackSubscriptionResponse], error) {
 	p, m := principal(ctx), req.Msg
-	if (m.GetChannelId() == "") == (m.GetUserId() == "") {
-		return nil, invalid("set one of channel_id and user_id")
+	if m.GetApplicationId() == "" {
+		return nil, invalid("application_id is required: Slack is set up per application")
+	}
+	if m.GetChannelId() == "" || m.GetUserId() != "" {
+		return nil, invalid("Slack posts to channels only: set channel_id")
 	}
 	sc, err := s.slackScope(ctx, m.GetApplicationId())
 	if err != nil {
 		return nil, err
 	}
-	ws, tok, err := s.slackWorkspace(ctx)
+	_, tok, err := s.slackWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -262,77 +293,36 @@ func (s *Server) AddSlackSubscription(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	sub := store.SlackSubscription{OrgID: p.OrgID, AppID: sc.app.ID, CreatedBy: p.UserID, Events: events}
-	if id := m.GetChannelId(); id != "" {
-		if !sc.canManage {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New(manageWho(sc)+" can add channels"))
-		}
-		if len(id) > 40 || strings.ContainsAny(id, " /?#&") {
-			return nil, invalid("channel_id is not a Slack channel")
-		}
-		c, err := s.o.Slack.Channel(ctx, tok, id)
-		if slack.Code(err) == "channel_not_found" {
-			return nil, connect.NewError(connect.CodeNotFound, errors.New("channel not found: for a private channel, invite Prova to it first"))
-		}
-		if err != nil {
-			return nil, s.slackCallErr(err, "channel")
-		}
-		if c.IsPrivate && !c.IsMember {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("invite Prova to the private channel first (/invite @Prova)"))
-		}
-		sub.ChannelID, sub.ChannelName = c.ID, c.Name
-	} else {
-		user, err := parseID("user_id", m.GetUserId())
-		if err != nil {
-			return nil, err
-		}
-		if user != p.UserID && !sc.canManage {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New(manageWho(sc)+" can add other people"))
-		}
-		role, err := s.st.Role(ctx, p.OrgID, user)
-		if err != nil {
-			return nil, storeErr(err, "member")
-		}
-		if role == "" {
-			return nil, connect.NewError(connect.CodeNotFound, errors.New("person not found"))
-		}
-		if sc.app.ID != uuid.Nil && role != store.RoleOwner {
-			ar, err := s.st.AppRole(ctx, p.OrgID, sc.app.Name, user)
-			if err != nil {
-				return nil, storeErr(err, "app")
-			}
-			if ar == "" {
-				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this person cannot see "+sc.app.Name+": give them access first"))
-			}
-		}
-		u, err := s.st.GetUser(ctx, user)
-		if err != nil {
-			return nil, storeErr(err, "person")
-		}
-		sid, err := s.o.Slack.UserByEmail(ctx, tok, u.Email)
-		if errors.Is(err, slack.ErrNoUser) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("nobody in the Slack workspace %s uses %s", ws.TeamName, u.Email))
-		}
-		if err != nil {
-			return nil, s.slackCallErr(err, "people")
-		}
-		sub.UserID, sub.SlackUserID, sub.UserName, sub.UserEmail = user, sid, u.Name, u.Email
+	id := m.GetChannelId()
+	if !sc.canManage {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New(manageWho(sc)+" can add channels"))
 	}
+	if len(id) > 40 || strings.ContainsAny(id, " /?#&") {
+		return nil, invalid("channel_id is not a Slack channel")
+	}
+	c, err := s.o.Slack.Channel(ctx, tok, id)
+	if slack.Code(err) == "channel_not_found" {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("channel not found: for a private channel, invite Prova to it first"))
+	}
+	if err != nil {
+		return nil, s.slackCallErr(err, "channel")
+	}
+	if c.IsPrivate && !c.IsMember {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("invite Prova to the private channel first (/invite @Prova)"))
+	}
+	sub.ChannelID, sub.ChannelName = c.ID, c.Name
 	existing, err := s.st.ListSlackSubscriptions(ctx, p.OrgID, sc.app.ID)
 	if err != nil {
 		return nil, storeErr(err, "subscription")
 	}
 	for _, e := range existing {
-		if (sub.ChannelID != "" && e.ChannelID == sub.ChannelID) || (sub.UserID != uuid.Nil && e.UserID == sub.UserID) {
+		if e.ChannelID == sub.ChannelID {
 			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("already subscribed"))
 		}
 	}
 	// Say hello first: the channel or person sees at once that Prova can reach them, and a
 	// refusal shows up here instead of as silence later.
-	target := sub.ChannelID
-	if target == "" {
-		target = sub.SlackUserID
-	}
-	if err := s.o.Slack.Post(ctx, tok, slack.Message{Channel: target, Text: slackWelcome(sc, events, sub.ChannelID == "")}); err != nil {
+	if err := s.o.Slack.Post(ctx, tok, slack.Message{Channel: sub.ChannelID, Text: slackWelcome(sc, events)}); err != nil {
 		if code := slack.Code(err); code != "" && !slack.Revoked(err) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("Slack refused Prova's message (%s)", code))
 		}
@@ -351,7 +341,7 @@ func (s *Server) AddSlackSubscription(ctx context.Context, req *connect.Request[
 }
 
 // slackWelcome is the first message a new channel or person gets, saying what will follow.
-func slackWelcome(sc slackScope, events []string, person bool) string {
+func slackWelcome(sc slackScope, events []string) string {
 	labels := map[string]string{store.SlackNotifyProofs: "new proofs", store.SlackNotifyReviews: "reviews",
 		store.SlackNotifyComments: "comments", store.SlackNotifyApps: "new applications"}
 	var what []string
@@ -365,9 +355,6 @@ func slackWelcome(sc slackScope, events []string, person bool) string {
 	where := ""
 	if sc.app.ID != uuid.Nil {
 		where = " in " + slack.Escape(sc.app.Name)
-	}
-	if person {
-		return "Hi! Prova will send you " + list + where + " here."
 	}
 	return "Hi! Prova will post " + list + where + " in this channel."
 }

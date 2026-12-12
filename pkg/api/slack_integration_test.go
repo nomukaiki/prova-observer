@@ -73,6 +73,8 @@ func newFakeSlack(t *testing.T) *fakeSlack {
 				ok(map[string]any{"channel": map[string]any{"id": "C1", "name": "releases"}})
 			case "G1":
 				ok(map[string]any{"channel": map[string]any{"id": "G1", "name": "secret", "is_private": true}})
+			case "G2":
+				ok(map[string]any{"channel": map[string]any{"id": "G2", "name": "team-qa", "is_private": true, "is_member": true}})
 			default:
 				fail("channel_not_found")
 			}
@@ -250,76 +252,86 @@ func TestSlack(t *testing.T) {
 	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, ChannelId: "G1"}); code(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("private channel without the bot: %v", err)
 	}
-	bobSub, err := add(bob, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, UserId: bob.id.String()})
+	// Slack posts to channels only: direct messages to people are not offered.
+	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, UserId: alice.id.String()}); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("person subscription: %v", err)
+	}
+	qa, err := add(bob, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, ChannelId: "G2", Events: []string{"reviews", "proofs"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	aliceWeb, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, UserId: alice.id.String(), Events: []string{"reviews", "proofs"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if posts := channels(f.take()); len(posts) != 2 || !strings.Contains(posts["D-UALICE"], "send you new proofs and reviews in Web") || posts["D-UBOB"] == "" {
-		t.Fatalf("welcome messages: %v", posts)
+	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["G2"], "new proofs and reviews in Web") {
+		t.Fatalf("welcome message: %v", posts)
 	}
 	// Nobody keeps an empty list.
 	upd := func(p *person, id string, ev ...string) error {
 		_, err := e.personSlack("a.test", p).UpdateSlackSubscription(ctx, connect.NewRequest(&provav1.UpdateSlackSubscriptionRequest{Id: id, Events: ev}))
 		return err
 	}
-	if err := upd(alice, aliceWeb.GetId()); code(err) != connect.CodeInvalidArgument {
+	if err := upd(alice, qa.GetId()); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("empty notifications: %v", err)
 	}
 	if err := upd(alice, c1.GetId(), "proofs", "comments"); err != nil {
 		t.Fatal(err)
 	}
-	// Someone with no Slack account under their address.
-	nobody := e.join(t, e.orgA, store.RoleMember)
-	if _, err := add(nobody, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, UserId: nobody.id.String()}); code(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("person without Slack: %v", err)
-	}
 
-	// Restrict Secret: Bob cannot see it, so he cannot subscribe or be subscribed.
+	// Restrict Secret: Bob cannot see it, so he cannot read or change its Slack channels.
 	if _, err := e.personApps("a.test", alice).SetApplicationAccess(ctx, connect.NewRequest(&provav1.SetApplicationAccessRequest{Id: secretID, Restricted: true})); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.personSlack("a.test", bob).GetSlackSettings(ctx, connect.NewRequest(&provav1.GetSlackSettingsRequest{ApplicationId: secretID})); code(err) != connect.CodeNotFound {
 		t.Fatalf("bob reads Secret's Slack settings: %v", err)
 	}
-	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: secretID, UserId: bob.id.String()}); code(err) != connect.CodeFailedPrecondition {
-		t.Fatalf("subscribing bob to Secret: %v", err)
+	if _, err := add(bob, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: secretID, ChannelId: "C1"}); code(err) != connect.CodeNotFound {
+		t.Fatalf("bob adds a channel to Secret: %v", err)
 	}
-	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: secretID, UserId: alice.id.String()}); err != nil {
+	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: secretID, ChannelId: "G2"}); err != nil {
 		t.Fatal(err)
 	}
 
-	// The team's list (new applications) is the admins' to change; people add themselves.
-	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ChannelId: "C1"}); code(err) != connect.CodePermissionDenied {
-		t.Fatalf("member adds a channel to the team list: %v", err)
+	// Slack is set up per application only.
+	if _, err := add(admin, "a.test", &provav1.AddSlackSubscriptionRequest{ChannelId: "C1"}); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("channel without an application: %v", err)
 	}
-	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{UserId: bob.id.String()}); code(err) != connect.CodePermissionDenied {
-		t.Fatalf("member adds someone else to the team list: %v", err)
+	// Settings shows every application's channels the caller can see, read-only.
+	overview := func(p *person) map[string]string {
+		res, err := e.personSlack("a.test", p).GetSlackSettings(ctx, connect.NewRequest(&provav1.GetSlackSettingsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Msg.GetCanManage() {
+			t.Fatal("overview is editable")
+		}
+		out := map[string]string{}
+		for _, v := range res.Msg.GetSubscriptions() {
+			if v.GetCanRemove() || v.GetApplicationId() == "" {
+				t.Fatalf("overview row %v", v)
+			}
+			out[v.GetApplicationName()+" "+v.GetChannelName()] = strings.Join(v.GetEvents(), ",")
+		}
+		return out
 	}
-	teamC1, err := add(admin, "a.test", &provav1.AddSlackSubscriptionRequest{ChannelId: "C1"})
-	if err != nil {
-		t.Fatal(err)
+	if got := overview(bob); len(got) != 2 || got["Web"+e.suffix+" releases"] != "proofs,comments" || got["Web"+e.suffix+" team-qa"] != "proofs,reviews" {
+		t.Fatalf("bob's overview: %v", got)
 	}
-	if err := upd(bob, teamC1.GetId(), "apps"); code(err) != connect.CodePermissionDenied {
-		t.Fatalf("member changes the team list: %v", err)
+	if got := overview(admin); len(got) != 3 || got["Secret"+e.suffix+" team-qa"] != "proofs" {
+		t.Fatalf("admin's overview: %v", got)
 	}
-	if _, err := add(bob, "a.test", &provav1.AddSlackSubscriptionRequest{UserId: bob.id.String()}); err != nil {
-		t.Fatal(err)
-	}
+	_ = f.take()
 
-	// Other teams cannot touch team A's subscriptions; Alice cannot remove Bob's, Bob can.
-	if _, err := e.personSlack("b.test", adminB).RemoveSlackSubscription(ctx, connect.NewRequest(&provav1.RemoveSlackSubscriptionRequest{Id: bobSub.GetId()})); code(err) != connect.CodeNotFound {
+	// Other teams cannot touch team A's subscriptions.
+	if _, err := e.personSlack("b.test", adminB).RemoveSlackSubscription(ctx, connect.NewRequest(&provav1.RemoveSlackSubscriptionRequest{Id: qa.GetId()})); code(err) != connect.CodeNotFound {
 		t.Fatalf("team B removes: %v", err)
 	}
-
-	if posts := channels(f.take()); !strings.Contains(posts["C1"], "new applications in this channel") {
-		t.Fatalf("team list welcome: %v", posts)
+	// A direct-message subscription left from before is neither shown nor sent to.
+	if _, err := e.st.AddSlackSubscription(ctx, store.SlackSubscription{OrgID: e.orgA, AppID: uuid.MustParse(webID), UserID: alice.id, SlackUserID: "UALICE", Events: []string{"proofs"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := overview(admin); len(got) != 3 {
+		t.Fatalf("overview with an old person subscription: %v", got)
 	}
 
-	// Notifications. A new proof in Web: the channel, Alice and Bob.
+	// Notifications. A new proof in Web: both its channels.
 	w := worker.New(worker.Options{Store: e.st, Slack: app, PublicURL: "http://a.test"})
 	pr, err := e.proofs("a.test", alice.agent).CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{Title: "Checkout <works>", App: "Web" + e.suffix}))
 	if err != nil {
@@ -327,20 +339,16 @@ func TestSlack(t *testing.T) {
 	}
 	deliver(t, e, w, e.orgA, store.SlackEventProof, pr.Msg.GetProof().GetId())
 	posts := channels(f.take())
-	if len(posts) != 3 || posts["C1"] == "" || posts["D-UALICE"] == "" || posts["D-UBOB"] == "" || !strings.Contains(posts["C1"], "Checkout <works>") {
+	if len(posts) != 2 || posts["G2"] == "" || !strings.Contains(posts["C1"], "Checkout <works>") {
 		t.Fatalf("proof notifications: %v", posts)
 	}
-	// Bob unsubscribes himself; Bob is removed from the team: neither hears about Web again.
-	if _, err := e.personSlack("a.test", bob).RemoveSlackSubscription(ctx, connect.NewRequest(&provav1.RemoveSlackSubscriptionRequest{Id: bobSub.GetId()})); err != nil {
-		t.Fatal(err)
-	}
-	// Reviews reach those who asked for them (Alice); comments reach #releases.
+	// Reviews reach #team-qa; comments reach #releases, linking to the comment.
 	webProof := pr.Msg.GetProof().GetId()
 	if _, err := e.personProofs("a.test", admin).ReviewProof(ctx, connect.NewRequest(&provav1.ReviewProofRequest{Id: webProof, Verdict: provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED, Note: "Looks right"})); err != nil {
 		t.Fatal(err)
 	}
 	deliver(t, e, w, e.orgA, store.SlackEventReview, webProof)
-	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["D-UALICE"], "approved") {
+	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["G2"], "approved") {
 		t.Fatalf("review notifications: %v", posts)
 	}
 	cm, err := e.personComments("a.test", bob).AddComment(ctx, connect.NewRequest(&provav1.AddCommentRequest{ProofId: webProof, Body: "Nice <b>"}))
@@ -348,42 +356,32 @@ func TestSlack(t *testing.T) {
 		t.Fatal(err)
 	}
 	deliver(t, e, w, e.orgA, store.SlackEventComment, cm.Msg.GetComment().GetId())
-	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["C1"], "Nice <b>") {
+	raw := f.take()
+	if posts := channels(raw); len(posts) != 1 || !strings.Contains(posts["C1"], "Nice <b>") {
 		t.Fatalf("comment notifications: %v", posts)
 	}
+	if b, _ := json.Marshal(raw); !strings.Contains(string(b), "?comment="+cm.Msg.GetComment().GetId()) {
+		t.Fatalf("comment link: %s", b)
+	}
 
-	// A new proof in Secret reaches only Alice.
+	// A new proof in Secret reaches only its channel.
 	pr, err = e.proofs("a.test", alice.agent).CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{Title: "Hidden", App: "Secret" + e.suffix}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	deliver(t, e, w, e.orgA, store.SlackEventProof, pr.Msg.GetProof().GetId())
-	if posts := channels(f.take()); len(posts) != 1 || posts["D-UALICE"] == "" {
+	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["G2"], "Hidden") {
 		t.Fatalf("restricted app notifications: %v", posts)
 	}
 
-	// A new application, created by naming it on a proof: the team's list hears about it,
-	// but not Bob once he has left the team.
-	if err := e.st.RemoveMember(ctx, e.orgA, bob.id); err != nil {
-		t.Fatal(err)
-	}
-	pr, err = e.proofs("a.test", alice.agent).CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{Title: "First", App: "Mobile" + e.suffix}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	mobile, err := e.st.GetApp(ctx, e.orgA, "Mobile"+e.suffix, "", store.Reader{All: true})
-	if err != nil {
+	// A new application is not announced.
+	if _, err := e.proofs("a.test", alice.agent).CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{Title: "First", App: "Mobile" + e.suffix})); err != nil {
 		t.Fatal(err)
 	}
 	var queued int
-	if err := e.st.PG.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE kind = $1 AND key = $2`, store.JobSlackEvent, "app:"+mobile.ID.String()).Scan(&queued); err != nil || queued != 1 {
+	if err := e.st.PG.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE kind = $1 AND key LIKE 'app:%'`, store.JobSlackEvent).Scan(&queued); err != nil || queued != 0 {
 		t.Fatalf("new app event queued = %d %v", queued, err)
 	}
-	deliver(t, e, w, e.orgA, store.SlackEventApp, mobile.ID.String())
-	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["C1"], "Mobile"+e.suffix) {
-		t.Fatalf("new application notifications: %v", posts)
-	}
-	_ = pr
 
 	// Disconnecting is for admins; it revokes the token and removes every subscription.
 	if _, err := e.personSlack("a.test", alice).DisconnectSlack(ctx, connect.NewRequest(&provav1.DisconnectSlackRequest{})); code(err) != connect.CodePermissionDenied {

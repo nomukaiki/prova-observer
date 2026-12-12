@@ -3,7 +3,14 @@ import { access, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
 import { AddClientDialog } from "../components/AddClient";
-import { CopyField, Dialog, Empty, ErrorBox, Loading, SecretField } from "../components/ui";
+import {
+  CopyField,
+  Dialog,
+  Empty,
+  ErrorBox,
+  Loading,
+  SecretField,
+} from "../components/ui";
 import { AgentReady } from "../components/AgentSetup";
 import { SlackSettings } from "../components/Slack";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
@@ -11,19 +18,31 @@ import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 function Agents({ me }: { me: GetMeResponse }) {
   const list = useAsync(() => access.listAgents({}), [], ["agents"]);
   // The app setup card links here with ?add=mcp to open the dialog straight away.
-  const [adding, setAdding] = useState(() => new URLSearchParams(window.location.search).get("add") === "mcp");
+  const [adding, setAdding] = useState(
+    () => new URLSearchParams(window.location.search).get("add") === "mcp",
+  );
   const close = () => {
     setAdding(false);
-    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    if (window.location.search)
+      window.history.replaceState(null, "", window.location.pathname);
   };
-  const [rotated, setRotated] = useState<{ name: string; token: string; prompt: string }>();
+  const [rotated, setRotated] = useState<{
+    name: string;
+    token: string;
+    prompt: string;
+  }>();
   const revoke = async (id: string, name: string) => {
     if (!confirm(`Revoke ${name}? It stops working immediately.`)) return;
     await access.revokeAgent({ id });
     list.reload();
   };
   const rotate = async (id: string, name: string) => {
-    if (!confirm(`Create a new token for ${name}? The current token stops working.`)) return;
+    if (
+      !confirm(
+        `Create a new token for ${name}? The current token stops working.`,
+      )
+    )
+      return;
     const res = await access.rotateAgentToken({ id });
     setRotated({ name, token: res.token, prompt: res.setupPrompt });
   };
@@ -33,7 +52,10 @@ function Agents({ me }: { me: GetMeResponse }) {
       <div className="section-head">
         <div>
           <h2>MCP clients</h2>
-          <p className="muted">AI agents that publish proofs. Each one has its own identity and token.</p>
+          <p className="muted">
+            AI agents that publish proofs. Each one has its own identity and
+            token.
+          </p>
         </div>
         <button className="button primary" onClick={() => setAdding(true)}>
           Add MCP client
@@ -45,7 +67,10 @@ function Agents({ me }: { me: GetMeResponse }) {
         <Loading />
       ) : active.length === 0 ? (
         <Empty title="No MCP clients yet">
-          <p className="muted">Add your coding agent, give it its token and paste the prompt into it.</p>
+          <p className="muted">
+            Add your coding agent, give it its token and paste the prompt into
+            it.
+          </p>
         </Empty>
       ) : (
         <div className="card flush">
@@ -63,16 +88,26 @@ function Agents({ me }: { me: GetMeResponse }) {
               {active.map((a) => (
                 <tr key={a.id}>
                   <td className="strong primary">{a.name}</td>
-                  <td data-label="Connected with">{a.source === "oauth" ? "OAuth sign-in" : "token"}</td>
+                  <td data-label="Connected with">
+                    {a.source === "oauth" ? "OAuth sign-in" : "token"}
+                  </td>
                   <td data-label="Sponsor">{a.sponsorEmail || "operator"}</td>
-                  <td className="muted" data-label="Last used">{ago(date(a.lastSeenTime)) || "never"}</td>
+                  <td className="muted" data-label="Last used">
+                    {ago(date(a.lastSeenTime)) || "never"}
+                  </td>
                   <td className="actions">
                     {a.source === "token" && (
-                      <button className="link" onClick={() => rotate(a.id, a.name)}>
+                      <button
+                        className="link"
+                        onClick={() => rotate(a.id, a.name)}
+                      >
                         New token
                       </button>
                     )}
-                    <button className="link danger" onClick={() => revoke(a.id, a.name)}>
+                    <button
+                      className="link danger"
+                      onClick={() => revoke(a.id, a.name)}
+                    >
                       Revoke
                     </button>
                   </td>
@@ -82,12 +117,26 @@ function Agents({ me }: { me: GetMeResponse }) {
           </table>
         </div>
       )}
-      {adding && <AddClientDialog mcpUrl={me.mcpUrl} onClose={close} onCreated={list.reload} />}
+      {adding && (
+        <AddClientDialog
+          mcpUrl={me.mcpUrl}
+          onClose={close}
+          onCreated={list.reload}
+        />
+      )}
       {rotated && (
-        <Dialog title={`New token for ${rotated.name}`} onClose={() => setRotated(undefined)} done wide>
+        <Dialog
+          title={`New token for ${rotated.name}`}
+          onClose={() => setRotated(undefined)}
+          done
+          wide
+        >
           <AgentReady {...rotated} mcpUrl={me.mcpUrl} />
           <div className="dialog-actions">
-            <button className="button primary" onClick={() => setRotated(undefined)}>
+            <button
+              className="button primary"
+              onClick={() => setRotated(undefined)}
+            >
               Done
             </button>
           </div>
@@ -120,14 +169,29 @@ function ApiTokens() {
   return (
     <section>
       <h2>API tokens</h2>
-      <p className="muted">For CI systems without OIDC. Prefer a trust policy for GitHub Actions: it needs no secret.</p>
+      <p className="muted">
+        For CI systems without OIDC. Prefer a trust policy for GitHub Actions:
+        it needs no secret.
+      </p>
       <form className="inline-form" onSubmit={create}>
-        <input placeholder="Name, e.g. Jenkins" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
-        <input placeholder="Limit to repositories (optional): acme/web, acme/api" value={repos} onChange={(e) => setRepos(e.target.value)} />
+        <input
+          placeholder="Name, e.g. Jenkins"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          maxLength={100}
+        />
+        <input
+          placeholder="Limit to repositories (optional): acme/web, acme/api"
+          value={repos}
+          onChange={(e) => setRepos(e.target.value)}
+        />
         <button className="button">Create token</button>
       </form>
       {error && <p className="error-text">{error}</p>}
-      {token && <SecretField label="New token (shown only once)" value={token} />}
+      {token && (
+        <SecretField label="New token (shown only once)" value={token} />
+      )}
       {list.data && list.data.apiTokens.length > 0 && (
         <div className="card flush">
           <table className="table stack">
@@ -147,8 +211,12 @@ function ApiTokens() {
                   <td>
                     <code>{t.prefix}…</code>
                   </td>
-                  <td data-label="Repositories">{t.repositories.join(", ") || "all"}</td>
-                  <td className="muted" data-label="Expires">{date(t.expireTime)?.toLocaleDateString()}</td>
+                  <td data-label="Repositories">
+                    {t.repositories.join(", ") || "all"}
+                  </td>
+                  <td className="muted" data-label="Expires">
+                    {date(t.expireTime)?.toLocaleDateString()}
+                  </td>
                   <td className="actions">
                     <button
                       className="link danger"
@@ -182,7 +250,12 @@ function TrustPolicies() {
     e.preventDefault();
     setError("");
     try {
-      const res = await access.createTrustPolicy({ policy: { repositories: repos.split(/[\s,]+/).filter(Boolean), refPattern: ref } });
+      const res = await access.createTrustPolicy({
+        policy: {
+          repositories: repos.split(/[\s,]+/).filter(Boolean),
+          refPattern: ref,
+        },
+      });
       setSnippet(res.workflowSnippet);
       setRepos("");
       setRef("");
@@ -194,14 +267,28 @@ function TrustPolicies() {
   return (
     <section>
       <h2>GitHub Actions</h2>
-      <p className="muted">Let workflows in these repositories publish proofs with their OIDC token. No secret is stored in GitHub.</p>
+      <p className="muted">
+        Let workflows in these repositories publish proofs with their OIDC
+        token. No secret is stored in GitHub.
+      </p>
       <form className="inline-form" onSubmit={create}>
-        <input placeholder="Repositories: acme/web, acme/api" value={repos} onChange={(e) => setRepos(e.target.value)} required />
-        <input placeholder="Branch or ref (optional), e.g. refs/heads/*" value={ref} onChange={(e) => setRef(e.target.value)} />
+        <input
+          placeholder="Repositories: acme/web, acme/api"
+          value={repos}
+          onChange={(e) => setRepos(e.target.value)}
+          required
+        />
+        <input
+          placeholder="Branch or ref (optional), e.g. refs/heads/*"
+          value={ref}
+          onChange={(e) => setRef(e.target.value)}
+        />
         <button className="button">Trust</button>
       </form>
       {error && <p className="error-text">{error}</p>}
-      {snippet && <CopyField label="Add to your workflow" value={snippet} multiline />}
+      {snippet && (
+        <CopyField label="Add to your workflow" value={snippet} multiline />
+      )}
       {list.data && list.data.policies.length > 0 && (
         <div className="card flush">
           <table className="table stack">
@@ -216,7 +303,9 @@ function TrustPolicies() {
             <tbody>
               {list.data.policies.map((p) => (
                 <tr key={p.id}>
-                  <td className="strong primary">{p.repositories.join(", ")}</td>
+                  <td className="strong primary">
+                    {p.repositories.join(", ")}
+                  </td>
                   <td data-label="Ref">{p.refPattern || "any"}</td>
                   <td>
                     <code>{p.audience}</code>
@@ -250,7 +339,8 @@ function Members({ me }: { me: GetMeResponse }) {
   const [admin, setAdmin] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const isAdmin = me.kind === "operator" || (me.kind === "user" && me.role === "owner");
+  const isAdmin =
+    me.kind === "operator" || (me.kind === "user" && me.role === "owner");
   const hosted = !!me.accountUrl;
   const run = async (f: () => Promise<unknown>, done?: () => void) => {
     setError("");
@@ -267,11 +357,17 @@ function Members({ me }: { me: GetMeResponse }) {
     e.preventDefault();
     const to = email.trim();
     run(
-      () => access.createInvitation({ email: to, role: admin ? "owner" : "member" }),
+      () =>
+        access.createInvitation({
+          email: to,
+          role: admin ? "owner" : "member",
+        }),
       () => {
         setEmail("");
         setAdmin(false);
-        setNotice(`Invited ${to}. They join when they sign in to ${me.publicUrl} with that Google account.`);
+        setNotice(
+          `Invited ${to}. They join when they sign in to ${me.publicUrl} with that Google account.`,
+        );
       },
     );
   };
@@ -279,16 +375,22 @@ function Members({ me }: { me: GetMeResponse }) {
     const q = self
       ? "Leave this team? You lose access to its proofs straight away."
       : `Remove ${label} from the team? They are signed out now, and the MCP clients and API tokens they created stop working.`;
-    if (confirm(q)) run(() => access.removeMember({ userId: id }), self ? () => window.location.assign("/") : undefined);
+    if (confirm(q))
+      run(
+        () => access.removeMember({ userId: id }),
+        self ? () => window.location.assign("/") : undefined,
+      );
   };
-  const owners = list.data?.members.filter((m) => m.role === "owner").length ?? 0;
+  const owners =
+    list.data?.members.filter((m) => m.role === "owner").length ?? 0;
   return (
     <section>
       <div className="section-head">
         <div>
           <h2>People</h2>
           <p className="muted">
-            Everyone here can see and publish this team's proofs. {isAdmin ? "As an admin you" : "Team admins"} invite, remove and
+            Everyone here can see and publish this team's proofs.{" "}
+            {isAdmin ? "As an admin you" : "Team admins"} invite, remove and
             promote people.
           </p>
         </div>
@@ -300,9 +402,21 @@ function Members({ me }: { me: GetMeResponse }) {
       </div>
       {isAdmin && !hosted && (
         <form className="inline-form" onSubmit={invite}>
-          <input type="email" placeholder="E-mail address to invite" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={320} />
+          <input
+            type="email"
+            placeholder="E-mail address to invite"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            maxLength={320}
+          />
           <label className="check">
-            <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} /> Admin
+            <input
+              type="checkbox"
+              checked={admin}
+              onChange={(e) => setAdmin(e.target.checked)}
+            />{" "}
+            Admin
           </label>
           <button className="button">Invite</button>
         </form>
@@ -332,21 +446,37 @@ function Members({ me }: { me: GetMeResponse }) {
                   <tr key={m.userId}>
                     <td className="primary">
                       <span className="strong">{m.displayName || m.email}</span>
-                      {m.displayName && <div className="muted small">{m.email}</div>}
+                      {m.displayName && (
+                        <div className="muted small">{m.email}</div>
+                      )}
                     </td>
-                    <td data-label="Role">{m.role === "owner" ? "Admin" : "Member"}</td>
-                    <td className="muted" data-label="Last sign-in">{ago(date(m.lastSignInTime)) || "never"}</td>
+                    <td data-label="Role">
+                      {m.role === "owner" ? "Admin" : "Member"}
+                    </td>
+                    <td className="muted" data-label="Last sign-in">
+                      {ago(date(m.lastSignInTime)) || "never"}
+                    </td>
                     <td className="actions">
                       {isAdmin && !lastOwner && (
                         <button
                           className="link"
-                          onClick={() => run(() => access.setMemberRole({ userId: m.userId, role: m.role === "owner" ? "member" : "owner" }))}
+                          onClick={() =>
+                            run(() =>
+                              access.setMemberRole({
+                                userId: m.userId,
+                                role: m.role === "owner" ? "member" : "owner",
+                              }),
+                            )
+                          }
                         >
                           {m.role === "owner" ? "Make member" : "Make admin"}
                         </button>
                       )}
                       {(isAdmin || self) && !lastOwner && (
-                        <button className="link danger" onClick={() => remove(m.userId, m.email, self)}>
+                        <button
+                          className="link danger"
+                          onClick={() => remove(m.userId, m.email, self)}
+                        >
                           {self ? "Leave" : "Remove"}
                         </button>
                       )}
@@ -358,15 +488,24 @@ function Members({ me }: { me: GetMeResponse }) {
                 <tr key={i.id}>
                   <td className="primary">
                     <span className="strong">{i.email}</span>
-                    <div className="muted small">Invited by {i.invitedBy || "the operator"}</div>
+                    <div className="muted small">
+                      Invited by {i.invitedBy || "the operator"}
+                    </div>
                   </td>
-                  <td data-label="Role">{i.role === "owner" ? "Admin" : "Member"} (invited)</td>
-                  <td className="muted">expires {date(i.expireTime)?.toLocaleDateString()}</td>
+                  <td data-label="Role">
+                    {i.role === "owner" ? "Admin" : "Member"} (invited)
+                  </td>
+                  <td className="muted">
+                    expires {date(i.expireTime)?.toLocaleDateString()}
+                  </td>
                   <td className="actions">
                     {isAdmin && (
                       <button
                         className="link danger"
-                        onClick={() => confirm(`Withdraw the invitation for ${i.email}?`) && run(() => access.revokeInvitation({ id: i.id }))}
+                        onClick={() =>
+                          confirm(`Withdraw the invitation for ${i.email}?`) &&
+                          run(() => access.revokeInvitation({ id: i.id }))
+                        }
                       >
                         Withdraw
                       </button>
@@ -384,7 +523,11 @@ function Members({ me }: { me: GetMeResponse }) {
 
 export function Settings({ me }: { me: GetMeResponse }) {
   if (!me.scopes.includes("admin")) {
-    return <Empty title="Settings are for people">Agents and CI tokens cannot manage this team.</Empty>;
+    return (
+      <Empty title="Settings are for people">
+        Agents and CI tokens cannot manage this team.
+      </Empty>
+    );
   }
   return (
     <>
@@ -392,7 +535,7 @@ export function Settings({ me }: { me: GetMeResponse }) {
         <h1>Settings</h1>
       </div>
       <Members me={me} />
-      <SlackSettings me={me} back="/settings" />
+      <SlackSettings back="/settings" />
       <Agents me={me} />
       <TrustPolicies />
       <ApiTokens />

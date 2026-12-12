@@ -1,6 +1,6 @@
-# 0026. Slack notifications for new proofs and new applications
+# 0026. Slack notifications for proofs, reviews and comments
 
-Status: Accepted (2026-12-12)
+Status: Accepted (2026-12-12; amended the same day: channels only, no new-applications list)
 
 ## Context
 People want to hear about new proofs where they already work, without watching Prova. Some
@@ -23,27 +23,29 @@ Slack app for all of them, as it does with the GitHub App (ADR 0021).
   a copy of the database alone cannot post. Rotating the secret means connecting again.
 - **The connection is team-wide, in Settings > Slack** (team admins): connect, see the
   workspace, disconnect. Applications never connect Slack themselves.
-- **Per application: which channels and people, and which notifications.** Each
-  application's Slack section lists channels and people, and each gets any of *New proofs*,
-  *Reviews* (approved, sent back, rejected) and *Comments* (review comments and replies);
-  a new one gets new proofs. Settings > Slack also lists who hears about new applications,
-  since a new application has no settings yet; that includes ones an agent creates by naming
-  them on a proof. Editors of an application add channels and other people and change their
-  notifications (team admins for the team's list); anyone who can see it adds, changes or
-  removes themselves. People are matched to Slack by e-mail address and messaged directly by
-  the bot. A private channel needs the bot invited.
-- **Adding a channel or person says hello.** Prova posts a short message there at once
-  ("Prova will post new proofs in Checkout in this channel"), before saving the subscription,
-  so people see it works and a refusal (for example a channel Prova cannot post in) shows in
-  the settings instead of as silence. The bot does not answer mentions or messages.
+- **Per application: which channels, and which notifications.** Each application's Slack
+  section lists channels, and each gets any of *New proofs*, *Reviews* (approved, sent back,
+  rejected) and *Comments* (review comments and replies); a new one gets new proofs. Editors
+  of an application add, change and remove its channels. A private channel needs the bot
+  invited.
+- **Settings > Slack** shows the connection and, read-only, every application the person can
+  see that posts to Slack: its channels and their notifications, with a link to edit them.
+- **No direct messages and no new-applications list** (amended). Both were in the first
+  version: people found "Notify me" unclear, and a team-wide list in Settings looked like the
+  place to set Slack up while it only heard about new applications. Old subscriptions of
+  either kind are kept in the database but neither shown nor sent to; the store keeps
+  `user_id` so personal notification settings can come back later, per person.
+- **Adding a channel says hello.** Prova posts a short message there at once ("Prova will
+  post new proofs in Checkout in this channel"), before saving the subscription, so people
+  see it works and a refusal shows in the settings instead of as silence. The bot does not
+  answer mentions or messages.
 - **Delivery by the worker.** A new proof queues a `slack_event` job a minute later (so the
   agent has attached evidence), a review 15 seconds later (a verdict changed straight back is
-  sent once), a comment or a new application at once. The job finds the subscriptions and
-  queues one `slack_post` per channel or person, so a failure is retried for that target only.
-  People are skipped when they left the team or cannot see a restricted application
-  (ADR 0018). Archived or deleted channels lose their subscriptions; a revoked token is logged.
+  sent once), a comment at once. The job finds the subscriptions and queues one `slack_post`
+  per channel, so a failure is retried for that channel only. Archived or deleted channels
+  lose their subscriptions; a revoked token is logged.
 - Messages carry the title, a short summary, status, author, pull requests and a link to the
-  proof; never evidence (ADR 0016).
+  proof (a comment's link opens that comment); never evidence (ADR 0016).
 - Settings RPCs (`SlackService`) are for people only (admin scope); agents never manage Slack.
 
 ## Consequences

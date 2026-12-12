@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { access, errorMessage, slack } from "../api";
+import { errorMessage, slack } from "../api";
 import { useAsync } from "../useAsync";
 import { navigate, useLocation } from "../router";
 import { ErrorBox, Link, Loading } from "./ui";
-import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import type {
   GetSlackSettingsResponse,
   SlackSubscription,
@@ -36,7 +35,7 @@ export function SlackMark({ size = 14 }: { size?: number }) {
   );
 }
 
-/** What an application's channels and people can get. */
+/** What an application's channels can get. */
 const notifications = [
   { key: "proofs", label: "New proofs" },
   { key: "reviews", label: "Reviews" },
@@ -44,19 +43,17 @@ const notifications = [
 ];
 
 /**
- * Slack settings of the team (no appId: the workspace connection and who hears about new
- * applications, in Settings) or of one application (its channels and people, and which
+ * Slack settings of the team (no appId: the workspace connection and an overview of every
+ * application's channels, in Settings) or of one application (its channels and which
  * notifications each gets). back is the page Add to Slack returns to.
  */
 export function SlackSettings({
   appId,
   appName,
-  me,
   back,
 }: {
   appId?: string;
   appName?: string;
-  me: GetMeResponse;
   back: string;
 }) {
   const res = useAsync(
@@ -71,16 +68,15 @@ export function SlackSettings({
           <h2>Slack</h2>
           <p className="muted">
             {appId
-              ? `Which channels and people hear about ${appName}, and about what.`
-              : "The team's Slack workspace, and the channels and people that hear about new applications. Each application picks its own channels and notifications in its Slack settings."}
+              ? `Which Slack channels hear about ${appName}, and about what.`
+              : "The team's Slack workspace. Each application picks its channels and notifications in its own Slack settings."}
           </p>
         </div>
       </div>
       {query.get("slack") === "connected" && (
         <div className="banner ok" role="status">
-          <strong>Slack is connected.</strong> Pick channels in each
-          application's Slack settings, and here the ones that hear about new
-          applications.{" "}
+          <strong>Slack is connected.</strong> Now open an application and pick
+          its channels in Settings &gt; Slack.{" "}
           <button className="link" onClick={() => navigate(back)}>
             Dismiss
           </button>
@@ -91,13 +87,7 @@ export function SlackSettings({
       ) : !res.data ? (
         <Loading />
       ) : (
-        <Body
-          s={res.data}
-          appId={appId}
-          me={me}
-          back={back}
-          reload={res.reload}
-        />
+        <Body s={res.data} appId={appId} back={back} reload={res.reload} />
       )}
     </section>
   );
@@ -106,13 +96,11 @@ export function SlackSettings({
 function Body({
   s,
   appId,
-  me,
   back,
   reload,
 }: {
   s: GetSlackSettingsResponse;
   appId?: string;
-  me: GetMeResponse;
   back: string;
   reload: () => void;
 }) {
@@ -155,8 +143,8 @@ function Body({
       <div className="card slack-connect">
         <p>
           Connect your Slack workspace once for the whole team. Then each
-          application picks the channels and people that hear about its new
-          proofs, reviews and comments.
+          application picks the channels that hear about its new proofs, reviews
+          and comments.
         </p>
         {s.canConnect ? (
           <a
@@ -175,8 +163,6 @@ function Body({
     );
   }
   const channels = s.subscriptions.filter((x) => x.channelId);
-  const people = s.subscriptions.filter((x) => x.userId);
-  const mine = people.find((x) => x.userId === me.id);
   return (
     <>
       {appId ? (
@@ -215,7 +201,7 @@ function Body({
               className="link danger"
               onClick={() =>
                 confirm(
-                  `Disconnect ${ws.name}? Every application stops posting to Slack, and its channels and people are removed.`,
+                  `Disconnect ${ws.name}? Every application stops posting to Slack, and its channels are removed.`,
                 ) && run(() => slack.disconnectSlack({}))
               }
             >
@@ -229,6 +215,84 @@ function Body({
           {error}
         </p>
       )}
+      {!appId ? (
+        <Overview subs={s.subscriptions} />
+      ) : (
+        <AppLists s={s} appId={appId} channels={channels} run={run} />
+      )}
+    </>
+  );
+}
+
+/** Settings: every application that posts to Slack, where, and what. Read-only. */
+function Overview({ subs }: { subs: SlackSubscription[] }) {
+  if (subs.length === 0) {
+    return (
+      <div className="card">
+        <p className="slack-empty">
+          No application posts to Slack yet. Open an application from{" "}
+          <Link to="/">Applications</Link> and pick its channels in Settings
+          &gt; Slack.
+        </p>
+      </div>
+    );
+  }
+  const apps: { id: string; name: string; subs: SlackSubscription[] }[] = [];
+  for (const x of subs) {
+    let a = apps.find((v) => v.id === x.applicationId);
+    if (!a) {
+      a = { id: x.applicationId, name: x.applicationName, subs: [] };
+      apps.push(a);
+    }
+    a.subs.push(x);
+  }
+  return (
+    <div className="card">
+      <h3>Applications posting to Slack</h3>
+      <ul className="slack-overview">
+        {apps.map((a) => (
+          <li key={a.id}>
+            <div className="slack-overview-app">
+              <strong>{a.name}</strong>
+              <Link to={`/apps/${a.id}/slack`}>Edit</Link>
+            </div>
+            <ul className="slack-list">
+              {a.subs.map((x) => (
+                <li key={x.id}>
+                  <span className="slack-target">#{x.channelName}</span>
+                  <span className="slack-events">
+                    {notifications
+                      .filter((n) => x.events.includes(n.key))
+                      .map((n) => (
+                        <span key={n.key} className="chip on static">
+                          {n.label}
+                        </span>
+                      ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** One application's channels, each with its notifications. */
+function AppLists({
+  s,
+  appId,
+  channels,
+  run,
+}: {
+  s: GetSlackSettingsResponse;
+  appId: string;
+  channels: SlackSubscription[];
+  run: (f: () => Promise<unknown>) => Promise<void>;
+}) {
+  return (
+    <>
       <div className="card">
         <h3>Channels</h3>
         <SubList
@@ -249,53 +313,6 @@ function Body({
             Editors of this application add channels.
           </p>
         )}
-      </div>
-      <div className="card">
-        <h3>People</h3>
-        <p className="muted small">
-          Prova sends them direct messages from the Prova app, finding their
-          Slack account by e-mail address.
-        </p>
-        <SubList
-          subs={people}
-          appId={appId}
-          run={run}
-          empty="Nobody yet."
-          label={(x) => (
-            <>
-              {x.userName || x.userEmail}{" "}
-              <span className="muted small">{x.userEmail}</span>
-              {x.userId === me.id && (
-                <span className="muted small"> (you)</span>
-              )}
-            </>
-          )}
-        />
-        <div className="inline-form">
-          {me.kind === "user" && !mine && (
-            <button
-              className="button small primary"
-              onClick={() =>
-                run(() =>
-                  slack.addSlackSubscription({
-                    applicationId: appId ?? "",
-                    userId: me.id,
-                  }),
-                )
-              }
-            >
-              Notify me in Slack
-            </button>
-          )}
-          {s.canManage && (
-            <AddPerson
-              appId={appId}
-              taken={people.map((p) => p.userId)}
-              me={me}
-              run={run}
-            />
-          )}
-        </div>
       </div>
     </>
   );
@@ -423,46 +440,5 @@ function AddChannel({
         For a private channel, first invite Prova to it in Slack.
       </span>
     </form>
-  );
-}
-
-function AddPerson({
-  appId,
-  taken,
-  me,
-  run,
-}: {
-  appId?: string;
-  taken: string[];
-  me: GetMeResponse;
-  run: (f: () => Promise<unknown>) => void;
-}) {
-  const team = useAsync(() => access.listMembers({}), []);
-  const options =
-    team.data?.members.filter(
-      (m) => !taken.includes(m.userId) && m.userId !== me.id,
-    ) ?? [];
-  if (options.length === 0) return null;
-  return (
-    <select
-      value=""
-      aria-label="Add a person"
-      onChange={(e) =>
-        e.target.value &&
-        run(() =>
-          slack.addSlackSubscription({
-            applicationId: appId ?? "",
-            userId: e.target.value,
-          }),
-        )
-      }
-    >
-      <option value="">Add a person…</option>
-      {options.map((m) => (
-        <option key={m.userId} value={m.userId}>
-          {m.displayName ? `${m.displayName} (${m.email})` : m.email}
-        </option>
-      ))}
-    </select>
   );
 }
