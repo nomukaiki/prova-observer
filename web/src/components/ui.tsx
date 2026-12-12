@@ -186,8 +186,8 @@ export function Dialog({ title, onClose, children, done, wide }: { title: string
   );
 }
 
-/** Repository (and pull request) labels of a proof, grouped by repository. The repository
- * filters the proofs list; each pull request opens its page. */
+/** Repository (and pull request) labels of a proof, grouped by repository. Both open on
+ * GitHub, in a new tab. */
 export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { links: ProofLink[]; app?: string; prTitles?: boolean; hideNone?: boolean }) {
   const appLabel = app ? (
     <a href={`/apps/${encodeURIComponent(app)}`} onClick={linkTo(`/apps/${encodeURIComponent(app)}`)} className="app-label" title={`Open the ${app} application`}>
@@ -209,7 +209,7 @@ export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { 
         const slash = repo.indexOf("/");
         return (
           <span className="repo-line" key={repo}>
-            <a href={`/proofs?repo=${repo}`} onClick={linkTo(`/proofs?repo=${repo}`)} className="repo" title={`Proofs in ${repo}`}>
+            <a href={`https://github.com/${repo}`} target="_blank" rel="noreferrer" className="repo" title={`Open ${repo} on GitHub`}>
               <RepoIcon />
               <span>
                 {slash > 0 && <span className="repo-owner">{repo.slice(0, slash + 1)}</span>}
@@ -221,10 +221,11 @@ export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { 
               .map((l) => (
                 <a
                   key={l.pullRequestNumber}
-                  href={`/pulls/${repo}/${l.pullRequestNumber}`}
-                  onClick={linkTo(`/pulls/${repo}/${l.pullRequestNumber}`)}
+                  href={l.pullRequestUrl || `https://github.com/${repo}/pull/${l.pullRequestNumber}`}
+                  target="_blank"
+                  rel="noreferrer"
                   className="repo-pr"
-                  title={l.pullRequestTitle || undefined}
+                  title={`Open on GitHub${l.pullRequestTitle ? `: ${l.pullRequestTitle}` : ""}`}
                 >
                   #{l.pullRequestNumber}
                   {prTitles && l.pullRequestTitle && <span className="repo-pr-title"> {l.pullRequestTitle}</span>}
