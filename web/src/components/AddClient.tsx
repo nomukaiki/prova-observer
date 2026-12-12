@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { access, date, errorMessage } from "../api";
 import { CopyField, DoneMark, SecretField } from "./ui";
+import { ClientIcon } from "./ClientIcon";
 
 /**
  * "Add MCP client": one dialog in two panes. On the left the client (Claude, ChatGPT, the
@@ -17,21 +18,20 @@ type Client = {
   name: string;
   /** One line under the name in the list. */
   hint: string;
-  mono: string;
   kind: Kind;
   /** The setup prompt's client ("" for any MCP client). */
   setup: string;
 };
 
 const clients: Client[] = [
-  { id: "claude", name: "Claude", hint: "Add in one click", mono: "C", kind: "app", setup: "" },
-  { id: "chatgpt", name: "ChatGPT", hint: "Paste one URL", mono: "G", kind: "app", setup: "" },
-  { id: "claude-code", name: "Claude Code", hint: "Add with one command", mono: "CC", kind: "agent", setup: "claude-code" },
-  { id: "codex", name: "Codex", hint: "Add with one command", mono: "Cx", kind: "agent", setup: "codex" },
-  { id: "cursor", name: "Cursor", hint: "Add in one click", mono: "Cu", kind: "agent", setup: "cursor" },
-  { id: "copilot", name: "GitHub Copilot", hint: "Add to VS Code in one click", mono: "GH", kind: "agent", setup: "copilot" },
-  { id: "gemini", name: "Gemini CLI", hint: "Add with one command", mono: "Ge", kind: "agent", setup: "gemini-cli" },
-  { id: "other", name: "Other agent", hint: "Any client with remote MCP", mono: "+", kind: "agent", setup: "" },
+  { id: "claude", name: "Claude", hint: "Add in one click", kind: "app", setup: "" },
+  { id: "chatgpt", name: "ChatGPT", hint: "Paste one URL", kind: "app", setup: "" },
+  { id: "claude-code", name: "Claude Code", hint: "Add with one command", kind: "agent", setup: "claude-code" },
+  { id: "codex", name: "Codex", hint: "Add with one command", kind: "agent", setup: "codex" },
+  { id: "cursor", name: "Cursor", hint: "Add in one click", kind: "agent", setup: "cursor" },
+  { id: "copilot", name: "GitHub Copilot", hint: "Add to VS Code in one click", kind: "agent", setup: "copilot" },
+  { id: "gemini", name: "Gemini CLI", hint: "Add with one command", kind: "agent", setup: "gemini-cli" },
+  { id: "other", name: "Other agent", hint: "Any client with remote MCP", kind: "agent", setup: "" },
 ];
 
 /** The MCP URL the Claude Code plugin uses unless its option is changed (pkg/setup). */
@@ -140,6 +140,40 @@ function useFirstRequest(only?: string) {
   return seen;
 }
 
+/** A one-click button in the client's colours, like "Add to Claude": the client's mark in a
+ * small tile, then the action. A link when it opens the client, a copy button otherwise. */
+function BrandButton({ icon, children, href, copy, newTab }: { icon: string; children: ReactNode; href?: string; copy?: string; newTab?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const inner = (
+    <>
+      <span className="brand-button-mark">
+        <ClientIcon id={icon} size={14} />
+      </span>
+      {copied ? "Copied" : children}
+    </>
+  );
+  if (href)
+    return (
+      <a className="brand-button" href={href} {...(newTab ? { target: "_blank", rel: "noreferrer" } : {})}>
+        {inner}
+      </a>
+    );
+  return (
+    <button
+      type="button"
+      className="brand-button"
+      disabled={!copy}
+      onClick={async () => {
+        await navigator.clipboard.writeText(copy ?? "");
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+    >
+      {inner}
+    </button>
+  );
+}
+
 function Step({ n, title, children, done }: { n: number; title: string; children: ReactNode; done?: boolean }) {
   return (
     <li className={`connect-step ${done ? "done" : ""}`}>
@@ -197,18 +231,18 @@ function AddAgent({ c, mcpUrl, token }: { c: Client; mcpUrl: string; token: bool
       {tab === "click" && c.id === "cursor" && (
         <>
           <p className="muted">Opens Cursor with Prova filled in. Or add it to ~/.cursor/mcp.json yourself.</p>
-          <a className="button primary connect-cta" href={cursorLink(mcpUrl, token)}>
+          <BrandButton icon="cursor" href={cursorLink(mcpUrl, token)}>
             Add to Cursor
-          </a>
+          </BrandButton>
           <CopyField label="~/.cursor/mcp.json" value={JSON.stringify({ mcpServers: { prova: cursorConfig(mcpUrl, token) } }, null, 2)} multiline />
         </>
       )}
       {tab === "click" && c.id === "copilot" && (
         <>
           <p className="muted">Opens VS Code with Prova filled in, ready for Copilot's agent mode. Or run the command yourself.</p>
-          <a className="button primary connect-cta" href={vscodeLink(mcpUrl)}>
+          <BrandButton icon="vscode" href={vscodeLink(mcpUrl)}>
             Add to VS Code
-          </a>
+          </BrandButton>
           <CopyField label="Command" value={cmds} />
         </>
       )}
@@ -218,7 +252,16 @@ function AddAgent({ c, mcpUrl, token }: { c: Client; mcpUrl: string; token: bool
             Paste this into {c.id === "other" ? "your coding agent" : c.name}. It adds the server, the Prova skill and the rule that makes it publish proofs.
             {token && " It reads the token from PROVA_TOKEN and never contains it."}
           </p>
-          {error ? <p className="error-text">{error}</p> : <CopyField label="Prompt" value={prompt || "Loading…"} multiline />}
+          {error ? (
+            <p className="error-text">{error}</p>
+          ) : (
+            <>
+              <BrandButton icon={c.id} copy={prompt}>
+                Copy prompt for {c.id === "other" ? "your agent" : c.name}
+              </BrandButton>
+              <CopyField label="Prompt" value={prompt || "Loading…"} multiline />
+            </>
+          )}
         </>
       )}
       {tab === "manual" &&
@@ -244,9 +287,9 @@ function AddApp({ c, mcpUrl }: { c: Client; mcpUrl: string }) {
     return (
       <>
         <p className="muted">Opens Claude's connector settings with Prova filled in.</p>
-        <a className="button primary connect-cta" href={claudeLink(mcpUrl)} target="_blank" rel="noreferrer">
+        <BrandButton icon="claude" href={claudeLink(mcpUrl)} newTab>
           Add to Claude
-        </a>
+        </BrandButton>
         <p className="muted small">Adding a custom connector by hand? Paste this server URL.</p>
         <CopyField label="MCP server" value={mcpUrl} />
         {local && <p className="muted small">Claude connects from the internet, so this needs Prova on a public HTTPS address.</p>}
@@ -256,17 +299,17 @@ function AddApp({ c, mcpUrl }: { c: Client; mcpUrl: string }) {
   return (
     <>
       <p className="muted">
-        ChatGPT has no link that fills this in. In ChatGPT open <strong>Plugins</strong>, select <strong>+</strong>, then <strong>Add custom MCP server</strong>. Name
-        it Prova, paste this URL and choose OAuth.
+        Opens ChatGPT. It has no link that fills Prova in, so open <strong>Plugins</strong>, select <strong>+</strong>, then <strong>Add custom MCP server</strong>.
+        Name it Prova, paste this URL and choose OAuth.
       </p>
+      <BrandButton icon="chatgpt" href="https://chatgpt.com/" newTab>
+        Open ChatGPT
+      </BrandButton>
       <CopyField label="MCP server" value={mcpUrl} />
       <p className="muted small">
         Custom MCP servers are on ChatGPT Business, Enterprise and Edu, on the web. An admin may need to allow them.
         {local && " ChatGPT connects from the internet, so this needs Prova on a public HTTPS address."}
       </p>
-      <a className="button connect-cta" href="https://chatgpt.com/" target="_blank" rel="noreferrer">
-        Open ChatGPT
-      </a>
     </>
   );
 }
@@ -387,8 +430,8 @@ export function ConnectClient({ mcpUrl, onClose, onDone, onChange, initial = "cl
           {clients.map((x) => (
             <li key={x.id}>
               <button type="button" role="radio" aria-checked={x.id === c.id} className={`connect-item ${x.id === c.id ? "on" : ""}`} onClick={() => pick(x.id)}>
-                <span className={`agent-mono ${x.id === "other" ? "other" : ""}`} aria-hidden>
-                  {x.mono}
+                <span className="client-icon" aria-hidden>
+                  <ClientIcon id={x.id} />
                 </span>
                 <span>
                   <span className="connect-item-name">{x.name}</span>
