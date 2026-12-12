@@ -294,3 +294,22 @@ function RepoIcon() {
     </svg>
   );
 }
+
+/** Move to another folder or app: a folder with an arrow into it. */
+export function MoveIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M1.75 4.25v8a1.25 1.25 0 0 0 1.25 1.25h10a1.25 1.25 0 0 0 1.25-1.25v-6.5A1.25 1.25 0 0 0 13 4.5H8L6.5 2.75H3a1.25 1.25 0 0 0-1.25 1.25z" />
+      <path d="M6 9h4.5M8.75 7.25 10.5 9l-1.75 1.75" />
+    </svg>
+  );
+}
+
+/** Delete: a trash can. */
+export function TrashIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2.5 4h11M6.5 4V2.75h3V4M4 4l.6 8.9a1.25 1.25 0 0 0 1.25 1.1h4.3a1.25 1.25 0 0 0 1.25-1.1L12 4M6.75 6.75v4.5M9.25 6.75v4.5" />
+    </svg>
+  );
+}

@@ -748,3 +748,5 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
   .action-bar { padding: 0.5rem; }
   .action-bar-right { margin-left: 0; justify-content: flex-start; }
 }
+.button.small.icon-only { display: inline-grid; place-items: center; padding: 0; width: 2rem; min-height: 1.85rem; }
+.button.small.icon-only svg { display: block; }

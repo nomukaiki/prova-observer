@@ -1,7 +1,7 @@
 import { proofs, comments, date } from "../api";
 import { useAsync } from "../useAsync";
 import { ago, envLabel, isSensitive, shortSha } from "../format";
-import { ErrorBox, Link, Loading, RepoLinks, SensitivityBadge, StatusBadge } from "../components/ui";
+import { ErrorBox, Link, Loading, MoveIcon, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon } from "../components/ui";
 import { EvidenceGroup, isMedia } from "../components/Evidence";
 import { ImageViewer } from "../components/ImageViewer";
 import { CommentsSection, CopyPromptButton, rejectionPrompt } from "../components/Comments";
@@ -284,12 +284,12 @@ function ActionBar({
             Mark as new
           </button>
         )}
-        <button className="button small" onClick={() => onAction("move")}>
-          {p.app ? "Move to app…" : "Add to app…"}
+        <button className="button small icon-only" onClick={() => onAction("move")} title={p.app ? "Move to another app" : "Add to an app"} aria-label={p.app ? "Move to app…" : "Add to app…"}>
+          <MoveIcon />
         </button>
         {p.canDelete && !trashed && (
-          <button className="button small" onClick={() => onAction("delete")}>
-            Delete…
+          <button className="button small icon-only" onClick={() => onAction("delete")} title="Delete" aria-label="Delete…">
+            <TrashIcon />
           </button>
         )}
         {p.canDelete && trashed && (
