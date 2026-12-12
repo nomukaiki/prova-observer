@@ -11,6 +11,7 @@ import type { Repository } from "../gen/prova/v1/repository_pb";
 import { CopyField, Dialog, DoneMark, Empty, ErrorBox, Link, Loading } from "../components/ui";
 import { Welcome } from "../components/Welcome";
 import { FolderNav, ProofFilters, ProofsPane, SideLayout, useProofList, useProofQuery } from "./Proofs";
+import { SlackSettings } from "../components/Slack";
 
 const docsURL = "https://github.com/nomukaiki/prova-observer/blob/main/docs/github-app.md";
 
@@ -377,6 +378,7 @@ const sections = [
   { key: "repositories", label: "Repositories" },
   { key: "automation", label: "Automation" },
   { key: "access", label: "Access" },
+  { key: "slack", label: "Slack" },
   { key: "setup", label: "Agent setup" },
   { key: "manage", label: "Manage", manage: true },
 ];
@@ -420,6 +422,7 @@ function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setu
   if (current?.key === "repositories") main = <Repositories a={a} installUrl={setup.githubAppInstallUrl} me={me} manage={manage} onChange={reload} />;
   else if (current?.key === "automation") main = <Automation a={a} manage={manage} onChange={reload} />;
   else if (current?.key === "access") main = <Access a={a} me={me} manage={manage} onChange={reload} />;
+  else if (current?.key === "slack") main = <SlackSettings appId={a.id} appName={a.name} me={me} back="/settings" />;
   else if (current?.key === "setup") main = a.proofCount === 0 ? onboarding : <AgentSetupSection a={a} setup={setup} />;
   else if (current?.key === "manage") main = <Manage a={a} onChange={reload} />;
   else main = <ProofsPane pq={pq} data={data} grouped={false} showApp={false} filtered={filtered} onChange={reload} empty={onboarding} />;

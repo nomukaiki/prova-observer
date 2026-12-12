@@ -1,7 +1,7 @@
 // Package api serves everything on Prova's public origin except the MCP endpoint itself:
 // the Connect API (gRPC, gRPC-Web and JSON over HTTP) under /api, tus uploads under
 // /uploads, signed evidence downloads under /blobs, the GitHub App webhook, the OAuth
-// authorization server, browser sign-in, onboarding material under /setup, a reverse
+// authorization server, Add to Slack, browser sign-in, onboarding material under /setup, a reverse
 // proxy to the MCP server at /mcp, and the web UI.
 //
 // Distributions (prova-cloud) build their own handler from Options: ResolveOrganization
@@ -30,6 +30,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/live"
 	"github.com/nomukaiki/prova-observer/pkg/oauth"
 	"github.com/nomukaiki/prova-observer/pkg/setup"
+	"github.com/nomukaiki/prova-observer/pkg/slack"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
@@ -66,6 +67,8 @@ type Options struct {
 	OAuth    *oauth.Server  // optional
 	Sessions *auth.Sessions // optional
 	GitHub   *github.App    // optional
+	// Slack is the Slack app for notifications (ADR 0026); nil turns Slack off.
+	Slack *slack.App
 	// InstallationOrg chooses the team for a new GitHub App installation that arrives by
 	// webhook. Nil means the team ResolveOrganization returns for the webhook request
 	// (single-team engine). store.ErrNotFound leaves the installation unlinked until someone
@@ -151,6 +154,7 @@ func NewHandler(o Options) (http.Handler, error) {
 	api.Handle(provav1connect.NewApplicationServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewUsageServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewCommentServiceHandler(s, opts...))
+	api.Handle(provav1connect.NewSlackServiceHandler(s, opts...))
 	api.HandleFunc("GET /events", s.events)
 
 	mux := http.NewServeMux()
@@ -166,6 +170,10 @@ func NewHandler(o Options) (http.Handler, error) {
 			mux.HandleFunc("GET /github/install", s.githubInstall)
 			mux.HandleFunc("GET /github/setup", s.githubSetup)
 		}
+	}
+	if o.Slack != nil {
+		mux.HandleFunc("GET /slack/install", s.slackInstall)
+		mux.HandleFunc("GET /slack/oauth", s.slackOAuth)
 	}
 	mux.HandleFunc("GET /setup/skill.md", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")

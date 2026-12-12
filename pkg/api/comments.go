@@ -121,6 +121,7 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 			return nil, storeErr(err, "comment")
 		}
 	}
+	s.announce(ctx, store.SlackEventComment, saved.ID, 0)
 	return connect.NewResponse(&provav1.AddCommentResponse{Comment: s.toComment(p, saved)}), nil
 }
 

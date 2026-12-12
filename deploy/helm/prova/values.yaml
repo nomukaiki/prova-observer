@@ -20,6 +20,7 @@ secrets:
   PROVA_OIDC_CLIENT_SECRET: ""
   PROVA_GITHUB_PRIVATE_KEY: ""
   PROVA_GITHUB_WEBHOOK_SECRET: ""
+  PROVA_SLACK_CLIENT_SECRET: ""
   SANCHO_TOKEN: ""
 
 # Non-secret settings (see .env.example for every variable).
@@ -28,6 +29,8 @@ config:
   PROVA_OIDC_CLIENT_ID: ""
   PROVA_ALLOWED_DOMAINS: ""
   PROVA_GITHUB_APP_ID: ""
+  PROVA_SLACK_CLIENT_ID: ""
+  PROVA_SLACK_REDIRECT_URL: ""
   PROVA_LOG_FORMAT: json
   SANCHO_ENDPOINT: ""
 

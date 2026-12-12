@@ -16,6 +16,9 @@
 //	PROVA_STORAGE             local (default) or gcs
 //	PROVA_GITHUB_APP_*        GitHub App for PR metadata and comments
 //	PROVA_GITHUB_CLIENT_*     the App's OAuth client: Install on GitHub returns to Prova (ADR 0021)
+//	PROVA_SLACK_CLIENT_ID, PROVA_SLACK_CLIENT_SECRET  Slack app for notifications (ADR 0026, docs/slack.md)
+//	PROVA_SLACK_REDIRECT_URL  its OAuth redirect URL (default PROVA_PUBLIC_URL/slack/oauth)
+//	PROVA_SLACK_URL           another Slack, e.g. https://slack-gov.com (default slack.com)
 //	PROVA_GITHUB_API_URL, PROVA_GITHUB_WEB_URL  GitHub Enterprise Server (default github.com)
 //
 // Without sign-in and without an admin token the deployment is open (local development
@@ -49,6 +52,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/httpserver"
 	"github.com/nomukaiki/prova-observer/pkg/live"
 	"github.com/nomukaiki/prova-observer/pkg/oauth"
+	"github.com/nomukaiki/prova-observer/pkg/slack"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 	"github.com/nomukaiki/prova-observer/web"
 )
@@ -149,10 +153,11 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if dir := os.Getenv("PROVA_WEB_DIR"); dir != "" {
 		webFS = os.DirFS(dir)
 	}
+	sl := slack.New(os.Getenv("PROVA_SLACK_CLIENT_ID"), os.Getenv("PROVA_SLACK_CLIENT_SECRET"), os.Getenv("PROVA_SLACK_REDIRECT_URL")).WithBaseURL(os.Getenv("PROVA_SLACK_URL"))
 	h, err := api.NewHandler(api.Options{
 		Store: st, Blob: blobs, PublicURL: publicURL, ResolveOrganization: orgID, SigningKey: signingKey(log),
 		NoEmbeds: !config.Bool("PROVA_EVIDENCE_EMBEDS", true),
-		Auth:     authn, OAuth: oa, Sessions: sessions, GitHub: gh,
+		Auth:     authn, OAuth: oa, Sessions: sessions, GitHub: gh, Slack: sl,
 		MCPUpstream: config.String("PROVA_MCP_UPSTREAM", "http://localhost:8081"), Web: webFS,
 		Limits: api.Limits{
 			MaxUploadBytes: int64(config.Int("PROVA_MAX_UPLOAD_MB", 5120)) << 20,
@@ -164,7 +169,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	log.Info("starting", "version", buildinfo.Version, "public_url", publicURL, "team", org.Name, "sign_in", sessions != nil, "github_app", gh != nil)
+	log.Info("starting", "version", buildinfo.Version, "public_url", publicURL, "team", org.Name, "sign_in", sessions != nil, "github_app", gh != nil, "slack", sl != nil)
 	return httpserver.Run(ctx, config.String("PROVA_ADDR", ":8080"), h, func(ctx context.Context) error { return pg.Ping(ctx) })
 }
 

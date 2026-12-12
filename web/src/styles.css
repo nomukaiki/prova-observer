@@ -790,6 +790,22 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .agent-item-icon.count.none { background: var(--surface); color: var(--muted); }
 @media (max-width: 640px) { .agent-box { flex-direction: column; align-items: stretch; } }
 
+/* Slack settings (ADR 0026) */
+.slack-settings h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.slack-workspace { display: flex; align-items: center; gap: 0.75rem; }
+.slack-ws-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 8px; background: #fff; border: 1px solid var(--border); flex: none; }
+.slack-ws-text { flex: 1; }
+.slack-connect p { margin-top: 0; }
+.slack-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.slack-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+.slack-list li:last-child { border-bottom: none; }
+.slack-settings .inline-form { align-items: center; margin: 0; }
+.slack-ws-note { margin: -0.25rem 0 0.75rem; }
+.slack-target { flex: 1; min-width: 0; }
+.slack-events { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.slack-events .chip:disabled { cursor: default; }
+@media (max-width: 640px) { .slack-list li { flex-wrap: wrap; } .slack-events { order: 3; width: 100%; } }
+
 /* Schrödinger's proof (ADR 0028): the cat and the box on pages for deleted proofs and 404s.
    Line drawn in the text colour on the page ground, the tick in iris; no gradients or glows. */
 .qcat { display: block; color: var(--text-2); }

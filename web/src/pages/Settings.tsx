@@ -5,6 +5,7 @@ import { ago } from "../format";
 import { AddClientDialog } from "../components/AddClient";
 import { CopyField, Dialog, Empty, ErrorBox, Loading, SecretField } from "../components/ui";
 import { AgentReady } from "../components/AgentSetup";
+import { SlackSettings } from "../components/Slack";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 function Agents({ me }: { me: GetMeResponse }) {
@@ -391,6 +392,7 @@ export function Settings({ me }: { me: GetMeResponse }) {
         <h1>Settings</h1>
       </div>
       <Members me={me} />
+      <SlackSettings me={me} back="/settings" />
       <Agents me={me} />
       <TrustPolicies />
       <ApiTokens />
