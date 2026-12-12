@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { access, date, errorMessage } from "../api";
-import { CopyField, DoneMark, SecretField } from "./ui";
+import { CopyField, DoneMark, SecretField, openModal } from "./ui";
 import { ClientIcon } from "./ClientIcon";
 
 /**
@@ -499,11 +499,11 @@ export function AddClientDialog({ mcpUrl, onClose, onCreated }: { mcpUrl: string
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
-    d?.showModal();
+    openModal(d);
     return () => d?.close();
   }, []);
   return (
-    <dialog ref={ref} className="dialog connect-dialog" onClose={onClose} onCancel={onClose} aria-label="Connect an MCP client">
+    <dialog ref={ref} tabIndex={-1} className="dialog connect-dialog" onClose={onClose} onCancel={onClose} aria-label="Connect an MCP client">
       <ConnectClient mcpUrl={mcpUrl} onClose={onClose} onChange={onCreated} />
     </dialog>
   );

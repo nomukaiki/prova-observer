@@ -11,7 +11,7 @@ import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
 import { ProofFolder, ProofStatus, ReviewVerdict, type Proof } from "../gen/prova/v1/proof_pb";
 import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
 import { cameFrom, navigate } from "../router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { MissingProof, ProofInBox } from "../components/Quantum";
 
@@ -32,6 +32,13 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   useEffect(() => {
     if (person && loaded && !loaded.viewed) proofs.setProofsViewed({ ids: [loaded.id], viewed: true }).catch(() => {});
   }, [person, loaded]);
+  // A review given from the bottom bar scrolls to its outcome, shown under that bar.
+  const actedAtEnd = useRef(false);
+  useEffect(() => {
+    if (!actedAtEnd.current || !loaded?.review) return;
+    actedAtEnd.current = false;
+    document.querySelector(".end-status")?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [loaded]);
   // Where the proof is listed: its application's page, or All proofs.
   const home = loaded?.app ? `/apps/${encodeURIComponent(loaded.app)}` : "/proofs";
   // The list the person opened the proof from (with its view and filters), else home.
@@ -62,7 +69,16 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   };
   const openCount = thread.data?.openCount ?? p.openCommentCount;
   const bar = (where: "top" | "bottom") => (
-    <ActionBar where={where} p={p} person={person} trashed={trashed} onAction={setAction} onAsk={setAsking} onRestore={restore} onChange={res.reload} />
+    <ActionBar
+      where={where}
+      p={p}
+      person={person}
+      trashed={trashed}
+      onAction={setAction}
+      onAsk={(v) => ((actedAtEnd.current = where === "bottom"), setAsking(v))}
+      onRestore={restore}
+      onChange={() => ((actedAtEnd.current = where === "bottom"), res.reload())}
+    />
   );
   const jump = (n: number) => (ev: React.MouseEvent) => {
     ev.preventDefault();
@@ -212,6 +228,20 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
       {p.evidence.length === 0 && <p className="muted">No evidence attached yet.</p>}
       <CommentsSection proofId={p.id} threads={threads} evidence={p.evidence} stepOf={stepOf} onChange={thread.reload} onOpenPin={openPin} />
       {bar("bottom")}
+      {/* Once the proof is reviewed, its outcome and the hand-off to the agent repeat under
+          the bottom action bar, so a review given there shows its outcome where it was given. */}
+      {p.review && !trashed && (
+        <section className="end-status" aria-label="Review outcome">
+          {p.links.some((l) => l.pullRequestNumber > 0) && (
+            <div className="end-pr">
+              <span className="muted small">Pull request</span>
+              <RepoLinks links={p.links} prTitles />
+            </div>
+          )}
+          <ReviewBanner p={p} />
+          <AgentBox p={p} openComments={openCount} />
+        </section>
+      )}
       {shot >= 0 && (
         <ImageViewer
           shots={shots}

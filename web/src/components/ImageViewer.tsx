@@ -3,10 +3,10 @@ import { comments as api } from "../api";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import type { Evidence } from "../gen/prova/v1/evidence_pb";
 import type { ProofStep } from "../gen/prova/v1/proof_pb";
-import { StatusBadge } from "./ui";
 import { DataSource } from "../gen/prova/v1/evidence_pb";
 import { sourceLabel } from "../format";
 import { Composer, Thread } from "./Comments";
+import { openModal, StatusBadge } from "./ui";
 
 type View = { s: number; x: number; y: number };
 type Size = { w: number; h: number };
@@ -134,8 +134,8 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
 
   useEffect(() => {
     const d = dialog.current;
-    if (d && !d.open) d.showModal();
-    // The screenshot takes the focus, not the Close button, so the first click on it acts.
+    openModal(d, false);
+    // The screenshot takes the focus, so the first click on it acts and keys zoom it.
     stageRef.current?.focus({ preventScroll: true });
   }, []);
 
@@ -455,6 +455,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className="lightbox viewer"
       aria-label={e.title || "Screenshot"}
       onClose={onClose}
