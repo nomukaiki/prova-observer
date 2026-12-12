@@ -486,7 +486,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "get_proof", Title: "Get proof",
-		Description: "Read one proof with its steps, links, evidence and review (approved, changes_requested or rejected, by whom, with the reviewer's note), whether a person closed it,, and the proofs it supersedes or is superseded by. Evidence urls download the files for 15 minutes.",
+		Description: "Read one proof with its steps, links, evidence and review (approved, changes_requested or rejected, by whom, with the reviewer's note), whether a person closed it, and the proofs it supersedes or is superseded by. A proof a person sent back (changes_requested or rejected) carries next_step: what to do to answer it. Evidence urls download the files for 15 minutes.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in GetProofIn) (*mcp.CallToolResult, ProofOut, error) {
 		res, err := c.proofs.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: in.ID}))

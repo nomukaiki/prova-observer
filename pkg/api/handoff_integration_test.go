@@ -119,7 +119,7 @@ func TestPostHandoff(t *testing.T) {
 	if err := e.st.SetRepositoryInstallation(ctx, e.orgA, "acme", name, time.Now().UnixNano()%1e9, time.Now().UnixNano()%1e12, "main"); err != nil {
 		t.Fatal(err)
 	}
-	if h := get().GetHandoff(); !h.GetAvailable() || h.GetAutomatic() || !strings.Contains(h.GetComment(), `supersedes "`+id+`"`) {
+	if h := get().GetHandoff(); !h.GetAvailable() || h.GetAutomatic() || !strings.Contains(h.GetComment(), "proof `"+id+"`") {
 		t.Fatalf("hand-off with the App: %v", h)
 	}
 
@@ -156,7 +156,7 @@ func TestPostHandoff(t *testing.T) {
 	if len(c) != 1 || !strings.HasPrefix(c[0], repo+"#7: "+github.HandoffMarker) {
 		t.Fatalf("comments: %v", c)
 	}
-	for _, want := range []string{"requested changes", "http://a.test/proofs/" + id, `supersedes "` + id + `"`, "get_proof"} {
+	for _, want := range []string{"requested changes", "http://a.test/proofs/" + id, "`get_proof` for proof `" + id + "`"} {
 		if !strings.Contains(c[0], want) {
 			t.Errorf("comment lacks %q:\n%s", want, c[0])
 		}

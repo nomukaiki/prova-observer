@@ -190,7 +190,7 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
             {back && prompt && openPulls(p).length > 0 ? (
               <div className="handoff-options">
                 <div className="handoff-option">
-                  <h4>Give it to your agent</h4>
+                  <h4>Prompt</h4>
                   <code className="prompt-preview">{prompt}</code>
                   <div className="agent-box-actions">
                     <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
@@ -199,7 +199,7 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
                   </div>
                 </div>
                 <div className="handoff-option">
-                  <h4>Or post it on the pull request</h4>
+                  <h4>GitHub comment</h4>
                   {p.handoff?.available && p.handoff.comment ? (
                     <>
                       <CommentPreview md={p.handoff.comment} />
@@ -230,14 +230,15 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
   );
 }
 
-/** Inline Markdown of the hand-off comment: **bold** and [links](url), as GitHub shows them. */
+/** Inline Markdown of the hand-off comment: **bold**, [links](url) and `code`, as GitHub shows them. */
 function inline(text: string): React.ReactNode[] {
   const out: React.ReactNode[] = [];
-  const re = /\*\*(.+?)\*\*|\[((?:\\.|[^\]])+)\]\(([^)\s]+)\)/g;
+  const re = /\*\*(.+?)\*\*|\[((?:\\.|[^\]])+)\]\(([^)\s]+)\)|`([^`]+)`/g;
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     out.push(text.slice(last, m.index));
     if (m[1] !== undefined) out.push(<strong key={m.index}>{m[1]}</strong>);
+    else if (m[4] !== undefined) out.push(<code key={m.index}>{m[4]}</code>);
     else out.push(<span key={m.index} className="comment-link">{m[2].replace(/\\(.)/g, "$1")}</span>);
     last = m.index + m[0].length;
   }
@@ -327,7 +328,6 @@ function PostHandoffDialog({ p, target, canAuto, onClose, onDone }: { p: Proof; 
   const [always, setAlways] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const pulls = openPulls(p);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -351,32 +351,11 @@ function PostHandoffDialog({ p, target, canAuto, onClose, onDone }: { p: Proof; 
     }
   };
   return (
-    <Dialog title={`Post the hand-off on ${target}`} onClose={onClose}>
+    <Dialog title={`Post on ${target}?`} onClose={onClose}>
       <form onSubmit={submit} className="handoff-dialog">
-        <p>
-          Prova's GitHub App adds a comment on{" "}
-          {pulls.map((l, i) => (
-            <span key={i}>
-              {i > 0 && ", "}
-              <strong>
-                {l.repository}#{l.pullRequestNumber}
-              </strong>
-            </span>
-          ))}{" "}
-          asking the coding agent watching it to address this review and publish a new proof that replaces this one.
-        </p>
-        <p className="muted small">The comment links to this proof. Your review note and comments stay in Prova, where the agent reads them.</p>
         <label className="handoff-auto">
           <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
-          <span>
-            {canAuto ? (
-              <>
-                Don't ask again: post automatically whenever a {p.app} proof is sent back. You can change this in the {p.app} Automation settings.
-              </>
-            ) : (
-              "Don't ask me again in this browser"
-            )}
-          </span>
+          <span>{canAuto ? "Don't ask again: post automatically" : "Don't ask again"}</span>
         </label>
         {error && <p className="error-text">{error}</p>}
         <div className="dialog-actions">
@@ -400,32 +379,21 @@ function HandoffStatus({ p }: { p: Proof }) {
     if (!hasPull) return null;
     return <p className="handoff-status muted small">Install the GitHub App on the repository to post this hand-off on the pull request.</p>;
   }
-  if (h.posted.length === 0 && !h.automatic) return null;
+  if (h.posted.length === 0) return null;
   return (
     <div className="handoff-status small">
       {h.posted.map((x, i) => (
         <div key={i} className="handoff-posted">
-          <span aria-hidden>✓</span> Posted on{" "}
+          <span aria-hidden>✓</span> {x.poster ? "Posted on" : "Posted automatically on"}{" "}
           <a href={x.commentUrl} target="_blank" rel="noreferrer">
             {x.repository}#{x.pullRequestNumber} ↗
           </a>{" "}
           <span className="muted">
-            {x.poster ? `by ${x.poster.displayName}` : "automatically"} · {ago(date(x.postTime))}
+            {x.poster ? `by ${x.poster.displayName} · ` : ""}
+            {ago(date(x.postTime))}
           </span>
         </div>
       ))}
-      {h.automatic && h.available && (
-        <div className="muted">
-          Prova posts this on the pull request automatically when a proof is sent back
-          {p.app && (
-            <>
-              {" "}
-              (<Link to={`/apps/${encodeURIComponent(p.app)}/automation`}>{p.app} Automation settings</Link>)
-            </>
-          )}
-          .
-        </div>
-      )}
     </div>
   );
 }

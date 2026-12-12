@@ -13,24 +13,21 @@ review without anyone pasting a prompt.
 - **Post on PR.** A proof sent back (changes requested or rejected) with an open pull
   request shows two options side by side under the review summary: the prompt with *Copy
   prompt*, and the GitHub comment as it will read (`ProofHandoff.comment`) with *Post on PR
-  #n* (*Post on the pull requests* for several), each button under its text. It opens a dialog that says where the comment goes and what it
-  carries. Its checkbox, "Don't ask again", turns on the app's automatic posting for team
-  admins (so later send-backs post on their own and the button posts without asking), and
-  for others stops the dialog in that browser (`localStorage` `prova.handoff.noask`). `ProofService.PostHandoff`
-  posts a new comment, as the GitHub App, on each linked pull request that is not merged or
-  closed and whose repository has the App. People only (editors of a restricted app, as for
-  reviewing). It answers `failed_precondition` when the proof was not sent back, the server
-  has no App or no pull request qualifies, and `unavailable` when GitHub took none of the
-  comments. Posting again posts a new comment (*Post again*).
+  #n* (*Post on the pull requests* for several), each button under its text. It asks first
+  in a plain confirmation dialog whose "Don't ask again" turns on the app's automatic posting
+  for team admins (so later send-backs post on their own and the button posts without
+  asking), and for others stops the dialog in that browser (`localStorage`
+  `prova.handoff.noask`). Comments Prova posted on its own read "Posted automatically".
 - **A new comment, not the summary.** Prova's summary comment is edited in place and so does
   not notify; agents and people watching a pull request react to new comments. The hand-off
   starts with `<!-- prova:handoff -->`, so it is never mistaken for the summary
   (`<!-- prova:summary -->`).
 - **What it says.** Who sent which proof back (linked), how many review comments are open,
-  and the prompt: read the review with `get_proof` and `list_comments`, make the changes,
-  publish a proof that supersedes it, reply to the comments and update the Proof section. It
-  never repeats the review note or the comments: comments on public repositories are public,
-  while Prova requires sign-in. The agent reads them through Prova's MCP server.
+  and one line for the agent: read the review with Prova's `get_proof` for proof `<id>`.
+  `get_proof` (MCP) returns `next_step` for a proof sent back that no proof replaces yet:
+  read the note and the comments, fix them, create a proof that supersedes it, reply to the
+  comments and refresh the Proof section. The comment never repeats the review note or the
+  comments: comments on public repositories are public, while Prova requires sign-in.
 - **Automatically.** The application automation `pr_handoff` (off by default; Applications →
   Automation, or "Don't ask again" in the Post on PR dialog for team admins) posts it on its own: a review
   that sends a proof back queues `pr_handoff` for 15 seconds, like the Slack notification,

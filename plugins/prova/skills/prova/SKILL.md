@@ -74,8 +74,8 @@ review. When asked to address a proof that was sent back ("Proof <id> was sent b
 or "…was rejected in Prova…"), including from a Prova comment on a pull request you are
 working on (it starts with `<!-- prova:handoff -->` and is posted by Prova's GitHub App):
 
-1. `get_proof` for `review.verdict` and `review.note`, and `list_comments` for the open
-   comments.
+1. `get_proof` for `review.verdict`, `review.note` and `next_step` (what to do), and
+   `list_comments` for the open comments.
 2. Make the changes the review asks for.
 3. `create_proof` with `supersedes` set to the reviewed proof's id. Without `app` or
    `pull_requests` it keeps the reviewed proof's. Run the scenario again, attach fresh
