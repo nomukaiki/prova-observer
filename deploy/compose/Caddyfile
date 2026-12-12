@@ -8,7 +8,9 @@
 }
 
 {$PROVA_DOMAIN} {
-	encode zstd gzip
+	# Live updates (/api/events, server-sent events) stay uncompressed so each event leaves at once.
+	@compress not path /api/events
+	encode @compress zstd gzip
 
 	header {
 		Strict-Transport-Security "max-age=31536000"
@@ -16,7 +18,7 @@
 	}
 
 	handle {
-		# flush_interval -1 keeps MCP streamable HTTP responses (SSE) unbuffered.
+		# flush_interval -1 keeps server-sent events (MCP streamable HTTP, /api/events) unbuffered.
 		reverse_proxy api:8080 {
 			flush_interval -1
 		}

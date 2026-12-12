@@ -8,7 +8,7 @@ const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? o
 
 /** Moves proofs to an app: pick one of the team's apps, type a new one, or remove the label. */
 export function MoveDialog({ proofs, onClose, onDone }: { proofs: Proof[]; onClose: () => void; onDone: () => void }) {
-  const apps = useAsync(() => api.listApps({}), []);
+  const apps = useAsync(() => api.listApps({}), [], ["apps"]);
   const current = new Set(proofs.map((p) => p.app));
   const [app, setApp] = useState(current.size === 1 ? [...current][0] : "");
   const [busy, setBusy] = useState(false);

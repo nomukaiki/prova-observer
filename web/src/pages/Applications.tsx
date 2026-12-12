@@ -97,7 +97,7 @@ function ConnectedBanner() {
 
 /** The home page: every application, with its new and ready proofs. */
 export function Applications({ me }: { me: GetMeResponse }) {
-  const list = useAsync(() => applications.listApplications({}), []);
+  const list = useAsync(() => applications.listApplications({}), [], ["apps", "proofs"]);
   const [creating, setCreating] = useState(false);
   const manage = canManage(me);
   // A team with no apps, no repositories and no agents is welcomed to connect its agent.
@@ -380,7 +380,7 @@ const sections = [
 ];
 
 export function ApplicationDetail({ id, section, me }: { id: string; section: string; me: GetMeResponse }) {
-  const res = useAsync(() => applications.getApplication({ application: id }), [id]);
+  const res = useAsync(() => applications.getApplication({ application: id }), [id], ["apps", "proofs"]);
   // Until the first proof, check every 10 s so the card follows the agent's setup: the
   // repository it connects and then the first proof, which replaces the card.
   const waiting = res.data?.application?.proofCount === 0;
@@ -502,7 +502,7 @@ function Onboarding({
   tick: number;
   onChange: () => void;
 }) {
-  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick]);
+  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick], ["agents"]);
   const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
   const names = agentNames(active.map((x) => x.name));
   // An agent that has called Prova means proofs can already come in: no step for it.
@@ -886,7 +886,7 @@ function EditDialog({ a, onClose, onDone }: { a: Application; onClose: () => voi
 }
 
 function MergeDialog({ a, onClose }: { a: Application; onClose: () => void }) {
-  const list = useAsync(() => applications.listApplications({}), []);
+  const list = useAsync(() => applications.listApplications({}), [], ["apps", "proofs"]);
   const [into, setInto] = useState("");
   const [error, setError] = useState("");
   const others = list.data?.applications.filter((x) => x.id !== a.id) ?? [];

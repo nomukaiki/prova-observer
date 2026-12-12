@@ -60,6 +60,14 @@ Every handler acts in the caller's team. A scope interceptor checks the method's
 `admin`. Credentials limited to repositories (API tokens, CI policies) may only change
 proofs linked to those repositories.
 
+## Live updates
+
+Database triggers send a Postgres notification (`prova_live`) with the team and a topic
+(`proofs`, `comments`, `pulls`, `apps`, `agents`) whenever what the UI shows changes, from any
+process. Each api process listens once (`pkg/live`) and streams the topics of the caller's team
+to open pages over server-sent events at `GET /api/events`; pages reload through the API.
+Events carry no ids or content (ADR 0025).
+
 ## Uploads and downloads
 
 - `CreateUpload` creates the evidence item in state `uploading` and returns a tus URL and a

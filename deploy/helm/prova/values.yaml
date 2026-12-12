@@ -58,12 +58,12 @@ serviceAccount:
   create: true
   name: ""
   # e.g. GKE Workload Identity for GCS: iam.gke.io/gcp-service-account: prova@PROJECT.iam.gserviceaccount.com
-  annotations: {}
+  annotations: {}  # live updates (/api/events) stream; keep proxy read timeouts above 30s (pings every 25s)
 
 ingress:
   enabled: false
   className: ""
-  annotations: {}
+  annotations: {}  # live updates (/api/events) stream; keep proxy read timeouts above 30s (pings every 25s)
   host: prova.example.com
   tls: []          # - secretName: prova-tls
 
