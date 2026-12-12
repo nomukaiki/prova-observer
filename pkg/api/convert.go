@@ -146,6 +146,9 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 	if p.ClosedAt != nil {
 		out.ClosedBy = &provav1.Author{Kind: reverse(authorNames, p.CloserKind), Id: p.CloserID, DisplayName: p.CloserName}
 	}
+	if p.DeletedAt != nil && p.DeleterKind != "" {
+		out.DeletedBy = toAuthor(store.Actor{Kind: p.DeleterKind, ID: p.DeleterID, Name: p.DeleterName})
+	}
 	if p.Supersedes != nil {
 		out.Supersedes = s.toProofRef(origin, *p.Supersedes)
 	}
@@ -256,3 +259,29 @@ func validateText(field, v string, max int) error {
 	return nil
 }
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// toAuthor converts who did something; nil when nobody is recorded.
+func toAuthor(a store.Actor) *provav1.Author {
+	if a.Kind == "" {
+		return nil
+	}
+	return &provav1.Author{Kind: reverse(authorNames, a.Kind), Id: a.ID, DisplayName: a.Name}
+}
+
+// toDeletedProof converts the record of a proof deleted for good (ADR 0027).
+func toDeletedProof(d store.DeletedProof) *provav1.DeletedProof {
+	out := &provav1.DeletedProof{
+		Id:         d.ID.String(),
+		Title:      d.Title,
+		App:        d.App,
+		CreateTime: ts(d.CreatedAt),
+		DeleteTime: ts(d.DeletedAt),
+		DeletedBy:  toAuthor(d.Deleter),
+		PurgeTime:  ts(d.PurgedAt),
+		PurgedBy:   toAuthor(d.Purger),
+	}
+	for _, l := range d.Links {
+		out.Links = append(out.Links, &provav1.ProofLink{Repository: l.Repository, PullRequestNumber: int32(l.Number), PullRequestTitle: l.Title, PullRequestUrl: l.URL})
+	}
+	return out
+}

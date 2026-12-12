@@ -8,7 +8,7 @@ work. It doesn't promise; it shows. *Prova* is Portuguese for **evidence**.
 ![Prova mark](brand/mark.svg)
 
 The **tick tile**: a white tick on an iris rounded square. A tick is the plainest way to say
-"proven", and the tile keeps it solid at 16 px and on any background. No mascot.
+"proven", and the tile keeps it solid at 16 px and on any background.
 
 | File | Use |
 | --- | --- |
@@ -27,6 +27,20 @@ Rules:
 - Don't rotate it, outline it, add shadows or glows, put it on a gradient or photo, or
   recolour it in anything but iris with a white tick (or one colour with `mark-mono.svg`).
 - It's a drawn mark, not the ✅ emoji; never substitute the emoji for it.
+
+## The cat
+
+Prova has a pet: a line-drawn cat with a cardboard box, from Schrödinger's thought
+experiment (Prova is an observer). It appears on pages where something is or might be gone:
+a deleted proof (the cat looks into an empty box), a proof in the trash (it peeks out, the
+tick half there) and 404 (asleep on a closed box). See ADR 0027 and
+`web/src/components/Quantum.tsx`.
+
+- It's an illustration, never the logo: the tick tile stays the mark.
+- Lines only, 2.5 units on a 240 × 190 grid, round caps, in the secondary text colour, filled
+  with the page ground. The tick inside is iris. No gradients, glows, shading or colour fills.
+- Copy around it may wink at quantum mechanics (`|ψ⟩ = |deleted⟩`) but always says plainly
+  what happened and what to do next.
 
 ## Wordmark
 

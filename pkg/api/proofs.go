@@ -425,6 +425,23 @@ func (s *Server) GetProof(ctx context.Context, req *connect.Request[provav1.GetP
 	return connect.NewResponse(&provav1.GetProofResponse{Proof: out}), nil
 }
 
+// GetDeletedProof implements ProofService: what is left of a proof deleted for good, for
+// old links (ADR 0027). Application access applies as for GetProof.
+func (s *Server) GetDeletedProof(ctx context.Context, req *connect.Request[provav1.GetDeletedProofRequest]) (*connect.Response[provav1.GetDeletedProofResponse], error) {
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	d, err := s.st.GetDeletedProof(ctx, principal(ctx).OrgID, id)
+	if err != nil {
+		return nil, storeErr(err, "deleted proof")
+	}
+	if err := s.checkProofAccess(ctx, store.Proof{App: d.App}, false); err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("deleted proof not found"))
+	}
+	return connect.NewResponse(&provav1.GetDeletedProofResponse{DeletedProof: toDeletedProof(d)}), nil
+}
+
 // ListProofs implements ProofService.
 func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.ListProofsRequest]) (*connect.Response[provav1.ListProofsResponse], error) {
 	p, m := principal(ctx), req.Msg
@@ -512,19 +529,20 @@ func (s *Server) DeleteProof(ctx context.Context, req *connect.Request[provav1.D
 		return nil, err
 	}
 	prs, _ := s.st.PullRequestsOfProof(ctx, pr.ID)
+	p := principal(ctx)
+	by := store.Actor{Kind: p.AuthorKind(), ID: p.ID, Name: p.Name}
 	action := "proof.trash"
 	if req.Msg.GetPermanent() {
 		action = "proof.delete"
-		if err := worker.PurgeProof(ctx, s.st, s.o.Blob, pr.OrgID, pr.ID); err != nil {
+		if err := worker.PurgeProof(ctx, s.st, s.o.Blob, pr.OrgID, pr.ID, by); err != nil {
 			return nil, storeErr(err, "proof")
 		}
-	} else if err := s.st.TrashProof(ctx, pr.OrgID, pr.ID, true); err != nil {
+	} else if err := s.st.TrashProof(ctx, pr.OrgID, pr.ID, true, by); err != nil {
 		return nil, storeErr(err, "proof")
 	}
 	for _, id := range prs {
 		s.enqueueComment(ctx, id)
 	}
-	p := principal(ctx)
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, action, pr.ID.String(), nil)
 	return connect.NewResponse(&provav1.DeleteProofResponse{}), nil
 }
@@ -535,7 +553,7 @@ func (s *Server) RestoreProof(ctx context.Context, req *connect.Request[provav1.
 	if err != nil {
 		return nil, err
 	}
-	if err := s.st.TrashProof(ctx, pr.OrgID, pr.ID, false); err != nil {
+	if err := s.st.TrashProof(ctx, pr.OrgID, pr.ID, false, store.Actor{}); err != nil {
 		return nil, storeErr(err, "proof")
 	}
 	prs, _ := s.st.PullRequestsOfProof(ctx, pr.ID)

@@ -339,6 +339,13 @@ func TestTrash(t *testing.T) {
 	if err != nil || got.Msg.GetProof().GetFolder() != provav1.ProofFolder_PROOF_FOLDER_DELETED {
 		t.Fatalf("get trashed proof: %v %v", got, err)
 	}
+	if by := got.Msg.GetProof().GetDeletedBy(); by.GetId() != alice.id.String() || by.GetKind() != provav1.AuthorKind_AUTHOR_KIND_USER {
+		t.Fatalf("deleted_by = %+v, want alice", by)
+	}
+	// A proof in the trash has no deleted-proof record yet (ADR 0027).
+	if _, err := c.GetDeletedProof(ctx, connect.NewRequest(&provav1.GetDeletedProofRequest{Id: p.GetId()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("deleted proof while in the trash: %v", err)
+	}
 	if _, err := e.personProofs("a.test", bob).RestoreProof(ctx, connect.NewRequest(&provav1.RestoreProofRequest{Id: p.GetId()})); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("bob restoring alice's proof: %v", err)
 	}
@@ -364,7 +371,7 @@ func TestTrash(t *testing.T) {
 	for _, x := range expired {
 		if x.ID.String() == p.GetId() {
 			found = true
-			if err := worker.PurgeProof(ctx, e.st, e.blobs, x.OrgID, x.ID); err != nil {
+			if err := worker.PurgeProof(ctx, e.st, e.blobs, x.OrgID, x.ID, store.Actor{}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -374,5 +381,33 @@ func TestTrash(t *testing.T) {
 	}
 	if _, err := c.GetProof(ctx, connect.NewRequest(&provav1.GetProofRequest{Id: p.GetId()})); code(err) != connect.CodeNotFound {
 		t.Fatalf("get after the trash expired: %v", err)
+	}
+
+	// What is left (ADR 0027): who deleted it, that the trash emptied itself, its links.
+	gone, err := c.GetDeletedProof(ctx, connect.NewRequest(&provav1.GetDeletedProofRequest{Id: p.GetId()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := gone.Msg.GetDeletedProof()
+	if d.GetTitle() != p.GetTitle() || d.GetDeletedBy().GetId() != alice.id.String() || d.GetPurgedBy() != nil || d.GetPurgeTime() == nil ||
+		len(d.GetLinks()) == 0 || d.GetLinks()[0].GetRepository() != repo {
+		t.Fatalf("deleted proof = %+v", d)
+	}
+	// Other teams, and ids the team never had, get not_found.
+	if _, err := e.proofs("b.test", e.agentB).GetDeletedProof(ctx, connect.NewRequest(&provav1.GetDeletedProofRequest{Id: p.GetId()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("team B reading team A's deleted proof: %v", err)
+	}
+	if _, err := c.GetDeletedProof(ctx, connect.NewRequest(&provav1.GetDeletedProofRequest{Id: uuid.NewString()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("deleted proof that never existed: %v", err)
+	}
+
+	// Deleted for good at once: the same person deleted and purged it.
+	q := e.createProof(t, "a.test", alice.agent, repo)
+	if _, err := c.DeleteProof(ctx, connect.NewRequest(&provav1.DeleteProofRequest{Id: q.GetId(), Permanent: true})); err != nil {
+		t.Fatal(err)
+	}
+	gone, err = c.GetDeletedProof(ctx, connect.NewRequest(&provav1.GetDeletedProofRequest{Id: q.GetId()}))
+	if err != nil || gone.Msg.GetDeletedProof().GetPurgedBy().GetId() != alice.id.String() || gone.Msg.GetDeletedProof().GetDeletedBy().GetId() != alice.id.String() {
+		t.Fatalf("deleted for good at once: %+v %v", gone, err)
 	}
 }
