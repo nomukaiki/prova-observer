@@ -39,6 +39,8 @@ function autoFit(img: Size, stage: Size): "fit" | "width" {
   return fitScale("fit", img, stage) < fitScale("width", img, stage) * 0.55 ? "width" : "fit";
 }
 
+const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.closest("textarea, input, select") !== null || t.isContentEditable);
 
 /** Full-screen screenshot viewer: fits the image to the screen, zooms continuously (buttons,
@@ -64,12 +66,26 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   const [stage, setStage] = useState<Size>({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ s: 1, x: 0, y: 0 });
   const [fit, setFit] = useState<Fit>(null);
-  const [commenting, setCommenting] = useState(false);
   const [draft, setDraft] = useState<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = useState<string | undefined>(focus);
   const [panel, setPanel] = useState(() => window.innerWidth >= 1100);
   const [showResolved, setShowResolved] = useState(false);
   const focusPending = useRef(focus);
+  // Shown until the first comment box or zoom, so people learn the controls.
+  const [hint, setHint] = useState(true);
+  useEffect(() => {
+    if (draft || (img && fit === null)) setHint(false);
+  }, [draft, fit, img]);
+  // Holding Space shows the hand: dragging pans without opening a comment.
+  const [space, setSpace] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    const down = (k: KeyboardEvent) => k.code === "Space" && !typing(k.target) && (k.preventDefault(), setSpace(true));
+    const up = (k: KeyboardEvent) => k.code === "Space" && setSpace(false);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => (window.removeEventListener("keydown", down), window.removeEventListener("keyup", up));
+  }, []);
 
   // Latest values for the event handlers attached outside React.
   const live = useRef({ view, img, stage });
@@ -150,30 +166,66 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   const actualSize = () => img && zoomAt(1 / view.s, stage.w / 2, stage.h / 2);
   const fitTo = (mode: "fit" | "width") => img && applyFit(mode, img, stage);
 
-  // Wheel: pinch on a trackpad and the mouse wheel zoom at the pointer; two-finger scrolling
-  // pans. Attached by hand because React's wheel listener is passive.
+  // Like Figma and Canva: scrolling (two fingers, or the mouse wheel) pans, Shift + wheel pans
+  // sideways; Ctrl or Cmd + scroll and trackpad pinch zoom at the pointer. Listening on the
+  // whole viewer keeps the browser from zooming the page; attached by hand because React's
+  // wheel listener is passive.
   useEffect(() => {
+    const d = dialog.current;
     const el = stageRef.current;
-    if (!el) return;
+    if (!d || !el) return;
     const wheel = (w: WheelEvent) => {
+      const onStage = el.contains(w.target as Node);
+      const zoom = w.ctrlKey || w.metaKey;
+      if (!zoom && !onStage) return; // the comments panel scrolls as usual
       w.preventDefault();
+      if (gestureScale.current !== null) return; // Safari's pinch arrives as gesture events
       const r = el.getBoundingClientRect();
-      const cx = w.clientX - r.left;
-      const cy = w.clientY - r.top;
-      if (w.ctrlKey || w.metaKey) return zoomAt(Math.exp(-w.deltaY * 0.01), cx, cy);
-      const mouse = w.deltaMode !== 0 || (w.deltaX === 0 && Math.abs(w.deltaY) >= 40 && Number.isInteger(w.deltaY));
-      if (mouse) return zoomAt(Math.exp(-(w.deltaMode === 1 ? w.deltaY * 33 : w.deltaY) * 0.002), cx, cy);
+      const inside = onStage && w.clientX >= r.left && w.clientX <= r.right;
+      const cx = inside ? w.clientX - r.left : r.width / 2;
+      const cy = inside ? w.clientY - r.top : r.height / 2;
+      const unit = w.deltaMode === 1 ? 33 : w.deltaMode === 2 ? r.height : 1;
+      const dx = w.deltaX * unit;
+      const dy = w.deltaY * unit;
+      if (zoom) return zoomAt(Math.exp(-clampNum(dy, -40, 40) * 0.006), cx, cy);
       const { view: v, img: im, stage: st } = live.current;
       if (!im) return;
-      setView(clampView({ s: v.s, x: v.x - w.deltaX, y: v.y - w.deltaY }, im, st));
+      const [px, py] = w.shiftKey && dx === 0 ? [dy, 0] : [dx, dy];
+      setView(clampView({ s: v.s, x: v.x - px, y: v.y - py }, im, st));
       setFit(null);
     };
-    el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
+    // Safari reports trackpad pinch as gesture events with a running scale.
+    const gstart = (g: Event) => {
+      g.preventDefault();
+      gestureScale.current = 1;
+    };
+    const gchange = (g: Event) => {
+      g.preventDefault();
+      const ge = g as Event & { scale: number; clientX: number; clientY: number };
+      const prev = gestureScale.current ?? 1;
+      gestureScale.current = ge.scale;
+      const r = el.getBoundingClientRect();
+      zoomAt(ge.scale / prev, clampNum(ge.clientX - r.left, 0, r.width), clampNum(ge.clientY - r.top, 0, r.height));
+    };
+    const gend = (g: Event) => {
+      g.preventDefault();
+      gestureScale.current = null;
+    };
+    d.addEventListener("wheel", wheel, { passive: false });
+    d.addEventListener("gesturestart", gstart);
+    d.addEventListener("gesturechange", gchange);
+    d.addEventListener("gestureend", gend);
+    return () => {
+      d.removeEventListener("wheel", wheel);
+      d.removeEventListener("gesturestart", gstart);
+      d.removeEventListener("gesturechange", gchange);
+      d.removeEventListener("gestureend", gend);
+    };
   }, [zoomAt]);
 
-  // Dragging pans; two pointers pinch-zoom; a click without movement places a comment in
-  // comment mode.
+  // A click on the screenshot opens a comment box at that spot; dragging pans; two fingers
+  // pinch-zoom.
+  const gestureScale = useRef<number | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ start: View; ax: number; ay: number; dist: number; moved: boolean } | null>(null);
   const local = (ev: { clientX: number; clientY: number }) => {
@@ -201,7 +253,10 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
     const pts = [...pointers.current.values()];
     const ax = pts.reduce((a, p) => a + p.x, 0) / pts.length;
     const ay = pts.reduce((a, p) => a + p.y, 0) / pts.length;
-    if (Math.hypot(ax - g.ax, ay - g.ay) > 3) g.moved = true;
+    if (Math.hypot(ax - g.ax, ay - g.ay) > 3 && !g.moved) {
+      g.moved = true;
+      setDragging(true);
+    }
     let s = g.start.s;
     if (pts.length > 1 && g.dist > 0) {
       g.moved = true;
@@ -224,33 +279,35 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
       return;
     }
     gesture.current = null;
-    if (!single || g?.moved || !img) return;
+    setDragging(false);
+    if (!single || g?.moved || space || !img) return;
     const p = local(ev);
     const x = (p.x - view.x) / (img.w * view.s);
     const y = (p.y - view.y) / (img.h * view.s);
     const inside = x >= 0 && x <= 1 && y >= 0 && y <= 1;
-    if (commenting && inside) {
-      setDraft({ x, y });
-      setSelected(undefined);
-    } else {
+    // Like Figma: a click while a comment box is open closes it; the next click opens one.
+    if (draft || selected || !inside) {
       setDraft(null);
       setSelected(undefined);
-    }
-  };
-  const onDoubleClick = (ev: React.MouseEvent) => {
-    if (commenting || !img || (ev.target as HTMLElement).closest(".pin, .viewer-pop")) return;
-    const p = local(ev);
-    const base = fitScale("fit", img, stage);
-    if (view.s > base * 1.05 && !fit) fitTo(autoFit(img, stage));
-    else zoomAt(Math.max(1, base * 2.5) / view.s, p.x, p.y);
+    } else setDraft({ x, y });
   };
 
-  // Keyboard: + and - zoom, 0 fits, 1 is actual size, W fits the width, C toggles comment
-  // mode, arrows move between screenshots.
+  // Keyboard: + and - zoom (also Cmd or Ctrl with + - 0, which zoom the screenshot instead of
+  // the page, as in Figma), 0 fits, 1 is actual size, W fits the width, arrows move between
+  // screenshots.
   useEffect(() => {
     const key = (k: KeyboardEvent) => {
-      if (typing(k.target) || k.metaKey || k.ctrlKey || k.altKey) return;
       const c = { w: live.current.stage.w / 2, h: live.current.stage.h / 2 };
+      if ((k.metaKey || k.ctrlKey) && !k.altKey) {
+        const z = k.key === "+" || k.key === "=" ? STEP : k.key === "-" || k.key === "_" ? 1 / STEP : k.key === "0" ? 0 : -1;
+        if (z < 0) return;
+        k.preventDefault();
+        if (z === 0) {
+          if (live.current.img) applyFit("fit", live.current.img, live.current.stage);
+        } else zoomAt(z, c.w, c.h);
+        return;
+      }
+      if (typing(k.target) || k.metaKey || k.ctrlKey || k.altKey) return;
       switch (k.key) {
         case "+":
         case "=":
@@ -269,11 +326,6 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
         case "w":
         case "W":
           if (live.current.img) applyFit("width", live.current.img, live.current.stage);
-          break;
-        case "c":
-        case "C":
-          setCommenting((m) => !m);
-          setDraft(null);
           break;
         case "ArrowRight":
           if (shots.length > 1) onIndex((index + 1) % shots.length);
@@ -329,10 +381,9 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
       onClose={onClose}
       onCancel={(c) => {
         // Escape first drops a comment being placed, then leaves comment mode, then closes.
-        if (draft || commenting) {
+        if (draft) {
           c.preventDefault();
-          if (draft) setDraft(null);
-          else setCommenting(false);
+          setDraft(null);
         }
       }}
     >
@@ -360,15 +411,6 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
           </button>
         </div>
         <div className="viewer-actions">
-          <button
-            type="button"
-            className={`button small ${commenting ? "primary" : ""}`}
-            onClick={() => (setCommenting(!commenting), setDraft(null))}
-            aria-pressed={commenting}
-            title="Click a spot on the screenshot to comment on it (C)"
-          >
-            {commenting ? "Commenting…" : "Comment"}
-          </button>
           <button type="button" className={`button small ${panel ? "on" : ""}`} onClick={() => setPanel(!panel)} aria-pressed={panel} title="Show the comments on this screenshot">
             <BubbleIcon />
             <span className="hide-sm">Comments</span>
@@ -392,12 +434,11 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
       <div className="viewer-body">
         <div
           ref={stageRef}
-          className={`viewer-stage ${commenting ? "commenting" : ""}`}
+          className={`viewer-stage ${space || dragging ? "panning" : ""} ${dragging ? "dragging" : ""}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          onDoubleClick={onDoubleClick}
         >
           <div
             className="viewer-canvas"
@@ -434,7 +475,9 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
               </div>
             </>
           )}
-          {commenting && !draft && <div className="viewer-hint">Click a spot on the screenshot to comment on it. Esc to stop.</div>}
+          {hint && !draft && (
+            <div className="viewer-hint">Click the screenshot to comment · scroll to move · {mod} + scroll or pinch to zoom</div>
+          )}
           {shots.length > 1 && (
             <>
               <button className="lightbox-nav prev" onClick={() => go(-1)} aria-label="Previous screenshot">
@@ -463,12 +506,19 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
             )}
             {visible.length === 0 && (
               <p className="muted small">
-                {mine.length ? "Every comment here is resolved." : "No comments yet. Click Comment, then click the spot on the screenshot you want to talk about."}
+                {mine.length ? "Every comment here is resolved." : "No comments yet. Click a spot on the screenshot to comment on it; a comment written below is about the whole screenshot."}
               </p>
             )}
             <div className="thread-list">
               {visible.map((t) => (
-                <Thread key={t.id} t={t} onChange={onChange} active={t.id === selected} onSelect={() => select(t)} />
+                <Thread
+                  key={t.id}
+                  t={t}
+                  onChange={onChange}
+                  active={t.id === selected}
+                  onSelect={() => select(t)}
+                  image={t.pin ? undefined : <span className="thread-scope">Whole screenshot</span>}
+                />
               ))}
             </div>
             <Composer placeholder="Comment on the whole screenshot…" submit={(body) => api.addComment({ proofId, evidenceId: e.id, body }).then(onChange)} />
@@ -482,9 +532,15 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
 /** Places the comment box beside its pin, inside the stage. */
 function popAt(p: { left: number; top: number }, stage: Size): React.CSSProperties {
   const w = Math.min(300, stage.w - 24);
-  const left = clampNum(p.left + 18, 12, Math.max(12, stage.w - w - 12));
-  const top = clampNum(p.top - 20, 12, Math.max(12, stage.h - 170));
-  return { left, top, width: w };
+  const h = 170;
+  if (stage.w - p.left - 30 >= w || p.left - w - 12 >= 12) {
+    // Beside the pin, on whichever side has room.
+    const left = stage.w - p.left - 30 >= w ? p.left + 18 : p.left - w - 12;
+    return { left, top: clampNum(p.top - 20, 12, Math.max(12, stage.h - h)), width: w };
+  }
+  // Narrow screens: below the pin, or above it when it sits low, so the pin stays visible.
+  const top = p.top + 12 + h <= stage.h ? p.top + 12 : Math.max(12, p.top - 40 - h);
+  return { left: clampNum(p.left - w / 2, 12, Math.max(12, stage.w - w - 12)), top, width: w };
 }
 
 function BubbleIcon() {

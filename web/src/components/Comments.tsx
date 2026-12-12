@@ -262,7 +262,7 @@ export function CommentsSection({ proofId, threads, evidence, stepOf, onChange, 
       </div>
       {shown.length === 0 && (
         <p className="muted">
-          {threads.length === 0 ? "No comments yet. Open a screenshot and click Comment to pin one to a spot on it, or comment on the whole proof below." : "Every comment is resolved."}
+          {threads.length === 0 ? "No comments yet. Open a screenshot and click a spot on it to comment there, or comment on the whole proof below." : "Every comment is resolved."}
         </p>
       )}
       <div className="thread-list">
