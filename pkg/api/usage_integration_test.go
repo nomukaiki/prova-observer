@@ -101,7 +101,8 @@ func TestUsage(t *testing.T) {
 			t.Fatalf("%s kinds %v ages %v", who, u.GetByKind(), u.GetByAge())
 		}
 		// The quota counts the whole team, whatever the caller sees.
-		if q := u.GetQuota(); q.GetLimitBytes() != 5<<30 || q.GetTeamBytes() != 1400 || q.GetLabel() != "Test plan" {
+		if q := u.GetQuota(); q.GetLimitBytes() != 5<<30 || q.GetTeamBytes() != 1400 || q.GetLabel() != "Test plan" ||
+			q.GetUsedBytes() != 2400 || q.GetDetail() != "Shared by 2 teams" {
 			t.Fatalf("%s quota: %v", who, q)
 		}
 	}

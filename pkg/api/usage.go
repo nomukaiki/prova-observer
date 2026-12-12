@@ -19,6 +19,11 @@ type StorageQuota struct {
 	Label string
 	// ManageURL is where an admin changes the limit; empty for none.
 	ManageURL string
+	// UsedBytes is what counts against the limit when it is shared beyond this team (for
+	// example by every team of one account); 0 means the team's own storage.
+	UsedBytes int64
+	// Detail says in one line how the limit is made up and what it covers.
+	Detail string
 }
 
 func amount(a store.Amount) *provav1.StorageAmount {
@@ -132,7 +137,8 @@ func (s *Server) GetUsage(ctx context.Context, req *connect.Request[provav1.GetU
 			if err != nil {
 				return nil, storeErr(err, "usage")
 			}
-			out.Quota = &provav1.StorageQuota{LimitBytes: q.LimitBytes, TeamBytes: team, Label: q.Label, ManageUrl: q.ManageURL}
+			out.Quota = &provav1.StorageQuota{LimitBytes: q.LimitBytes, TeamBytes: team, Label: q.Label, ManageUrl: q.ManageURL,
+				UsedBytes: q.UsedBytes, Detail: q.Detail}
 		}
 	}
 	return connect.NewResponse(out), nil
