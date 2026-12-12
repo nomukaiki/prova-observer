@@ -1,7 +1,7 @@
 {
   "name": "prova",
   "displayName": "Prova",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Coding agents publish proof that their changes work: a Prova scenario with screenshots and evidence, linked to the pull request. Adds the Prova skill, the Prova MCP server and a check that reminds the agent before it opens a pull request that changes UI without a proof.",
   "author": {
     "name": "Prova",

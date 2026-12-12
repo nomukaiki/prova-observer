@@ -8,7 +8,9 @@ work. It doesn't promise; it shows. *Prova* is Portuguese for **evidence**.
 ![Prova mark](brand/mark.svg)
 
 The **tick tile**: a white tick on an iris rounded square. A tick is the plainest way to say
-"proven", and the tile keeps it solid at 16 px and on any background.
+"proven", and the tile keeps it solid at 16 px and on any background. Its short arm curls
+into a bowl, so the tick is also a **d** (a P turned upside down): Prova's initial, drawn
+at the angle of the tick. At 16 px the bowl closes and it reads as a heavier tick.
 
 | File | Use |
 | --- | --- |
@@ -19,7 +21,9 @@ The **tick tile**: a white tick on an iris rounded square. A tick is the plaines
 | [`../web/public/logo.svg`](../web/public/logo.svg) | Favicon and UI header |
 
 Geometry (32-unit grid): square with corner radius 8 (7 for app icons), tick path
-`M9 16.6l4.7 4.7L23.4 11.4`, stroke 3.6, round caps and joins.
+`M23.5 10.7L12.9 21.3l-3.3-3.3a3.5 3.5 0 0 1 4.95-4.95l3.3 3.3` (stem at 45°, the short arm
+the tick's length, bowl radius 3.5), stroke 3.4, round caps and joins. Before 2026-12 the
+tick was `M9 16.6l4.7 4.7L23.4 11.4`, stroke 3.6.
 
 Rules:
 - Keep clear space around the mark of at least a quarter of its width.
