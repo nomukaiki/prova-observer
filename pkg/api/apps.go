@@ -34,7 +34,7 @@ func toApplication(a store.App, repos []store.Repository) *provav1.Application {
 		Id: a.ID.String(), Name: a.Name, Description: a.Description,
 		Automation: &provav1.ApplicationAutomation{
 			ArchiveOnMerge: a.Automation.ArchiveOnMerge, ArchiveOnClose: a.Automation.ArchiveOnClose,
-			PrComment: a.Automation.PRComment, ProofCheck: a.Automation.ProofCheck,
+			PrComment: a.Automation.PRComment, ProofCheck: a.Automation.ProofCheck, PrHandoff: a.Automation.PRHandoff,
 		},
 		ProofCount: int32(a.ProofCount), InboxCount: int32(a.InboxCount), InboxUnviewedCount: int32(a.InboxUnviewed),
 		CreateTime: ts(a.CreatedAt), LastProofTime: tsp(a.LastProofAt), Restricted: a.Restricted,
@@ -236,7 +236,7 @@ func (s *Server) UpdateApplication(ctx context.Context, req *connect.Request[pro
 		if !proofCheckModes[au.GetProofCheck()] {
 			return nil, invalid("proof_check must be remind, block or off")
 		}
-		u.Automation = &store.Automation{ArchiveOnMerge: au.GetArchiveOnMerge(), ArchiveOnClose: au.GetArchiveOnClose(), PRComment: au.GetPrComment(), ProofCheck: au.GetProofCheck()}
+		u.Automation = &store.Automation{ArchiveOnMerge: au.GetArchiveOnMerge(), ArchiveOnClose: au.GetArchiveOnClose(), PRComment: au.GetPrComment(), ProofCheck: au.GetProofCheck(), PRHandoff: au.GetPrHandoff()}
 	}
 	p := principal(ctx)
 	if _, err := s.editableApp(ctx, id.String()); err != nil {

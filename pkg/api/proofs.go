@@ -180,6 +180,9 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 	pr = one[0]
 	out := s.toProof(s.publicURL(ctx), pr)
 	out.CanDelete = canDelete(p, pr)
+	if out.Handoff, err = s.toHandoff(ctx, pr); err != nil {
+		return nil, storeErr(err, "proof")
+	}
 	return out, nil
 }
 

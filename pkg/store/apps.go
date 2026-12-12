@@ -39,17 +39,20 @@ type Automation struct {
 	// ProofCheck is the check mode for repositories without .prova.yml: "" (remind),
 	// "remind", "block" or "off".
 	ProofCheck string
+	// PRHandoff posts the hand-off for the coding agent on the pull requests of a proof a
+	// person sends back (ADR 0031).
+	PRHandoff bool
 }
 
 // DefaultAutomation is a new app's automation: today's behaviour.
 var DefaultAutomation = Automation{ArchiveOnMerge: true, ArchiveOnClose: true, PRComment: true}
 
-const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at`
+const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff`
 
 func scanApp(row pgx.Row, extra ...any) (App, error) {
 	var a App
 	dest := append([]any{&a.ID, &a.OrgID, &a.Name, &a.Description, &a.Automation.ArchiveOnMerge, &a.Automation.ArchiveOnClose,
-		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt}, extra...)
+		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff}, extra...)
 	return a, notFound(row.Scan(dest...))
 }
 
@@ -153,8 +156,8 @@ func (s *Store) UpdateApp(ctx context.Context, org, id uuid.UUID, u AppUpdate) e
 		}
 	}
 	if a := u.Automation; a != nil {
-		if _, err := tx.Exec(ctx, `UPDATE apps SET archive_on_merge = $3, archive_on_close = $4, pr_comment = $5, proof_check = $6, updated_at = now()
-			WHERE org_id = $1 AND id = $2`, org, id, a.ArchiveOnMerge, a.ArchiveOnClose, a.PRComment, a.ProofCheck); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE apps SET archive_on_merge = $3, archive_on_close = $4, pr_comment = $5, proof_check = $6, pr_handoff = $7, updated_at = now()
+			WHERE org_id = $1 AND id = $2`, org, id, a.ArchiveOnMerge, a.ArchiveOnClose, a.PRComment, a.ProofCheck, a.PRHandoff); err != nil {
 			return err
 		}
 	}
@@ -261,9 +264,9 @@ func (s *Store) ClaimRepositoryApp(ctx context.Context, org, repoID, app uuid.UU
 // DefaultAutomation when it belongs to none.
 func (s *Store) RepositoryAutomation(ctx context.Context, repoID uuid.UUID) (Automation, error) {
 	a := DefaultAutomation
-	err := s.PG.QueryRow(ctx, `SELECT a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check
+	err := s.PG.QueryRow(ctx, `SELECT a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.pr_handoff
 		FROM repositories r JOIN apps a ON a.id = r.app_id WHERE r.id = $1`, repoID).
-		Scan(&a.ArchiveOnMerge, &a.ArchiveOnClose, &a.PRComment, &a.ProofCheck)
+		Scan(&a.ArchiveOnMerge, &a.ArchiveOnClose, &a.PRComment, &a.ProofCheck, &a.PRHandoff)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return DefaultAutomation, nil
 	}

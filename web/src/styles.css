@@ -780,6 +780,23 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .agent-box-main { flex: 1; min-width: 0; }
 .agent-box h3 { margin: 0 0 0.45rem; font-size: 0.95rem; }
 .agent-box .button { flex: none; }
+.agent-box-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.7rem; }
+.handoff-dialog p { margin: 0 0 0.6rem; }
+.handoff-options { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.handoff-option { display: flex; flex-direction: column; min-width: 0; }
+.handoff-option h4 { margin: 0 0 0.2rem; font-size: 0.85rem; font-weight: 600; }
+.comment-preview { margin-top: 0.4rem; padding: 0.6rem 0.75rem; max-height: 16rem; overflow: auto; font-size: 0.85rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg, transparent); overflow-wrap: anywhere; }
+.comment-preview h5 { margin: 0 0 0.4rem; font-size: 0.95rem; }
+.comment-preview p { margin: 0 0 0.4rem; }
+.comment-preview blockquote { margin: 0 0 0.4rem; padding: 0 0 0 0.7rem; border-left: 3px solid var(--border); color: var(--muted, inherit); }
+.comment-preview .comment-link { color: var(--accent); }
+@media (max-width: 800px) { .handoff-options { grid-template-columns: 1fr; } }
+.handoff-dialog .handoff-auto { align-items: flex-start; margin: 0.4rem 0 0.2rem; }
+.handoff-dialog .handoff-auto input { margin-top: 0.2rem; }
+.handoff-status { margin-top: 0.6rem; display: grid; gap: 0.35rem; }
+.handoff-posted a { font-weight: 500; }
+.handoff-auto { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; }
+.handoff-auto input { margin: 0; }
 .agent-items { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.3rem; }
 .agent-items li { display: flex; align-items: baseline; gap: 0.5rem; }
 .agent-item-icon { display: inline-grid; place-items: center; flex: none; min-width: 1.35rem; height: 1.35rem; padding: 0 0.3rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: var(--surface); color: var(--text-2); }

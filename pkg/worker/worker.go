@@ -148,6 +148,11 @@ func (w *Worker) Handle(ctx context.Context, j store.Job) error {
 		if json.Unmarshal(j.Payload, &e) == nil {
 			err = w.slackEvent(ctx, e)
 		}
+	case store.JobPRHandoff:
+		var h HandoffPayload
+		if json.Unmarshal(j.Payload, &h) == nil {
+			err = w.handoff(ctx, h)
+		}
 	case store.JobSlackPost:
 		var m store.SlackPost
 		if json.Unmarshal(j.Payload, &m) == nil {

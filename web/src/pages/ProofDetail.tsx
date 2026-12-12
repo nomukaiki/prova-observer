@@ -28,6 +28,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const threads = thread.data?.comments ?? [];
   // Opening a proof marks it viewed for this person.
   const person = me.kind === "user" || me.kind === "operator";
+  const admin = me.kind === "operator" || (me.kind === "user" && me.role === "owner");
   const loaded = res.data?.proof;
   useEffect(() => {
     if (person && loaded && !loaded.viewed) proofs.setProofsViewed({ ids: [loaded.id], viewed: true }).catch(() => {});
@@ -139,7 +140,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         {bar("top")}
         <SupersedeLinks p={p} />
         <ReviewBanner p={p} />
-        {!trashed && <AgentBox p={p} openComments={openCount} />}
+        {!trashed && <AgentBox p={p} openComments={openCount} admin={admin} onChange={res.reload} />}
       </header>
 
       {isSensitive(p.sensitivity) && p.evidence.length > 0 && (
@@ -239,7 +240,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
             </div>
           )}
           <ReviewBanner p={p} />
-          <AgentBox p={p} openComments={openCount} />
+          <AgentBox p={p} openComments={openCount} admin={admin} onChange={res.reload} />
         </section>
       )}
       {shot >= 0 && (

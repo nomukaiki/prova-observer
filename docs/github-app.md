@@ -48,6 +48,15 @@ An existing App needs the Checks and Contents permissions added (GitHub → the 
 Permissions & events); each installation's owner then accepts the new permissions. Until
 then Prova skips the check run and uses the default UI paths, and still posts the comment.
 
+## Review hand-off
+
+When a person requests changes on a proof or rejects it, *Post on PR* in the proof's hand-off
+posts the prompt for the coding agent as a new comment on its open pull requests, so an agent
+watching them picks up the review; the application's automation *Post the hand-off on pull
+requests when a proof is sent back* does it on its own (ADR 0031). The comment links to the
+proof and never repeats the review note or comments. It needs no permission beyond
+*Pull requests: write*.
+
 ## Pull request state
 
 Prova stores whether each pull request with proofs is open, a draft, merged or closed, and

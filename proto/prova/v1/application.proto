@@ -55,6 +55,10 @@ message ApplicationAutomation {
   // "remind", "block" or "off": the Prova proofs check for repositories without a
   // .prova.yml (the file wins). Empty means remind.
   string proof_check = 4;
+  // Post the hand-off for the coding agent as a comment on the pull requests of a proof a
+  // person sends back (changes requested or rejected), so an agent watching them picks it
+  // up (ADR 0031). Needs the GitHub App. Off by default.
+  bool pr_handoff = 5;
 }
 
 // An application of the team.

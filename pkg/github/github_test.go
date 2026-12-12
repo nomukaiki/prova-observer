@@ -47,3 +47,24 @@ func TestSignatureAndJWT(t *testing.T) {
 		t.Fatalf("jwt = %q, %v", j, err)
 	}
 }
+
+func TestRenderHandoff(t *testing.T) {
+	body := RenderHandoff(Handoff{ProofID: "p1", Title: "Calls [iOS] <b>", URL: "https://prova.example/proofs/p1", Verdict: "changes_requested", Reviewer: "Joao", OpenComments: 2})
+	for _, want := range []string{HandoffMarker, "changes requested", "**Joao** requested changes", `\[iOS\] &lt;b&gt;`, "2 open review comments", "`get_proof` for proof `p1`"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("hand-off lacks %q:\n%s", want, body)
+		}
+	}
+	if strings.HasPrefix(body, Marker) {
+		t.Error("hand-off must not look like the summary comment, which is edited in place")
+	}
+	rej := RenderHandoff(Handoff{ProofID: "p2", Verdict: "rejected"})
+	for _, want := range []string{"proof rejected", "**A reviewer** rejected the proof"} {
+		if !strings.Contains(rej, want) {
+			t.Errorf("rejection lacks %q:\n%s", want, rej)
+		}
+	}
+	if strings.Contains(rej, "open review comment") {
+		t.Error("no open comments: the comment should not mention them")
+	}
+}
