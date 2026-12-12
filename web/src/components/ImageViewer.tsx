@@ -5,6 +5,7 @@ import type { Evidence } from "../gen/prova/v1/evidence_pb";
 import { DataSource } from "../gen/prova/v1/evidence_pb";
 import { sourceLabel } from "../format";
 import { Composer, Thread } from "./Comments";
+import { openModal } from "./ui";
 
 type View = { s: number; x: number; y: number };
 type Size = { w: number; h: number };
@@ -98,7 +99,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
 
   useEffect(() => {
     const d = dialog.current;
-    if (d && !d.open) d.showModal();
+    openModal(d, false);
   }, []);
 
   // A new image starts unmeasured, fitted once it loads.
@@ -376,6 +377,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className="lightbox viewer"
       aria-label={e.title || "Screenshot"}
       onClose={onClose}
@@ -426,7 +428,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
           <a className="button small" href={e.url} target="_blank" rel="noreferrer">
             Original ↗
           </a>
-          <button className="button small" onClick={() => dialog.current?.close()} autoFocus>
+          <button className="button small" onClick={() => dialog.current?.close()}>
             Close
           </button>
         </div>
