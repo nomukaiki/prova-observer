@@ -253,6 +253,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
           threads={threads}
           onChange={thread.reload}
           focus={focus}
+          steps={p.steps}
         />
       )}
     </article>
