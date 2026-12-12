@@ -275,6 +275,20 @@ func (a *App) UpsertComment(ctx context.Context, installationID int64, repo stri
 	return out.ID, err
 }
 
+// CreateComment posts a new comment on a pull request and returns its id and web link.
+func (a *App) CreateComment(ctx context.Context, installationID int64, repo string, number int, body string) (int64, string, error) {
+	tok, err := a.InstallationToken(ctx, installationID)
+	if err != nil {
+		return 0, "", err
+	}
+	var out struct {
+		ID      int64  `json:"id"`
+		HTMLURL string `json:"html_url"`
+	}
+	err = a.do(ctx, http.MethodPost, fmt.Sprintf("/repos/%s/issues/%d/comments", repo, number), tok, map[string]string{"body": body}, &out)
+	return out.ID, out.HTMLURL, err
+}
+
 // VerifySignature checks X-Hub-Signature-256 against the webhook secret.
 func (a *App) VerifySignature(body []byte, header string) bool {
 	if a.WebhookSecret == "" || !strings.HasPrefix(header, "sha256=") {

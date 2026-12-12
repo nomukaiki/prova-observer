@@ -68,6 +68,9 @@ const (
 	ProofServiceReviewProofProcedure = "/prova.v1.ProofService/ReviewProof"
 	// ProofServiceCloseProofProcedure is the fully-qualified name of the ProofService's CloseProof RPC.
 	ProofServiceCloseProofProcedure = "/prova.v1.ProofService/CloseProof"
+	// ProofServicePostHandoffProcedure is the fully-qualified name of the ProofService's PostHandoff
+	// RPC.
+	ProofServicePostHandoffProcedure = "/prova.v1.ProofService/PostHandoff"
 )
 
 // ProofServiceClient is a client for the prova.v1.ProofService service.
@@ -109,6 +112,10 @@ type ProofServiceClient interface {
 	// Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
 	// Closed folder whatever its pull requests say. Closing is separate from review. People only.
 	CloseProof(context.Context, *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error)
+	// Posts the hand-off for the coding agent as a comment on the proof's open pull requests
+	// (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
+	// (changes requested or rejected); needs the GitHub App on the repository. People only.
+	PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error)
 }
 
 // NewProofServiceClient constructs a client for the prova.v1.ProofService service. By default, it
@@ -200,6 +207,12 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("CloseProof")),
 			connect.WithClientOptions(opts...),
 		),
+		postHandoff: connect.NewClient[v1.PostHandoffRequest, v1.PostHandoffResponse](
+			httpClient,
+			baseURL+ProofServicePostHandoffProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("PostHandoff")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -218,6 +231,7 @@ type proofServiceClient struct {
 	setProofsViewed *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
 	reviewProof     *connect.Client[v1.ReviewProofRequest, v1.ReviewProofResponse]
 	closeProof      *connect.Client[v1.CloseProofRequest, v1.CloseProofResponse]
+	postHandoff     *connect.Client[v1.PostHandoffRequest, v1.PostHandoffResponse]
 }
 
 // CreateProof calls prova.v1.ProofService.CreateProof.
@@ -285,6 +299,11 @@ func (c *proofServiceClient) CloseProof(ctx context.Context, req *connect.Reques
 	return c.closeProof.CallUnary(ctx, req)
 }
 
+// PostHandoff calls prova.v1.ProofService.PostHandoff.
+func (c *proofServiceClient) PostHandoff(ctx context.Context, req *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error) {
+	return c.postHandoff.CallUnary(ctx, req)
+}
+
 // ProofServiceHandler is an implementation of the prova.v1.ProofService service.
 type ProofServiceHandler interface {
 	// Creates a proof (status draft unless given) and optionally links it to pull requests.
@@ -324,6 +343,10 @@ type ProofServiceHandler interface {
 	// Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
 	// Closed folder whatever its pull requests say. Closing is separate from review. People only.
 	CloseProof(context.Context, *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error)
+	// Posts the hand-off for the coding agent as a comment on the proof's open pull requests
+	// (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
+	// (changes requested or rejected); needs the GitHub App on the repository. People only.
+	PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error)
 }
 
 // NewProofServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -411,6 +434,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("CloseProof")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServicePostHandoffHandler := connect.NewUnaryHandler(
+		ProofServicePostHandoffProcedure,
+		svc.PostHandoff,
+		connect.WithSchema(proofServiceMethods.ByName("PostHandoff")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ProofService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProofServiceCreateProofProcedure:
@@ -439,6 +468,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceReviewProofHandler.ServeHTTP(w, r)
 		case ProofServiceCloseProofProcedure:
 			proofServiceCloseProofHandler.ServeHTTP(w, r)
+		case ProofServicePostHandoffProcedure:
+			proofServicePostHandoffHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -498,4 +529,8 @@ func (UnimplementedProofServiceHandler) ReviewProof(context.Context, *connect.Re
 
 func (UnimplementedProofServiceHandler) CloseProof(context.Context, *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.CloseProof is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.PostHandoff is not implemented"))
 }

@@ -11,6 +11,7 @@ import (
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 	"github.com/nomukaiki/prova-observer/pkg/auth"
 	"github.com/nomukaiki/prova-observer/pkg/store"
+	"github.com/nomukaiki/prova-observer/pkg/worker"
 )
 
 // Proof reviews (ADR 0024): people approve or reject proofs; agents read the verdict and
@@ -87,6 +88,13 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		// A short wait: a verdict changed straight back is announced once, as it ends up.
 		s.announce(ctx, store.SlackEventReview, pr.ID, 15*time.Second)
 	}
+	if (verdict == "changes_requested" || verdict == "rejected") && s.o.GitHub != nil {
+		// Posted on its own only where the app asks for it; the worker checks the review
+		// is still a send-back when the wait is over (ADR 0031).
+		if err := s.st.Enqueue(ctx, store.JobPRHandoff, pr.ID.String(), worker.HandoffPayload{OrgID: p.OrgID, ProofID: pr.ID}, 15*time.Second); err != nil {
+			s.log.Warn("queue hand-off", "err", err)
+		}
+	}
 	s.touch(ctx, pr.ID)
 	out, err := s.getProof(ctx, pr.ID)
 	if err != nil {
@@ -126,6 +134,84 @@ func (s *Server) CloseProof(ctx context.Context, req *connect.Request[provav1.Cl
 		return nil, err
 	}
 	return connect.NewResponse(&provav1.CloseProofResponse{Proof: out}), nil
+}
+
+// PostHandoff implements ProofService: a person posts the hand-off for the coding agent on
+// the open pull requests of a proof they sent back (ADR 0031).
+func (s *Server) PostHandoff(ctx context.Context, req *connect.Request[provav1.PostHandoffRequest]) (*connect.Response[provav1.PostHandoffResponse], error) {
+	p := principal(ctx)
+	if !isPerson(p) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people post hand-offs"))
+	}
+	pr, err := s.loadWritable(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkProofAccess(ctx, pr, true); err != nil {
+		return nil, err
+	}
+	if !worker.SentBack(pr) || pr.DeletedAt != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("only a proof sent back (changes requested or rejected) has a hand-off to post"))
+	}
+	if s.o.GitHub == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this server has no GitHub App, so Prova cannot comment on pull requests"))
+	}
+	targets, err := worker.HandoffTargets(ctx, s.st, pr.ID)
+	if err != nil {
+		return nil, storeErr(err, "proof")
+	}
+	if len(targets) == 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the proof has no open pull request in a repository with the GitHub App"))
+	}
+	posted, err := worker.PostHandoff(ctx, s.st, s.o.GitHub, s.publicURL(ctx), pr, targets, store.Actor{Kind: p.AuthorKind(), ID: p.ID, Name: p.Name})
+	if len(posted) > 0 {
+		s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.handoff", pr.ID.String(), map[string]any{"pull_requests": len(posted)})
+	}
+	if err != nil {
+		s.log.Warn("post hand-off", "proof", pr.ID, "err", err)
+		if len(posted) == 0 {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("GitHub did not take the comment; try again in a moment"))
+		}
+	}
+	out, err := s.getProof(ctx, pr.ID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.PostHandoffResponse{Proof: out}), nil
+}
+
+// toHandoff says whether the hand-off for a proof sent back can be posted on its pull
+// requests, whether its app posts it on its own, and where it was posted (ADR 0031).
+func (s *Server) toHandoff(ctx context.Context, pr store.Proof) (*provav1.ProofHandoff, error) {
+	if !worker.SentBack(pr) {
+		return nil, nil
+	}
+	out := &provav1.ProofHandoff{}
+	if s.o.GitHub != nil {
+		targets, err := worker.HandoffTargets(ctx, s.st, pr.ID)
+		if err != nil {
+			return nil, err
+		}
+		out.Available = len(targets) > 0
+		if out.Available {
+			out.Comment = worker.HandoffComment(s.publicURL(ctx), pr)
+		}
+		for _, t := range targets {
+			out.Automatic = out.Automatic || t.Automatic
+		}
+	}
+	done, err := s.st.Handoffs(ctx, pr.ID, *pr.ReviewedAt)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range done {
+		ph := &provav1.PostedHandoff{Repository: h.Repository, PullRequestNumber: int32(h.Number), CommentUrl: h.CommentURL, PostTime: tsp(&h.CreatedAt)}
+		if h.Poster.Kind != "" {
+			ph.Poster = &provav1.Author{Kind: reverse(authorNames, h.Poster.Kind), Id: h.Poster.ID, DisplayName: h.Poster.Name}
+		}
+		out.Posted = append(out.Posted, ph)
+	}
+	return out, nil
 }
 
 func (s *Server) toReview(p store.Proof) *provav1.ProofReview {

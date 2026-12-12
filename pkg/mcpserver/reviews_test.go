@@ -35,3 +35,28 @@ func TestAddressRejectionPrompt(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A proof sent back tells the agent what to do next, so a hand-off that only names the
+// proof is enough; approved proofs and proofs already replaced say nothing.
+func TestSentBackNextStep(t *testing.T) {
+	p := &provav1.Proof{Id: "p1", OpenCommentCount: 2, Review: &provav1.ProofReview{Verdict: provav1.ReviewVerdict_REVIEW_VERDICT_CHANGES_REQUESTED}}
+	got := viewProof(p).NextStep
+	for _, want := range []string{"changes were requested", "2 open review comments", "list_comments", `supersedes "p1"`, "reply_to_comment", "get_pull_request_section"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("next_step lacks %q: %s", want, got)
+		}
+	}
+	p.Review.Verdict = provav1.ReviewVerdict_REVIEW_VERDICT_REJECTED
+	p.OpenCommentCount = 0
+	if got := viewProof(p).NextStep; !strings.Contains(got, "rejected") || strings.Contains(got, "list_comments") {
+		t.Errorf("rejected, no comments: %s", got)
+	}
+	p.SupersededBy = []*provav1.ProofRef{{Id: "p2"}}
+	if viewProof(p).NextStep != "" {
+		t.Error("a replaced proof has no next step")
+	}
+	p.SupersededBy, p.Review.Verdict = nil, provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED
+	if viewProof(p).NextStep != "" {
+		t.Error("an approved proof has no next step")
+	}
+}

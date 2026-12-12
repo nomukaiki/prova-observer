@@ -106,7 +106,11 @@ type ApplicationAutomation struct {
 	PrComment bool `protobuf:"varint,3,opt,name=pr_comment,json=prComment,proto3" json:"pr_comment,omitempty"`
 	// "remind", "block" or "off": the Prova proofs check for repositories without a
 	// .prova.yml (the file wins). Empty means remind.
-	ProofCheck    string `protobuf:"bytes,4,opt,name=proof_check,json=proofCheck,proto3" json:"proof_check,omitempty"`
+	ProofCheck string `protobuf:"bytes,4,opt,name=proof_check,json=proofCheck,proto3" json:"proof_check,omitempty"`
+	// Post the hand-off for the coding agent as a comment on the pull requests of a proof a
+	// person sends back (changes requested or rejected), so an agent watching them picks it
+	// up (ADR 0031). Needs the GitHub App. Off by default.
+	PrHandoff     bool `protobuf:"varint,5,opt,name=pr_handoff,json=prHandoff,proto3" json:"pr_handoff,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -167,6 +171,13 @@ func (x *ApplicationAutomation) GetProofCheck() string {
 		return x.ProofCheck
 	}
 	return ""
+}
+
+func (x *ApplicationAutomation) GetPrHandoff() bool {
+	if x != nil {
+		return x.PrHandoff
+	}
+	return false
 }
 
 // An application of the team.
@@ -1354,14 +1365,16 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
-	"\x04role\x18\x04 \x01(\tR\x04role\"\xab\x01\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"\xca\x01\n" +
 	"\x15ApplicationAutomation\x12(\n" +
 	"\x10archive_on_merge\x18\x01 \x01(\bR\x0earchiveOnMerge\x12(\n" +
 	"\x10archive_on_close\x18\x02 \x01(\bR\x0earchiveOnClose\x12\x1d\n" +
 	"\n" +
 	"pr_comment\x18\x03 \x01(\bR\tprComment\x12\x1f\n" +
 	"\vproof_check\x18\x04 \x01(\tR\n" +
-	"proofCheck\"\xb3\x04\n" +
+	"proofCheck\x12\x1d\n" +
+	"\n" +
+	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\xb3\x04\n" +
 	"\vApplication\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +

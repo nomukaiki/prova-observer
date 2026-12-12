@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"fmt"
 	"strings"
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
@@ -70,6 +71,8 @@ type proofView struct {
 	SupersededBy []refView   `json:"superseded_by,omitempty"`
 	// Closed is set when a person closed the proof (separate from review).
 	Closed *closedView `json:"closed,omitempty"`
+	// NextStep says what to do with a proof a person sent back that no proof replaces yet.
+	NextStep string `json:"next_step,omitempty"`
 }
 
 type closedView struct {
@@ -155,6 +158,7 @@ func viewProof(p *provav1.Proof) proofView {
 	if t := p.GetCloseTime(); t != nil {
 		v.Closed = &closedView{By: p.GetClosedBy().GetDisplayName(), At: t.AsTime().UTC().Format("2006-01-02T15:04:05Z")}
 	}
+	v.NextStep = sentBackNextStep(p)
 	return v
 }
 
@@ -182,4 +186,29 @@ var evidenceKinds = map[string]provav1.EvidenceKind{
 var dataSources = map[string]provav1.DataSource{
 	"synthetic": provav1.DataSource_DATA_SOURCE_SYNTHETIC, "production": provav1.DataSource_DATA_SOURCE_PRODUCTION,
 	"unknown": provav1.DataSource_DATA_SOURCE_UNSPECIFIED,
+}
+
+// sentBackNextStep tells the agent how to answer a proof a person sent back (changes
+// requested or rejected), so a short hand-off ("read the review with get_proof") is enough.
+// Empty for other proofs and for proofs a newer proof already replaces.
+func sentBackNextStep(p *provav1.Proof) string {
+	v := p.GetReview().GetVerdict()
+	if (v != provav1.ReviewVerdict_REVIEW_VERDICT_CHANGES_REQUESTED && v != provav1.ReviewVerdict_REVIEW_VERDICT_REJECTED) || len(p.GetSupersededBy()) > 0 {
+		return ""
+	}
+	why := "changes were requested: change the code as review.note asks"
+	if v == provav1.ReviewVerdict_REVIEW_VERDICT_REJECTED {
+		why = "it was rejected: the proof does not show the change works (review.note says why); fix the scenario or the evidence"
+	}
+	comments, reply := "", ""
+	if n := p.GetOpenCommentCount(); n > 0 {
+		s := "s"
+		if n == 1 {
+			s = ""
+		}
+		comments = fmt.Sprintf(" Read the %d open review comment%s with list_comments and address each.", n, s)
+		reply = " Reply to each comment with what you changed (reply_to_comment, resolve: true)."
+	}
+	return fmt.Sprintf("This proof was sent back: %s.%s A reviewed proof never changes, so prove it again with create_proof and supersedes %q (it keeps the app and pull requests), fresh evidence and set_proof_status.%s Then refresh the pull request's Proof section (get_pull_request_section).",
+		why, comments, p.GetId(), reply)
 }
