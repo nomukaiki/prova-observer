@@ -9,6 +9,7 @@ import { AccessService } from "./gen/prova/v1/access_pb";
 import { ApplicationService } from "./gen/prova/v1/application_pb";
 import { UsageService } from "./gen/prova/v1/usage_pb";
 import { CommentService } from "./gen/prova/v1/comment_pb";
+import { SlackService } from "./gen/prova/v1/slack_pb";
 
 // Browser sessions expose a readable CSRF cookie that unsafe requests echo in X-Prova-CSRF.
 function csrfToken(): string {
@@ -34,6 +35,7 @@ export const access = createClient(AccessService, transport);
 export const applications = createClient(ApplicationService, transport);
 export const usage = createClient(UsageService, transport);
 export const comments = createClient(CommentService, transport);
+export const slack = createClient(SlackService, transport);
 
 /** The sign-in path when err means "not signed in", otherwise "". */
 export function signInPath(err: unknown): string {

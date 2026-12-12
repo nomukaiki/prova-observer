@@ -1,0 +1,124 @@
+syntax = "proto3";
+
+// Slack: notifications about new proofs and new applications in a Slack workspace.
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// The team's Slack workspace and who hears about what (ADR 0025). A team connects one
+// workspace with Add to Slack (/slack/install, team admins). Each application has its own
+// channels and people who hear about its new proofs; the team's own list (an empty
+// application_id) hears about new applications. People only: agents never manage Slack.
+service SlackService {
+  // Returns the workspace and the subscriptions of one application, or of the team.
+  rpc GetSlackSettings(GetSlackSettingsRequest) returns (GetSlackSettingsResponse) {}
+  // Lists the workspace's channels the bot can post in: public channels and private ones
+  // it was invited to.
+  rpc ListSlackChannels(ListSlackChannelsRequest) returns (ListSlackChannelsResponse) {}
+  // Sends notifications to a channel or to a person's direct messages.
+  rpc AddSlackSubscription(AddSlackSubscriptionRequest) returns (AddSlackSubscriptionResponse) {}
+  // Stops a subscription.
+  rpc RemoveSlackSubscription(RemoveSlackSubscriptionRequest) returns (RemoveSlackSubscriptionResponse) {}
+  // Disconnects the workspace and removes every subscription. Team admins only.
+  rpc DisconnectSlack(DisconnectSlackRequest) returns (DisconnectSlackResponse) {}
+}
+
+// The Slack workspace a team is connected to.
+message SlackWorkspace {
+  // Slack's id of the workspace (T…).
+  string team_id = 1;
+  string name = 2;
+  // The workspace's address, e.g. https://acme.slack.com/.
+  string url = 3;
+  // Who connected it (name or e-mail).
+  string connected_by = 4;
+  google.protobuf.Timestamp connect_time = 5;
+}
+
+// Where notifications go: a channel or a person's direct messages.
+message SlackSubscription {
+  string id = 1;
+  // The application whose new proofs it hears about; empty for the team's list, which
+  // hears about new applications.
+  string application_id = 2;
+  // A channel (C…) and its name, without #.
+  string channel_id = 3;
+  string channel_name = 4;
+  // A person of the team, notified in Slack by direct message.
+  string user_id = 5;
+  string user_name = 6;
+  string user_email = 7;
+  google.protobuf.Timestamp create_time = 8;
+  // Whether the caller may remove it.
+  bool can_remove = 9;
+}
+
+// Request of SlackService.GetSlackSettings.
+message GetSlackSettingsRequest {
+  // An application (id); empty means the team's list (new applications).
+  string application_id = 1;
+}
+
+// Response of SlackService.GetSlackSettings.
+message GetSlackSettingsResponse {
+  // Whether this deployment has a Slack app (PROVA_SLACK_CLIENT_ID/_SECRET).
+  bool available = 1;
+  // Add to Slack: opens Slack's install page. Empty when not available.
+  string connect_url = 2;
+  // The connected workspace; unset when none is.
+  SlackWorkspace workspace = 3;
+  // Whether the caller may connect or disconnect the workspace (team admins).
+  bool can_connect = 4;
+  // Whether the caller may add channels and other people (editors of the application;
+  // team admins for the team's list). Anyone who can see the application may add and
+  // remove themselves.
+  bool can_manage = 5;
+  repeated SlackSubscription subscriptions = 6;
+}
+
+// A Slack channel.
+message SlackChannel {
+  string id = 1;
+  // Without #.
+  string name = 2;
+  bool is_private = 3;
+}
+
+// Request of SlackService.ListSlackChannels.
+message ListSlackChannelsRequest {}
+
+// Response of SlackService.ListSlackChannels.
+message ListSlackChannelsResponse {
+  repeated SlackChannel channels = 1;
+}
+
+// Request of SlackService.AddSlackSubscription. Set exactly one of channel_id and user_id.
+message AddSlackSubscriptionRequest {
+  // An application (id); empty means the team's list (new applications).
+  string application_id = 1;
+  // A channel from ListSlackChannels.
+  string channel_id = 2;
+  // A person of the team (id). Prova finds their Slack account by e-mail address.
+  string user_id = 3;
+}
+
+// Response of SlackService.AddSlackSubscription.
+message AddSlackSubscriptionResponse {
+  SlackSubscription subscription = 1;
+}
+
+// Request of SlackService.RemoveSlackSubscription.
+message RemoveSlackSubscriptionRequest {
+  string id = 1;
+}
+
+// Response of SlackService.RemoveSlackSubscription.
+message RemoveSlackSubscriptionResponse {}
+
+// Request of SlackService.DisconnectSlack.
+message DisconnectSlackRequest {}
+
+// Response of SlackService.DisconnectSlack.
+message DisconnectSlackResponse {}

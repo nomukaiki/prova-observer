@@ -40,29 +40,43 @@ type installState struct {
 	Expires      int64     `json:"e"`
 }
 
-func (s *Server) stateMAC(payload string) []byte {
+// State purposes: a state signed for one flow is refused by another.
+const (
+	githubInstallPurpose = "prova github install state"
+	slackInstallPurpose  = "prova slack install state"
+)
+
+func (s *Server) stateMAC(purpose, payload string) []byte {
 	m := hmac.New(sha256.New, s.o.SigningKey)
-	m.Write([]byte("prova github install state\x00"))
+	m.Write([]byte(purpose + "\x00"))
 	m.Write([]byte(payload))
 	return m.Sum(nil)
 }
 
 func (s *Server) signInstallState(st installState) string {
+	return s.signState(githubInstallPurpose, st)
+}
+
+func (s *Server) signState(purpose string, st installState) string {
 	b, _ := json.Marshal(st)
 	p := base64.RawURLEncoding.EncodeToString(b)
-	return p + "." + base64.RawURLEncoding.EncodeToString(s.stateMAC(p))
+	return p + "." + base64.RawURLEncoding.EncodeToString(s.stateMAC(purpose, p))
 }
 
 var errBadState = errors.New("invalid or expired install state")
 
 func (s *Server) verifyInstallState(v string, now time.Time) (installState, error) {
+	return s.verifyState(githubInstallPurpose, v, now)
+}
+
+func (s *Server) verifyState(purpose, v string, now time.Time) (installState, error) {
 	var st installState
 	p, sig, ok := strings.Cut(v, ".")
 	if !ok {
 		return st, errBadState
 	}
 	mac, err := base64.RawURLEncoding.DecodeString(sig)
-	if err != nil || !hmac.Equal(mac, s.stateMAC(p)) {
+	if err != nil || !hmac.Equal(mac, s.stateMAC(purpose, p)) {
 		return st, errBadState
 	}
 	b, err := base64.RawURLEncoding.DecodeString(p)

@@ -1,7 +1,7 @@
 // Package worker runs Prova's background jobs from the Postgres jobs table: syncing pull
 // request metadata from GitHub (on link, and every RefreshInterval for pull requests that
 // are not merged or closed, in case a webhook was missed or the App is not installed), keeping the one Prova comment per pull request up to
-// date, checking that pull requests which change UI paths have a proof, and removing
+// date, sending Slack notifications about new proofs and applications, checking that pull requests which change UI paths have a proof, and removing
 // abandoned uploads, expired sessions and proofs that have been in the trash for 30 days.
 package worker
 
@@ -18,6 +18,7 @@ import (
 
 	"github.com/nomukaiki/prova-observer/pkg/blob"
 	"github.com/nomukaiki/prova-observer/pkg/github"
+	"github.com/nomukaiki/prova-observer/pkg/slack"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
@@ -27,6 +28,8 @@ type Options struct {
 	Blob  blob.Store
 	// GitHub is the App; without it PR jobs are dropped.
 	GitHub *github.App
+	// Slack is the Slack app (ADR 0025); without it Slack notifications are dropped.
+	Slack *slack.App
 	// PublicURL is the origin used for proof links in comments.
 	PublicURL string
 	// PublicURLFor returns a team's origin (prova-cloud subdomains). Nil means PublicURL.
@@ -140,6 +143,16 @@ func (w *Worker) Handle(ctx context.Context, j store.Job) error {
 		err = w.comment(ctx, p.PullRequestID)
 	case store.JobPRCheck:
 		err = w.check(ctx, c)
+	case store.JobSlackEvent:
+		var e store.SlackEvent
+		if json.Unmarshal(j.Payload, &e) == nil {
+			err = w.slackEvent(ctx, e)
+		}
+	case store.JobSlackPost:
+		var m store.SlackPost
+		if json.Unmarshal(j.Payload, &m) == nil {
+			err = w.slackPost(ctx, m)
+		}
 	default:
 		w.log.Warn("drop unknown job", "kind", j.Kind)
 	}

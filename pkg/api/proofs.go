@@ -77,9 +77,13 @@ func (s *Server) resolveApp(ctx context.Context, name string) (string, error) {
 	if err := roleErr(role, false, `app "`+v+`"`); err != nil {
 		return "", err
 	}
-	a, err := s.st.EnsureApp(ctx, principal(ctx).OrgID, v)
+	a, created, err := s.st.EnsureAppCreated(ctx, principal(ctx).OrgID, v)
 	if err != nil {
 		return "", storeErr(err, "app")
+	}
+	if created {
+		s.st.Audit(ctx, principal(ctx).OrgID, string(principal(ctx).Kind), principal(ctx).ID, "app.create", a.ID.String(), map[string]any{"name": a.Name, "by_proof": true})
+		s.announce(ctx, store.SlackEventApp, a.ID, 0)
 	}
 	return a.Name, nil
 }
@@ -293,6 +297,7 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 		s.touch(ctx, older.ID)
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.create", id.String(), detail)
+	s.announce(ctx, store.SlackEventProof, id, slackEventDelay)
 	out, err := s.getProof(ctx, id)
 	if err != nil {
 		return nil, err

@@ -118,13 +118,8 @@ func (s *Store) CreateApp(ctx context.Context, org uuid.UUID, name, description 
 // EnsureApp returns the team's app called name (case-insensitive), creating it. Proofs
 // that name an unknown app create it, so agents are never blocked by a missing app.
 func (s *Store) EnsureApp(ctx context.Context, org uuid.UUID, name string) (App, error) {
-	d := DefaultAutomation
-	_, err := s.PG.Exec(ctx, `INSERT INTO apps (id, org_id, name, archive_on_merge, archive_on_close, pr_comment) VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (org_id, lower(name)) DO NOTHING`, newID(), org, name, d.ArchiveOnMerge, d.ArchiveOnClose, d.PRComment)
-	if err != nil {
-		return App{}, err
-	}
-	return scanApp(s.PG.QueryRow(ctx, `SELECT `+appCols+` FROM apps a WHERE a.org_id = $1 AND lower(a.name) = lower($2)`, org, name))
+	a, _, err := s.EnsureAppCreated(ctx, org, name)
+	return a, err
 }
 
 // AppUpdate holds the fields to change; nil stays unchanged.
