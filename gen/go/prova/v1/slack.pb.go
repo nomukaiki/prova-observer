@@ -119,8 +119,11 @@ type SlackSubscription struct {
 	UserName   string                 `protobuf:"bytes,6,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
 	UserEmail  string                 `protobuf:"bytes,7,opt,name=user_email,json=userEmail,proto3" json:"user_email,omitempty"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// Whether the caller may remove it.
-	CanRemove     bool `protobuf:"varint,9,opt,name=can_remove,json=canRemove,proto3" json:"can_remove,omitempty"`
+	// Whether the caller may change or remove it.
+	CanRemove bool `protobuf:"varint,9,opt,name=can_remove,json=canRemove,proto3" json:"can_remove,omitempty"`
+	// The notifications it gets: "proofs", "reviews", "comments" for an application; "apps"
+	// for the team's list.
+	Events        []string `protobuf:"bytes,10,rep,name=events,proto3" json:"events,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -216,6 +219,13 @@ func (x *SlackSubscription) GetCanRemove() bool {
 		return x.CanRemove
 	}
 	return false
+}
+
+func (x *SlackSubscription) GetEvents() []string {
+	if x != nil {
+		return x.Events
+	}
+	return nil
 }
 
 // Request of SlackService.GetSlackSettings.
@@ -508,7 +518,10 @@ type AddSlackSubscriptionRequest struct {
 	// A channel from ListSlackChannels.
 	ChannelId string `protobuf:"bytes,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	// A person of the team (id). Prova finds their Slack account by e-mail address.
-	UserId        string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// For an application: "proofs", "reviews", "comments"; empty means "proofs". Ignored for
+	// the team's list, which always gets "apps".
+	Events        []string `protobuf:"bytes,4,rep,name=events,proto3" json:"events,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -564,6 +577,13 @@ func (x *AddSlackSubscriptionRequest) GetUserId() string {
 	return ""
 }
 
+func (x *AddSlackSubscriptionRequest) GetEvents() []string {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
 // Response of SlackService.AddSlackSubscription.
 type AddSlackSubscriptionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -609,6 +629,105 @@ func (x *AddSlackSubscriptionResponse) GetSubscription() *SlackSubscription {
 	return nil
 }
 
+// Request of SlackService.UpdateSlackSubscription.
+type UpdateSlackSubscriptionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The notifications it gets, at least one (see AddSlackSubscriptionRequest.events).
+	Events        []string `protobuf:"bytes,2,rep,name=events,proto3" json:"events,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSlackSubscriptionRequest) Reset() {
+	*x = UpdateSlackSubscriptionRequest{}
+	mi := &file_prova_v1_slack_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSlackSubscriptionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSlackSubscriptionRequest) ProtoMessage() {}
+
+func (x *UpdateSlackSubscriptionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_slack_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSlackSubscriptionRequest.ProtoReflect.Descriptor instead.
+func (*UpdateSlackSubscriptionRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_slack_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UpdateSlackSubscriptionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UpdateSlackSubscriptionRequest) GetEvents() []string {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+// Response of SlackService.UpdateSlackSubscription.
+type UpdateSlackSubscriptionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Subscription  *SlackSubscription     `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateSlackSubscriptionResponse) Reset() {
+	*x = UpdateSlackSubscriptionResponse{}
+	mi := &file_prova_v1_slack_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateSlackSubscriptionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateSlackSubscriptionResponse) ProtoMessage() {}
+
+func (x *UpdateSlackSubscriptionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_slack_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateSlackSubscriptionResponse.ProtoReflect.Descriptor instead.
+func (*UpdateSlackSubscriptionResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_slack_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *UpdateSlackSubscriptionResponse) GetSubscription() *SlackSubscription {
+	if x != nil {
+		return x.Subscription
+	}
+	return nil
+}
+
 // Request of SlackService.RemoveSlackSubscription.
 type RemoveSlackSubscriptionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -619,7 +738,7 @@ type RemoveSlackSubscriptionRequest struct {
 
 func (x *RemoveSlackSubscriptionRequest) Reset() {
 	*x = RemoveSlackSubscriptionRequest{}
-	mi := &file_prova_v1_slack_proto_msgTypes[9]
+	mi := &file_prova_v1_slack_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +750,7 @@ func (x *RemoveSlackSubscriptionRequest) String() string {
 func (*RemoveSlackSubscriptionRequest) ProtoMessage() {}
 
 func (x *RemoveSlackSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_slack_proto_msgTypes[9]
+	mi := &file_prova_v1_slack_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +763,7 @@ func (x *RemoveSlackSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSlackSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*RemoveSlackSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_slack_proto_rawDescGZIP(), []int{9}
+	return file_prova_v1_slack_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RemoveSlackSubscriptionRequest) GetId() string {
@@ -663,7 +782,7 @@ type RemoveSlackSubscriptionResponse struct {
 
 func (x *RemoveSlackSubscriptionResponse) Reset() {
 	*x = RemoveSlackSubscriptionResponse{}
-	mi := &file_prova_v1_slack_proto_msgTypes[10]
+	mi := &file_prova_v1_slack_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -675,7 +794,7 @@ func (x *RemoveSlackSubscriptionResponse) String() string {
 func (*RemoveSlackSubscriptionResponse) ProtoMessage() {}
 
 func (x *RemoveSlackSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_slack_proto_msgTypes[10]
+	mi := &file_prova_v1_slack_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -688,7 +807,7 @@ func (x *RemoveSlackSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSlackSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*RemoveSlackSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_slack_proto_rawDescGZIP(), []int{10}
+	return file_prova_v1_slack_proto_rawDescGZIP(), []int{12}
 }
 
 // Request of SlackService.DisconnectSlack.
@@ -700,7 +819,7 @@ type DisconnectSlackRequest struct {
 
 func (x *DisconnectSlackRequest) Reset() {
 	*x = DisconnectSlackRequest{}
-	mi := &file_prova_v1_slack_proto_msgTypes[11]
+	mi := &file_prova_v1_slack_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -712,7 +831,7 @@ func (x *DisconnectSlackRequest) String() string {
 func (*DisconnectSlackRequest) ProtoMessage() {}
 
 func (x *DisconnectSlackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_slack_proto_msgTypes[11]
+	mi := &file_prova_v1_slack_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -725,7 +844,7 @@ func (x *DisconnectSlackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectSlackRequest.ProtoReflect.Descriptor instead.
 func (*DisconnectSlackRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_slack_proto_rawDescGZIP(), []int{11}
+	return file_prova_v1_slack_proto_rawDescGZIP(), []int{13}
 }
 
 // Response of SlackService.DisconnectSlack.
@@ -737,7 +856,7 @@ type DisconnectSlackResponse struct {
 
 func (x *DisconnectSlackResponse) Reset() {
 	*x = DisconnectSlackResponse{}
-	mi := &file_prova_v1_slack_proto_msgTypes[12]
+	mi := &file_prova_v1_slack_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -749,7 +868,7 @@ func (x *DisconnectSlackResponse) String() string {
 func (*DisconnectSlackResponse) ProtoMessage() {}
 
 func (x *DisconnectSlackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_slack_proto_msgTypes[12]
+	mi := &file_prova_v1_slack_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -762,7 +881,7 @@ func (x *DisconnectSlackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectSlackResponse.ProtoReflect.Descriptor instead.
 func (*DisconnectSlackResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_slack_proto_rawDescGZIP(), []int{12}
+	return file_prova_v1_slack_proto_rawDescGZIP(), []int{14}
 }
 
 var File_prova_v1_slack_proto protoreflect.FileDescriptor
@@ -775,7 +894,7 @@ const file_prova_v1_slack_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12!\n" +
 	"\fconnected_by\x18\x04 \x01(\tR\vconnectedBy\x12=\n" +
-	"\fconnect_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectTime\"\xbd\x02\n" +
+	"\fconnect_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectTime\"\xd5\x02\n" +
 	"\x11SlackSubscription\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0eapplication_id\x18\x02 \x01(\tR\rapplicationId\x12\x1d\n" +
@@ -789,7 +908,9 @@ const file_prova_v1_slack_proto_rawDesc = "" +
 	"\vcreate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x1d\n" +
 	"\n" +
-	"can_remove\x18\t \x01(\bR\tcanRemove\"@\n" +
+	"can_remove\x18\t \x01(\bR\tcanRemove\x12\x16\n" +
+	"\x06events\x18\n" +
+	" \x03(\tR\x06events\"@\n" +
 	"\x17GetSlackSettingsRequest\x12%\n" +
 	"\x0eapplication_id\x18\x01 \x01(\tR\rapplicationId\"\x94\x02\n" +
 	"\x18GetSlackSettingsResponse\x12\x1c\n" +
@@ -809,23 +930,30 @@ const file_prova_v1_slack_proto_rawDesc = "" +
 	"is_private\x18\x03 \x01(\bR\tisPrivate\"\x1a\n" +
 	"\x18ListSlackChannelsRequest\"O\n" +
 	"\x19ListSlackChannelsResponse\x122\n" +
-	"\bchannels\x18\x01 \x03(\v2\x16.prova.v1.SlackChannelR\bchannels\"|\n" +
+	"\bchannels\x18\x01 \x03(\v2\x16.prova.v1.SlackChannelR\bchannels\"\x94\x01\n" +
 	"\x1bAddSlackSubscriptionRequest\x12%\n" +
 	"\x0eapplication_id\x18\x01 \x01(\tR\rapplicationId\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x02 \x01(\tR\tchannelId\x12\x17\n" +
-	"\auser_id\x18\x03 \x01(\tR\x06userId\"_\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06events\x18\x04 \x03(\tR\x06events\"_\n" +
 	"\x1cAddSlackSubscriptionResponse\x12?\n" +
+	"\fsubscription\x18\x01 \x01(\v2\x1b.prova.v1.SlackSubscriptionR\fsubscription\"H\n" +
+	"\x1eUpdateSlackSubscriptionRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06events\x18\x02 \x03(\tR\x06events\"b\n" +
+	"\x1fUpdateSlackSubscriptionResponse\x12?\n" +
 	"\fsubscription\x18\x01 \x01(\v2\x1b.prova.v1.SlackSubscriptionR\fsubscription\"0\n" +
 	"\x1eRemoveSlackSubscriptionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"!\n" +
 	"\x1fRemoveSlackSubscriptionResponse\"\x18\n" +
 	"\x16DisconnectSlackRequest\"\x19\n" +
-	"\x17DisconnectSlackResponse2\x80\x04\n" +
+	"\x17DisconnectSlackResponse2\xf2\x04\n" +
 	"\fSlackService\x12[\n" +
 	"\x10GetSlackSettings\x12!.prova.v1.GetSlackSettingsRequest\x1a\".prova.v1.GetSlackSettingsResponse\"\x00\x12^\n" +
 	"\x11ListSlackChannels\x12\".prova.v1.ListSlackChannelsRequest\x1a#.prova.v1.ListSlackChannelsResponse\"\x00\x12g\n" +
 	"\x14AddSlackSubscription\x12%.prova.v1.AddSlackSubscriptionRequest\x1a&.prova.v1.AddSlackSubscriptionResponse\"\x00\x12p\n" +
+	"\x17UpdateSlackSubscription\x12(.prova.v1.UpdateSlackSubscriptionRequest\x1a).prova.v1.UpdateSlackSubscriptionResponse\"\x00\x12p\n" +
 	"\x17RemoveSlackSubscription\x12(.prova.v1.RemoveSlackSubscriptionRequest\x1a).prova.v1.RemoveSlackSubscriptionResponse\"\x00\x12X\n" +
 	"\x0fDisconnectSlack\x12 .prova.v1.DisconnectSlackRequest\x1a!.prova.v1.DisconnectSlackResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
@@ -841,7 +969,7 @@ func file_prova_v1_slack_proto_rawDescGZIP() []byte {
 	return file_prova_v1_slack_proto_rawDescData
 }
 
-var file_prova_v1_slack_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_prova_v1_slack_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_prova_v1_slack_proto_goTypes = []any{
 	(*SlackWorkspace)(nil),                  // 0: prova.v1.SlackWorkspace
 	(*SlackSubscription)(nil),               // 1: prova.v1.SlackSubscription
@@ -852,34 +980,39 @@ var file_prova_v1_slack_proto_goTypes = []any{
 	(*ListSlackChannelsResponse)(nil),       // 6: prova.v1.ListSlackChannelsResponse
 	(*AddSlackSubscriptionRequest)(nil),     // 7: prova.v1.AddSlackSubscriptionRequest
 	(*AddSlackSubscriptionResponse)(nil),    // 8: prova.v1.AddSlackSubscriptionResponse
-	(*RemoveSlackSubscriptionRequest)(nil),  // 9: prova.v1.RemoveSlackSubscriptionRequest
-	(*RemoveSlackSubscriptionResponse)(nil), // 10: prova.v1.RemoveSlackSubscriptionResponse
-	(*DisconnectSlackRequest)(nil),          // 11: prova.v1.DisconnectSlackRequest
-	(*DisconnectSlackResponse)(nil),         // 12: prova.v1.DisconnectSlackResponse
-	(*timestamppb.Timestamp)(nil),           // 13: google.protobuf.Timestamp
+	(*UpdateSlackSubscriptionRequest)(nil),  // 9: prova.v1.UpdateSlackSubscriptionRequest
+	(*UpdateSlackSubscriptionResponse)(nil), // 10: prova.v1.UpdateSlackSubscriptionResponse
+	(*RemoveSlackSubscriptionRequest)(nil),  // 11: prova.v1.RemoveSlackSubscriptionRequest
+	(*RemoveSlackSubscriptionResponse)(nil), // 12: prova.v1.RemoveSlackSubscriptionResponse
+	(*DisconnectSlackRequest)(nil),          // 13: prova.v1.DisconnectSlackRequest
+	(*DisconnectSlackResponse)(nil),         // 14: prova.v1.DisconnectSlackResponse
+	(*timestamppb.Timestamp)(nil),           // 15: google.protobuf.Timestamp
 }
 var file_prova_v1_slack_proto_depIdxs = []int32{
-	13, // 0: prova.v1.SlackWorkspace.connect_time:type_name -> google.protobuf.Timestamp
-	13, // 1: prova.v1.SlackSubscription.create_time:type_name -> google.protobuf.Timestamp
+	15, // 0: prova.v1.SlackWorkspace.connect_time:type_name -> google.protobuf.Timestamp
+	15, // 1: prova.v1.SlackSubscription.create_time:type_name -> google.protobuf.Timestamp
 	0,  // 2: prova.v1.GetSlackSettingsResponse.workspace:type_name -> prova.v1.SlackWorkspace
 	1,  // 3: prova.v1.GetSlackSettingsResponse.subscriptions:type_name -> prova.v1.SlackSubscription
 	4,  // 4: prova.v1.ListSlackChannelsResponse.channels:type_name -> prova.v1.SlackChannel
 	1,  // 5: prova.v1.AddSlackSubscriptionResponse.subscription:type_name -> prova.v1.SlackSubscription
-	2,  // 6: prova.v1.SlackService.GetSlackSettings:input_type -> prova.v1.GetSlackSettingsRequest
-	5,  // 7: prova.v1.SlackService.ListSlackChannels:input_type -> prova.v1.ListSlackChannelsRequest
-	7,  // 8: prova.v1.SlackService.AddSlackSubscription:input_type -> prova.v1.AddSlackSubscriptionRequest
-	9,  // 9: prova.v1.SlackService.RemoveSlackSubscription:input_type -> prova.v1.RemoveSlackSubscriptionRequest
-	11, // 10: prova.v1.SlackService.DisconnectSlack:input_type -> prova.v1.DisconnectSlackRequest
-	3,  // 11: prova.v1.SlackService.GetSlackSettings:output_type -> prova.v1.GetSlackSettingsResponse
-	6,  // 12: prova.v1.SlackService.ListSlackChannels:output_type -> prova.v1.ListSlackChannelsResponse
-	8,  // 13: prova.v1.SlackService.AddSlackSubscription:output_type -> prova.v1.AddSlackSubscriptionResponse
-	10, // 14: prova.v1.SlackService.RemoveSlackSubscription:output_type -> prova.v1.RemoveSlackSubscriptionResponse
-	12, // 15: prova.v1.SlackService.DisconnectSlack:output_type -> prova.v1.DisconnectSlackResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	1,  // 6: prova.v1.UpdateSlackSubscriptionResponse.subscription:type_name -> prova.v1.SlackSubscription
+	2,  // 7: prova.v1.SlackService.GetSlackSettings:input_type -> prova.v1.GetSlackSettingsRequest
+	5,  // 8: prova.v1.SlackService.ListSlackChannels:input_type -> prova.v1.ListSlackChannelsRequest
+	7,  // 9: prova.v1.SlackService.AddSlackSubscription:input_type -> prova.v1.AddSlackSubscriptionRequest
+	9,  // 10: prova.v1.SlackService.UpdateSlackSubscription:input_type -> prova.v1.UpdateSlackSubscriptionRequest
+	11, // 11: prova.v1.SlackService.RemoveSlackSubscription:input_type -> prova.v1.RemoveSlackSubscriptionRequest
+	13, // 12: prova.v1.SlackService.DisconnectSlack:input_type -> prova.v1.DisconnectSlackRequest
+	3,  // 13: prova.v1.SlackService.GetSlackSettings:output_type -> prova.v1.GetSlackSettingsResponse
+	6,  // 14: prova.v1.SlackService.ListSlackChannels:output_type -> prova.v1.ListSlackChannelsResponse
+	8,  // 15: prova.v1.SlackService.AddSlackSubscription:output_type -> prova.v1.AddSlackSubscriptionResponse
+	10, // 16: prova.v1.SlackService.UpdateSlackSubscription:output_type -> prova.v1.UpdateSlackSubscriptionResponse
+	12, // 17: prova.v1.SlackService.RemoveSlackSubscription:output_type -> prova.v1.RemoveSlackSubscriptionResponse
+	14, // 18: prova.v1.SlackService.DisconnectSlack:output_type -> prova.v1.DisconnectSlackResponse
+	13, // [13:19] is the sub-list for method output_type
+	7,  // [7:13] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_slack_proto_init() }
@@ -893,7 +1026,7 @@ func file_prova_v1_slack_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_slack_proto_rawDesc), len(file_prova_v1_slack_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

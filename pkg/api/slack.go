@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,12 +20,13 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
-// Slack (ADR 0026). A team admin opens /slack/install on the team's origin; Prova sends
+// Slack (ADR 0026). A team admin opens /slack/install from Settings; Prova sends
 // them to Slack's install page with a state signed like the GitHub install state (team,
 // person, origin, page to return to). Slack returns to the redirect URL, /slack/oauth, where
 // Prova exchanges the code for the workspace's bot token, seals it and stores it for the team
-// named in the state. Each application then lists channels and people who hear about its new
-// proofs; the team's own list hears about new applications. The worker sends the messages.
+// named in the state. Each application then lists channels and people and the notifications
+// each gets (new proofs, reviews, comments); the team's own list hears about new
+// applications. The worker sends the messages.
 
 // slackEventDelay gives an agent time to attach evidence before its new proof is announced.
 const slackEventDelay = time.Minute
@@ -182,7 +184,7 @@ func (s *Server) slackCallErr(err error, what string) error {
 func toSlackSubscription(v store.SlackSubscription, canRemove bool) *provav1.SlackSubscription {
 	out := &provav1.SlackSubscription{
 		Id: v.ID.String(), ChannelId: v.ChannelID, ChannelName: v.ChannelName,
-		UserName: v.UserName, UserEmail: v.UserEmail, CreateTime: timestamppb.New(v.CreatedAt), CanRemove: canRemove,
+		UserName: v.UserName, UserEmail: v.UserEmail, CreateTime: timestamppb.New(v.CreatedAt), CanRemove: canRemove, Events: v.Events,
 	}
 	if v.AppID != uuid.Nil {
 		out.ApplicationId = v.AppID.String()
@@ -255,7 +257,11 @@ func (s *Server) AddSlackSubscription(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	sub := store.SlackSubscription{OrgID: p.OrgID, AppID: sc.app.ID, CreatedBy: p.UserID}
+	events, err := slackEvents(sc, m.GetEvents())
+	if err != nil {
+		return nil, err
+	}
+	sub := store.SlackSubscription{OrgID: p.OrgID, AppID: sc.app.ID, CreatedBy: p.UserID, Events: events}
 	if id := m.GetChannelId(); id != "" {
 		if !sc.canManage {
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New(manageWho(sc)+" can add channels"))
@@ -323,6 +329,36 @@ func (s *Server) AddSlackSubscription(ctx context.Context, req *connect.Request[
 	return connect.NewResponse(&provav1.AddSlackSubscriptionResponse{Subscription: toSlackSubscription(out, true)}), nil
 }
 
+// appNotifications are the notifications an application's subscriptions can get.
+var appNotifications = []string{store.SlackNotifyProofs, store.SlackNotifyReviews, store.SlackNotifyComments}
+
+// slackEvents validates the notifications asked for: the team's list always gets new
+// applications; an application's subscriptions get a non-empty subset of appNotifications
+// (new proofs when none is given).
+func slackEvents(sc slackScope, in []string) ([]string, error) {
+	if sc.app.ID == uuid.Nil {
+		return []string{store.SlackNotifyApps}, nil
+	}
+	if len(in) == 0 {
+		return []string{store.SlackNotifyProofs}, nil
+	}
+	var out []string
+	for _, n := range appNotifications {
+		for _, v := range in {
+			if v == n {
+				out = append(out, n)
+				break
+			}
+		}
+	}
+	for _, v := range in {
+		if !slices.Contains(appNotifications, v) {
+			return nil, invalid("events must be among proofs, reviews and comments")
+		}
+	}
+	return out, nil
+}
+
 func manageWho(sc slackScope) string {
 	if sc.app.ID == uuid.Nil {
 		return "only team admins"
@@ -330,16 +366,17 @@ func manageWho(sc slackScope) string {
 	return "only editors of " + sc.app.Name
 }
 
-// RemoveSlackSubscription implements SlackService.
-func (s *Server) RemoveSlackSubscription(ctx context.Context, req *connect.Request[provav1.RemoveSlackSubscriptionRequest]) (*connect.Response[provav1.RemoveSlackSubscriptionResponse], error) {
+// slackSubscriptionScope loads a subscription with what it is about, and checks the caller
+// may change it: a manager of its scope, or the person it notifies.
+func (s *Server) slackSubscriptionScope(ctx context.Context, raw string) (store.SlackSubscription, slackScope, error) {
 	p := principal(ctx)
-	id, err := parseID("id", req.Msg.GetId())
+	id, err := parseID("id", raw)
 	if err != nil {
-		return nil, err
+		return store.SlackSubscription{}, slackScope{}, err
 	}
 	sub, err := s.st.GetSlackSubscription(ctx, p.OrgID, id)
 	if err != nil {
-		return nil, storeErr(err, "subscription")
+		return sub, slackScope{}, storeErr(err, "subscription")
 	}
 	ref := ""
 	if sub.AppID != uuid.Nil {
@@ -347,18 +384,50 @@ func (s *Server) RemoveSlackSubscription(ctx context.Context, req *connect.Reque
 	}
 	sc, err := s.slackScope(ctx, ref)
 	if connect.CodeOf(err) == connect.CodeNotFound {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("subscription not found"))
+		return sub, sc, connect.NewError(connect.CodeNotFound, errors.New("subscription not found"))
 	}
+	if err != nil {
+		return sub, sc, err
+	}
+	if !sc.canManage && (sub.UserID == uuid.Nil || sub.UserID != p.UserID) {
+		return sub, sc, connect.NewError(connect.CodePermissionDenied, errors.New(manageWho(sc)+" can change this"))
+	}
+	return sub, sc, nil
+}
+
+// UpdateSlackSubscription implements SlackService.
+func (s *Server) UpdateSlackSubscription(ctx context.Context, req *connect.Request[provav1.UpdateSlackSubscriptionRequest]) (*connect.Response[provav1.UpdateSlackSubscriptionResponse], error) {
+	p := principal(ctx)
+	sub, sc, err := s.slackSubscriptionScope(ctx, req.Msg.GetId())
 	if err != nil {
 		return nil, err
 	}
-	if !sc.canManage && (sub.UserID == uuid.Nil || sub.UserID != p.UserID) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New(manageWho(sc)+" can remove this"))
+	if len(req.Msg.GetEvents()) == 0 {
+		return nil, invalid("pick at least one notification, or remove the subscription")
 	}
-	if err := s.st.DeleteSlackSubscription(ctx, p.OrgID, id); err != nil {
+	events, err := slackEvents(sc, req.Msg.GetEvents())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.st.SetSlackSubscriptionEvents(ctx, p.OrgID, sub.ID, events); err != nil {
 		return nil, storeErr(err, "subscription")
 	}
-	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "slack.unsubscribe", id.String(), nil)
+	sub.Events = events
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "slack.update", sub.ID.String(), map[string]any{"events": events})
+	return connect.NewResponse(&provav1.UpdateSlackSubscriptionResponse{Subscription: toSlackSubscription(sub, true)}), nil
+}
+
+// RemoveSlackSubscription implements SlackService.
+func (s *Server) RemoveSlackSubscription(ctx context.Context, req *connect.Request[provav1.RemoveSlackSubscriptionRequest]) (*connect.Response[provav1.RemoveSlackSubscriptionResponse], error) {
+	p := principal(ctx)
+	sub, _, err := s.slackSubscriptionScope(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.st.DeleteSlackSubscription(ctx, p.OrgID, sub.ID); err != nil {
+		return nil, storeErr(err, "subscription")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "slack.unsubscribe", sub.ID.String(), nil)
 	return connect.NewResponse(&provav1.RemoveSlackSubscriptionResponse{}), nil
 }
 

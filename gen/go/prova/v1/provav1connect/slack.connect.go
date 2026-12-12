@@ -43,6 +43,9 @@ const (
 	// SlackServiceAddSlackSubscriptionProcedure is the fully-qualified name of the SlackService's
 	// AddSlackSubscription RPC.
 	SlackServiceAddSlackSubscriptionProcedure = "/prova.v1.SlackService/AddSlackSubscription"
+	// SlackServiceUpdateSlackSubscriptionProcedure is the fully-qualified name of the SlackService's
+	// UpdateSlackSubscription RPC.
+	SlackServiceUpdateSlackSubscriptionProcedure = "/prova.v1.SlackService/UpdateSlackSubscription"
 	// SlackServiceRemoveSlackSubscriptionProcedure is the fully-qualified name of the SlackService's
 	// RemoveSlackSubscription RPC.
 	SlackServiceRemoveSlackSubscriptionProcedure = "/prova.v1.SlackService/RemoveSlackSubscription"
@@ -60,6 +63,8 @@ type SlackServiceClient interface {
 	ListSlackChannels(context.Context, *connect.Request[v1.ListSlackChannelsRequest]) (*connect.Response[v1.ListSlackChannelsResponse], error)
 	// Sends notifications to a channel or to a person's direct messages.
 	AddSlackSubscription(context.Context, *connect.Request[v1.AddSlackSubscriptionRequest]) (*connect.Response[v1.AddSlackSubscriptionResponse], error)
+	// Changes which notifications a subscription gets.
+	UpdateSlackSubscription(context.Context, *connect.Request[v1.UpdateSlackSubscriptionRequest]) (*connect.Response[v1.UpdateSlackSubscriptionResponse], error)
 	// Stops a subscription.
 	RemoveSlackSubscription(context.Context, *connect.Request[v1.RemoveSlackSubscriptionRequest]) (*connect.Response[v1.RemoveSlackSubscriptionResponse], error)
 	// Disconnects the workspace and removes every subscription. Team admins only.
@@ -95,6 +100,12 @@ func NewSlackServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(slackServiceMethods.ByName("AddSlackSubscription")),
 			connect.WithClientOptions(opts...),
 		),
+		updateSlackSubscription: connect.NewClient[v1.UpdateSlackSubscriptionRequest, v1.UpdateSlackSubscriptionResponse](
+			httpClient,
+			baseURL+SlackServiceUpdateSlackSubscriptionProcedure,
+			connect.WithSchema(slackServiceMethods.ByName("UpdateSlackSubscription")),
+			connect.WithClientOptions(opts...),
+		),
 		removeSlackSubscription: connect.NewClient[v1.RemoveSlackSubscriptionRequest, v1.RemoveSlackSubscriptionResponse](
 			httpClient,
 			baseURL+SlackServiceRemoveSlackSubscriptionProcedure,
@@ -115,6 +126,7 @@ type slackServiceClient struct {
 	getSlackSettings        *connect.Client[v1.GetSlackSettingsRequest, v1.GetSlackSettingsResponse]
 	listSlackChannels       *connect.Client[v1.ListSlackChannelsRequest, v1.ListSlackChannelsResponse]
 	addSlackSubscription    *connect.Client[v1.AddSlackSubscriptionRequest, v1.AddSlackSubscriptionResponse]
+	updateSlackSubscription *connect.Client[v1.UpdateSlackSubscriptionRequest, v1.UpdateSlackSubscriptionResponse]
 	removeSlackSubscription *connect.Client[v1.RemoveSlackSubscriptionRequest, v1.RemoveSlackSubscriptionResponse]
 	disconnectSlack         *connect.Client[v1.DisconnectSlackRequest, v1.DisconnectSlackResponse]
 }
@@ -132,6 +144,11 @@ func (c *slackServiceClient) ListSlackChannels(ctx context.Context, req *connect
 // AddSlackSubscription calls prova.v1.SlackService.AddSlackSubscription.
 func (c *slackServiceClient) AddSlackSubscription(ctx context.Context, req *connect.Request[v1.AddSlackSubscriptionRequest]) (*connect.Response[v1.AddSlackSubscriptionResponse], error) {
 	return c.addSlackSubscription.CallUnary(ctx, req)
+}
+
+// UpdateSlackSubscription calls prova.v1.SlackService.UpdateSlackSubscription.
+func (c *slackServiceClient) UpdateSlackSubscription(ctx context.Context, req *connect.Request[v1.UpdateSlackSubscriptionRequest]) (*connect.Response[v1.UpdateSlackSubscriptionResponse], error) {
+	return c.updateSlackSubscription.CallUnary(ctx, req)
 }
 
 // RemoveSlackSubscription calls prova.v1.SlackService.RemoveSlackSubscription.
@@ -153,6 +170,8 @@ type SlackServiceHandler interface {
 	ListSlackChannels(context.Context, *connect.Request[v1.ListSlackChannelsRequest]) (*connect.Response[v1.ListSlackChannelsResponse], error)
 	// Sends notifications to a channel or to a person's direct messages.
 	AddSlackSubscription(context.Context, *connect.Request[v1.AddSlackSubscriptionRequest]) (*connect.Response[v1.AddSlackSubscriptionResponse], error)
+	// Changes which notifications a subscription gets.
+	UpdateSlackSubscription(context.Context, *connect.Request[v1.UpdateSlackSubscriptionRequest]) (*connect.Response[v1.UpdateSlackSubscriptionResponse], error)
 	// Stops a subscription.
 	RemoveSlackSubscription(context.Context, *connect.Request[v1.RemoveSlackSubscriptionRequest]) (*connect.Response[v1.RemoveSlackSubscriptionResponse], error)
 	// Disconnects the workspace and removes every subscription. Team admins only.
@@ -184,6 +203,12 @@ func NewSlackServiceHandler(svc SlackServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(slackServiceMethods.ByName("AddSlackSubscription")),
 		connect.WithHandlerOptions(opts...),
 	)
+	slackServiceUpdateSlackSubscriptionHandler := connect.NewUnaryHandler(
+		SlackServiceUpdateSlackSubscriptionProcedure,
+		svc.UpdateSlackSubscription,
+		connect.WithSchema(slackServiceMethods.ByName("UpdateSlackSubscription")),
+		connect.WithHandlerOptions(opts...),
+	)
 	slackServiceRemoveSlackSubscriptionHandler := connect.NewUnaryHandler(
 		SlackServiceRemoveSlackSubscriptionProcedure,
 		svc.RemoveSlackSubscription,
@@ -204,6 +229,8 @@ func NewSlackServiceHandler(svc SlackServiceHandler, opts ...connect.HandlerOpti
 			slackServiceListSlackChannelsHandler.ServeHTTP(w, r)
 		case SlackServiceAddSlackSubscriptionProcedure:
 			slackServiceAddSlackSubscriptionHandler.ServeHTTP(w, r)
+		case SlackServiceUpdateSlackSubscriptionProcedure:
+			slackServiceUpdateSlackSubscriptionHandler.ServeHTTP(w, r)
 		case SlackServiceRemoveSlackSubscriptionProcedure:
 			slackServiceRemoveSlackSubscriptionHandler.ServeHTTP(w, r)
 		case SlackServiceDisconnectSlackProcedure:
@@ -227,6 +254,10 @@ func (UnimplementedSlackServiceHandler) ListSlackChannels(context.Context, *conn
 
 func (UnimplementedSlackServiceHandler) AddSlackSubscription(context.Context, *connect.Request[v1.AddSlackSubscriptionRequest]) (*connect.Response[v1.AddSlackSubscriptionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.SlackService.AddSlackSubscription is not implemented"))
+}
+
+func (UnimplementedSlackServiceHandler) UpdateSlackSubscription(context.Context, *connect.Request[v1.UpdateSlackSubscriptionRequest]) (*connect.Response[v1.UpdateSlackSubscriptionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.SlackService.UpdateSlackSubscription is not implemented"))
 }
 
 func (UnimplementedSlackServiceHandler) RemoveSlackSubscription(context.Context, *connect.Request[v1.RemoveSlackSubscriptionRequest]) (*connect.Response[v1.RemoveSlackSubscriptionResponse], error) {

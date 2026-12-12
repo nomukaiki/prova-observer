@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/slack.proto.
  */
 export const file_prova_v1_slack: GenFile = /*@__PURE__*/
-  fileDesc("ChRwcm92YS92MS9zbGFjay5wcm90bxIIcHJvdmEudjEihAEKDlNsYWNrV29ya3NwYWNlEg8KB3RlYW1faWQYASABKAkSDAoEbmFtZRgCIAEoCRILCgN1cmwYAyABKAkSFAoMY29ubmVjdGVkX2J5GAQgASgJEjAKDGNvbm5lY3RfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi3gEKEVNsYWNrU3Vic2NyaXB0aW9uEgoKAmlkGAEgASgJEhYKDmFwcGxpY2F0aW9uX2lkGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAkSFAoMY2hhbm5lbF9uYW1lGAQgASgJEg8KB3VzZXJfaWQYBSABKAkSEQoJdXNlcl9uYW1lGAYgASgJEhIKCnVzZXJfZW1haWwYByABKAkSLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNhbl9yZW1vdmUYCSABKAgiMQoXR2V0U2xhY2tTZXR0aW5nc1JlcXVlc3QSFgoOYXBwbGljYXRpb25faWQYASABKAkizAEKGEdldFNsYWNrU2V0dGluZ3NSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAgSEwoLY29ubmVjdF91cmwYAiABKAkSKwoJd29ya3NwYWNlGAMgASgLMhgucHJvdmEudjEuU2xhY2tXb3Jrc3BhY2USEwoLY2FuX2Nvbm5lY3QYBCABKAgSEgoKY2FuX21hbmFnZRgFIAEoCBIyCg1zdWJzY3JpcHRpb25zGAYgAygLMhsucHJvdmEudjEuU2xhY2tTdWJzY3JpcHRpb24iPAoMU2xhY2tDaGFubmVsEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEgoKaXNfcHJpdmF0ZRgDIAEoCCIaChhMaXN0U2xhY2tDaGFubmVsc1JlcXVlc3QiRQoZTGlzdFNsYWNrQ2hhbm5lbHNSZXNwb25zZRIoCghjaGFubmVscxgBIAMoCzIWLnByb3ZhLnYxLlNsYWNrQ2hhbm5lbCJaChtBZGRTbGFja1N1YnNjcmlwdGlvblJlcXVlc3QSFgoOYXBwbGljYXRpb25faWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIPCgd1c2VyX2lkGAMgASgJIlEKHEFkZFNsYWNrU3Vic2NyaXB0aW9uUmVzcG9uc2USMQoMc3Vic2NyaXB0aW9uGAEgASgLMhsucHJvdmEudjEuU2xhY2tTdWJzY3JpcHRpb24iLAoeUmVtb3ZlU2xhY2tTdWJzY3JpcHRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIiEKH1JlbW92ZVNsYWNrU3Vic2NyaXB0aW9uUmVzcG9uc2UiGAoWRGlzY29ubmVjdFNsYWNrUmVxdWVzdCIZChdEaXNjb25uZWN0U2xhY2tSZXNwb25zZTKABAoMU2xhY2tTZXJ2aWNlElsKEEdldFNsYWNrU2V0dGluZ3MSIS5wcm92YS52MS5HZXRTbGFja1NldHRpbmdzUmVxdWVzdBoiLnByb3ZhLnYxLkdldFNsYWNrU2V0dGluZ3NSZXNwb25zZSIAEl4KEUxpc3RTbGFja0NoYW5uZWxzEiIucHJvdmEudjEuTGlzdFNsYWNrQ2hhbm5lbHNSZXF1ZXN0GiMucHJvdmEudjEuTGlzdFNsYWNrQ2hhbm5lbHNSZXNwb25zZSIAEmcKFEFkZFNsYWNrU3Vic2NyaXB0aW9uEiUucHJvdmEudjEuQWRkU2xhY2tTdWJzY3JpcHRpb25SZXF1ZXN0GiYucHJvdmEudjEuQWRkU2xhY2tTdWJzY3JpcHRpb25SZXNwb25zZSIAEnAKF1JlbW92ZVNsYWNrU3Vic2NyaXB0aW9uEigucHJvdmEudjEuUmVtb3ZlU2xhY2tTdWJzY3JpcHRpb25SZXF1ZXN0GikucHJvdmEudjEuUmVtb3ZlU2xhY2tTdWJzY3JpcHRpb25SZXNwb25zZSIAElgKD0Rpc2Nvbm5lY3RTbGFjaxIgLnByb3ZhLnYxLkRpc2Nvbm5lY3RTbGFja1JlcXVlc3QaIS5wcm92YS52MS5EaXNjb25uZWN0U2xhY2tSZXNwb25zZSIAQj1aO2dpdGh1Yi5jb20vbm9tdWthaWtpL3Byb3ZhLW9ic2VydmVyL2dlbi9nby9wcm92YS92MTtwcm92YXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChRwcm92YS92MS9zbGFjay5wcm90bxIIcHJvdmEudjEihAEKDlNsYWNrV29ya3NwYWNlEg8KB3RlYW1faWQYASABKAkSDAoEbmFtZRgCIAEoCRILCgN1cmwYAyABKAkSFAoMY29ubmVjdGVkX2J5GAQgASgJEjAKDGNvbm5lY3RfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi7gEKEVNsYWNrU3Vic2NyaXB0aW9uEgoKAmlkGAEgASgJEhYKDmFwcGxpY2F0aW9uX2lkGAIgASgJEhIKCmNoYW5uZWxfaWQYAyABKAkSFAoMY2hhbm5lbF9uYW1lGAQgASgJEg8KB3VzZXJfaWQYBSABKAkSEQoJdXNlcl9uYW1lGAYgASgJEhIKCnVzZXJfZW1haWwYByABKAkSLwoLY3JlYXRlX3RpbWUYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNhbl9yZW1vdmUYCSABKAgSDgoGZXZlbnRzGAogAygJIjEKF0dldFNsYWNrU2V0dGluZ3NSZXF1ZXN0EhYKDmFwcGxpY2F0aW9uX2lkGAEgASgJIswBChhHZXRTbGFja1NldHRpbmdzUmVzcG9uc2USEQoJYXZhaWxhYmxlGAEgASgIEhMKC2Nvbm5lY3RfdXJsGAIgASgJEisKCXdvcmtzcGFjZRgDIAEoCzIYLnByb3ZhLnYxLlNsYWNrV29ya3NwYWNlEhMKC2Nhbl9jb25uZWN0GAQgASgIEhIKCmNhbl9tYW5hZ2UYBSABKAgSMgoNc3Vic2NyaXB0aW9ucxgGIAMoCzIbLnByb3ZhLnYxLlNsYWNrU3Vic2NyaXB0aW9uIjwKDFNsYWNrQ2hhbm5lbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCmlzX3ByaXZhdGUYAyABKAgiGgoYTGlzdFNsYWNrQ2hhbm5lbHNSZXF1ZXN0IkUKGUxpc3RTbGFja0NoYW5uZWxzUmVzcG9uc2USKAoIY2hhbm5lbHMYASADKAsyFi5wcm92YS52MS5TbGFja0NoYW5uZWwiagobQWRkU2xhY2tTdWJzY3JpcHRpb25SZXF1ZXN0EhYKDmFwcGxpY2F0aW9uX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkSDwoHdXNlcl9pZBgDIAEoCRIOCgZldmVudHMYBCADKAkiUQocQWRkU2xhY2tTdWJzY3JpcHRpb25SZXNwb25zZRIxCgxzdWJzY3JpcHRpb24YASABKAsyGy5wcm92YS52MS5TbGFja1N1YnNjcmlwdGlvbiI8Ch5VcGRhdGVTbGFja1N1YnNjcmlwdGlvblJlcXVlc3QSCgoCaWQYASABKAkSDgoGZXZlbnRzGAIgAygJIlQKH1VwZGF0ZVNsYWNrU3Vic2NyaXB0aW9uUmVzcG9uc2USMQoMc3Vic2NyaXB0aW9uGAEgASgLMhsucHJvdmEudjEuU2xhY2tTdWJzY3JpcHRpb24iLAoeUmVtb3ZlU2xhY2tTdWJzY3JpcHRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIiEKH1JlbW92ZVNsYWNrU3Vic2NyaXB0aW9uUmVzcG9uc2UiGAoWRGlzY29ubmVjdFNsYWNrUmVxdWVzdCIZChdEaXNjb25uZWN0U2xhY2tSZXNwb25zZTLyBAoMU2xhY2tTZXJ2aWNlElsKEEdldFNsYWNrU2V0dGluZ3MSIS5wcm92YS52MS5HZXRTbGFja1NldHRpbmdzUmVxdWVzdBoiLnByb3ZhLnYxLkdldFNsYWNrU2V0dGluZ3NSZXNwb25zZSIAEl4KEUxpc3RTbGFja0NoYW5uZWxzEiIucHJvdmEudjEuTGlzdFNsYWNrQ2hhbm5lbHNSZXF1ZXN0GiMucHJvdmEudjEuTGlzdFNsYWNrQ2hhbm5lbHNSZXNwb25zZSIAEmcKFEFkZFNsYWNrU3Vic2NyaXB0aW9uEiUucHJvdmEudjEuQWRkU2xhY2tTdWJzY3JpcHRpb25SZXF1ZXN0GiYucHJvdmEudjEuQWRkU2xhY2tTdWJzY3JpcHRpb25SZXNwb25zZSIAEnAKF1VwZGF0ZVNsYWNrU3Vic2NyaXB0aW9uEigucHJvdmEudjEuVXBkYXRlU2xhY2tTdWJzY3JpcHRpb25SZXF1ZXN0GikucHJvdmEudjEuVXBkYXRlU2xhY2tTdWJzY3JpcHRpb25SZXNwb25zZSIAEnAKF1JlbW92ZVNsYWNrU3Vic2NyaXB0aW9uEigucHJvdmEudjEuUmVtb3ZlU2xhY2tTdWJzY3JpcHRpb25SZXF1ZXN0GikucHJvdmEudjEuUmVtb3ZlU2xhY2tTdWJzY3JpcHRpb25SZXNwb25zZSIAElgKD0Rpc2Nvbm5lY3RTbGFjaxIgLnByb3ZhLnYxLkRpc2Nvbm5lY3RTbGFja1JlcXVlc3QaIS5wcm92YS52MS5EaXNjb25uZWN0U2xhY2tSZXNwb25zZSIAQj1aO2dpdGh1Yi5jb20vbm9tdWthaWtpL3Byb3ZhLW9ic2VydmVyL2dlbi9nby9wcm92YS92MTtwcm92YXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * The Slack workspace a team is connected to.
@@ -115,11 +115,19 @@ export type SlackSubscription = Message<"prova.v1.SlackSubscription"> & {
   createTime?: Timestamp | undefined;
 
   /**
-   * Whether the caller may remove it.
+   * Whether the caller may change or remove it.
    *
    * @generated from field: bool can_remove = 9;
    */
   canRemove: boolean;
+
+  /**
+   * The notifications it gets: "proofs", "reviews", "comments" for an application; "apps"
+   * for the team's list.
+   *
+   * @generated from field: repeated string events = 10;
+   */
+  events: string[];
 };
 
 /**
@@ -297,6 +305,14 @@ export type AddSlackSubscriptionRequest = Message<"prova.v1.AddSlackSubscription
    * @generated from field: string user_id = 3;
    */
   userId: string;
+
+  /**
+   * For an application: "proofs", "reviews", "comments"; empty means "proofs". Ignored for
+   * the team's list, which always gets "apps".
+   *
+   * @generated from field: repeated string events = 4;
+   */
+  events: string[];
 };
 
 /**
@@ -326,6 +342,51 @@ export const AddSlackSubscriptionResponseSchema: GenMessage<AddSlackSubscription
   messageDesc(file_prova_v1_slack, 8);
 
 /**
+ * Request of SlackService.UpdateSlackSubscription.
+ *
+ * @generated from message prova.v1.UpdateSlackSubscriptionRequest
+ */
+export type UpdateSlackSubscriptionRequest = Message<"prova.v1.UpdateSlackSubscriptionRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The notifications it gets, at least one (see AddSlackSubscriptionRequest.events).
+   *
+   * @generated from field: repeated string events = 2;
+   */
+  events: string[];
+};
+
+/**
+ * Describes the message prova.v1.UpdateSlackSubscriptionRequest.
+ * Use `create(UpdateSlackSubscriptionRequestSchema)` to create a new message.
+ */
+export const UpdateSlackSubscriptionRequestSchema: GenMessage<UpdateSlackSubscriptionRequest> = /*@__PURE__*/
+  messageDesc(file_prova_v1_slack, 9);
+
+/**
+ * Response of SlackService.UpdateSlackSubscription.
+ *
+ * @generated from message prova.v1.UpdateSlackSubscriptionResponse
+ */
+export type UpdateSlackSubscriptionResponse = Message<"prova.v1.UpdateSlackSubscriptionResponse"> & {
+  /**
+   * @generated from field: prova.v1.SlackSubscription subscription = 1;
+   */
+  subscription?: SlackSubscription | undefined;
+};
+
+/**
+ * Describes the message prova.v1.UpdateSlackSubscriptionResponse.
+ * Use `create(UpdateSlackSubscriptionResponseSchema)` to create a new message.
+ */
+export const UpdateSlackSubscriptionResponseSchema: GenMessage<UpdateSlackSubscriptionResponse> = /*@__PURE__*/
+  messageDesc(file_prova_v1_slack, 10);
+
+/**
  * Request of SlackService.RemoveSlackSubscription.
  *
  * @generated from message prova.v1.RemoveSlackSubscriptionRequest
@@ -342,7 +403,7 @@ export type RemoveSlackSubscriptionRequest = Message<"prova.v1.RemoveSlackSubscr
  * Use `create(RemoveSlackSubscriptionRequestSchema)` to create a new message.
  */
 export const RemoveSlackSubscriptionRequestSchema: GenMessage<RemoveSlackSubscriptionRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_slack, 9);
+  messageDesc(file_prova_v1_slack, 11);
 
 /**
  * Response of SlackService.RemoveSlackSubscription.
@@ -357,7 +418,7 @@ export type RemoveSlackSubscriptionResponse = Message<"prova.v1.RemoveSlackSubsc
  * Use `create(RemoveSlackSubscriptionResponseSchema)` to create a new message.
  */
 export const RemoveSlackSubscriptionResponseSchema: GenMessage<RemoveSlackSubscriptionResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_slack, 10);
+  messageDesc(file_prova_v1_slack, 12);
 
 /**
  * Request of SlackService.DisconnectSlack.
@@ -372,7 +433,7 @@ export type DisconnectSlackRequest = Message<"prova.v1.DisconnectSlackRequest"> 
  * Use `create(DisconnectSlackRequestSchema)` to create a new message.
  */
 export const DisconnectSlackRequestSchema: GenMessage<DisconnectSlackRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_slack, 11);
+  messageDesc(file_prova_v1_slack, 13);
 
 /**
  * Response of SlackService.DisconnectSlack.
@@ -387,13 +448,15 @@ export type DisconnectSlackResponse = Message<"prova.v1.DisconnectSlackResponse"
  * Use `create(DisconnectSlackResponseSchema)` to create a new message.
  */
 export const DisconnectSlackResponseSchema: GenMessage<DisconnectSlackResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_slack, 12);
+  messageDesc(file_prova_v1_slack, 14);
 
 /**
- * The team's Slack workspace and who hears about what (ADR 0026). A team connects one
- * workspace with Add to Slack (/slack/install, team admins). Each application has its own
- * channels and people who hear about its new proofs; the team's own list (an empty
- * application_id) hears about new applications. People only: agents never manage Slack.
+ * The team's Slack workspace and who hears about what (ADR 0026). A team admin connects one
+ * workspace in Settings with Add to Slack (/slack/install). Each application picks channels
+ * and people and, for each, the notifications they get: "proofs" (new proofs), "reviews"
+ * (proofs approved, sent back or rejected) and "comments" (review comments). The team's own
+ * list (an empty application_id) gets "apps" (new applications). People only: agents never
+ * manage Slack.
  *
  * @generated from service prova.v1.SlackService
  */
@@ -428,6 +491,16 @@ export const SlackService: GenService<{
     methodKind: "unary";
     input: typeof AddSlackSubscriptionRequestSchema;
     output: typeof AddSlackSubscriptionResponseSchema;
+  },
+  /**
+   * Changes which notifications a subscription gets.
+   *
+   * @generated from rpc prova.v1.SlackService.UpdateSlackSubscription
+   */
+  updateSlackSubscription: {
+    methodKind: "unary";
+    input: typeof UpdateSlackSubscriptionRequestSchema;
+    output: typeof UpdateSlackSubscriptionResponseSchema;
   },
   /**
    * Stops a subscription.

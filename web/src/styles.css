@@ -779,3 +779,8 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .slack-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
 .slack-list li:last-child { border-bottom: none; }
 .slack-settings .inline-form { align-items: center; margin: 0; }
+.slack-ws-note { margin: -0.25rem 0 0.75rem; }
+.slack-target { flex: 1; min-width: 0; }
+.slack-events { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.slack-events .chip:disabled { cursor: default; }
+@media (max-width: 640px) { .slack-list li { flex-wrap: wrap; } .slack-events { order: 3; width: 100%; } }

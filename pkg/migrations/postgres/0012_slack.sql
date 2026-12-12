@@ -11,8 +11,8 @@ CREATE TABLE slack_workspaces (
     created_at   timestamptz NOT NULL DEFAULT now()
 );
 
--- Who hears about what: a channel or a person (direct message), for one application's new
--- proofs (app_id) or for the team's new applications (app_id NULL).
+-- Who hears about what: a channel or a person (direct message), for one application (app_id:
+-- events proofs, reviews, comments) or for the team (app_id NULL: event apps, new applications).
 CREATE TABLE slack_subscriptions (
     id            uuid PRIMARY KEY,
     org_id        uuid NOT NULL REFERENCES organizations (id) ON DELETE CASCADE,
@@ -21,6 +21,7 @@ CREATE TABLE slack_subscriptions (
     channel_name  text NOT NULL DEFAULT '',
     user_id       uuid REFERENCES users (id) ON DELETE CASCADE,
     slack_user_id text NOT NULL DEFAULT '',
+    events        text[] NOT NULL DEFAULT '{proofs}',
     created_by    uuid REFERENCES users (id) ON DELETE SET NULL,
     created_at    timestamptz NOT NULL DEFAULT now(),
     CHECK ((channel_id <> '') <> (user_id IS NOT NULL))

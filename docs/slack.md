@@ -1,7 +1,7 @@
 # Slack notifications
 
-Prova can post to Slack when a proof is published in an application, and when a new
-application appears ([ADR 0026](adr/0026-slack-notifications.md)). Prova Cloud has this set
+Prova can post to Slack when a proof is published, reviewed or commented on in an
+application, and when a new application appears ([ADR 0026](adr/0026-slack-notifications.md)). Prova Cloud has this set
 up; on your own deployment, create a Slack app once:
 
 1. Open <https://api.slack.com/apps>, **Create New App** > **From an app manifest**, pick a
@@ -17,8 +17,7 @@ up; on your own deployment, create a Slack app once:
 
 3. To connect workspaces other than the one you created the app in, turn on **Manage
    Distribution** > **Activate Public Distribution** (no Slack Marketplace listing needed).
-4. In Prova, a team admin opens **Settings > Slack** (or an application's **Slack** section)
-   and presses **Add to Slack**.
+4. In Prova, a team admin opens **Settings > Slack** and presses **Add to Slack**.
 
 ```yaml
 display_information:
@@ -52,9 +51,10 @@ settings:
 ```
 
 Then, for each application, its **Slack** section lists the channels and people that hear
-about its new proofs. Anyone who can see the application can turn on direct messages for
-themselves; its editors add channels and other people. **Settings > Slack** lists who hears
-about new applications. For a private channel, invite the app first (`/invite @Prova`).
+about it, each with the notifications it gets: **New proofs**, **Reviews** (approved, sent
+back, rejected) and **Comments**. Anyone who can see the application can turn on direct
+messages for themselves; its editors add channels and other people. **Settings > Slack**
+holds the connection and lists who hears about new applications. For a private channel, invite the app first (`/invite @Prova`).
 
 | Variable | |
 |---|---|

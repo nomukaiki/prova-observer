@@ -74,6 +74,7 @@ var procedureScopes = map[string]string{
 	"GetSlackSettings":        auth.ScopeAdmin,
 	"ListSlackChannels":       auth.ScopeAdmin,
 	"AddSlackSubscription":    auth.ScopeAdmin,
+	"UpdateSlackSubscription": auth.ScopeAdmin,
 	"RemoveSlackSubscription": auth.ScopeAdmin,
 	"DisconnectSlack":         auth.ScopeAdmin,
 }

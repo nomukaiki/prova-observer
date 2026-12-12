@@ -230,8 +230,15 @@ func TestSlack(t *testing.T) {
 		}
 		return res.Msg.GetSubscription(), nil
 	}
-	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, ChannelId: "C1"}); err != nil {
+	c1, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, ChannelId: "C1"})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if ev := c1.GetEvents(); len(ev) != 1 || ev[0] != "proofs" {
+		t.Fatalf("default notifications: %v", ev)
+	}
+	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, ChannelId: "C2", Events: []string{"deploys"}}); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("unknown notification: %v", err)
 	}
 	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, ChannelId: "C1"}); code(err) != connect.CodeAlreadyExists {
 		t.Fatalf("duplicate channel: %v", err)
@@ -243,7 +250,19 @@ func TestSlack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, UserId: alice.id.String()}); err != nil {
+	aliceWeb, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{ApplicationId: webID, UserId: alice.id.String(), Events: []string{"reviews", "proofs"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Nobody keeps an empty list.
+	upd := func(p *person, id string, ev ...string) error {
+		_, err := e.personSlack("a.test", p).UpdateSlackSubscription(ctx, connect.NewRequest(&provav1.UpdateSlackSubscriptionRequest{Id: id, Events: ev}))
+		return err
+	}
+	if err := upd(alice, aliceWeb.GetId()); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("empty notifications: %v", err)
+	}
+	if err := upd(alice, c1.GetId(), "proofs", "comments"); err != nil {
 		t.Fatal(err)
 	}
 	// Someone with no Slack account under their address.
@@ -273,8 +292,12 @@ func TestSlack(t *testing.T) {
 	if _, err := add(alice, "a.test", &provav1.AddSlackSubscriptionRequest{UserId: bob.id.String()}); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("member adds someone else to the team list: %v", err)
 	}
-	if _, err := add(admin, "a.test", &provav1.AddSlackSubscriptionRequest{ChannelId: "C1"}); err != nil {
+	teamC1, err := add(admin, "a.test", &provav1.AddSlackSubscriptionRequest{ChannelId: "C1"})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if err := upd(bob, teamC1.GetId(), "apps"); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("member changes the team list: %v", err)
 	}
 	if _, err := add(bob, "a.test", &provav1.AddSlackSubscriptionRequest{UserId: bob.id.String()}); err != nil {
 		t.Fatal(err)
@@ -300,6 +323,24 @@ func TestSlack(t *testing.T) {
 	if _, err := e.personSlack("a.test", bob).RemoveSlackSubscription(ctx, connect.NewRequest(&provav1.RemoveSlackSubscriptionRequest{Id: bobSub.GetId()})); err != nil {
 		t.Fatal(err)
 	}
+	// Reviews reach those who asked for them (Alice); comments reach #releases.
+	webProof := pr.Msg.GetProof().GetId()
+	if _, err := e.personProofs("a.test", admin).ReviewProof(ctx, connect.NewRequest(&provav1.ReviewProofRequest{Id: webProof, Verdict: provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED, Note: "Looks right"})); err != nil {
+		t.Fatal(err)
+	}
+	deliver(t, e, w, e.orgA, store.SlackEventReview, webProof)
+	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["D-UALICE"], "approved") {
+		t.Fatalf("review notifications: %v", posts)
+	}
+	cm, err := e.personComments("a.test", bob).AddComment(ctx, connect.NewRequest(&provav1.AddCommentRequest{ProofId: webProof, Body: "Nice <b>"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	deliver(t, e, w, e.orgA, store.SlackEventComment, cm.Msg.GetComment().GetId())
+	if posts := channels(f.take()); len(posts) != 1 || !strings.Contains(posts["C1"], "Nice <b>") {
+		t.Fatalf("comment notifications: %v", posts)
+	}
+
 	// A new proof in Secret reaches only Alice.
 	pr, err = e.proofs("a.test", alice.agent).CreateProof(ctx, connect.NewRequest(&provav1.CreateProofRequest{Title: "Hidden", App: "Secret" + e.suffix}))
 	if err != nil {

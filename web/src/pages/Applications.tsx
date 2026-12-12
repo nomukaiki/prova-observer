@@ -419,7 +419,7 @@ function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setu
   if (current?.key === "repositories") main = <Repositories a={a} installUrl={setup.githubAppInstallUrl} me={me} manage={manage} onChange={reload} />;
   else if (current?.key === "automation") main = <Automation a={a} manage={manage} onChange={reload} />;
   else if (current?.key === "access") main = <Access a={a} me={me} manage={manage} onChange={reload} />;
-  else if (current?.key === "slack") main = <SlackSettings appId={a.id} appName={a.name} me={me} back={`${path}/slack`} />;
+  else if (current?.key === "slack") main = <SlackSettings appId={a.id} appName={a.name} me={me} back="/settings" />;
   else if (current?.key === "setup") main = a.proofCount === 0 ? onboarding : <AgentSetupSection a={a} setup={setup} />;
   else if (current?.key === "manage") main = <Manage a={a} onChange={reload} />;
   else main = <ProofsPane pq={pq} data={data} grouped={false} showApp={false} filtered={filtered} onChange={reload} empty={onboarding} />;

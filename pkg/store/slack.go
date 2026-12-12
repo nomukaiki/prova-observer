@@ -28,10 +28,20 @@ type SlackEvent struct {
 	ID   uuid.UUID `json:"id"`
 }
 
-// Kinds of SlackEvent.
+// Kinds of SlackEvent. ID is the proof (proof, review), the comment (comment) or the app.
 const (
-	SlackEventProof = "proof"
-	SlackEventApp   = "app"
+	SlackEventProof   = "proof"
+	SlackEventApp     = "app"
+	SlackEventReview  = "review"
+	SlackEventComment = "comment"
+)
+
+// Notifications a subscription gets (SlackSubscription.Events).
+const (
+	SlackNotifyProofs   = "proofs"
+	SlackNotifyReviews  = "reviews"
+	SlackNotifyComments = "comments"
+	SlackNotifyApps     = "apps"
 )
 
 // SlackPost is the payload of JobSlackPost: one message to a channel or a person (Slack
@@ -124,8 +134,10 @@ type SlackSubscription struct {
 	ChannelName string
 	UserID      uuid.UUID
 	SlackUserID string
-	CreatedBy   uuid.UUID
-	CreatedAt   time.Time
+	// Events are the notifications it gets (SlackNotify*).
+	Events    []string
+	CreatedBy uuid.UUID
+	CreatedAt time.Time
 	// Set by ListSlackSubscriptions for people.
 	UserName, UserEmail string
 }
@@ -143,9 +155,9 @@ func nilable(id uuid.UUID) *uuid.UUID {
 // AddSlackSubscription stores sub and returns it with its id.
 func (s *Store) AddSlackSubscription(ctx context.Context, sub SlackSubscription) (SlackSubscription, error) {
 	sub.ID = newID()
-	err := s.PG.QueryRow(ctx, `INSERT INTO slack_subscriptions (id, org_id, app_id, channel_id, channel_name, user_id, slack_user_id, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING created_at`,
-		sub.ID, sub.OrgID, nilable(sub.AppID), sub.ChannelID, sub.ChannelName, nilable(sub.UserID), sub.SlackUserID, nilable(sub.CreatedBy)).Scan(&sub.CreatedAt)
+	err := s.PG.QueryRow(ctx, `INSERT INTO slack_subscriptions (id, org_id, app_id, channel_id, channel_name, user_id, slack_user_id, events, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING created_at`,
+		sub.ID, sub.OrgID, nilable(sub.AppID), sub.ChannelID, sub.ChannelName, nilable(sub.UserID), sub.SlackUserID, sub.Events, nilable(sub.CreatedBy)).Scan(&sub.CreatedAt)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return sub, ErrSubscriptionExists
@@ -154,12 +166,12 @@ func (s *Store) AddSlackSubscription(ctx context.Context, sub SlackSubscription)
 }
 
 const slackSubCols = `s.id, s.org_id, coalesce(s.app_id, '00000000-0000-0000-0000-000000000000'::uuid), s.channel_id, s.channel_name,
-	coalesce(s.user_id, '00000000-0000-0000-0000-000000000000'::uuid), s.slack_user_id,
+	coalesce(s.user_id, '00000000-0000-0000-0000-000000000000'::uuid), s.slack_user_id, s.events,
 	coalesce(s.created_by, '00000000-0000-0000-0000-000000000000'::uuid), s.created_at, coalesce(u.name, ''), coalesce(u.email, '')`
 
 func scanSlackSub(row pgx.Row) (SlackSubscription, error) {
 	var v SlackSubscription
-	err := row.Scan(&v.ID, &v.OrgID, &v.AppID, &v.ChannelID, &v.ChannelName, &v.UserID, &v.SlackUserID, &v.CreatedBy, &v.CreatedAt, &v.UserName, &v.UserEmail)
+	err := row.Scan(&v.ID, &v.OrgID, &v.AppID, &v.ChannelID, &v.ChannelName, &v.UserID, &v.SlackUserID, &v.Events, &v.CreatedBy, &v.CreatedAt, &v.UserName, &v.UserEmail)
 	return v, notFound(err)
 }
 
@@ -188,6 +200,15 @@ func (s *Store) ListSlackSubscriptions(ctx context.Context, org, app uuid.UUID) 
 func (s *Store) GetSlackSubscription(ctx context.Context, org, id uuid.UUID) (SlackSubscription, error) {
 	return scanSlackSub(s.PG.QueryRow(ctx, `SELECT `+slackSubCols+` FROM slack_subscriptions s LEFT JOIN users u ON u.id = s.user_id
 		WHERE s.org_id = $1 AND s.id = $2`, org, id))
+}
+
+// SetSlackSubscriptionEvents changes which notifications a subscription gets.
+func (s *Store) SetSlackSubscriptionEvents(ctx context.Context, org, id uuid.UUID, events []string) error {
+	tag, err := s.PG.Exec(ctx, `UPDATE slack_subscriptions SET events = $3 WHERE org_id = $1 AND id = $2`, org, id, events)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
 }
 
 // DeleteSlackSubscription removes one subscription of the team.

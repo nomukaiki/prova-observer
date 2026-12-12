@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -82,6 +83,10 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		action = "proof.review.clear"
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, action, pr.ID.String(), map[string]any{"verdict": verdict})
+	if verdict != "" {
+		// A short wait: a verdict changed straight back is announced once, as it ends up.
+		s.announce(ctx, store.SlackEventReview, pr.ID, 15*time.Second)
+	}
 	s.touch(ctx, pr.ID)
 	out, err := s.getProof(ctx, pr.ID)
 	if err != nil {

@@ -7,10 +7,12 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
 
-// The team's Slack workspace and who hears about what (ADR 0026). A team connects one
-// workspace with Add to Slack (/slack/install, team admins). Each application has its own
-// channels and people who hear about its new proofs; the team's own list (an empty
-// application_id) hears about new applications. People only: agents never manage Slack.
+// The team's Slack workspace and who hears about what (ADR 0026). A team admin connects one
+// workspace in Settings with Add to Slack (/slack/install). Each application picks channels
+// and people and, for each, the notifications they get: "proofs" (new proofs), "reviews"
+// (proofs approved, sent back or rejected) and "comments" (review comments). The team's own
+// list (an empty application_id) gets "apps" (new applications). People only: agents never
+// manage Slack.
 service SlackService {
   // Returns the workspace and the subscriptions of one application, or of the team.
   rpc GetSlackSettings(GetSlackSettingsRequest) returns (GetSlackSettingsResponse) {}
@@ -19,6 +21,8 @@ service SlackService {
   rpc ListSlackChannels(ListSlackChannelsRequest) returns (ListSlackChannelsResponse) {}
   // Sends notifications to a channel or to a person's direct messages.
   rpc AddSlackSubscription(AddSlackSubscriptionRequest) returns (AddSlackSubscriptionResponse) {}
+  // Changes which notifications a subscription gets.
+  rpc UpdateSlackSubscription(UpdateSlackSubscriptionRequest) returns (UpdateSlackSubscriptionResponse) {}
   // Stops a subscription.
   rpc RemoveSlackSubscription(RemoveSlackSubscriptionRequest) returns (RemoveSlackSubscriptionResponse) {}
   // Disconnects the workspace and removes every subscription. Team admins only.
@@ -51,8 +55,11 @@ message SlackSubscription {
   string user_name = 6;
   string user_email = 7;
   google.protobuf.Timestamp create_time = 8;
-  // Whether the caller may remove it.
+  // Whether the caller may change or remove it.
   bool can_remove = 9;
+  // The notifications it gets: "proofs", "reviews", "comments" for an application; "apps"
+  // for the team's list.
+  repeated string events = 10;
 }
 
 // Request of SlackService.GetSlackSettings.
@@ -102,10 +109,25 @@ message AddSlackSubscriptionRequest {
   string channel_id = 2;
   // A person of the team (id). Prova finds their Slack account by e-mail address.
   string user_id = 3;
+  // For an application: "proofs", "reviews", "comments"; empty means "proofs". Ignored for
+  // the team's list, which always gets "apps".
+  repeated string events = 4;
 }
 
 // Response of SlackService.AddSlackSubscription.
 message AddSlackSubscriptionResponse {
+  SlackSubscription subscription = 1;
+}
+
+// Request of SlackService.UpdateSlackSubscription.
+message UpdateSlackSubscriptionRequest {
+  string id = 1;
+  // The notifications it gets, at least one (see AddSlackSubscriptionRequest.events).
+  repeated string events = 2;
+}
+
+// Response of SlackService.UpdateSlackSubscription.
+message UpdateSlackSubscriptionResponse {
   SlackSubscription subscription = 1;
 }
 

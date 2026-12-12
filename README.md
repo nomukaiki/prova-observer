@@ -15,8 +15,9 @@ rest of the evidence in Prova.
 - **Proof section** for pull request descriptions, returned by `set_proof_status` and
   `get_pull_request_section`: works on every repository, with or without the GitHub App.
 - **GitHub App** (optional) that keeps one summary comment per pull request up to date.
-- **Slack notifications** (optional): channels and people hear about new proofs in the
-  applications they follow, and about new applications ([docs/slack.md](docs/slack.md)).
+- **Slack notifications** (optional): channels and people hear about new proofs, reviews and
+  comments in the applications they follow, and about new applications
+  ([docs/slack.md](docs/slack.md)).
 - **Agents are identities of their own.** Add an MCP client in the dashboard by name (for
   example "Claude") and get a token, or connect with OAuth. Agents act as bots sponsored
   by a person, never as the person.

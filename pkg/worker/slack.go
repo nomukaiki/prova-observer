@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -14,9 +15,9 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
-// Slack notifications (ADR 0026). A slack_event job (a new proof, a new application) finds
-// who hears about it and queues one slack_post job per channel or person, so a failure in
-// one does not repeat the message to the others.
+// Slack notifications (ADR 0026). A slack_event job (a new proof, a review, a comment, a new
+// application) finds the subscriptions that get that notification and queues one slack_post
+// job per channel or person, so a failure in one does not repeat the message to the others.
 
 func (w *Worker) slackEvent(ctx context.Context, e store.SlackEvent) error {
 	if w.o.Slack == nil {
@@ -32,25 +33,53 @@ func (w *Worker) slackEvent(ctx context.Context, e store.SlackEvent) error {
 	var app store.App
 	var text string
 	var blocks []any
+	// proofApp loads a live proof and its app; ok is false when there is nothing to send.
+	proofApp := func(id uuid.UUID) (pr store.Proof, ok bool, err error) {
+		pr, err = st.GetProof(ctx, e.Org, id)
+		if errors.Is(err, store.ErrNotFound) {
+			return pr, false, nil
+		}
+		if err != nil || pr.DeletedAt != nil || pr.App == "" {
+			return pr, false, err
+		}
+		app, err = st.GetApp(ctx, e.Org, pr.App, "", store.Reader{All: true})
+		if errors.Is(err, store.ErrNotFound) {
+			return pr, false, nil
+		}
+		return pr, err == nil, err
+	}
+	notify := ""
 	switch e.Kind {
 	case store.SlackEventProof:
-		pr, err := st.GetProof(ctx, e.Org, e.ID)
+		notify = store.SlackNotifyProofs
+		pr, ok, err := proofApp(e.ID)
+		if !ok {
+			return err
+		}
+		text, blocks = proofMessage(origin, app, pr)
+	case store.SlackEventReview:
+		notify = store.SlackNotifyReviews
+		pr, ok, err := proofApp(e.ID)
+		if !ok || pr.Review == "" || pr.Review == store.ReviewNone {
+			return err
+		}
+		text, blocks = reviewMessage(origin, app, pr)
+	case store.SlackEventComment:
+		notify = store.SlackNotifyComments
+		c, err := st.GetComment(ctx, e.Org, e.ID)
 		if errors.Is(err, store.ErrNotFound) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if pr.DeletedAt != nil || pr.App == "" {
-			return nil
-		}
-		if app, err = st.GetApp(ctx, e.Org, pr.App, "", store.Reader{All: true}); errors.Is(err, store.ErrNotFound) {
-			return nil
-		} else if err != nil {
+		pr, ok, err := proofApp(c.ProofID)
+		if !ok {
 			return err
 		}
-		text, blocks = proofMessage(origin, app, pr)
+		text, blocks = commentMessage(origin, app, pr, c)
 	case store.SlackEventApp:
+		notify = store.SlackNotifyApps
 		var err error
 		if app, err = st.GetApp(ctx, e.Org, e.ID.String(), "", store.Reader{All: true}); errors.Is(err, store.ErrNotFound) {
 			return nil
@@ -74,6 +103,9 @@ func (w *Worker) slackEvent(ctx context.Context, e store.SlackEvent) error {
 		return err
 	}
 	for _, sub := range subs {
+		if !slices.Contains(sub.Events, notify) {
+			continue
+		}
 		target := sub.ChannelID
 		if sub.UserID != uuid.Nil {
 			// People hear only about what they can see, and only while in the team.
@@ -182,6 +214,56 @@ func proofMessage(origin string, app store.App, pr store.Proof) (string, []any) 
 	}
 	return text, []any{
 		map[string]any{"type": "context", "elements": []any{map[string]any{"type": "mrkdwn", "text": strings.Join(ctx, "  ·  ")}}},
+		map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": body}},
+		map[string]any{"type": "actions", "elements": []any{button("Open proof", link)}},
+	}
+}
+
+var verdictText = map[string]string{
+	store.ReviewApproved:         "approved",
+	store.ReviewChangesRequested: "sent back for changes",
+	store.ReviewRejected:         "rejected",
+}
+
+func reviewMessage(origin string, app store.App, pr store.Proof) (string, []any) {
+	link := fmt.Sprintf("%s/proofs/%s", origin, pr.ID)
+	verdict := verdictText[pr.Review]
+	if verdict == "" {
+		verdict = "reviewed"
+	}
+	title := clip(pr.Title, 200)
+	who := pr.ReviewerName
+	if who == "" {
+		who = "Someone"
+	}
+	text := fmt.Sprintf("%s %s a proof in %s: %s", who, verdict, app.Name, title)
+	body := fmt.Sprintf("*%s* %s *<%s|%s>*", slack.Escape(who), verdict, link, slack.Escape(title))
+	if n := clip(pr.ReviewNote, 500); n != "" {
+		body += "\n>" + strings.ReplaceAll(slack.Escape(n), "\n", "\n>")
+	}
+	return text, []any{
+		map[string]any{"type": "context", "elements": []any{map[string]any{"type": "mrkdwn", "text": fmt.Sprintf("Review in *%s*", slack.Escape(app.Name))}}},
+		map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": body}},
+		map[string]any{"type": "actions", "elements": []any{button("Open proof", link)}},
+	}
+}
+
+func commentMessage(origin string, app store.App, pr store.Proof, c store.Comment) (string, []any) {
+	link := fmt.Sprintf("%s/proofs/%s", origin, pr.ID)
+	title := clip(pr.Title, 200)
+	who := c.AuthorName
+	if who == "" {
+		who = "Someone"
+	}
+	verb := "commented on"
+	if c.ParentID != uuid.Nil {
+		verb = "replied on"
+	}
+	text := fmt.Sprintf("%s %s %s: %s", who, verb, title, clip(c.Body, 200))
+	body := fmt.Sprintf("*%s* %s *<%s|%s>*\n>%s", slack.Escape(who), verb, link, slack.Escape(title),
+		strings.ReplaceAll(slack.Escape(clip(c.Body, 500)), "\n", "\n>"))
+	return text, []any{
+		map[string]any{"type": "context", "elements": []any{map[string]any{"type": "mrkdwn", "text": fmt.Sprintf("Comment in *%s*", slack.Escape(app.Name))}}},
 		map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": body}},
 		map[string]any{"type": "actions", "elements": []any{button("Open proof", link)}},
 	}
