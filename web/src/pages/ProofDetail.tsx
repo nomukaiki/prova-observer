@@ -88,9 +88,9 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   return (
     <article className="proof">
       <div className="crumbs proof-crumbs">
-        {p.app ? <Link to="/">Applications</Link> : <Link to="/proofs">All proofs</Link>}
+        {p.app ? <Link to={home}>{p.app}</Link> : <Link to="/proofs">All proofs</Link>}
         <span aria-hidden>/</span>
-        <RepoLinks links={p.links} app={p.app} prTitles />
+        <RepoLinks links={p.links} prTitles />
       </div>
       <header className="proof-head">
         <h1>{p.title}</h1>
