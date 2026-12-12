@@ -809,3 +809,7 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 }
 
 .thread-scope { display: inline-block; margin-top: 0.3rem; font-size: 0.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 0.45rem; }
+/* The review outcome repeated at the end of the proof, under the bottom action bar. */
+.end-status { margin: 0.75rem 0 1rem; }
+.end-status .agent-box { margin-bottom: 0; }
+.end-pr { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
