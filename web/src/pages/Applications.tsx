@@ -1,3 +1,5 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { NotFound } from "../components/Quantum";
 import { useEffect, useState } from "react";
 import { access, applications, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
@@ -396,6 +398,7 @@ export function ApplicationDetail({ id, section, me }: { id: string; section: st
     }, 10_000);
     return () => clearInterval(t);
   }, [waiting, reload]);
+  if (res.error instanceof ConnectError && res.error.code === Code.NotFound) return <NotFound what="application" />;
   if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
   if (!res.data?.application) return <Loading />;
   return <AppPage key={res.data.application.id} a={res.data.application} setup={res.data.setup!} section={section} me={me} tick={tick} reload={res.reload} />;

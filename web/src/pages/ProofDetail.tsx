@@ -1,7 +1,7 @@
 import { proofs, comments, date } from "../api";
 import { useAsync } from "../useAsync";
 import { ago, envLabel, isSensitive, shortSha } from "../format";
-import { ErrorBox, Link, Loading, MoveIcon, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon } from "../components/ui";
+import { Link, Loading, MoveIcon, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon } from "../components/ui";
 import { EvidenceGroup, isMedia } from "../components/Evidence";
 import { ImageViewer } from "../components/ImageViewer";
 import { CommentsSection } from "../components/Comments";
@@ -13,6 +13,7 @@ import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofAction
 import { cameFrom, navigate } from "../router";
 import { useEffect, useState } from "react";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
+import { MissingProof, ProofInBox } from "../components/Quantum";
 
 export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const res = useAsync(() => proofs.getProof({ id }), [id], ["proofs", "pulls"]);
@@ -20,6 +21,9 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const [asking, setAsking] = useState<ReviewVerdict>(ReviewVerdict.UNSPECIFIED);
   const [shot, setShot] = useState(-1);
   const [focus, setFocus] = useState<string | undefined>();
+  // A proof in the trash opened from a link (a pull request, a new tab) shows the box first;
+  // opened from a list in the app, it shows the proof.
+  const [peek, setPeek] = useState(() => cameFrom() !== undefined);
   const thread = useAsync(() => comments.listComments({ proofId: id }), [id], ["comments"]);
   const threads = thread.data?.comments ?? [];
   // Opening a proof marks it viewed for this person.
@@ -36,10 +40,11 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
     await proofs.restoreProof({ id });
     res.reload();
   };
-  if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
+  if (res.error) return <MissingProof id={id} error={res.error} retry={res.reload} />;
   if (!res.data?.proof) return <Loading />;
   const p = res.data.proof;
   const trashed = p.folder === ProofFolder.DELETED;
+  if (trashed && !peek) return <ProofInBox p={p} until={purgeDate(p.deleteTime)} onOpen={() => setPeek(true)} onRestore={restore} />;
   const general = p.evidence.filter((e) => e.step === 0 || e.step > p.steps.length);
   const env = p.environment;
   const stepOf = (e: Evidence) => (e.step >= 1 && e.step <= p.steps.length ? e.step : 0);

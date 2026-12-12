@@ -84,6 +84,16 @@ type Proof struct {
 	CloserKind string
 	CloserID   string
 	CloserName string
+	// Deleter* say who moved the proof to the trash; empty when it is not deleted.
+	DeleterKind string
+	DeleterID   string
+	DeleterName string
+}
+
+// Actor is who did something to a proof: an author kind ("user", "agent", ...), an id and a
+// display name.
+type Actor struct {
+	Kind, ID, Name string
 }
 
 // ProofRef is a short reference to another proof.
@@ -152,7 +162,8 @@ const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expect
 	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL),
 	p.review, p.reviewed_at, p.reviewer_kind, p.reviewer_id, p.reviewer_name, p.review_note,
 	COALESCE(p.supersedes_id, '00000000-0000-0000-0000-000000000000'::uuid),
-	p.closed_at, p.closer_kind, p.closer_id, p.closer_name`
+	p.closed_at, p.closer_kind, p.closer_id, p.closer_name,
+	p.deleter_kind, p.deleter_id, p.deleter_name`
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
 const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id)
@@ -164,7 +175,8 @@ func scanProof(row pgx.Row) (Proof, error) {
 		&p.EnvironmentURL, &p.EnvironmentLabel, &p.CommitSHA, &p.App, &p.AuthorKind, &p.AuthorID, &p.AuthorName, &p.CreatedAt, &p.UpdatedAt,
 		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt, &p.OpenComments,
 		&p.Review, &p.ReviewedAt, &p.ReviewerKind, &p.ReviewerID, &p.ReviewerName, &p.ReviewNote, &p.SupersedesID,
-		&p.ClosedAt, &p.CloserKind, &p.CloserID, &p.CloserName)
+		&p.ClosedAt, &p.CloserKind, &p.CloserID, &p.CloserName,
+		&p.DeleterKind, &p.DeleterID, &p.DeleterName)
 	return p, notFound(err)
 }
 
@@ -542,9 +554,16 @@ func decodeCursor(c string) (time.Time, uuid.UUID, error) {
 	return t, u, err
 }
 
-// DeleteProof deletes a proof of the team and returns the storage keys of its evidence.
-func (s *Store) DeleteProof(ctx context.Context, org, id uuid.UUID) ([]string, error) {
-	rows, err := s.PG.Query(ctx, `SELECT storage_key FROM evidence WHERE org_id = $1 AND proof_id = $2 AND storage_key <> ''`, org, id)
+// DeleteProof deletes a proof of the team for good and returns the storage keys of its
+// evidence. It leaves a DeletedProof behind (ADR 0028); by is who deleted it, or the zero
+// Actor when the trash emptied itself.
+func (s *Store) DeleteProof(ctx context.Context, org, id uuid.UUID, by Actor) ([]string, error) {
+	tx, err := s.PG.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	rows, err := tx.Query(ctx, `SELECT storage_key FROM evidence WHERE org_id = $1 AND proof_id = $2 AND storage_key <> ''`, org, id)
 	if err != nil {
 		return nil, err
 	}
@@ -552,21 +571,46 @@ func (s *Store) DeleteProof(ctx context.Context, org, id uuid.UUID) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	tag, err := s.PG.Exec(ctx, `DELETE FROM proofs WHERE org_id = $1 AND id = $2`, org, id)
+	// A proof deleted for good at once was never in the trash: the purger deleted it.
+	tag, err := tx.Exec(ctx, `INSERT INTO deleted_proofs (id, org_id, title, app, created_at, deleted_at, deleter_kind, deleter_id, deleter_name,
+			purger_kind, purger_id, purger_name, links)
+		SELECT p.id, p.org_id, p.title, p.app, p.created_at, COALESCE(p.deleted_at, now()),
+			CASE WHEN p.deleted_at IS NULL THEN $3 ELSE p.deleter_kind END,
+			CASE WHEN p.deleted_at IS NULL THEN $4 ELSE p.deleter_id END,
+			CASE WHEN p.deleted_at IS NULL THEN $5 ELSE p.deleter_name END,
+			$3, $4, $5,
+			COALESCE((SELECT jsonb_agg(jsonb_build_object('repository', r.owner || '/' || r.name, 'number', COALESCE(q.number, 0),
+					'title', COALESCE(q.title, ''), 'url', COALESCE(q.url, '')) ORDER BY l.created_at)
+				FROM proof_links l JOIN repositories r ON r.id = l.repository_id LEFT JOIN pull_requests q ON q.id = l.pull_request_id
+				WHERE l.proof_id = p.id), '[]')
+		FROM proofs p WHERE p.org_id = $1 AND p.id = $2
+		ON CONFLICT (id) DO NOTHING`, org, id, by.Kind, by.ID, by.Name)
 	if err != nil {
 		return nil, err
 	}
 	if tag.RowsAffected() == 0 {
 		return nil, ErrNotFound
 	}
-	return keys, nil
+	if _, err := tx.Exec(ctx, `DELETE FROM proofs WHERE org_id = $1 AND id = $2`, org, id); err != nil {
+		return nil, err
+	}
+	return keys, tx.Commit(ctx)
 }
 
-// TrashProof moves a proof of the team to the trash (deleted = true) or takes it out
-// (deleted = false). Proofs already in that state are left as they are.
-func (s *Store) TrashProof(ctx context.Context, org, id uuid.UUID, deleted bool) error {
-	q := `UPDATE proofs SET deleted_at = CASE WHEN $3 THEN COALESCE(deleted_at, now()) END WHERE org_id = $1 AND id = $2`
-	tag, err := s.PG.Exec(ctx, q, org, id, deleted)
+// TrashProof moves a proof of the team to the trash (deleted = true), recording who did
+// it, or takes it out (deleted = false). Proofs already in the trash keep their deleter.
+func (s *Store) TrashProof(ctx context.Context, org, id uuid.UUID, deleted bool, by Actor) error {
+	q := `UPDATE proofs SET deleted_at = NULL, deleter_kind = '', deleter_id = '', deleter_name = '' WHERE org_id = $1 AND id = $2`
+	args := []any{org, id}
+	if deleted {
+		q = `UPDATE proofs SET deleted_at = COALESCE(deleted_at, now()),
+			deleter_kind = CASE WHEN deleted_at IS NULL THEN $3 ELSE deleter_kind END,
+			deleter_id = CASE WHEN deleted_at IS NULL THEN $4 ELSE deleter_id END,
+			deleter_name = CASE WHEN deleted_at IS NULL THEN $5 ELSE deleter_name END
+			WHERE org_id = $1 AND id = $2`
+		args = append(args, by.Kind, by.ID, by.Name)
+	}
+	tag, err := s.PG.Exec(ctx, q, args...)
 	if err != nil {
 		return err
 	}
@@ -574,6 +618,39 @@ func (s *Store) TrashProof(ctx context.Context, org, id uuid.UUID, deleted bool)
 		return ErrNotFound
 	}
 	return nil
+}
+
+// DeletedProof is what is left of a proof deleted for good (ADR 0028): enough for an old
+// link to say what it was, who deleted it and when.
+type DeletedProof struct {
+	ID        uuid.UUID
+	Title     string
+	App       string
+	CreatedAt time.Time
+	DeletedAt time.Time
+	Deleter   Actor
+	PurgedAt  time.Time
+	// Purger is empty when the trash emptied itself after TrashRetention.
+	Purger Actor
+	Links  []DeletedProofLink
+}
+
+// DeletedProofLink is a repository and pull request a deleted proof was linked to.
+type DeletedProofLink struct {
+	Repository string `json:"repository"`
+	Number     int    `json:"number"`
+	Title      string `json:"title"`
+	URL        string `json:"url"`
+}
+
+// GetDeletedProof returns the record of a proof of the team deleted for good.
+func (s *Store) GetDeletedProof(ctx context.Context, org, id uuid.UUID) (DeletedProof, error) {
+	var d DeletedProof
+	err := s.PG.QueryRow(ctx, `SELECT id, title, app, created_at, deleted_at, deleter_kind, deleter_id, deleter_name,
+		purged_at, purger_kind, purger_id, purger_name, links FROM deleted_proofs WHERE org_id = $1 AND id = $2`, org, id).
+		Scan(&d.ID, &d.Title, &d.App, &d.CreatedAt, &d.DeletedAt, &d.Deleter.Kind, &d.Deleter.ID, &d.Deleter.Name,
+			&d.PurgedAt, &d.Purger.Kind, &d.Purger.ID, &d.Purger.Name, &d.Links)
+	return d, notFound(err)
 }
 
 // TrashedProof is a proof whose time in the trash is over.

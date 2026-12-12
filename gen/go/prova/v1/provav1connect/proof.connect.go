@@ -53,6 +53,9 @@ const (
 	// ProofServiceRestoreProofProcedure is the fully-qualified name of the ProofService's RestoreProof
 	// RPC.
 	ProofServiceRestoreProofProcedure = "/prova.v1.ProofService/RestoreProof"
+	// ProofServiceGetDeletedProofProcedure is the fully-qualified name of the ProofService's
+	// GetDeletedProof RPC.
+	ProofServiceGetDeletedProofProcedure = "/prova.v1.ProofService/GetDeletedProof"
 	// ProofServiceMoveProofsProcedure is the fully-qualified name of the ProofService's MoveProofs RPC.
 	ProofServiceMoveProofsProcedure = "/prova.v1.ProofService/MoveProofs"
 	// ProofServiceListAppsProcedure is the fully-qualified name of the ProofService's ListApps RPC.
@@ -87,6 +90,10 @@ type ProofServiceClient interface {
 	// Takes a proof out of the trash, back to the folder its pull requests put it in. Same
 	// permission as DeleteProof.
 	RestoreProof(context.Context, *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error)
+	// Returns what is left of a proof deleted for good: its title, application, links and who
+	// deleted it when (ADR 0028). not_found when GetProof still finds the proof (it may be in
+	// the trash) or when the team never had it.
+	GetDeletedProof(context.Context, *connect.Request[v1.GetDeletedProofRequest]) (*connect.Response[v1.GetDeletedProofResponse], error)
 	// Moves proofs to another app (sets their app label); an empty app removes the label.
 	MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error)
 	// Lists the app names set on the team's proofs, with how many proofs each has.
@@ -157,6 +164,12 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("RestoreProof")),
 			connect.WithClientOptions(opts...),
 		),
+		getDeletedProof: connect.NewClient[v1.GetDeletedProofRequest, v1.GetDeletedProofResponse](
+			httpClient,
+			baseURL+ProofServiceGetDeletedProofProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("GetDeletedProof")),
+			connect.WithClientOptions(opts...),
+		),
 		moveProofs: connect.NewClient[v1.MoveProofsRequest, v1.MoveProofsResponse](
 			httpClient,
 			baseURL+ProofServiceMoveProofsProcedure,
@@ -199,6 +212,7 @@ type proofServiceClient struct {
 	listProofs      *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
 	deleteProof     *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
 	restoreProof    *connect.Client[v1.RestoreProofRequest, v1.RestoreProofResponse]
+	getDeletedProof *connect.Client[v1.GetDeletedProofRequest, v1.GetDeletedProofResponse]
 	moveProofs      *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
 	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
 	setProofsViewed *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
@@ -239,6 +253,11 @@ func (c *proofServiceClient) DeleteProof(ctx context.Context, req *connect.Reque
 // RestoreProof calls prova.v1.ProofService.RestoreProof.
 func (c *proofServiceClient) RestoreProof(ctx context.Context, req *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error) {
 	return c.restoreProof.CallUnary(ctx, req)
+}
+
+// GetDeletedProof calls prova.v1.ProofService.GetDeletedProof.
+func (c *proofServiceClient) GetDeletedProof(ctx context.Context, req *connect.Request[v1.GetDeletedProofRequest]) (*connect.Response[v1.GetDeletedProofResponse], error) {
+	return c.getDeletedProof.CallUnary(ctx, req)
 }
 
 // MoveProofs calls prova.v1.ProofService.MoveProofs.
@@ -286,6 +305,10 @@ type ProofServiceHandler interface {
 	// Takes a proof out of the trash, back to the folder its pull requests put it in. Same
 	// permission as DeleteProof.
 	RestoreProof(context.Context, *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error)
+	// Returns what is left of a proof deleted for good: its title, application, links and who
+	// deleted it when (ADR 0028). not_found when GetProof still finds the proof (it may be in
+	// the trash) or when the team never had it.
+	GetDeletedProof(context.Context, *connect.Request[v1.GetDeletedProofRequest]) (*connect.Response[v1.GetDeletedProofResponse], error)
 	// Moves proofs to another app (sets their app label); an empty app removes the label.
 	MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error)
 	// Lists the app names set on the team's proofs, with how many proofs each has.
@@ -352,6 +375,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("RestoreProof")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceGetDeletedProofHandler := connect.NewUnaryHandler(
+		ProofServiceGetDeletedProofProcedure,
+		svc.GetDeletedProof,
+		connect.WithSchema(proofServiceMethods.ByName("GetDeletedProof")),
+		connect.WithHandlerOptions(opts...),
+	)
 	proofServiceMoveProofsHandler := connect.NewUnaryHandler(
 		ProofServiceMoveProofsProcedure,
 		svc.MoveProofs,
@@ -398,6 +427,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceDeleteProofHandler.ServeHTTP(w, r)
 		case ProofServiceRestoreProofProcedure:
 			proofServiceRestoreProofHandler.ServeHTTP(w, r)
+		case ProofServiceGetDeletedProofProcedure:
+			proofServiceGetDeletedProofHandler.ServeHTTP(w, r)
 		case ProofServiceMoveProofsProcedure:
 			proofServiceMoveProofsHandler.ServeHTTP(w, r)
 		case ProofServiceListAppsProcedure:
@@ -443,6 +474,10 @@ func (UnimplementedProofServiceHandler) DeleteProof(context.Context, *connect.Re
 
 func (UnimplementedProofServiceHandler) RestoreProof(context.Context, *connect.Request[v1.RestoreProofRequest]) (*connect.Response[v1.RestoreProofResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.RestoreProof is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) GetDeletedProof(context.Context, *connect.Request[v1.GetDeletedProofRequest]) (*connect.Response[v1.GetDeletedProofResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.GetDeletedProof is not implemented"))
 }
 
 func (UnimplementedProofServiceHandler) MoveProofs(context.Context, *connect.Request[v1.MoveProofsRequest]) (*connect.Response[v1.MoveProofsResponse], error) {

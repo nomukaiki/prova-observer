@@ -29,6 +29,10 @@ service ProofService {
   // Takes a proof out of the trash, back to the folder its pull requests put it in. Same
   // permission as DeleteProof.
   rpc RestoreProof(RestoreProofRequest) returns (RestoreProofResponse) {}
+  // Returns what is left of a proof deleted for good: its title, application, links and who
+  // deleted it when (ADR 0028). not_found when GetProof still finds the proof (it may be in
+  // the trash) or when the team never had it.
+  rpc GetDeletedProof(GetDeletedProofRequest) returns (GetDeletedProofResponse) {}
   // Moves proofs to another app (sets their app label); an empty app removes the label.
   rpc MoveProofs(MoveProofsRequest) returns (MoveProofsResponse) {}
   // Lists the app names set on the team's proofs, with how many proofs each has.
@@ -201,6 +205,28 @@ message Proof {
   google.protobuf.Timestamp close_time = 30;
   // Who closed it.
   Author closed_by = 31;
+  // Who moved the proof to the trash; unset unless folder is deleted (and for proofs
+  // deleted before this was recorded).
+  Author deleted_by = 32;
+}
+
+// What is left of a proof deleted for good (ADR 0028).
+message DeletedProof {
+  string id = 1;
+  string title = 2;
+  // The application it belonged to; empty when none.
+  string app = 3;
+  google.protobuf.Timestamp create_time = 4;
+  // When it went to the trash (the same as purge_time when deleted for good at once).
+  google.protobuf.Timestamp delete_time = 5;
+  // Who moved it to the trash; unset when not recorded.
+  Author deleted_by = 6;
+  // When it was deleted for good.
+  google.protobuf.Timestamp purge_time = 7;
+  // Who deleted it for good; unset when the trash emptied itself after 30 days.
+  Author purged_by = 8;
+  // The repositories and pull requests it was linked to (pull request state is not kept).
+  repeated ProofLink links = 9;
 }
 
 // Who approved or rejected a proof, when, and why.
@@ -303,6 +329,16 @@ message SetProofStatusResponse {
 // Request of ProofService.GetProof.
 message GetProofRequest {
   string id = 1;
+}
+
+// Request of ProofService.GetDeletedProof.
+message GetDeletedProofRequest {
+  string id = 1;
+}
+
+// Response of ProofService.GetDeletedProof.
+message GetDeletedProofResponse {
+  DeletedProof deleted_proof = 1;
 }
 
 // Response of ProofService.GetProof.
