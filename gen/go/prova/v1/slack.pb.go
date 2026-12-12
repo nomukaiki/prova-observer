@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: prova/v1/slack.proto
 
-// Slack: notifications about new proofs and new applications in a Slack workspace.
+// Slack: notifications about proofs, reviews and comments in a Slack workspace.
 
 package provav1
 
@@ -104,28 +104,29 @@ func (x *SlackWorkspace) GetConnectTime() *timestamppb.Timestamp {
 	return nil
 }
 
-// Where notifications go: a channel or a person's direct messages.
+// Where notifications go: a channel.
 type SlackSubscription struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The application whose new proofs it hears about; empty for the team's list, which
-	// hears about new applications.
+	// The application it hears about.
 	ApplicationId string `protobuf:"bytes,2,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
 	// A channel (C…) and its name, without #.
 	ChannelId   string `protobuf:"bytes,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	ChannelName string `protobuf:"bytes,4,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
-	// A person of the team, notified in Slack by direct message.
+	// Deprecated: direct messages are no longer offered; never set.
 	UserId     string                 `protobuf:"bytes,5,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	UserName   string                 `protobuf:"bytes,6,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
 	UserEmail  string                 `protobuf:"bytes,7,opt,name=user_email,json=userEmail,proto3" json:"user_email,omitempty"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	// Whether the caller may change or remove it.
 	CanRemove bool `protobuf:"varint,9,opt,name=can_remove,json=canRemove,proto3" json:"can_remove,omitempty"`
-	// The notifications it gets: "proofs", "reviews", "comments" for an application; "apps"
-	// for the team's list.
-	Events        []string `protobuf:"bytes,10,rep,name=events,proto3" json:"events,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The notifications it gets: "proofs", "reviews", "comments". ("apps", new applications,
+	// is no longer offered.)
+	Events []string `protobuf:"bytes,10,rep,name=events,proto3" json:"events,omitempty"`
+	// The application's name, in the overview (GetSlackSettings without an application).
+	ApplicationName string `protobuf:"bytes,11,opt,name=application_name,json=applicationName,proto3" json:"application_name,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SlackSubscription) Reset() {
@@ -228,10 +229,18 @@ func (x *SlackSubscription) GetEvents() []string {
 	return nil
 }
 
+func (x *SlackSubscription) GetApplicationName() string {
+	if x != nil {
+		return x.ApplicationName
+	}
+	return ""
+}
+
 // Request of SlackService.GetSlackSettings.
 type GetSlackSettingsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// An application (id); empty means the team's list (new applications).
+	// An application (id); empty means the overview: every application's channels and people
+	// that the caller can see, read-only (can_remove false), application first.
 	ApplicationId string `protobuf:"bytes,1,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -285,9 +294,8 @@ type GetSlackSettingsResponse struct {
 	Workspace *SlackWorkspace `protobuf:"bytes,3,opt,name=workspace,proto3" json:"workspace,omitempty"`
 	// Whether the caller may connect or disconnect the workspace (team admins).
 	CanConnect bool `protobuf:"varint,4,opt,name=can_connect,json=canConnect,proto3" json:"can_connect,omitempty"`
-	// Whether the caller may add channels and other people (editors of the application;
-	// team admins for the team's list). Anyone who can see the application may add and
-	// remove themselves.
+	// Whether the caller may add, change and remove channels (editors of the application;
+	// false in the overview).
 	CanManage     bool                 `protobuf:"varint,5,opt,name=can_manage,json=canManage,proto3" json:"can_manage,omitempty"`
 	Subscriptions []*SlackSubscription `protobuf:"bytes,6,rep,name=subscriptions,proto3" json:"subscriptions,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -513,14 +521,13 @@ func (x *ListSlackChannelsResponse) GetChannels() []*SlackChannel {
 // Request of SlackService.AddSlackSubscription. Set exactly one of channel_id and user_id.
 type AddSlackSubscriptionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// An application (id); empty means the team's list (new applications).
+	// An application (id). Required.
 	ApplicationId string `protobuf:"bytes,1,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
 	// A channel from ListSlackChannels.
 	ChannelId string `protobuf:"bytes,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	// A person of the team (id). Prova finds their Slack account by e-mail address.
+	// Deprecated: direct messages are no longer offered; must be empty.
 	UserId string `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	// For an application: "proofs", "reviews", "comments"; empty means "proofs". Ignored for
-	// the team's list, which always gets "apps".
+	// Any of "proofs", "reviews", "comments"; empty means "proofs".
 	Events        []string `protobuf:"bytes,4,rep,name=events,proto3" json:"events,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -894,7 +901,7 @@ const file_prova_v1_slack_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12!\n" +
 	"\fconnected_by\x18\x04 \x01(\tR\vconnectedBy\x12=\n" +
-	"\fconnect_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectTime\"\xd5\x02\n" +
+	"\fconnect_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectTime\"\x80\x03\n" +
 	"\x11SlackSubscription\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0eapplication_id\x18\x02 \x01(\tR\rapplicationId\x12\x1d\n" +
@@ -910,7 +917,8 @@ const file_prova_v1_slack_proto_rawDesc = "" +
 	"\n" +
 	"can_remove\x18\t \x01(\bR\tcanRemove\x12\x16\n" +
 	"\x06events\x18\n" +
-	" \x03(\tR\x06events\"@\n" +
+	" \x03(\tR\x06events\x12)\n" +
+	"\x10application_name\x18\v \x01(\tR\x0fapplicationName\"@\n" +
 	"\x17GetSlackSettingsRequest\x12%\n" +
 	"\x0eapplication_id\x18\x01 \x01(\tR\rapplicationId\"\x94\x02\n" +
 	"\x18GetSlackSettingsResponse\x12\x1c\n" +

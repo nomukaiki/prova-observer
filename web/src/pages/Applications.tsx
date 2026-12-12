@@ -6,20 +6,63 @@ import { useAsync } from "../useAsync";
 import { ago } from "../format";
 import { navigate, useLocation } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
-import type { Application, ApplicationAutomation, ApplicationMember, ApplicationSetup } from "../gen/prova/v1/application_pb";
+import type {
+  Application,
+  ApplicationAutomation,
+  ApplicationMember,
+  ApplicationSetup,
+} from "../gen/prova/v1/application_pb";
 import type { Repository } from "../gen/prova/v1/repository_pb";
-import { CopyField, Dialog, DoneMark, Empty, ErrorBox, Link, Loading } from "../components/ui";
+import {
+  CopyField,
+  Dialog,
+  DoneMark,
+  Empty,
+  ErrorBox,
+  Link,
+  Loading,
+} from "../components/ui";
 import { Welcome } from "../components/Welcome";
-import { FolderNav, ProofFilters, ProofsPane, SideLayout, useProofList, useProofQuery } from "./Proofs";
+import {
+  FolderNav,
+  ProofFilters,
+  ProofsPane,
+  SideLayout,
+  useProofList,
+  useProofQuery,
+} from "./Proofs";
 import { SlackSettings } from "../components/Slack";
 
-const docsURL = "https://github.com/nomukaiki/prova-observer/blob/main/docs/github-app.md";
+const docsURL =
+  "https://github.com/nomukaiki/prova-observer/blob/main/docs/github-app.md";
 
-const connections: Record<string, { label: string; cls: string; title: string }> = {
-  github_app: { label: "Connected", cls: "conn-ok", title: "Prova's GitHub App is installed: pull request states, the comment and the proof check." },
-  public: { label: "Public, states only", cls: "conn-public", title: "Prova reads pull request states through GitHub's public API. Install the GitHub App for the comment and the proof check." },
-  unreachable: { label: "Not connected", cls: "conn-off", title: "Prova cannot see this repository's pull requests (private, without the GitHub App), so its proofs never leave Ready." },
-  unknown: { label: "Not checked yet", cls: "conn-unknown", title: "No pull request of this repository has been synced yet." },
+const connections: Record<
+  string,
+  { label: string; cls: string; title: string }
+> = {
+  github_app: {
+    label: "Connected",
+    cls: "conn-ok",
+    title:
+      "Prova's GitHub App is installed: pull request states, the comment and the proof check.",
+  },
+  public: {
+    label: "Public, states only",
+    cls: "conn-public",
+    title:
+      "Prova reads pull request states through GitHub's public API. Install the GitHub App for the comment and the proof check.",
+  },
+  unreachable: {
+    label: "Not connected",
+    cls: "conn-off",
+    title:
+      "Prova cannot see this repository's pull requests (private, without the GitHub App), so its proofs never leave Ready.",
+  },
+  unknown: {
+    label: "Not checked yet",
+    cls: "conn-unknown",
+    title: "No pull request of this repository has been synced yet.",
+  },
 };
 
 export function ConnectionBadge({ connection }: { connection: string }) {
@@ -33,7 +76,10 @@ export function ConnectionBadge({ connection }: { connection: string }) {
 }
 
 function canManage(me: GetMeResponse) {
-  return (me.kind === "user" || me.kind === "operator") && me.scopes.includes("admin");
+  return (
+    (me.kind === "user" || me.kind === "operator") &&
+    me.scopes.includes("admin")
+  );
 }
 
 function isTeamAdmin(me: GetMeResponse) {
@@ -44,11 +90,22 @@ function isTeamAdmin(me: GetMeResponse) {
  * The GitHub App install button. When the server links installations itself
  * (/github/install), the button stays in this tab: GitHub sends the person back here.
  */
-function InstallGitHub({ url, back, me, className }: { url: string; back?: string; me: GetMeResponse; className?: string }) {
+function InstallGitHub({
+  url,
+  back,
+  me,
+  className,
+}: {
+  url: string;
+  back?: string;
+  me: GetMeResponse;
+  className?: string;
+}) {
   if (!url) {
     return (
       <>
-        This server has no GitHub App yet. <a href={docsURL}>How to set one up</a>.
+        This server has no GitHub App yet.{" "}
+        <a href={docsURL}>How to set one up</a>.
       </>
     );
   }
@@ -59,26 +116,43 @@ function InstallGitHub({ url, back, me, className }: { url: string; back?: strin
       </a>
     );
   }
-  if (!isTeamAdmin(me)) return <>Ask a team admin to install Prova's GitHub App.</>;
+  if (!isTeamAdmin(me))
+    return <>Ask a team admin to install Prova's GitHub App.</>;
   return (
-    <a className={className} href={back ? `${url}?return=${encodeURIComponent(back)}` : url}>
+    <a
+      className={className}
+      href={back ? `${url}?return=${encodeURIComponent(back)}` : url}
+    >
       Install on GitHub
     </a>
   );
 }
 
 /** A banner when some repositories cannot report pull request states. */
-function ConnectBanner({ repos, installUrl, back, me }: { repos: Repository[]; installUrl: string; back?: string; me: GetMeResponse }) {
+function ConnectBanner({
+  repos,
+  installUrl,
+  back,
+  me,
+}: {
+  repos: Repository[];
+  installUrl: string;
+  back?: string;
+  me: GetMeResponse;
+}) {
   const off = repos.filter((r) => r.connection === "unreachable");
   if (off.length === 0) return null;
   const names = off.map((r) => r.fullName).join(", ");
   return (
     <div className="banner warn" role="status">
       <strong>
-        {off.length === 1 ? "1 repository is" : `${off.length} repositories are`} not connected: {names}.
+        {off.length === 1
+          ? "1 repository is"
+          : `${off.length} repositories are`}{" "}
+        not connected: {names}.
       </strong>{" "}
-      Prova can't see their pull requests, so their proofs stay in Ready after merging.{" "}
-      <InstallGitHub url={installUrl} back={back} me={me} />
+      Prova can't see their pull requests, so their proofs stay in Ready after
+      merging. <InstallGitHub url={installUrl} back={back} me={me} />
     </div>
   );
 }
@@ -89,8 +163,9 @@ function ConnectedBanner() {
   if (query.get("github") !== "connected") return null;
   return (
     <div className="banner ok" role="status">
-      <strong>GitHub is connected.</strong> The repositories you picked now show as Connected, and their proofs move to Archived when
-      their pull requests merge.{" "}
+      <strong>GitHub is connected.</strong> The repositories you picked now show
+      as Connected, and their proofs move to Archived when their pull requests
+      merge.{" "}
       <button className="link" onClick={() => navigate("/" + parts.join("/"))}>
         Dismiss
       </button>
@@ -100,15 +175,28 @@ function ConnectedBanner() {
 
 /** The home page: every application, with its new and ready proofs. */
 export function Applications({ me }: { me: GetMeResponse }) {
-  const list = useAsync(() => applications.listApplications({}), [], ["apps", "proofs"]);
+  const list = useAsync(
+    () => applications.listApplications({}),
+    [],
+    ["apps", "proofs"],
+  );
   const [creating, setCreating] = useState(false);
   const manage = canManage(me);
   // A team with no apps, no repositories and no agents is welcomed to connect its agent.
-  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage]);
+  const agents = useAsync(
+    async () => (manage ? access.listAgents({}) : undefined),
+    [manage],
+  );
   const apps = list.data?.applications ?? [];
   const unassigned = list.data?.unassignedRepositories ?? [];
   const allRepos = [...apps.flatMap((a) => a.repositories), ...unassigned];
-  const firstRun = manage && list.data && apps.length === 0 && unassigned.length === 0 && agents.data && !agents.data.agents.some((x) => !x.revokeTime);
+  const firstRun =
+    manage &&
+    list.data &&
+    apps.length === 0 &&
+    unassigned.length === 0 &&
+    agents.data &&
+    !agents.data.agents.some((x) => !x.revokeTime);
 
   if (firstRun) return <Welcome mcpUrl={me.mcpUrl} onDone={agents.reload} />;
   return (
@@ -116,14 +204,20 @@ export function Applications({ me }: { me: GetMeResponse }) {
       <div className="page-head">
         <div>
           <h1>Applications</h1>
-          <p className="muted">What your agents prove. Open an application for its proofs and settings.</p>
+          <p className="muted">
+            What your agents prove. Open an application for its proofs and
+            settings.
+          </p>
         </div>
         <div className="title-actions">
           <Link to="/proofs" className="button">
             All proofs
           </Link>
           {manage && (
-            <button className="button primary" onClick={() => setCreating(true)}>
+            <button
+              className="button primary"
+              onClick={() => setCreating(true)}
+            >
               New application
             </button>
           )}
@@ -136,10 +230,17 @@ export function Applications({ me }: { me: GetMeResponse }) {
       ) : (
         <>
           <ConnectedBanner />
-          <ConnectBanner repos={allRepos} installUrl={list.data.githubAppInstallUrl} me={me} />
+          <ConnectBanner
+            repos={allRepos}
+            installUrl={list.data.githubAppInstallUrl}
+            me={me}
+          />
           {apps.length === 0 ? (
             <Empty title="No applications yet">
-              <p className="muted">Create one for each product your agents prove. Proofs that name an app add it here too.</p>
+              <p className="muted">
+                Create one for each product your agents prove. Proofs that name
+                an app add it here too.
+              </p>
             </Empty>
           ) : (
             <div className="app-grid">
@@ -148,7 +249,14 @@ export function Applications({ me }: { me: GetMeResponse }) {
               ))}
             </div>
           )}
-          {unassigned.length > 0 && <Unassigned repos={unassigned} apps={apps} manage={manage} onChange={list.reload} />}
+          {unassigned.length > 0 && (
+            <Unassigned
+              repos={unassigned}
+              apps={apps}
+              manage={manage}
+              onChange={list.reload}
+            />
+          )}
         </>
       )}
       {creating && (
@@ -183,9 +291,12 @@ function AppCard({ a }: { a: Application }) {
             <span>
               <strong>{a.inboxCount}</strong> ready
             </span>
-            {a.inboxUnviewedCount > 0 && <span className="folder-new">{a.inboxUnviewedCount} new</span>}
+            {a.inboxUnviewedCount > 0 && (
+              <span className="folder-new">{a.inboxUnviewedCount} new</span>
+            )}
             <span className="muted">
-              {a.proofCount} {a.proofCount === 1 ? "proof" : "proofs"} · last {ago(date(a.lastProofTime))}
+              {a.proofCount} {a.proofCount === 1 ? "proof" : "proofs"} · last{" "}
+              {ago(date(a.lastProofTime))}
             </span>
           </>
         ) : (
@@ -193,7 +304,9 @@ function AppCard({ a }: { a: Application }) {
         )}
       </div>
       <ul className="app-card-repos">
-        {a.repositories.length === 0 && <li className="muted">No repositories</li>}
+        {a.repositories.length === 0 && (
+          <li className="muted">No repositories</li>
+        )}
         {a.repositories.map((r) => (
           <li key={r.id}>
             <span className="mono-name">{r.fullName}</span>
@@ -208,14 +321,27 @@ function AppCard({ a }: { a: Application }) {
 /** The select value that opens the New application dialog instead of picking an app. */
 const newApp = "__new__";
 
-function Unassigned({ repos, apps, manage, onChange }: { repos: Repository[]; apps: Application[]; manage: boolean; onChange: () => void }) {
+function Unassigned({
+  repos,
+  apps,
+  manage,
+  onChange,
+}: {
+  repos: Repository[];
+  apps: Application[];
+  manage: boolean;
+  onChange: () => void;
+}) {
   const [error, setError] = useState("");
   // The repository whose "New application…" dialog is open.
   const [creatingFor, setCreatingFor] = useState("");
   const assign = async (repository: string, applicationId: string) => {
     setError("");
     try {
-      await applications.setRepositoryApplication({ repository, applicationId });
+      await applications.setRepositoryApplication({
+        repository,
+        applicationId,
+      });
       onChange();
     } catch (err) {
       setError(errorMessage(err));
@@ -226,7 +352,9 @@ function Unassigned({ repos, apps, manage, onChange }: { repos: Repository[]; ap
       <div className="section-head">
         <div>
           <h2>Repositories without an application</h2>
-          <p className="muted">Proofs in these repositories are not filed under an app.</p>
+          <p className="muted">
+            Proofs in these repositories are not filed under an app.
+          </p>
         </div>
       </div>
       {error && <p className="error-text">{error}</p>}
@@ -316,7 +444,11 @@ function CreateDialog({
     setError("");
     const repositories = [...picked, ...extra.split(/[\s,]+/).filter(Boolean)];
     try {
-      const res = await applications.createApplication({ name: name.trim(), description: description.trim(), repositories });
+      const res = await applications.createApplication({
+        name: name.trim(),
+        description: description.trim(),
+        repositories,
+      });
       onCreated(res.application!);
     } catch (err) {
       setError(errorMessage(err));
@@ -328,11 +460,23 @@ function CreateDialog({
       <form onSubmit={submit}>
         <label className="field">
           <span>Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder="e.g. Ailama, Checkout, Admin site" required autoFocus />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={64}
+            placeholder="e.g. Ailama, Checkout, Admin site"
+            required
+            autoFocus
+          />
         </label>
         <label className="field">
           <span>Description</span>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} placeholder="Optional" />
+          <input
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={500}
+            placeholder="Optional"
+          />
         </label>
         {repos.length > 0 && (
           <fieldset className="field plain">
@@ -345,7 +489,9 @@ function CreateDialog({
                   onChange={(e) =>
                     setPicked((s) => {
                       const n = new Set(s);
-                      e.target.checked ? n.add(r.fullName) : n.delete(r.fullName);
+                      e.target.checked
+                        ? n.add(r.fullName)
+                        : n.delete(r.fullName);
                       return n;
                     })
                   }
@@ -357,7 +503,11 @@ function CreateDialog({
         )}
         <label className="field">
           <span>{repos.length ? "Other repositories" : "Repositories"}</span>
-          <input value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="owner/name, owner/other" />
+          <input
+            value={extra}
+            onChange={(e) => setExtra(e.target.value)}
+            placeholder="owner/name, owner/other"
+          />
         </label>
         {error && <p className="error-text">{error}</p>}
         <div className="dialog-actions">
@@ -383,8 +533,20 @@ const sections = [
   { key: "manage", label: "Manage", manage: true },
 ];
 
-export function ApplicationDetail({ id, section, me }: { id: string; section: string; me: GetMeResponse }) {
-  const res = useAsync(() => applications.getApplication({ application: id }), [id], ["apps", "proofs"]);
+export function ApplicationDetail({
+  id,
+  section,
+  me,
+}: {
+  id: string;
+  section: string;
+  me: GetMeResponse;
+}) {
+  const res = useAsync(
+    () => applications.getApplication({ application: id }),
+    [id],
+    ["apps", "proofs"],
+  );
   // Until the first proof, check every 10 s so the card follows the agent's setup: the
   // repository it connects and then the first proof, which replaces the card.
   const waiting = res.data?.application?.proofCount === 0;
@@ -400,32 +562,97 @@ export function ApplicationDetail({ id, section, me }: { id: string; section: st
     }, 10_000);
     return () => clearInterval(t);
   }, [waiting, reload]);
-  if (res.error instanceof ConnectError && res.error.code === Code.NotFound) return <NotFound what="application" />;
+  if (res.error instanceof ConnectError && res.error.code === Code.NotFound)
+    return <NotFound what="application" />;
   if (res.error) return <ErrorBox error={res.error} retry={res.reload} />;
   if (!res.data?.application) return <Loading />;
-  return <AppPage key={res.data.application.id} a={res.data.application} setup={res.data.setup!} section={section} me={me} tick={tick} reload={res.reload} />;
+  return (
+    <AppPage
+      key={res.data.application.id}
+      a={res.data.application}
+      setup={res.data.setup!}
+      section={section}
+      me={me}
+      tick={tick}
+      reload={res.reload}
+    />
+  );
 }
 
 /** An application: its proofs (New, Ready, Archived, Deleted) with a sidebar that also
  * holds its settings. */
-function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setup: ApplicationSetup; section: string; me: GetMeResponse; tick: number; reload: () => void }) {
+function AppPage({
+  a,
+  setup,
+  section,
+  me,
+  tick,
+  reload,
+}: {
+  a: Application;
+  setup: ApplicationSetup;
+  section: string;
+  me: GetMeResponse;
+  tick: number;
+  reload: () => void;
+}) {
   // Viewers of a restricted app read it; editors (and anyone on an open app) change it.
   const manage = canManage(me) && a.myRole === "editor";
   const pq = useProofQuery(me);
   const data = useProofList(pq, a.name);
   const path = `/apps/${a.id}`;
-  const current = sections.find((s) => s.key === section && (!s.manage || manage));
+  const current = sections.find(
+    (s) => s.key === section && (!s.manage || manage),
+  );
   const filtered = !!(pq.repo || pq.status || pq.sensitivity || pq.review);
-  const onboarding = <Onboarding a={a} setup={setup} me={me} manage={manage} tick={tick} onChange={reload} />;
+  const onboarding = (
+    <Onboarding
+      a={a}
+      setup={setup}
+      me={me}
+      manage={manage}
+      tick={tick}
+      onChange={reload}
+    />
+  );
 
   let main;
-  if (current?.key === "repositories") main = <Repositories a={a} installUrl={setup.githubAppInstallUrl} me={me} manage={manage} onChange={reload} />;
-  else if (current?.key === "automation") main = <Automation a={a} manage={manage} onChange={reload} />;
-  else if (current?.key === "access") main = <Access a={a} me={me} manage={manage} onChange={reload} />;
-  else if (current?.key === "slack") main = <SlackSettings appId={a.id} appName={a.name} me={me} back="/settings" />;
-  else if (current?.key === "setup") main = a.proofCount === 0 ? onboarding : <AgentSetupSection a={a} setup={setup} />;
+  if (current?.key === "repositories")
+    main = (
+      <Repositories
+        a={a}
+        installUrl={setup.githubAppInstallUrl}
+        me={me}
+        manage={manage}
+        onChange={reload}
+      />
+    );
+  else if (current?.key === "automation")
+    main = <Automation a={a} manage={manage} onChange={reload} />;
+  else if (current?.key === "access")
+    main = <Access a={a} me={me} manage={manage} onChange={reload} />;
+  else if (current?.key === "slack")
+    main = <SlackSettings appId={a.id} appName={a.name} back="/settings" />;
+  else if (current?.key === "setup")
+    main =
+      a.proofCount === 0 ? (
+        onboarding
+      ) : (
+        <AgentSetupSection a={a} setup={setup} />
+      );
   else if (current?.key === "manage") main = <Manage a={a} onChange={reload} />;
-  else main = <ProofsPane pq={pq} data={data} grouped={false} showApp={false} filtered={filtered} onChange={reload} empty={onboarding} />;
+  else
+    main = (
+      <ProofsPane
+        pq={pq}
+        data={data}
+        grouped={false}
+        showApp={false}
+        filtered={filtered}
+        onChange={reload}
+        empty={onboarding}
+      />
+    );
 
   return (
     <>
@@ -439,26 +666,47 @@ function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setu
             {a.restricted && <LockBadge />}
           </h1>
           {a.description && <p className="muted">{a.description}</p>}
-          {a.myRole === "viewer" && <p className="muted small">You can view this application. Its editors change its settings.</p>}
+          {a.myRole === "viewer" && (
+            <p className="muted small">
+              You can view this application. Its editors change its settings.
+            </p>
+          )}
         </div>
       </div>
       <SideLayout
         side={
           <>
-            <FolderNav path={path} pq={pq} counts={data.list.data?.counts} active={!current} />
-            {!current && <ProofFilters path={path} pq={pq} repositories={a.repositories} />}
+            <FolderNav
+              path={path}
+              pq={pq}
+              counts={data.list.data?.counts}
+              active={!current}
+            />
+            {!current && (
+              <ProofFilters path={path} pq={pq} repositories={a.repositories} />
+            )}
             <nav className="side-group" aria-label="Settings">
               <h3>Settings</h3>
               {sections
                 .filter((s) => !s.manage || manage)
                 .map((s) => (
-                  <Link key={s.key} to={`${path}/${s.key}`} className={`side-link ${current?.key === s.key ? "on" : ""}`}>
+                  <Link
+                    key={s.key}
+                    to={`${path}/${s.key}`}
+                    className={`side-link ${current?.key === s.key ? "on" : ""}`}
+                  >
                     {s.label}
-                    {s.key === "repositories" && a.repositories.some((r) => r.connection === "unreachable") && (
-                      <span className="side-warn" title="A repository is not connected">
-                        !
-                      </span>
-                    )}
+                    {s.key === "repositories" &&
+                      a.repositories.some(
+                        (r) => r.connection === "unreachable",
+                      ) && (
+                        <span
+                          className="side-warn"
+                          title="A repository is not connected"
+                        >
+                          !
+                        </span>
+                      )}
                   </Link>
                 ))}
             </nav>
@@ -466,20 +714,33 @@ function AppPage({ a, setup, section, me, tick, reload }: { a: Application; setu
         }
       >
         <ConnectedBanner />
-        <ConnectBanner repos={a.repositories} installUrl={setup.githubAppInstallUrl} back={path} me={me} />
+        <ConnectBanner
+          repos={a.repositories}
+          installUrl={setup.githubAppInstallUrl}
+          back={path}
+          me={me}
+        />
         {main}
       </SideLayout>
     </>
   );
 }
 
-function AgentSetupSection({ a, setup }: { a: Application; setup: ApplicationSetup }) {
+function AgentSetupSection({
+  a,
+  setup,
+}: {
+  a: Application;
+  setup: ApplicationSetup;
+}) {
   return (
     <section>
       <div className="section-head">
         <div>
           <h2>Agent setup</h2>
-          <p className="muted">Set up another repository or agent for {a.name}.</p>
+          <p className="muted">
+            Set up another repository or agent for {a.name}.
+          </p>
         </div>
       </div>
       <div className="card">
@@ -508,19 +769,28 @@ function Onboarding({
   tick: number;
   onChange: () => void;
 }) {
-  const agents = useAsync(async () => (manage ? access.listAgents({}) : undefined), [manage, tick], ["agents"]);
+  const agents = useAsync(
+    async () => (manage ? access.listAgents({}) : undefined),
+    [manage, tick],
+    ["agents"],
+  );
   const active = agents.data?.agents.filter((x) => !x.revokeTime) ?? [];
   const names = agentNames(active.map((x) => x.name));
   // An agent that has called Prova means proofs can already come in: no step for it.
   const agentStep = !active.some((x) => x.lastSeenTime);
   const [addingRepo, setAddingRepo] = useState(false);
-  const repoDone = a.repositories.length > 0 && a.repositories.every((r) => r.connection === "github_app" || r.connection === "public");
+  const repoDone =
+    a.repositories.length > 0 &&
+    a.repositories.every(
+      (r) => r.connection === "github_app" || r.connection === "public",
+    );
   const promptStep = agentStep ? 3 : 2;
   return (
     <section className="card onboarding" aria-label={`Set up ${a.name}`}>
       <h2 className="welcome-title">Set up {a.name}</h2>
       <p className="muted">
-        No proofs yet. {agentStep ? "Three" : "Two"} steps and your agents publish a proof with every pull request of {a.name}.
+        No proofs yet. {agentStep ? "Three" : "Two"} steps and your agents
+        publish a proof with every pull request of {a.name}.
       </p>
       <ol className="setup-steps">
         <li className={repoDone ? "done" : ""}>
@@ -529,13 +799,15 @@ function Onboarding({
             <ul className="plain-list">
               {a.repositories.map((r) => (
                 <li key={r.id}>
-                  <span className="mono-name">{r.fullName}</span> <ConnectionBadge connection={r.connection} />
+                  <span className="mono-name">{r.fullName}</span>{" "}
+                  <ConnectionBadge connection={r.connection} />
                 </li>
               ))}
             </ul>
           ) : (
             <p className="muted">
-              Your agent connects it when you paste the prompt in step {promptStep}.{" "}
+              Your agent connects it when you paste the prompt in step{" "}
+              {promptStep}.{" "}
               {manage && !addingRepo && (
                 <button className="link" onClick={() => setAddingRepo(true)}>
                   Add it yourself
@@ -543,53 +815,84 @@ function Onboarding({
               )}
             </p>
           )}
-          {addingRepo && a.repositories.length === 0 && <AddRepo a={a} onChange={onChange} />}
+          {addingRepo && a.repositories.length === 0 && (
+            <AddRepo a={a} onChange={onChange} />
+          )}
           {!repoDone && (
             <p className="small muted">
-              Prova follows its pull requests so proofs move to Archived when they merge. Private repositories need Prova's GitHub App.{" "}
+              Prova follows its pull requests so proofs move to Archived when
+              they merge. Private repositories need Prova's GitHub App.{" "}
               {!setup.githubAppInstallUrl && <InstallGitHub url="" me={me} />}
             </p>
           )}
           {!repoDone && setup.githubAppInstallUrl && (
             <p>
-              <InstallGitHub url={setup.githubAppInstallUrl} back={`/apps/${a.id}`} me={me} className="button small primary" />
+              <InstallGitHub
+                url={setup.githubAppInstallUrl}
+                back={`/apps/${a.id}`}
+                me={me}
+                className="button small primary"
+              />
             </p>
           )}
         </li>
         {agentStep && (
           <li className={names.length ? "done" : ""}>
-            <StepHead n={2} done={names.length > 0} title="Connect your coding agent" />
+            <StepHead
+              n={2}
+              done={names.length > 0}
+              title="Connect your coding agent"
+            />
             {names.length > 0 ? (
               <p className="muted">
-                {joinNames(names)} {names.length === 1 ? "is" : "are"} connected. <Link to="/settings">Manage in Settings</Link>
+                {joinNames(names)} {names.length === 1 ? "is" : "are"}{" "}
+                connected. <Link to="/settings">Manage in Settings</Link>
               </p>
             ) : manage ? (
               <>
-                <p className="muted">Connect it to Prova once, in Settings. Every application then shares it.</p>
+                <p className="muted">
+                  Connect it to Prova once, in Settings. Every application then
+                  shares it.
+                </p>
                 <Link to="/settings?add=mcp" className="button small primary">
                   Connect in Settings
                 </Link>
               </>
             ) : (
-              <p className="muted">Skip this if your agent already has Prova's MCP server. If not, a team admin connects it in Settings.</p>
+              <p className="muted">
+                Skip this if your agent already has Prova's MCP server. If not,
+                a team admin connects it in Settings.
+              </p>
             )}
           </li>
         )}
         <li>
           <StepHead n={promptStep} title={`Tell your agent about ${a.name}`} />
           <p className="muted">
-            Paste this prompt into your coding agent in the repository. It connects the repository to {a.name}, adds the Proofs rule to
-            CLAUDE.md or AGENTS.md and commits it. From then on, every pull request that changes what people see gets a proof here,
-            with a Proof section in its description.
+            Paste this prompt into your coding agent in the repository. It
+            connects the repository to {a.name}, adds the Proofs rule to
+            CLAUDE.md or AGENTS.md and commits it. From then on, every pull
+            request that changes what people see gets a proof here, with a Proof
+            section in its description.
           </p>
-          <CopyField label="Prompt" value={setup.agentPrompt} multiline primary="Copy prompt" />
+          <CopyField
+            label="Prompt"
+            value={setup.agentPrompt}
+            multiline
+            primary="Copy prompt"
+          />
           <details className="setup-details">
             <summary>Add the rule yourself instead</summary>
             <p className="muted small">
-              Commit it at the root of each repository so every agent session follows it. <code>prova init</code> writes the rule block;
-              the last line sends the proofs to {a.name}.
+              Commit it at the root of each repository so every agent session
+              follows it. <code>prova init</code> writes the rule block; the
+              last line sends the proofs to {a.name}.
             </p>
-            <CopyField label="CLAUDE.md / AGENTS.md" value={ruleWithApp(setup)} multiline />
+            <CopyField
+              label="CLAUDE.md / AGENTS.md"
+              value={ruleWithApp(setup)}
+              multiline
+            />
           </details>
         </li>
       </ol>
@@ -617,13 +920,30 @@ function ruleWithApp(setup: ApplicationSetup): string {
 function SetupText({ setup }: { setup: ApplicationSetup }) {
   return (
     <>
-      <CopyField label="Prompt for your coding agent" value={setup.agentPrompt} multiline primary="Copy prompt" />
-      <CopyField label="Or the rule for CLAUDE.md / AGENTS.md" value={ruleWithApp(setup)} multiline />
+      <CopyField
+        label="Prompt for your coding agent"
+        value={setup.agentPrompt}
+        multiline
+        primary="Copy prompt"
+      />
+      <CopyField
+        label="Or the rule for CLAUDE.md / AGENTS.md"
+        value={ruleWithApp(setup)}
+        multiline
+      />
     </>
   );
 }
 
-function StepHead({ n, title, done }: { n: number; title: string; done?: boolean }) {
+function StepHead({
+  n,
+  title,
+  done,
+}: {
+  n: number;
+  title: string;
+  done?: boolean;
+}) {
   return (
     <div className="setup-step-head">
       {done ? <DoneMark /> : <span className="step-n static">{n}</span>}
@@ -639,7 +959,10 @@ function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
     e.preventDefault();
     setError("");
     try {
-      await applications.setRepositoryApplication({ repository: repo.trim(), applicationId: a.id });
+      await applications.setRepositoryApplication({
+        repository: repo.trim(),
+        applicationId: a.id,
+      });
       setRepo("");
       onChange();
     } catch (err) {
@@ -648,7 +971,13 @@ function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
   };
   return (
     <form className="inline-form" onSubmit={add}>
-      <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/name" aria-label="Repository" required />
+      <input
+        value={repo}
+        onChange={(e) => setRepo(e.target.value)}
+        placeholder="owner/name"
+        aria-label="Repository"
+        required
+      />
       <button className="button">Add repository</button>
       {error && <p className="error-text">{error}</p>}
     </form>
@@ -669,8 +998,16 @@ function Repositories({
   onChange: () => void;
 }) {
   const remove = async (r: Repository) => {
-    if (!confirm(`Remove ${r.fullName} from ${a.name}? Its proofs keep their app.`)) return;
-    await applications.setRepositoryApplication({ repository: r.fullName, applicationId: "" });
+    if (
+      !confirm(
+        `Remove ${r.fullName} from ${a.name}? Its proofs keep their app.`,
+      )
+    )
+      return;
+    await applications.setRepositoryApplication({
+      repository: r.fullName,
+      applicationId: "",
+    });
     onChange();
   };
   return (
@@ -678,7 +1015,10 @@ function Repositories({
       <div className="section-head">
         <div>
           <h2>Repositories</h2>
-          <p className="muted">Proofs on these repositories are filed under {a.name} when the agent names no app.</p>
+          <p className="muted">
+            Proofs on these repositories are filed under {a.name} when the agent
+            names no app.
+          </p>
         </div>
       </div>
       {a.repositories.length > 0 && (
@@ -703,7 +1043,13 @@ function Repositories({
                     {r.proofCount}
                   </td>
                   <td className="actions">
-                    {r.connection !== "github_app" && installUrl && <InstallGitHub url={installUrl} back={`/apps/${a.id}/repositories`} me={me} />}
+                    {r.connection !== "github_app" && installUrl && (
+                      <InstallGitHub
+                        url={installUrl}
+                        back={`/apps/${a.id}/repositories`}
+                        me={me}
+                      />
+                    )}
                     {manage && (
                       <button className="link danger" onClick={() => remove(r)}>
                         Remove
@@ -731,14 +1077,25 @@ const checkModes = [
   { value: "off", label: "Off", hint: "no check" },
 ];
 
-function Automation({ a, manage, onChange }: { a: Application; manage: boolean; onChange: () => void }) {
+function Automation({
+  a,
+  manage,
+  onChange,
+}: {
+  a: Application;
+  manage: boolean;
+  onChange: () => void;
+}) {
   const initial = a.automation!;
   const [v, setV] = useState<ApplicationAutomation>(initial);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const dirty =
-    v.archiveOnMerge !== initial.archiveOnMerge || v.archiveOnClose !== initial.archiveOnClose || v.prComment !== initial.prComment || (v.proofCheck || "remind") !== (initial.proofCheck || "remind");
+    v.archiveOnMerge !== initial.archiveOnMerge ||
+    v.archiveOnClose !== initial.archiveOnClose ||
+    v.prComment !== initial.prComment ||
+    (v.proofCheck || "remind") !== (initial.proofCheck || "remind");
   const set = (patch: Partial<ApplicationAutomation>) => {
     setSaved(false);
     setV({ ...v, ...patch });
@@ -747,7 +1104,13 @@ function Automation({ a, manage, onChange }: { a: Application; manage: boolean; 
     setBusy(true);
     setError("");
     try {
-      await applications.updateApplication({ id: a.id, automation: { ...v, proofCheck: v.proofCheck === "remind" ? "" : v.proofCheck } });
+      await applications.updateApplication({
+        id: a.id,
+        automation: {
+          ...v,
+          proofCheck: v.proofCheck === "remind" ? "" : v.proofCheck,
+        },
+      });
       setSaved(true);
       onChange();
     } catch (err) {
@@ -761,7 +1124,9 @@ function Automation({ a, manage, onChange }: { a: Application; manage: boolean; 
       <div className="section-head">
         <div>
           <h2>Automation</h2>
-          <p className="muted">What Prova does on its own for {a.name}'s proofs and pull requests.</p>
+          <p className="muted">
+            What Prova does on its own for {a.name}'s proofs and pull requests.
+          </p>
         </div>
       </div>
       <div className="card automation">
@@ -788,12 +1153,21 @@ function Automation({ a, manage, onChange }: { a: Application; manage: boolean; 
         />
         <div className="toggle-row">
           <div>
-            <div className="strong">Proof check on pull requests that change UI</div>
+            <div className="strong">
+              Proof check on pull requests that change UI
+            </div>
             <div className="muted small">
-              The <em>Prova proofs</em> check when a UI change has no proof. A <code>.prova.yml</code> in the repository wins. Needs the GitHub App.
+              The <em>Prova proofs</em> check when a UI change has no proof. A{" "}
+              <code>.prova.yml</code> in the repository wins. Needs the GitHub
+              App.
             </div>
           </div>
-          <select value={v.proofCheck || "remind"} disabled={!manage} onChange={(e) => set({ proofCheck: e.target.value })} aria-label="Proof check">
+          <select
+            value={v.proofCheck || "remind"}
+            disabled={!manage}
+            onChange={(e) => set({ proofCheck: e.target.value })}
+            aria-label="Proof check"
+          >
             {checkModes.map((m) => (
               <option key={m.value} value={m.value}>
                 {m.label}: {m.hint}
@@ -804,8 +1178,14 @@ function Automation({ a, manage, onChange }: { a: Application; manage: boolean; 
         {error && <p className="error-text">{error}</p>}
         {manage && (
           <div className="dialog-actions">
-            {saved && !dirty && <span className="muted small saved">Saved</span>}
-            <button className="button primary" disabled={!dirty || busy} onClick={save}>
+            {saved && !dirty && (
+              <span className="muted small saved">Saved</span>
+            )}
+            <button
+              className="button primary"
+              disabled={!dirty || busy}
+              onClick={save}
+            >
               {busy ? "Saving…" : "Save"}
             </button>
           </div>
@@ -815,14 +1195,33 @@ function Automation({ a, manage, onChange }: { a: Application; manage: boolean; 
   );
 }
 
-function Toggle({ checked, onChange, title, hint, disabled }: { checked: boolean; onChange: (c: boolean) => void; title: string; hint: string; disabled?: boolean }) {
+function Toggle({
+  checked,
+  onChange,
+  title,
+  hint,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (c: boolean) => void;
+  title: string;
+  hint: string;
+  disabled?: boolean;
+}) {
   return (
     <label className="toggle-row">
       <div>
         <div className="strong">{title}</div>
         <div className="muted small">{hint}</div>
       </div>
-      <input type="checkbox" role="switch" className="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input
+        type="checkbox"
+        role="switch"
+        className="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
     </label>
   );
 }
@@ -830,7 +1229,12 @@ function Toggle({ checked, onChange, title, hint, disabled }: { checked: boolean
 function Manage({ a, onChange }: { a: Application; onChange: () => void }) {
   const [dialog, setDialog] = useState<"" | "edit" | "merge">("");
   const del = async () => {
-    if (!confirm(`Delete ${a.name}? Its ${a.proofCount} proofs stay, without an app, and its repositories are released.`)) return;
+    if (
+      !confirm(
+        `Delete ${a.name}? Its ${a.proofCount} proofs stay, without an app, and its repositories are released.`,
+      )
+    )
+      return;
     await applications.deleteApplication({ id: a.id });
     navigate("/");
   };
@@ -848,20 +1252,40 @@ function Manage({ a, onChange }: { a: Application; onChange: () => void }) {
           Delete
         </button>
       </div>
-      {dialog === "edit" && <EditDialog a={a} onClose={() => setDialog("")} onDone={() => (setDialog(""), onChange())} />}
-      {dialog === "merge" && <MergeDialog a={a} onClose={() => setDialog("")} />}
+      {dialog === "edit" && (
+        <EditDialog
+          a={a}
+          onClose={() => setDialog("")}
+          onDone={() => (setDialog(""), onChange())}
+        />
+      )}
+      {dialog === "merge" && (
+        <MergeDialog a={a} onClose={() => setDialog("")} />
+      )}
     </section>
   );
 }
 
-function EditDialog({ a, onClose, onDone }: { a: Application; onClose: () => void; onDone: () => void }) {
+function EditDialog({
+  a,
+  onClose,
+  onDone,
+}: {
+  a: Application;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [name, setName] = useState(a.name);
   const [description, setDescription] = useState(a.description);
   const [error, setError] = useState("");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await applications.updateApplication({ id: a.id, name: name.trim(), description: description.trim() });
+      await applications.updateApplication({
+        id: a.id,
+        name: name.trim(),
+        description: description.trim(),
+      });
       onDone();
     } catch (err) {
       setError(errorMessage(err));
@@ -872,12 +1296,25 @@ function EditDialog({ a, onClose, onDone }: { a: Application; onClose: () => voi
       <form onSubmit={submit}>
         <label className="field">
           <span>Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required autoFocus />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={64}
+            required
+            autoFocus
+          />
         </label>
-        <p className="muted small">Renaming also renames the app on its {a.proofCount} proofs. Agents that still send the old name create it again.</p>
+        <p className="muted small">
+          Renaming also renames the app on its {a.proofCount} proofs. Agents
+          that still send the old name create it again.
+        </p>
         <label className="field">
           <span>Description</span>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
+          <input
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            maxLength={500}
+          />
         </label>
         {error && <p className="error-text">{error}</p>}
         <div className="dialog-actions">
@@ -892,7 +1329,11 @@ function EditDialog({ a, onClose, onDone }: { a: Application; onClose: () => voi
 }
 
 function MergeDialog({ a, onClose }: { a: Application; onClose: () => void }) {
-  const list = useAsync(() => applications.listApplications({}), [], ["apps", "proofs"]);
+  const list = useAsync(
+    () => applications.listApplications({}),
+    [],
+    ["apps", "proofs"],
+  );
   const [into, setInto] = useState("");
   const [error, setError] = useState("");
   const others = list.data?.applications.filter((x) => x.id !== a.id) ?? [];
@@ -909,12 +1350,17 @@ function MergeDialog({ a, onClose }: { a: Application; onClose: () => void }) {
     <Dialog title={`Merge ${a.name}`} onClose={onClose}>
       <form onSubmit={submit}>
         <p className="muted">
-          Its {a.proofCount} proofs and {a.repositories.length} repositories move to the app you pick, and {a.name} is deleted. Use it when two names mean the
-          same app.
+          Its {a.proofCount} proofs and {a.repositories.length} repositories
+          move to the app you pick, and {a.name} is deleted. Use it when two
+          names mean the same app.
         </p>
         <label className="field">
           <span>Merge into</span>
-          <select value={into} onChange={(e) => setInto(e.target.value)} required>
+          <select
+            value={into}
+            onChange={(e) => setInto(e.target.value)}
+            required
+          >
             <option value="">Choose an application</option>
             {others.map((x) => (
               <option key={x.id} value={x.id}>
@@ -939,8 +1385,19 @@ function MergeDialog({ a, onClose }: { a: Application; onClose: () => void }) {
 
 function LockBadge() {
   return (
-    <span className="lock-badge" title="Restricted: only its members and team admins see this application">
-      <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+    <span
+      className="lock-badge"
+      title="Restricted: only its members and team admins see this application"
+    >
+      <svg
+        width="11"
+        height="11"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        aria-hidden
+      >
         <rect x="3" y="7" width="10" height="7" rx="1.5" />
         <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
       </svg>
@@ -953,18 +1410,42 @@ type Draft = { userId: string; email: string; name: string; role: string };
 
 /** Who can see the app: the whole team, or only its members (viewers and editors). Team
  * admins always see every app. */
-function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse; manage: boolean; onChange: () => void }) {
-  const team = useAsync(async () => (manage ? access.listMembers({}) : undefined), [manage]);
-  const fromApp = (ms: ApplicationMember[]): Draft[] => ms.map((m) => ({ userId: m.userId, email: m.email, name: m.name, role: m.role }));
+function Access({
+  a,
+  me,
+  manage,
+  onChange,
+}: {
+  a: Application;
+  me: GetMeResponse;
+  manage: boolean;
+  onChange: () => void;
+}) {
+  const team = useAsync(
+    async () => (manage ? access.listMembers({}) : undefined),
+    [manage],
+  );
+  const fromApp = (ms: ApplicationMember[]): Draft[] =>
+    ms.map((m) => ({
+      userId: m.userId,
+      email: m.email,
+      name: m.name,
+      role: m.role,
+    }));
   const [restricted, setRestricted] = useState(a.restricted);
   const [members, setMembers] = useState<Draft[]>(fromApp(a.members));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
-  const key = (r: boolean, ms: Draft[]) => JSON.stringify([r, ms.map((m) => [m.userId, m.role]).sort()]);
-  const dirty = key(restricted, members) !== key(a.restricted, fromApp(a.members));
+  const key = (r: boolean, ms: Draft[]) =>
+    JSON.stringify([r, ms.map((m) => [m.userId, m.role]).sort()]);
+  const dirty =
+    key(restricted, members) !== key(a.restricted, fromApp(a.members));
   const admins = team.data?.members.filter((m) => m.role === "owner") ?? [];
-  const candidates = team.data?.members.filter((m) => m.role !== "owner" && !members.some((x) => x.userId === m.userId)) ?? [];
+  const candidates =
+    team.data?.members.filter(
+      (m) => m.role !== "owner" && !members.some((x) => x.userId === m.userId),
+    ) ?? [];
   const change = (f: () => void) => {
     setSaved(false);
     f();
@@ -973,7 +1454,13 @@ function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse
     setBusy(true);
     setError("");
     try {
-      await applications.setApplicationAccess({ id: a.id, restricted, members: restricted ? members.map((m) => ({ userId: m.userId, role: m.role })) : [] });
+      await applications.setApplicationAccess({
+        id: a.id,
+        restricted,
+        members: restricted
+          ? members.map((m) => ({ userId: m.userId, role: m.role }))
+          : [],
+      });
       setSaved(true);
       onChange();
     } catch (err) {
@@ -987,23 +1474,47 @@ function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse
       <div className="section-head">
         <div>
           <h2>Access</h2>
-          <p className="muted">Who can see {a.name} and its proofs. Agents see what the person who set them up can see. Team admins always see every app.</p>
+          <p className="muted">
+            Who can see {a.name} and its proofs. Agents see what the person who
+            set them up can see. Team admins always see every app.
+          </p>
         </div>
       </div>
       <div className="card access">
-        <div className="access-modes" role="radiogroup" aria-label="Who can see this application">
+        <div
+          className="access-modes"
+          role="radiogroup"
+          aria-label="Who can see this application"
+        >
           <label className={`access-mode ${!restricted ? "on" : ""}`}>
-            <input type="radio" name="access" checked={!restricted} disabled={!manage} onChange={() => change(() => setRestricted(false))} />
+            <input
+              type="radio"
+              name="access"
+              checked={!restricted}
+              disabled={!manage}
+              onChange={() => change(() => setRestricted(false))}
+            />
             <span>
               <strong>Everyone in the team</strong>
-              <span className="muted small">Every member sees and edits it.</span>
+              <span className="muted small">
+                Every member sees and edits it.
+              </span>
             </span>
           </label>
           <label className={`access-mode ${restricted ? "on" : ""}`}>
-            <input type="radio" name="access" checked={restricted} disabled={!manage} onChange={() => change(() => setRestricted(true))} />
+            <input
+              type="radio"
+              name="access"
+              checked={restricted}
+              disabled={!manage}
+              onChange={() => change(() => setRestricted(true))}
+            />
             <span>
               <strong>Only people you add</strong>
-              <span className="muted small">Viewers read its proofs; editors also change its settings and move its proofs.</span>
+              <span className="muted small">
+                Viewers read its proofs; editors also change its settings and
+                move its proofs.
+              </span>
             </span>
           </label>
         </div>
@@ -1020,7 +1531,8 @@ function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse
               {admins.map((m) => (
                 <tr key={m.userId} className="muted">
                   <td className="primary">
-                    {m.displayName || m.email} <span className="small">{m.email}</span>
+                    {m.displayName || m.email}{" "}
+                    <span className="small">{m.email}</span>
                   </td>
                   <td data-label="Access">Team admin</td>
                   <td />
@@ -1029,14 +1541,27 @@ function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse
               {members.map((m) => (
                 <tr key={m.userId}>
                   <td className="strong primary">
-                    {m.name || m.email} <span className="muted small">{m.email}</span>
-                    {m.userId === me.id && <span className="muted small"> (you)</span>}
+                    {m.name || m.email}{" "}
+                    <span className="muted small">{m.email}</span>
+                    {m.userId === me.id && (
+                      <span className="muted small"> (you)</span>
+                    )}
                   </td>
                   <td data-label="Access">
                     <select
                       value={m.role}
                       disabled={!manage}
-                      onChange={(e) => change(() => setMembers(members.map((x) => (x.userId === m.userId ? { ...x, role: e.target.value } : x))))}
+                      onChange={(e) =>
+                        change(() =>
+                          setMembers(
+                            members.map((x) =>
+                              x.userId === m.userId
+                                ? { ...x, role: e.target.value }
+                                : x,
+                            ),
+                          ),
+                        )
+                      }
                       aria-label={`Access for ${m.name || m.email}`}
                     >
                       <option value="viewer">Viewer</option>
@@ -1045,7 +1570,16 @@ function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse
                   </td>
                   <td className="actions">
                     {manage && (
-                      <button className="link danger" onClick={() => change(() => setMembers(members.filter((x) => x.userId !== m.userId)))}>
+                      <button
+                        className="link danger"
+                        onClick={() =>
+                          change(() =>
+                            setMembers(
+                              members.filter((x) => x.userId !== m.userId),
+                            ),
+                          )
+                        }
+                      >
                         Remove
                       </button>
                     )}
@@ -1062,7 +1596,18 @@ function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse
               aria-label="Add a person"
               onChange={(e) => {
                 const m = candidates.find((x) => x.userId === e.target.value);
-                if (m) change(() => setMembers([...members, { userId: m.userId, email: m.email, name: m.displayName, role: "viewer" }]));
+                if (m)
+                  change(() =>
+                    setMembers([
+                      ...members,
+                      {
+                        userId: m.userId,
+                        email: m.email,
+                        name: m.displayName,
+                        role: "viewer",
+                      },
+                    ]),
+                  );
               }}
             >
               <option value="">Add a person…</option>
@@ -1077,8 +1622,14 @@ function Access({ a, me, manage, onChange }: { a: Application; me: GetMeResponse
         {error && <p className="error-text">{error}</p>}
         {manage && (
           <div className="dialog-actions">
-            {saved && !dirty && <span className="muted small saved">Saved</span>}
-            <button className="button primary" disabled={!dirty || busy} onClick={save}>
+            {saved && !dirty && (
+              <span className="muted small saved">Saved</span>
+            )}
+            <button
+              className="button primary"
+              disabled={!dirty || busy}
+              onClick={save}
+            >
               {busy ? "Saving…" : "Save access"}
             </button>
           </div>
