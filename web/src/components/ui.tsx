@@ -163,15 +163,29 @@ function CopyIcon() {
   );
 }
 
+const FIELDS = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), select:not([disabled])";
+
+/** Opens a modal dialog with focus on its first visible field, or on the dialog itself when it
+ * has none or `fields` is false (a viewer whose keys act on the whole dialog). showModal() alone focuses the first focusable element, usually the Close button,
+ * which then shows a focus ring; and React's autoFocus doesn't set the attribute showModal()
+ * looks for. Keyboard users still Tab from there to every control, and Escape closes. The
+ * dialog needs tabIndex={-1} so it can take focus. */
+export function openModal(d: HTMLDialogElement | null, fields = true) {
+  if (!d || d.open) return;
+  d.showModal();
+  const field = fields ? [...d.querySelectorAll<HTMLElement>(FIELDS)].find((f) => f.getClientRects().length > 0) : undefined;
+  (field ?? d).focus({ preventScroll: true });
+}
+
 export function Dialog({ title, onClose, children, done, wide }: { title: string; onClose: () => void; children: ReactNode; done?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
-    d?.showModal();
+    openModal(d);
     return () => d?.close();
   }, []);
   return (
-    <dialog ref={ref} className={`dialog ${wide ? "wide" : ""}`} onClose={onClose} onCancel={onClose}>
+    <dialog ref={ref} tabIndex={-1} className={`dialog ${wide ? "wide" : ""}`} onClose={onClose} onCancel={onClose}>
       <div className="dialog-head">
         <h2>
           {done && <DoneMark />}
