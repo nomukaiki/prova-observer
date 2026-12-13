@@ -59,8 +59,8 @@ address the comments on a proof ("Use Prova to read the review comments on proof
    `pin` points at a spot on that screenshot (`pin.description` says where; open
    `image.url` to look).
 2. Make the changes they ask for.
-3. `reply_to_comment` on every thread with what you changed (`resolve: true` when it is
-   done), or why you did not change it. Re-run the scenario and update the proof's evidence
+3. `resolve_comment` on every thread you addressed. Reply with `reply_to_comment` only when
+   needed: you disagree, cannot do what it asks, or need to ask something. Re-run the scenario and update the proof's evidence
    when the screenshots changed.
 
 ## Reviewed proofs
@@ -80,8 +80,8 @@ working on (it starts with `<!-- prova:handoff -->` and is posted by Prova's Git
 3. `create_proof` with `supersedes` set to the reviewed proof's id. Without `app` or
    `pull_requests` it keeps the reviewed proof's. Run the scenario again, attach fresh
    evidence and set the status, as for any proof.
-4. `reply_to_comment` on the reviewed proof's threads with what you changed, and refresh the
-   pull request's `## Proof` section.
+4. `resolve_comment` on the reviewed proof's threads you addressed (reply only when you
+   disagree or cannot do what it asks), and refresh the pull request's `## Proof` section.
 
 ## Rules
 

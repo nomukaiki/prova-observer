@@ -160,7 +160,7 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
   else items.push({ icon: "○", text: "Not reviewed yet" });
   items.push(
     openComments > 0
-      ? { icon: String(openComments), cls: "count", text: `${openComments} open comment${openComments === 1 ? "" : "s"} to address and reply to` }
+      ? { icon: String(openComments), cls: "count", text: `${openComments} open comment${openComments === 1 ? "" : "s"} to address` }
       : { icon: "0", cls: "count none", text: "No open comments" },
   );
   if (back) items.push({ icon: "→", text: "Publish a new proof that replaces this one" });

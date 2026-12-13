@@ -7,7 +7,7 @@ import { AuthorKind } from "../gen/prova/v1/proof_pb";
 
 /** The prompt a person pastes into their coding agent to address a proof's comments. */
 export function agentPrompt(proofId: string): string {
-  return `Use Prova to read the review comments on proof ${proofId}, make the changes they ask for, and reply to each comment with what you changed.`;
+  return `Use Prova to read the review comments on proof ${proofId}, make the changes they ask for, and resolve each comment you addressed. Reply to a comment only if you disagree or can't do what it asks.`;
 }
 
 /** The prompt a person pastes into their coding agent to answer a proof sent back with
@@ -17,7 +17,7 @@ export function reviewPrompt(proofId: string, verdict: "changes requested" | "re
   const n = note.trim();
   const why = n ? ` The reviewer wrote: "${n}"${/[.!?]$/.test(n) ? "" : "."}` : "";
   const notes = openComments > 0 ? ` and the ${openComments} open review comment${openComments === 1 ? "" : "s"} (list_comments)` : "";
-  const reply = openComments > 0 ? ", and reply to each comment with what you changed" : "";
+  const reply = openComments > 0 ? ". Resolve the comments you addressed; reply to one only if you disagree or can't do what it asks" : "";
   const what = verdict === "rejected" ? "was rejected in Prova: it does not show the change works." : "was sent back in Prova with changes requested.";
   return (
     `Proof ${proofId} ${what}${why} Use Prova to read the review (get_proof)${notes}, make the changes, ` +
