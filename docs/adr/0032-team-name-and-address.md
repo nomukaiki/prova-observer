@@ -18,9 +18,12 @@ that a team's admin can edit both.
   moving the team needs. Its `*connect.Error` reaches the person as it is. The address
   changes before the name, so a refused address changes nothing.
 - **Settings > Team** shows the name (and the address where there is one). Admins edit them;
-  others read them. Changing the address asks first, says where people and MCP clients go
-  and how long the old address keeps working, then moves the browser to the new origin, where
-  the distribution signs the person in again.
+  others read them. Changing the address moves the browser to the new origin afterwards,
+  where the distribution signs the person in again. With `ForwardDays` 0 (prova-cloud: the
+  old address stops working at once, Joao 2026-12-13) a move is deliberately disruptive: a
+  warning lists what breaks (links, connected MCP clients, everyone signs in again) and the
+  admin types the new address before the red *Move team* button works. With forwarding it
+  asks in a plain confirmation.
 
 ## Consequences
 - A single-team deployment can rename its team; nothing else changes.

@@ -2,15 +2,17 @@ import { useState } from "react";
 import { access, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
-import { AddClientDialog } from "../components/AddClient";
+import { AddClientDialog, ConnectClient } from "../components/AddClient";
 import {
   CopyField,
   Dialog,
   Empty,
   ErrorBox,
   Loading,
-  SecretField,
+  Link,
 } from "../components/ui";
+import { useLocation } from "../router";
+import { SideLayout } from "./Proofs";
 import { AgentReady } from "../components/AgentSetup";
 import { SlackSettings } from "../components/Slack";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
@@ -57,21 +59,22 @@ function Agents({ me }: { me: GetMeResponse }) {
             token.
           </p>
         </div>
-        <button className="button primary" onClick={() => setAdding(true)}>
-          Add MCP client
-        </button>
+        {active.length > 0 && (
+          <button className="button primary" onClick={() => setAdding(true)}>
+            Add MCP client
+          </button>
+        )}
       </div>
       {list.error ? (
         <ErrorBox error={list.error} />
       ) : !list.data ? (
         <Loading />
       ) : active.length === 0 ? (
-        <Empty title="No MCP clients yet">
-          <p className="muted">
-            Add your coding agent, give it its token and paste the prompt into
-            it.
-          </p>
-        </Empty>
+        // Nothing connected yet: show the ways to add one right here, as if Add MCP
+        // client had been pressed.
+        <div className="card flush">
+          <ConnectClient mcpUrl={me.mcpUrl} onChange={list.reload} />
+        </div>
       ) : (
         <div className="card flush">
           <table className="table stack">
@@ -117,7 +120,7 @@ function Agents({ me }: { me: GetMeResponse }) {
           </table>
         </div>
       )}
-      {adding && (
+      {adding && active.length > 0 && (
         <AddClientDialog
           mcpUrl={me.mcpUrl}
           onClose={close}
@@ -141,100 +144,6 @@ function Agents({ me }: { me: GetMeResponse }) {
             </button>
           </div>
         </Dialog>
-      )}
-    </section>
-  );
-}
-
-function ApiTokens() {
-  const list = useAsync(() => access.listApiTokens({}), []);
-  const [name, setName] = useState("");
-  const [repos, setRepos] = useState("");
-  const [token, setToken] = useState("");
-  const [error, setError] = useState("");
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    try {
-      const repositories = repos.split(/[\s,]+/).filter(Boolean);
-      const res = await access.createApiToken({ name, repositories });
-      setToken(res.token);
-      setName("");
-      setRepos("");
-      list.reload();
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  };
-  return (
-    <section>
-      <h2>API tokens</h2>
-      <p className="muted">
-        For CI systems without OIDC. Prefer a trust policy for GitHub Actions:
-        it needs no secret.
-      </p>
-      <form className="inline-form" onSubmit={create}>
-        <input
-          placeholder="Name, e.g. Jenkins"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          maxLength={100}
-        />
-        <input
-          placeholder="Limit to repositories (optional): acme/web, acme/api"
-          value={repos}
-          onChange={(e) => setRepos(e.target.value)}
-        />
-        <button className="button">Create token</button>
-      </form>
-      {error && <p className="error-text">{error}</p>}
-      {token && (
-        <SecretField label="New token (shown only once)" value={token} />
-      )}
-      {list.data && list.data.apiTokens.length > 0 && (
-        <div className="card flush">
-          <table className="table stack">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Token</th>
-                <th>Repositories</th>
-                <th>Expires</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.apiTokens.map((t) => (
-                <tr key={t.id}>
-                  <td className="strong primary">{t.name}</td>
-                  <td>
-                    <code>{t.prefix}…</code>
-                  </td>
-                  <td data-label="Repositories">
-                    {t.repositories.join(", ") || "all"}
-                  </td>
-                  <td className="muted" data-label="Expires">
-                    {date(t.expireTime)?.toLocaleDateString()}
-                  </td>
-                  <td className="actions">
-                    <button
-                      className="link danger"
-                      onClick={async () => {
-                        if (confirm(`Revoke ${t.name}?`)) {
-                          await access.revokeApiToken({ id: t.id });
-                          list.reload();
-                        }
-                      }}
-                    >
-                      Revoke
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       )}
     </section>
   );
@@ -342,9 +251,14 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [typed, setTyped] = useState("");
   const newLabel = label.trim().toLowerCase();
   const moving = !!addr && newLabel !== "" && newLabel !== addr.label;
-  const changed = name.trim() !== me.teamName || moving;
+  // Without forwarding a move breaks every link and MCP client at once (ADR 0032), so the
+  // admin types the new address to confirm.
+  const breaking = moving && addr!.forwardDays === 0;
+  const confirmed = !breaking || typed.trim().toLowerCase() === newLabel;
+  const changed = (name.trim() !== me.teamName || moving) && confirmed;
   const shown = (l: string) => `${addr?.prefix ?? ""}${l}${addr?.suffix ?? ""}`;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -352,6 +266,7 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
     setNotice("");
     if (
       moving &&
+      !breaking &&
       !confirm(
         `Move this team to ${shown(newLabel)}? Everyone signs in there from now on, and MCP clients should be pointed at ${shown(newLabel)}/mcp.` +
           (addr!.forwardDays > 0
@@ -370,7 +285,7 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
         // The session belongs to the old address: sign in on the new one, which a
         // distribution does without asking (its account session is still there).
         window.location.assign(
-          `${res.publicUrl}/auth/login?return=${encodeURIComponent("/settings?moved=1")}`,
+          `${res.publicUrl}/auth/login?return=${encodeURIComponent("/settings/team?moved=1")}`,
         );
         return;
       }
@@ -399,8 +314,8 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
       </div>
       {moved && addr && (
         <p className="notice">
-          The team now lives at <strong>{shown(addr.label)}</strong>. Update the
-          MCP URL in your agents to {shown(addr.label)}/mcp.
+          The team now lives at <strong>{shown(addr.label)}</strong>. Reconnect
+          your MCP clients to {shown(addr.label)}/mcp.
         </p>
       )}
       <form className="card" onSubmit={save}>
@@ -439,20 +354,51 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
               />
               <span className="muted">{addr.suffix}</span>
             </div>
-            {moving && (
+            {moving && !breaking && (
               <small className="muted">
-                People and agents move to {shown(newLabel)}.
-                {addr.forwardDays > 0 &&
-                  ` The old address forwards to it for ${addr.forwardDays} days, and nobody else can take it in that time.`}
+                People and agents move to {shown(newLabel)}. The old address
+                forwards to it for {addr.forwardDays} days, and nobody else can
+                take it in that time.
               </small>
             )}
           </label>
         )}
+        {breaking && (
+          <div className="danger-zone">
+            <strong>
+              {shown(addr!.label)} stops working as soon as you save.
+            </strong>
+            <ul>
+              <li>
+                Links to it in pull requests, Slack and bookmarks stop working.
+                Nothing forwards to the new address.
+              </li>
+              <li>
+                Connected MCP clients stop working. Reconnect them to{" "}
+                {shown(newLabel)}/mcp.
+              </li>
+              <li>Everyone in the team signs in again at {shown(newLabel)}.</li>
+            </ul>
+            <label className="field">
+              <span>Type {newLabel} to confirm</span>
+              <input
+                className="confirm-input"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+            </label>
+          </div>
+        )}
         {error && <p className="error-text">{error}</p>}
         {notice && <p className="muted">{notice}</p>}
         {isAdmin && (
-          <button className="button primary" disabled={!changed || saving}>
-            {saving ? "Saving…" : moving ? "Save and move" : "Save"}
+          <button
+            className={`button ${breaking ? "danger" : "primary"}`}
+            disabled={!changed || saving}
+          >
+            {saving ? "Saving…" : moving ? "Move team" : "Save"}
           </button>
         )}
       </form>
@@ -670,6 +616,25 @@ function Members({ me }: { me: GetMeResponse }) {
   );
 }
 
+const sections = [
+  { key: "team", label: "Team" },
+  { key: "people", label: "People" },
+  { key: "mcp", label: "MCP clients" },
+  { key: "github", label: "GitHub" },
+  { key: "slack", label: "Slack" },
+] as const;
+
+/** Which section a plain /settings link opens: links from elsewhere (the Slack callback,
+ * Add MCP client, the distribution's Add users at /settings#people) still point at
+ * /settings with a query or a hash. */
+function defaultSection(query: URLSearchParams): string {
+  if (query.get("slack")) return "slack";
+  if (query.get("add") === "mcp") return "mcp";
+  const hash = window.location.hash.slice(1);
+  if (sections.some((s) => s.key === hash)) return hash;
+  return "team";
+}
+
 function parseDomains(s: string): string[] {
   return s
     .split(/[\s,;]+/)
@@ -780,10 +745,13 @@ function JoinLinkCard() {
 export function Settings({
   me,
   reloadMe,
+  section,
 }: {
   me: GetMeResponse;
   reloadMe: () => void;
+  section: string;
 }) {
+  const { query } = useLocation();
   if (!me.scopes.includes("admin")) {
     return (
       <Empty title="Settings are for people">
@@ -791,17 +759,38 @@ export function Settings({
       </Empty>
     );
   }
+  // One section at a time, picked in a menu on the left, so the page stays short as
+  // settings grow.
+  const current =
+    sections.find((s) => s.key === section)?.key ?? defaultSection(query);
+  let main;
+  if (current === "people") main = <Members me={me} />;
+  else if (current === "slack") main = <SlackSettings back="/settings" />;
+  else if (current === "mcp") main = <Agents me={me} />;
+  else if (current === "github") main = <TrustPolicies />;
+  else main = <Team me={me} onSaved={reloadMe} />;
   return (
     <>
       <div className="page-head">
         <h1>Settings</h1>
       </div>
-      <Team me={me} onSaved={reloadMe} />
-      <Members me={me} />
-      <SlackSettings back="/settings" />
-      <Agents me={me} />
-      <TrustPolicies />
-      <ApiTokens />
+      <SideLayout
+        side={
+          <nav className="side-group" aria-label="Settings">
+            {sections.map((s) => (
+              <Link
+                key={s.key}
+                to={`/settings/${s.key}`}
+                className={`side-link ${current === s.key ? "on" : ""}`}
+              >
+                {s.label}
+              </Link>
+            ))}
+          </nav>
+        }
+      >
+        {main}
+      </SideLayout>
     </>
   );
 }
