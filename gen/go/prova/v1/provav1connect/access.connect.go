@@ -85,6 +85,9 @@ const (
 	// AccessServiceSetMemberRoleProcedure is the fully-qualified name of the AccessService's
 	// SetMemberRole RPC.
 	AccessServiceSetMemberRoleProcedure = "/prova.v1.AccessService/SetMemberRole"
+	// AccessServiceUpdateTeamProcedure is the fully-qualified name of the AccessService's UpdateTeam
+	// RPC.
+	AccessServiceUpdateTeamProcedure = "/prova.v1.AccessService/UpdateTeam"
 )
 
 // AccessServiceClient is a client for the prova.v1.AccessService service.
@@ -124,6 +127,9 @@ type AccessServiceClient interface {
 	// Makes a person an owner (admin) or a member. Team owners only; the last owner cannot
 	// be demoted.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
+	// Renames the team and, on a deployment that gives each team its own address
+	// (GetMeResponse.team_address), changes that address. Team owners (admins) only.
+	UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error)
 }
 
 // NewAccessServiceClient constructs a client for the prova.v1.AccessService service. By default, it
@@ -239,6 +245,12 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(accessServiceMethods.ByName("SetMemberRole")),
 			connect.WithClientOptions(opts...),
 		),
+		updateTeam: connect.NewClient[v1.UpdateTeamRequest, v1.UpdateTeamResponse](
+			httpClient,
+			baseURL+AccessServiceUpdateTeamProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("UpdateTeam")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -261,6 +273,7 @@ type accessServiceClient struct {
 	revokeInvitation  *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
 	removeMember      *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
 	setMemberRole     *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
+	updateTeam        *connect.Client[v1.UpdateTeamRequest, v1.UpdateTeamResponse]
 }
 
 // GetMe calls prova.v1.AccessService.GetMe.
@@ -348,6 +361,11 @@ func (c *accessServiceClient) SetMemberRole(ctx context.Context, req *connect.Re
 	return c.setMemberRole.CallUnary(ctx, req)
 }
 
+// UpdateTeam calls prova.v1.AccessService.UpdateTeam.
+func (c *accessServiceClient) UpdateTeam(ctx context.Context, req *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error) {
+	return c.updateTeam.CallUnary(ctx, req)
+}
+
 // AccessServiceHandler is an implementation of the prova.v1.AccessService service.
 type AccessServiceHandler interface {
 	// The caller and their team.
@@ -385,6 +403,9 @@ type AccessServiceHandler interface {
 	// Makes a person an owner (admin) or a member. Team owners only; the last owner cannot
 	// be demoted.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
+	// Renames the team and, on a deployment that gives each team its own address
+	// (GetMeResponse.team_address), changes that address. Team owners (admins) only.
+	UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error)
 }
 
 // NewAccessServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -496,6 +517,12 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(accessServiceMethods.ByName("SetMemberRole")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accessServiceUpdateTeamHandler := connect.NewUnaryHandler(
+		AccessServiceUpdateTeamProcedure,
+		svc.UpdateTeam,
+		connect.WithSchema(accessServiceMethods.ByName("UpdateTeam")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.AccessService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AccessServiceGetMeProcedure:
@@ -532,6 +559,8 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 			accessServiceRemoveMemberHandler.ServeHTTP(w, r)
 		case AccessServiceSetMemberRoleProcedure:
 			accessServiceSetMemberRoleHandler.ServeHTTP(w, r)
+		case AccessServiceUpdateTeamProcedure:
+			accessServiceUpdateTeamHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -607,4 +636,8 @@ func (UnimplementedAccessServiceHandler) RemoveMember(context.Context, *connect.
 
 func (UnimplementedAccessServiceHandler) SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.SetMemberRole is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.UpdateTeam is not implemented"))
 }

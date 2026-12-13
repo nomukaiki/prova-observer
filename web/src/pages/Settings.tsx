@@ -333,6 +333,125 @@ function TrustPolicies() {
   );
 }
 
+function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
+  const isAdmin =
+    me.kind === "operator" || (me.kind === "user" && me.role === "owner");
+  const addr = me.teamAddress;
+  const [name, setName] = useState(me.teamName);
+  const [label, setLabel] = useState(addr?.label ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const newLabel = label.trim().toLowerCase();
+  const moving = !!addr && newLabel !== "" && newLabel !== addr.label;
+  const changed = name.trim() !== me.teamName || moving;
+  const shown = (l: string) => `${addr?.prefix ?? ""}${l}${addr?.suffix ?? ""}`;
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setNotice("");
+    if (
+      moving &&
+      !confirm(
+        `Move this team to ${shown(newLabel)}? Everyone signs in there from now on, and MCP clients should be pointed at ${shown(newLabel)}/mcp.` +
+          (addr!.forwardDays > 0
+            ? ` ${shown(addr!.label)} keeps forwarding people and serving connected agents for ${addr!.forwardDays} days.`
+            : ""),
+      )
+    )
+      return;
+    setSaving(true);
+    try {
+      const res = await access.updateTeam({
+        name: name.trim(),
+        address: moving ? newLabel : "",
+      });
+      if (moving) {
+        // The session belongs to the old address; the new one signs in through the
+        // account host without asking again.
+        window.location.assign(`${res.publicUrl}/settings?moved=1`);
+        return;
+      }
+      setNotice("Saved.");
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  const moved =
+    new URLSearchParams(window.location.search).get("moved") === "1";
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>Team</h2>
+          <p className="muted">
+            {isAdmin
+              ? "As an admin you can rename the team"
+              : "Team admins can rename the team"}
+            {addr ? " and change its address." : "."}
+          </p>
+        </div>
+      </div>
+      {moved && addr && (
+        <p className="notice">
+          The team now lives at <strong>{shown(addr.label)}</strong>. Update the
+          MCP URL in your agents to {shown(addr.label)}/mcp.
+        </p>
+      )}
+      <form className="card" onSubmit={save}>
+        <label className="field">
+          <span>Name</span>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            disabled={!isAdmin}
+            required
+            maxLength={100}
+          />
+        </label>
+        {addr && (
+          <label className="field">
+            <span>Address</span>
+            <div className="address-input">
+              <span className="muted">{addr.prefix}</span>
+              <input
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                disabled={!isAdmin}
+                required
+                minLength={3}
+                maxLength={32}
+                pattern="[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?"
+                title="3 to 32 letters, digits or hyphens, starting and ending with a letter or digit"
+                spellCheck={false}
+                autoCapitalize="off"
+              />
+              <span className="muted">{addr.suffix}</span>
+            </div>
+            {moving && (
+              <small className="muted">
+                People and agents move to {shown(newLabel)}.
+                {addr.forwardDays > 0 &&
+                  ` The old address forwards to it for ${addr.forwardDays} days, and nobody else can take it in that time.`}
+              </small>
+            )}
+          </label>
+        )}
+        {error && <p className="error-text">{error}</p>}
+        {notice && <p className="muted">{notice}</p>}
+        {isAdmin && (
+          <button className="button primary" disabled={!changed || saving}>
+            {saving ? "Saving…" : moving ? "Save and move" : "Save"}
+          </button>
+        )}
+      </form>
+    </section>
+  );
+}
+
 function Members({ me }: { me: GetMeResponse }) {
   const list = useAsync(() => access.listMembers({}), []);
   const [email, setEmail] = useState("");
@@ -521,7 +640,13 @@ function Members({ me }: { me: GetMeResponse }) {
   );
 }
 
-export function Settings({ me }: { me: GetMeResponse }) {
+export function Settings({
+  me,
+  reloadMe,
+}: {
+  me: GetMeResponse;
+  reloadMe: () => void;
+}) {
   if (!me.scopes.includes("admin")) {
     return (
       <Empty title="Settings are for people">
@@ -534,6 +659,7 @@ export function Settings({ me }: { me: GetMeResponse }) {
       <div className="page-head">
         <h1>Settings</h1>
       </div>
+      <Team me={me} onSaved={reloadMe} />
       <Members me={me} />
       <SlackSettings back="/settings" />
       <Agents me={me} />

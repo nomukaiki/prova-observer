@@ -10,7 +10,8 @@ import (
 )
 
 // These methods serve distributions that host many teams on one deployment (prova-cloud).
-// The single-team engine itself only uses EnsureDefaultOrg, and members.go for sign-in.
+// The single-team engine itself only uses EnsureDefaultOrg, RenameOrg, and members.go for
+// sign-in.
 
 // ErrSlugTaken is returned by CreateOrg when another team already has the slug.
 var ErrSlugTaken = errors.New("slug taken")
@@ -43,6 +44,15 @@ func (s *Store) CreateOrg(ctx context.Context, name, slug string, owner uuid.UUI
 		return o, err
 	}
 	return o, tx.Commit(ctx)
+}
+
+// RenameOrg changes a team's name.
+func (s *Store) RenameOrg(ctx context.Context, id uuid.UUID, name string) error {
+	tag, err := s.PG.Exec(ctx, `UPDATE organizations SET name = $2 WHERE id = $1`, id, name)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
 }
 
 // AddMember adds the user to the team with role (owner or member). An existing membership
