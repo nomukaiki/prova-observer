@@ -415,6 +415,10 @@ function Members({ me }: { me: GetMeResponse }) {
   const isAdmin =
     me.kind === "operator" || (me.kind === "user" && me.role === "owner");
   const hosted = !!me.accountUrl;
+  // A distribution that signs people in itself either takes invitations here
+  // (teamInvitations) or on its account site.
+  const inviteHere = isAdmin && (!hosted || me.teamInvitations);
+  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
   const run = async (f: () => Promise<unknown>, done?: () => void) => {
     setError("");
     setNotice("");
@@ -429,20 +433,20 @@ function Members({ me }: { me: GetMeResponse }) {
   const invite = (e: React.FormEvent) => {
     e.preventDefault();
     const to = email.trim();
-    run(
-      () =>
-        access.createInvitation({
-          email: to,
-          role: admin ? "owner" : "member",
-        }),
-      () => {
-        setEmail("");
-        setAdmin(false);
+    setLink(null);
+    run(async () => {
+      const res = await access.createInvitation({
+        email: to,
+        role: admin ? "owner" : "member",
+      });
+      setEmail("");
+      setAdmin(false);
+      if (res.link) setLink({ email: to, url: res.link });
+      else
         setNotice(
           `Invited ${to}. They join when they sign in to ${me.publicUrl} with that Google account.`,
         );
-      },
-    );
+    });
   };
   const remove = (id: string, label: string, self: boolean) => {
     const q = self
@@ -457,7 +461,7 @@ function Members({ me }: { me: GetMeResponse }) {
   const owners =
     list.data?.members.filter((m) => m.role === "owner").length ?? 0;
   return (
-    <section>
+    <section id="people">
       <div className="section-head">
         <div>
           <h2>People</h2>
@@ -467,13 +471,15 @@ function Members({ me }: { me: GetMeResponse }) {
             promote people.
           </p>
         </div>
-        {hosted && isAdmin && (
+        {hosted && isAdmin && !me.teamInvitations && (
           <a className="button primary" href={`${me.accountUrl}/invite`}>
             Invite people
           </a>
         )}
       </div>
-      {isAdmin && !hosted && (
+      {isAdmin && me.joinLinks && <JoinLinkCard />}
+      {inviteHere && <h3 className="sub">Add users</h3>}
+      {inviteHere && (
         <form className="inline-form" onSubmit={invite}>
           <input
             type="email"
@@ -496,99 +502,115 @@ function Members({ me }: { me: GetMeResponse }) {
       )}
       {error && <p className="error-text">{error}</p>}
       {notice && <p className="muted">{notice}</p>}
+      {link && (
+        <div className="callout">
+          <CopyField label={`Join link for ${link.email}`} value={link.url} />
+          <p className="muted small">
+            Send it to them yourself. It is shown only once and works only for
+            someone who signs in with that address.
+          </p>
+        </div>
+      )}
       {list.error ? (
         <ErrorBox error={list.error} />
       ) : !list.data ? (
         <Loading />
       ) : (
-        <div className="card flush">
-          <table className="table stack">
-            <thead>
-              <tr>
-                <th>Person</th>
-                <th>Role</th>
-                <th>Last sign-in</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.members.map((m) => {
-                const self = me.kind === "user" && m.userId === me.id;
-                const lastOwner = m.role === "owner" && owners <= 1;
-                return (
-                  <tr key={m.userId}>
+        <>
+          <h3 className="sub">Users</h3>
+          <div className="card flush">
+            <table className="table stack">
+              <thead>
+                <tr>
+                  <th>Person</th>
+                  <th>Role</th>
+                  <th>Last sign-in</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {list.data.members.map((m) => {
+                  const self = me.kind === "user" && m.userId === me.id;
+                  const lastOwner = m.role === "owner" && owners <= 1;
+                  return (
+                    <tr key={m.userId}>
+                      <td className="primary">
+                        <span className="strong">
+                          {m.displayName || m.email}
+                        </span>
+                        {m.displayName && (
+                          <div className="muted small">{m.email}</div>
+                        )}
+                      </td>
+                      <td data-label="Role">
+                        {m.role === "owner" ? "Admin" : "Member"}
+                      </td>
+                      <td className="muted" data-label="Last sign-in">
+                        {ago(date(m.lastSignInTime)) || "never"}
+                      </td>
+                      <td className="actions">
+                        {isAdmin && !lastOwner && (
+                          <button
+                            className="link"
+                            onClick={() =>
+                              run(() =>
+                                access.setMemberRole({
+                                  userId: m.userId,
+                                  role: m.role === "owner" ? "member" : "owner",
+                                }),
+                              )
+                            }
+                          >
+                            {m.role === "owner" ? "Make member" : "Make admin"}
+                          </button>
+                        )}
+                        {(isAdmin || self) && !lastOwner && (
+                          <button
+                            className="link danger"
+                            onClick={() => remove(m.userId, m.email, self)}
+                          >
+                            {self ? "Leave" : "Remove"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {list.data.invitations.map((i) => (
+                  <tr key={i.id}>
                     <td className="primary">
-                      <span className="strong">{m.displayName || m.email}</span>
-                      {m.displayName && (
-                        <div className="muted small">{m.email}</div>
-                      )}
+                      <span className="strong">{i.email}</span>
+                      <div className="muted small">
+                        Invited by {i.invitedBy || "the operator"}
+                      </div>
                     </td>
                     <td data-label="Role">
-                      {m.role === "owner" ? "Admin" : "Member"}
+                      {i.role === "owner" ? "Admin" : "Member"} (invited)
                     </td>
-                    <td className="muted" data-label="Last sign-in">
-                      {ago(date(m.lastSignInTime)) || "never"}
+                    <td className="muted">
+                      expires {date(i.expireTime)?.toLocaleDateString()}
                     </td>
                     <td className="actions">
-                      {isAdmin && !lastOwner && (
-                        <button
-                          className="link"
-                          onClick={() =>
-                            run(() =>
-                              access.setMemberRole({
-                                userId: m.userId,
-                                role: m.role === "owner" ? "member" : "owner",
-                              }),
-                            )
-                          }
-                        >
-                          {m.role === "owner" ? "Make member" : "Make admin"}
-                        </button>
-                      )}
-                      {(isAdmin || self) && !lastOwner && (
+                      {isAdmin && (
                         <button
                           className="link danger"
-                          onClick={() => remove(m.userId, m.email, self)}
+                          onClick={() =>
+                            confirm(
+                              `Withdraw the invitation for ${i.email}?`,
+                            ) &&
+                            run(() => access.revokeInvitation({ id: i.id }))
+                          }
                         >
-                          {self ? "Leave" : "Remove"}
+                          Withdraw
                         </button>
                       )}
                     </td>
                   </tr>
-                );
-              })}
-              {list.data.invitations.map((i) => (
-                <tr key={i.id}>
-                  <td className="primary">
-                    <span className="strong">{i.email}</span>
-                    <div className="muted small">
-                      Invited by {i.invitedBy || "the operator"}
-                    </div>
-                  </td>
-                  <td data-label="Role">
-                    {i.role === "owner" ? "Admin" : "Member"} (invited)
-                  </td>
-                  <td className="muted">
-                    expires {date(i.expireTime)?.toLocaleDateString()}
-                  </td>
-                  <td className="actions">
-                    {isAdmin && (
-                      <button
-                        className="link danger"
-                        onClick={() =>
-                          confirm(`Withdraw the invitation for ${i.email}?`) &&
-                          run(() => access.revokeInvitation({ id: i.id }))
-                        }
-                      >
-                        Withdraw
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );
@@ -603,11 +625,121 @@ const sections = [
 ] as const;
 
 /** Which section a plain /settings link opens: links from elsewhere (the Slack callback,
- * Add MCP client) still point at /settings with a query. */
+ * Add MCP client, the distribution's Add users at /settings#people) still point at
+ * /settings with a query or a hash. */
 function defaultSection(query: URLSearchParams): string {
   if (query.get("slack")) return "slack";
   if (query.get("add") === "mcp") return "mcp";
+  const hash = window.location.hash.slice(1);
+  if (sections.some((s) => s.key === hash)) return hash;
   return "team";
+}
+
+function parseDomains(s: string): string[] {
+  return s
+    .split(/[\s,;]+/)
+    .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+    .filter(Boolean);
+}
+
+function JoinLinkCard() {
+  const st = useAsync(() => access.getJoinLink({}), []);
+  const [error, setError] = useState("");
+  const [domains, setDomains] = useState<string | null>(null);
+  const set = async (enabled: boolean, keepAddress = false) => {
+    setError("");
+    try {
+      await access.setJoinLink({
+        enabled,
+        keepAddress,
+        domains: enabled && domains !== null ? parseDomains(domains) : [],
+      });
+      setDomains(null);
+      st.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  if (st.error) return <ErrorBox error={st.error} />;
+  if (!st.data) return null;
+  const l = st.data.joinLink;
+  const current = l ? l.domains.join(", ") : st.data.domain;
+  const field = (
+    <label className="field">
+      <span>Allowed e-mail domains</span>
+      <input
+        type="text"
+        value={domains ?? current}
+        onChange={(e) => setDomains(e.target.value)}
+        placeholder="acme.com, acme.co.uk"
+      />
+      <span className="muted small">
+        Separate domains with commas. Public mail providers such as gmail.com
+        can't be added.
+      </span>
+    </label>
+  );
+  return (
+    <div className="join-link">
+      <h3 className="sub">Join link</h3>
+      {l ? (
+        <>
+          <p className="muted">
+            Anyone who opens this link and signs in with an address at one of
+            the allowed domains joins the team as a member.
+          </p>
+          <CopyField label="Join link" value={l.url} />
+          {field}
+          <div className="actions-row">
+            {domains !== null && domains !== current && (
+              <button
+                className="button primary"
+                onClick={() => set(true, true)}
+              >
+                Save domains
+              </button>
+            )}
+            <button
+              className="button"
+              onClick={() =>
+                confirm(
+                  "Make a new join link? The current one stops working.",
+                ) && set(true)
+              }
+            >
+              New link
+            </button>
+            <button
+              className="link danger"
+              onClick={() =>
+                confirm("Turn the join link off? It stops working.") &&
+                set(false)
+              }
+            >
+              Turn off
+            </button>
+          </div>
+        </>
+      ) : st.data.unavailableReason ? (
+        <p className="muted">{st.data.unavailableReason}</p>
+      ) : (
+        <>
+          <p className="muted">
+            One link to share with your colleagues: anyone who signs in through
+            it with an address at one of the allowed domains joins the team as a
+            member.
+          </p>
+          {field}
+          <div className="actions-row">
+            <button className="button" onClick={() => set(true)}>
+              Create a join link
+            </button>
+          </div>
+        </>
+      )}
+      {error && <p className="error-text">{error}</p>}
+    </div>
+  );
 }
 
 export function Settings({

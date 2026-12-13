@@ -57,7 +57,12 @@ func (s *Server) ListMembers(ctx context.Context, _ *connect.Request[provav1.Lis
 	if err != nil {
 		return nil, storeErr(err, "members")
 	}
-	invs, err := s.st.ListInvitations(ctx, p.OrgID)
+	var invs []store.Invitation
+	if s.o.Invitations != nil {
+		invs, err = s.o.Invitations.List(ctx, p.OrgID)
+	} else {
+		invs, err = s.st.ListInvitations(ctx, p.OrgID)
+	}
 	if err != nil {
 		return nil, storeErr(err, "invitations")
 	}
@@ -84,14 +89,25 @@ func (s *Server) CreateInvitation(ctx context.Context, req *connect.Request[prov
 	if err := needTeamAdmin(p); err != nil {
 		return nil, err
 	}
+	r, err := role(req.Msg.GetRole())
+	if err != nil {
+		return nil, err
+	}
+	if s.o.Invitations != nil {
+		if p.Kind != auth.KindUser {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people can invite people here"))
+		}
+		inv, link, err := s.o.Invitations.Create(ctx, p.OrgID, p.UserID, req.Msg.GetEmail(), r)
+		if err != nil {
+			return nil, hookErr(err, "invitation")
+		}
+		s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "member.invite", inv.Email, map[string]any{"role": r})
+		return connect.NewResponse(&provav1.CreateInvitationResponse{Invitation: toInvitation(inv), Link: link}), nil
+	}
 	if s.o.AccountURL != "" {
 		// A distribution signs people in on its account service, which keeps its own
 		// invitations; an engine invitation would never be used.
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("invite people from "+s.o.AccountURL))
-	}
-	r, err := role(req.Msg.GetRole())
-	if err != nil {
-		return nil, err
 	}
 	inv, err := s.st.CreateInvitation(ctx, p.OrgID, p.UserID, req.Msg.GetEmail(), r)
 	if err != nil {
@@ -111,7 +127,12 @@ func (s *Server) RevokeInvitation(ctx context.Context, req *connect.Request[prov
 	if err != nil {
 		return nil, err
 	}
-	if err := s.st.RevokeInvitation(ctx, p.OrgID, id); err != nil {
+	if s.o.Invitations != nil {
+		err = s.o.Invitations.Revoke(ctx, p.OrgID, p.UserID, id)
+	} else {
+		err = s.st.RevokeInvitation(ctx, p.OrgID, id)
+	}
+	if err != nil {
 		return nil, storeErr(err, "invitation")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "member.invite_revoke", id.String(), nil)

@@ -88,6 +88,12 @@ const (
 	// AccessServiceUpdateTeamProcedure is the fully-qualified name of the AccessService's UpdateTeam
 	// RPC.
 	AccessServiceUpdateTeamProcedure = "/prova.v1.AccessService/UpdateTeam"
+	// AccessServiceGetJoinLinkProcedure is the fully-qualified name of the AccessService's GetJoinLink
+	// RPC.
+	AccessServiceGetJoinLinkProcedure = "/prova.v1.AccessService/GetJoinLink"
+	// AccessServiceSetJoinLinkProcedure is the fully-qualified name of the AccessService's SetJoinLink
+	// RPC.
+	AccessServiceSetJoinLinkProcedure = "/prova.v1.AccessService/SetJoinLink"
 )
 
 // AccessServiceClient is a client for the prova.v1.AccessService service.
@@ -130,6 +136,12 @@ type AccessServiceClient interface {
 	// Renames the team and, on a deployment that gives each team its own address
 	// (GetMeResponse.team_address), changes that address. Team owners (admins) only.
 	UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error)
+	// The team's join link, when the deployment offers them (GetMeResponse.join_links): anyone
+	// who signs in through it with a verified address at its e-mail domain joins the team as a
+	// member. Team owners (admins) only.
+	GetJoinLink(context.Context, *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error)
+	// Turns the join link on (a new address each time) or off. Team owners only.
+	SetJoinLink(context.Context, *connect.Request[v1.SetJoinLinkRequest]) (*connect.Response[v1.SetJoinLinkResponse], error)
 }
 
 // NewAccessServiceClient constructs a client for the prova.v1.AccessService service. By default, it
@@ -251,6 +263,18 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(accessServiceMethods.ByName("UpdateTeam")),
 			connect.WithClientOptions(opts...),
 		),
+		getJoinLink: connect.NewClient[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse](
+			httpClient,
+			baseURL+AccessServiceGetJoinLinkProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("GetJoinLink")),
+			connect.WithClientOptions(opts...),
+		),
+		setJoinLink: connect.NewClient[v1.SetJoinLinkRequest, v1.SetJoinLinkResponse](
+			httpClient,
+			baseURL+AccessServiceSetJoinLinkProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("SetJoinLink")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -274,6 +298,8 @@ type accessServiceClient struct {
 	removeMember      *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
 	setMemberRole     *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
 	updateTeam        *connect.Client[v1.UpdateTeamRequest, v1.UpdateTeamResponse]
+	getJoinLink       *connect.Client[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse]
+	setJoinLink       *connect.Client[v1.SetJoinLinkRequest, v1.SetJoinLinkResponse]
 }
 
 // GetMe calls prova.v1.AccessService.GetMe.
@@ -366,6 +392,16 @@ func (c *accessServiceClient) UpdateTeam(ctx context.Context, req *connect.Reque
 	return c.updateTeam.CallUnary(ctx, req)
 }
 
+// GetJoinLink calls prova.v1.AccessService.GetJoinLink.
+func (c *accessServiceClient) GetJoinLink(ctx context.Context, req *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error) {
+	return c.getJoinLink.CallUnary(ctx, req)
+}
+
+// SetJoinLink calls prova.v1.AccessService.SetJoinLink.
+func (c *accessServiceClient) SetJoinLink(ctx context.Context, req *connect.Request[v1.SetJoinLinkRequest]) (*connect.Response[v1.SetJoinLinkResponse], error) {
+	return c.setJoinLink.CallUnary(ctx, req)
+}
+
 // AccessServiceHandler is an implementation of the prova.v1.AccessService service.
 type AccessServiceHandler interface {
 	// The caller and their team.
@@ -406,6 +442,12 @@ type AccessServiceHandler interface {
 	// Renames the team and, on a deployment that gives each team its own address
 	// (GetMeResponse.team_address), changes that address. Team owners (admins) only.
 	UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error)
+	// The team's join link, when the deployment offers them (GetMeResponse.join_links): anyone
+	// who signs in through it with a verified address at its e-mail domain joins the team as a
+	// member. Team owners (admins) only.
+	GetJoinLink(context.Context, *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error)
+	// Turns the join link on (a new address each time) or off. Team owners only.
+	SetJoinLink(context.Context, *connect.Request[v1.SetJoinLinkRequest]) (*connect.Response[v1.SetJoinLinkResponse], error)
 }
 
 // NewAccessServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -523,6 +565,18 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(accessServiceMethods.ByName("UpdateTeam")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accessServiceGetJoinLinkHandler := connect.NewUnaryHandler(
+		AccessServiceGetJoinLinkProcedure,
+		svc.GetJoinLink,
+		connect.WithSchema(accessServiceMethods.ByName("GetJoinLink")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceSetJoinLinkHandler := connect.NewUnaryHandler(
+		AccessServiceSetJoinLinkProcedure,
+		svc.SetJoinLink,
+		connect.WithSchema(accessServiceMethods.ByName("SetJoinLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.AccessService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AccessServiceGetMeProcedure:
@@ -561,6 +615,10 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 			accessServiceSetMemberRoleHandler.ServeHTTP(w, r)
 		case AccessServiceUpdateTeamProcedure:
 			accessServiceUpdateTeamHandler.ServeHTTP(w, r)
+		case AccessServiceGetJoinLinkProcedure:
+			accessServiceGetJoinLinkHandler.ServeHTTP(w, r)
+		case AccessServiceSetJoinLinkProcedure:
+			accessServiceSetJoinLinkHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -640,4 +698,12 @@ func (UnimplementedAccessServiceHandler) SetMemberRole(context.Context, *connect
 
 func (UnimplementedAccessServiceHandler) UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.UpdateTeam is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) GetJoinLink(context.Context, *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.GetJoinLink is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) SetJoinLink(context.Context, *connect.Request[v1.SetJoinLinkRequest]) (*connect.Response[v1.SetJoinLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.SetJoinLink is not implemented"))
 }
