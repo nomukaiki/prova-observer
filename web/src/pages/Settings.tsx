@@ -472,9 +472,7 @@ function Members({ me }: { me: GetMeResponse }) {
   // A distribution that signs people in itself either takes invitations here
   // (teamInvitations) or on its account site.
   const inviteHere = isAdmin && (!hosted || me.teamInvitations);
-  const [link, setLink] = useState<{ email: string; url: string } | null>(
-    null,
-  );
+  const [link, setLink] = useState<{ email: string; url: string } | null>(null);
   const run = async (f: () => Promise<unknown>, done?: () => void) => {
     setError("");
     setNotice("");
@@ -533,6 +531,7 @@ function Members({ me }: { me: GetMeResponse }) {
           </a>
         )}
       </div>
+      {isAdmin && me.joinLinks && <JoinLinkCard />}
       {inviteHere && <h3 className="sub">Add users</h3>}
       {inviteHere && (
         <form className="inline-form" onSubmit={invite}>
@@ -566,100 +565,106 @@ function Members({ me }: { me: GetMeResponse }) {
           </p>
         </div>
       )}
-      {isAdmin && me.joinLinks && <JoinLinkCard />}
       {list.error ? (
         <ErrorBox error={list.error} />
       ) : !list.data ? (
         <Loading />
       ) : (
-        <div className="card flush">
-          <table className="table stack">
-            <thead>
-              <tr>
-                <th>Person</th>
-                <th>Role</th>
-                <th>Last sign-in</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.members.map((m) => {
-                const self = me.kind === "user" && m.userId === me.id;
-                const lastOwner = m.role === "owner" && owners <= 1;
-                return (
-                  <tr key={m.userId}>
+        <>
+          <h3 className="sub">Users</h3>
+          <div className="card flush">
+            <table className="table stack">
+              <thead>
+                <tr>
+                  <th>Person</th>
+                  <th>Role</th>
+                  <th>Last sign-in</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {list.data.members.map((m) => {
+                  const self = me.kind === "user" && m.userId === me.id;
+                  const lastOwner = m.role === "owner" && owners <= 1;
+                  return (
+                    <tr key={m.userId}>
+                      <td className="primary">
+                        <span className="strong">
+                          {m.displayName || m.email}
+                        </span>
+                        {m.displayName && (
+                          <div className="muted small">{m.email}</div>
+                        )}
+                      </td>
+                      <td data-label="Role">
+                        {m.role === "owner" ? "Admin" : "Member"}
+                      </td>
+                      <td className="muted" data-label="Last sign-in">
+                        {ago(date(m.lastSignInTime)) || "never"}
+                      </td>
+                      <td className="actions">
+                        {isAdmin && !lastOwner && (
+                          <button
+                            className="link"
+                            onClick={() =>
+                              run(() =>
+                                access.setMemberRole({
+                                  userId: m.userId,
+                                  role: m.role === "owner" ? "member" : "owner",
+                                }),
+                              )
+                            }
+                          >
+                            {m.role === "owner" ? "Make member" : "Make admin"}
+                          </button>
+                        )}
+                        {(isAdmin || self) && !lastOwner && (
+                          <button
+                            className="link danger"
+                            onClick={() => remove(m.userId, m.email, self)}
+                          >
+                            {self ? "Leave" : "Remove"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {list.data.invitations.map((i) => (
+                  <tr key={i.id}>
                     <td className="primary">
-                      <span className="strong">{m.displayName || m.email}</span>
-                      {m.displayName && (
-                        <div className="muted small">{m.email}</div>
-                      )}
+                      <span className="strong">{i.email}</span>
+                      <div className="muted small">
+                        Invited by {i.invitedBy || "the operator"}
+                      </div>
                     </td>
                     <td data-label="Role">
-                      {m.role === "owner" ? "Admin" : "Member"}
+                      {i.role === "owner" ? "Admin" : "Member"} (invited)
                     </td>
-                    <td className="muted" data-label="Last sign-in">
-                      {ago(date(m.lastSignInTime)) || "never"}
+                    <td className="muted">
+                      expires {date(i.expireTime)?.toLocaleDateString()}
                     </td>
                     <td className="actions">
-                      {isAdmin && !lastOwner && (
-                        <button
-                          className="link"
-                          onClick={() =>
-                            run(() =>
-                              access.setMemberRole({
-                                userId: m.userId,
-                                role: m.role === "owner" ? "member" : "owner",
-                              }),
-                            )
-                          }
-                        >
-                          {m.role === "owner" ? "Make member" : "Make admin"}
-                        </button>
-                      )}
-                      {(isAdmin || self) && !lastOwner && (
+                      {isAdmin && (
                         <button
                           className="link danger"
-                          onClick={() => remove(m.userId, m.email, self)}
+                          onClick={() =>
+                            confirm(
+                              `Withdraw the invitation for ${i.email}?`,
+                            ) &&
+                            run(() => access.revokeInvitation({ id: i.id }))
+                          }
                         >
-                          {self ? "Leave" : "Remove"}
+                          Withdraw
                         </button>
                       )}
                     </td>
                   </tr>
-                );
-              })}
-              {list.data.invitations.map((i) => (
-                <tr key={i.id}>
-                  <td className="primary">
-                    <span className="strong">{i.email}</span>
-                    <div className="muted small">
-                      Invited by {i.invitedBy || "the operator"}
-                    </div>
-                  </td>
-                  <td data-label="Role">
-                    {i.role === "owner" ? "Admin" : "Member"} (invited)
-                  </td>
-                  <td className="muted">
-                    expires {date(i.expireTime)?.toLocaleDateString()}
-                  </td>
-                  <td className="actions">
-                    {isAdmin && (
-                      <button
-                        className="link danger"
-                        onClick={() =>
-                          confirm(`Withdraw the invitation for ${i.email}?`) &&
-                          run(() => access.revokeInvitation({ id: i.id }))
-                        }
-                      >
-                        Withdraw
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );
@@ -722,7 +727,10 @@ function JoinLinkCard() {
           {field}
           <div className="actions-row">
             {domains !== null && domains !== current && (
-              <button className="button primary" onClick={() => set(true, true)}>
+              <button
+                className="button primary"
+                onClick={() => set(true, true)}
+              >
                 Save domains
               </button>
             )}
