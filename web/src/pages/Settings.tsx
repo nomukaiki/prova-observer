@@ -2,7 +2,7 @@ import { useState } from "react";
 import { access, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
-import { AddClientDialog } from "../components/AddClient";
+import { AddClientDialog, ConnectClient } from "../components/AddClient";
 import {
   CopyField,
   Dialog,
@@ -60,21 +60,22 @@ function Agents({ me }: { me: GetMeResponse }) {
             token.
           </p>
         </div>
-        <button className="button primary" onClick={() => setAdding(true)}>
-          Add MCP client
-        </button>
+        {active.length > 0 && (
+          <button className="button primary" onClick={() => setAdding(true)}>
+            Add MCP client
+          </button>
+        )}
       </div>
       {list.error ? (
         <ErrorBox error={list.error} />
       ) : !list.data ? (
         <Loading />
       ) : active.length === 0 ? (
-        <Empty title="No MCP clients yet">
-          <p className="muted">
-            Add your coding agent, give it its token and paste the prompt into
-            it.
-          </p>
-        </Empty>
+        // Nothing connected yet: show the ways to add one right here, as if Add MCP
+        // client had been pressed.
+        <div className="card flush">
+          <ConnectClient mcpUrl={me.mcpUrl} onChange={list.reload} />
+        </div>
       ) : (
         <div className="card flush">
           <table className="table stack">
@@ -120,7 +121,7 @@ function Agents({ me }: { me: GetMeResponse }) {
           </table>
         </div>
       )}
-      {adding && (
+      {adding && active.length > 0 && (
         <AddClientDialog
           mcpUrl={me.mcpUrl}
           onClose={close}
@@ -693,7 +694,7 @@ const sections = [
   { key: "people", label: "People" },
   { key: "slack", label: "Slack" },
   { key: "mcp", label: "MCP clients" },
-  { key: "github", label: "GitHub Actions" },
+  { key: "github", label: "GitHub" },
   { key: "tokens", label: "API tokens" },
 ] as const;
 
