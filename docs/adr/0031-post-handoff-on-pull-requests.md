@@ -48,3 +48,11 @@ review without anyone pasting a prompt.
 - Without the App (self-hosted without one, public repositories synced anonymously) only Copy
   prompt is offered, with a hint to install the App.
 - A reviewer who sends back several proofs of one pull request posts one comment per proof.
+
+## Update: resolve, reply only when needed
+
+The hand-off prompt, the card, `get_proof`'s `next_step`, the MCP instructions and the skill no
+longer ask agents to reply to every comment. Agents resolve the comments they addressed and reply
+only when they disagree, cannot do what a comment asks, or need to ask something; replying to
+each comment made reviewers read a reply per change. This also replaces the "reply to each
+comment" wording of ADR 0023's prompt.

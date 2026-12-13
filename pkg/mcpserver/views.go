@@ -207,7 +207,7 @@ func sentBackNextStep(p *provav1.Proof) string {
 			s = ""
 		}
 		comments = fmt.Sprintf(" Read the %d open review comment%s with list_comments and address each.", n, s)
-		reply = " Reply to each comment with what you changed (reply_to_comment, resolve: true)."
+		reply = " Resolve each comment you addressed (resolve_comment); reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something."
 	}
 	return fmt.Sprintf("This proof was sent back: %s.%s A reviewed proof never changes, so prove it again with create_proof and supersedes %q (it keeps the app and pull requests), fresh evidence and set_proof_status.%s Then refresh the pull request's Proof section (get_pull_request_section).",
 		why, comments, p.GetId(), reply)
