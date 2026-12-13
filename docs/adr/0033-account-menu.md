@@ -19,7 +19,7 @@ stays the only level.
   menu, the top bar shows only that link; otherwise it keeps its old Invite people link.
   Nil, or a nil result, adds nothing.
 - `GetMeResponse.account_menu` (field 15) carries them for people only; agents and tokens get
-  none. Field 14 is left to `team_address` (ADR 0032).
+  none. Field 14 is `team_address` (ADR 0032).
 
 ## Consequences
 - Additive and wire-compatible: a single-team deployment gets the menu with the person, role

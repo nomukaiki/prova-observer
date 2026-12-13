@@ -99,6 +99,10 @@ type Options struct {
 	// (Interceptors, Middleware), which can read the team's total with
 	// store.TeamStorageBytes.
 	StorageQuota func(ctx context.Context, org uuid.UUID) (StorageQuota, error)
+	// TeamAddress lets team admins change the address of their team on a distribution
+	// that gives each team its own (ADR 0032). Nil: teams have no address of their own
+	// and only the name can change.
+	TeamAddress *TeamAddress
 	// Live fans database changes out to open pages through GET /api/events (ADR 0025).
 	// The caller runs it (Hub.Run). Nil turns live updates off: pages show what they
 	// loaded until reloaded.
