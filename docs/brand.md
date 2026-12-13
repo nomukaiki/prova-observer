@@ -18,7 +18,11 @@ at the angle of the tick. At 16 px the bowl closes and it reads as a heavier tic
 | [`brand/mark-on-dark.svg`](brand/mark-on-dark.svg) | Same as `mark.svg`; kept for existing links |
 | [`brand/mark-mono.svg`](brand/mark-mono.svg) | One colour (`currentColor`, tick cut out): print, embossing, stamps |
 | [`brand/app-icon.svg`](brand/app-icon.svg) | App icons, avatars, social profile pictures |
-| [`../web/public/logo.svg`](../web/public/logo.svg) | Favicon and UI header |
+| [`../web/public/logo.svg`](../web/public/logo.svg) | Favicon and UI header; first MCP `serverInfo.icons` entry |
+| [`../web/public/favicon.ico`](../web/public/favicon.ico) | 16/32/48 px favicon for browsers and favicon services that skip SVG |
+| [`../web/public/apple-touch-icon.png`](../web/public/apple-touch-icon.png) | 180 px full-bleed home-screen icon |
+| [`../web/public/icon-512.png`](../web/public/icon-512.png) | 512 px tile for MCP clients that want a raster icon |
+| [`../web/public/og-image.png`](../web/public/og-image.png) | 1200x630 link preview (Open Graph); the api fills in the team's origin |
 
 Geometry (32-unit grid): square with corner radius 8 (7 for app icons), tick path
 `M23.5 10.7L12.9 21.3l-3.3-3.3a3.5 3.5 0 0 1 4.95-4.95l3.3 3.3` (stem at 45°, the short arm

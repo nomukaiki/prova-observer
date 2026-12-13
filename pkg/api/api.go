@@ -205,7 +205,7 @@ func NewHandler(o Options) (http.Handler, error) {
 	if o.Register != nil {
 		o.Register(mux)
 	}
-	mux.Handle("/", spa(o.Web))
+	mux.Handle("/", spa(o.Web, s.publicURL))
 
 	var h http.Handler = mux
 	h = s.withOrigin(h)

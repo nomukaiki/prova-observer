@@ -29,6 +29,10 @@ func TestCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cs.Close()
+	info := cs.InitializeResult().ServerInfo
+	if info.WebsiteURL != "http://localhost:8080" || len(info.Icons) == 0 || info.Icons[0].Source != "http://localhost:8080/logo.svg" {
+		t.Errorf("serverInfo = %+v, want the team's site and Prova's mark as icons", info)
+	}
 	res, err := cs.ListTools(ctx, nil)
 	if err != nil {
 		t.Fatal(err)

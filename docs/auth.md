@@ -45,6 +45,31 @@ server metadata (RFC 8414), authorization code with PKCE S256, Client ID Metadat
 and dynamic client registration (RFC 7591), refresh-token rotation with reuse detection,
 revocation (RFC 7009).
 
+**Client ID Metadata Documents (CIMD) are the default** (ADR 0033). The authorization-server
+metadata says `client_id_metadata_document_supported: true`, so clients that support them,
+such as Claude (`https://claude.ai/oauth/mcp-oauth-client-metadata`) and Claude Code
+(`https://claude.ai/oauth/claude-code-client-metadata`), send the URL of their own metadata
+document as `client_id` and never register. Dynamic registration stays on
+(`/oauth/register`) for clients that do not support them yet.
+
+- **Fetching.** An `https` client_id with a path and no dot segments is fetched with a client
+  that only connects to public IP addresses (checked after DNS resolution), uses no proxy,
+  follows no redirects, waits at most 5 seconds and reads at most 64 KiB. The document's
+  `client_id` must equal the URL.
+- **Validation.** `redirect_uris` (1 to 10, https, http loopback or a private-use scheme, no
+  fragments) are required; requested redirect URIs must match one exactly, except for the
+  port of http loopback URIs (RFC 8252). Only public clients (`none`) are accepted; grant
+  types Prova does not issue, such as Claude's `jwt-bearer`, are ignored.
+  `client_uri` and `logo_uri` are kept only when they are plain https URLs.
+- **Caching.** Documents are stored in `oauth_clients` and reused for their
+  `Cache-Control: max-age` (at most a day; an hour without one; `no-store`/`no-cache` fetch
+  on every authorization). While the client's host is unreachable or answers 5xx, a copy
+  fetched in the last day is still used; a 4xx or an invalid document refuses the client.
+- **Consent page.** Shows the client's logo (only images from the logo's origin are allowed
+  by the page's CSP), its name, "Published by <host>" and where the browser returns to. For
+  loopback redirect URIs, which any program on the computer could receive, it adds a
+  warning. Dynamically registered clients are marked "Name not verified".
+
 ## Token formats
 
 `prova_<kind>_<public id>_<secret>` where kind is `agt` (agent), `tok` (API token) or `upl`
