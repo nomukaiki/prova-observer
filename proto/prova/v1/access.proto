@@ -388,9 +388,11 @@ message UpdateTeamResponse {
 // A team's join link.
 message JoinLink {
   string url = 1;
-  // Only people with a verified address at this domain can join through it.
+  // The first of domains (kept for older clients).
   string domain = 2;
   google.protobuf.Timestamp create_time = 3;
+  // Only people with a verified address at one of these domains can join through it.
+  repeated string domains = 4;
 }
 
 // Request of AccessService.GetJoinLink.
@@ -409,8 +411,14 @@ message GetJoinLinkResponse {
 
 // Request of AccessService.SetJoinLink.
 message SetJoinLinkRequest {
-  // true: turn the link on, with a new address (the old one stops working); false: off.
+  // true: turn the link on, with a new address (the old one stops working) unless
+  // keep_address is set; false: off.
   bool enabled = 1;
+  // The e-mail domains allowed to join through it. Empty: keep the link's domains (a new
+  // link starts with the caller's).
+  repeated string domains = 2;
+  // Keep the link's current address (only change its domains).
+  bool keep_address = 3;
 }
 
 // Response of AccessService.SetJoinLink.

@@ -27,13 +27,25 @@ type Invitations struct {
 	// GetJoinLink and SetJoinLink manage the team's join link (nil: the distribution has
 	// none). SetJoinLink with enabled false turns it off and returns nil.
 	GetJoinLink func(ctx context.Context, org, by uuid.UUID) (JoinLinkState, error)
-	SetJoinLink func(ctx context.Context, org, by uuid.UUID, enabled bool) (*JoinLink, error)
+	SetJoinLink func(ctx context.Context, org, by uuid.UUID, change JoinLinkChange) (*JoinLink, error)
 }
 
-// JoinLink lets anyone with a verified address at Domain join a team as a member.
+// JoinLinkChange is what an admin asks of a team's join link.
+type JoinLinkChange struct {
+	// Enabled false turns the link off.
+	Enabled bool
+	// Domains replaces the allowed e-mail domains (nil: keep them; a new link starts with
+	// the admin's).
+	Domains []string
+	// KeepAddress keeps the link's address; otherwise it gets a new one.
+	KeepAddress bool
+}
+
+// JoinLink lets anyone with a verified address at one of Domains join a team as a member.
 type JoinLink struct {
-	URL, Domain string
-	Created     time.Time
+	URL     string
+	Domains []string
+	Created time.Time
 }
 
 // JoinLinkState is a team's join link (nil: off), the domain a new one would be for, and why
@@ -56,7 +68,11 @@ func toJoinLink(l *JoinLink) *provav1.JoinLink {
 	if l == nil {
 		return nil
 	}
-	return &provav1.JoinLink{Url: l.URL, Domain: l.Domain, CreateTime: ts(l.Created)}
+	out := &provav1.JoinLink{Url: l.URL, Domains: l.Domains, CreateTime: ts(l.Created)}
+	if len(l.Domains) > 0 {
+		out.Domain = l.Domains[0]
+	}
+	return out
 }
 
 func (s *Server) joinLinks() bool {
@@ -88,7 +104,8 @@ func (s *Server) SetJoinLink(ctx context.Context, req *connect.Request[provav1.S
 	if !s.joinLinks() || p.Kind != auth.KindUser {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this deployment has no join links"))
 	}
-	l, err := s.o.Invitations.SetJoinLink(ctx, p.OrgID, p.UserID, req.Msg.GetEnabled())
+	l, err := s.o.Invitations.SetJoinLink(ctx, p.OrgID, p.UserID, JoinLinkChange{
+		Enabled: req.Msg.GetEnabled(), Domains: req.Msg.GetDomains(), KeepAddress: req.Msg.GetKeepAddress()})
 	if err != nil {
 		return nil, hookErr(err, "join link")
 	}

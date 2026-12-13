@@ -37,7 +37,6 @@ export function UserMenu({ me, onSignOut }: { me: GetMeResponse; onSignOut?: () 
   const name = me.displayName || me.email;
   const menu = me.accountMenu;
   const teams = menu?.teams ?? [];
-  const role = roleLabel(me.role);
   return (
     <div className="user-menu" ref={ref}>
       <button className="user-button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -56,12 +55,10 @@ export function UserMenu({ me, onSignOut }: { me: GetMeResponse; onSignOut?: () 
             {me.displayName && me.email && <div className="muted small">{me.email}</div>}
             {me.teamName && (
               <div className="small user-role">
-                <span>
-                  {role && <span className="badge">{role}</span>} {me.teamName}
-                </span>
+                <span>{me.teamName}</span>
                 {me.role === "owner" && me.scopes.includes("admin") && (
-                  <a role="menuitem" className="user-role-add" href="/settings#people">
-                    Add users
+                  <a role="menuitem" className="user-role-add" href="/settings">
+                    Admin
                   </a>
                 )}
               </div>

@@ -31,10 +31,14 @@ func TestDistributionInvitations(t *testing.T) {
 			GetJoinLink: func(context.Context, uuid.UUID, uuid.UUID) (api.JoinLinkState, error) {
 				return api.JoinLinkState{Link: link, Domain: "a.test"}, nil
 			},
-			SetJoinLink: func(_ context.Context, _, _ uuid.UUID, on bool) (*api.JoinLink, error) {
+			SetJoinLink: func(_ context.Context, _, _ uuid.UUID, c api.JoinLinkChange) (*api.JoinLink, error) {
 				link = nil
-				if on {
-					link = &api.JoinLink{URL: "https://account.example/join/X", Domain: "a.test", Created: time.Now()}
+				if c.Enabled {
+					d := []string{"a.test"}
+					if c.Domains != nil {
+						d = c.Domains
+					}
+					link = &api.JoinLink{URL: "https://team.example/join/X", Domains: d, Created: time.Now()}
 				}
 				return link, nil
 			},
@@ -60,7 +64,7 @@ func TestDistributionInvitations(t *testing.T) {
 		t.Fatalf("revoke: %v", err)
 	}
 	on, err := ac.SetJoinLink(ctx, connect.NewRequest(&provav1.SetJoinLinkRequest{Enabled: true}))
-	if err != nil || on.Msg.GetJoinLink().GetDomain() != "a.test" {
+	if err != nil || on.Msg.GetJoinLink().GetDomain() != "a.test" || len(on.Msg.GetJoinLink().GetDomains()) != 1 {
 		t.Fatalf("join link on: %+v %v", on, err)
 	}
 	got, err := ac.GetJoinLink(ctx, connect.NewRequest(&provav1.GetJoinLinkRequest{}))

@@ -18,13 +18,16 @@ domain join on their own.
   `AccountURL` is set (`GetMeResponse.team_invitations`).
 - Optional `GetJoinLink` / `SetJoinLink` add a team join link
   (`AccessService.GetJoinLink`, `SetJoinLink`; `GetMeResponse.join_links`): anyone who signs
-  in through it with a verified address at its domain joins as a member. Turning it on again
-  gives it a new address. The distribution decides the domain and when a link is not possible
+  in through it with a verified address at one of its allowed domains joins as a member.
+  Admins edit the domains (`SetJoinLinkRequest.domains` with `keep_address`, so the address
+  stays); turning it on without `keep_address` gives it a new address. The distribution
+  decides the first domain, which domains are allowed, and when a link is not possible
   (`unavailable_reason`).
 - Both RPCs are team-admin only (`ScopeAdmin` plus owner role); only people, not agents or
   tokens, use the hook.
-- The person's menu (ADR 0033) shows their role and the team as "Admin · <team>", with Add
-  users beside it for admins (Settings > People).
+- The person's menu (ADR 0033) shows the team name and, for admins, an "Admin" link to the
+  team's Settings (Joao's review, 2026-12-13: no role label in the menu; adding people is in
+  Settings).
 
 ## Consequences
 - The engine's own invitation table stays for single-team deployments.

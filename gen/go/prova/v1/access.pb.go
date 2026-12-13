@@ -2603,9 +2603,11 @@ func (x *UpdateTeamResponse) GetTeamAddress() *TeamAddress {
 type JoinLink struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	// Only people with a verified address at this domain can join through it.
-	Domain        string                 `protobuf:"bytes,2,opt,name=domain,proto3" json:"domain,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	// The first of domains (kept for older clients).
+	Domain     string                 `protobuf:"bytes,2,opt,name=domain,proto3" json:"domain,omitempty"`
+	CreateTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	// Only people with a verified address at one of these domains can join through it.
+	Domains       []string `protobuf:"bytes,4,rep,name=domains,proto3" json:"domains,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2657,6 +2659,13 @@ func (x *JoinLink) GetDomain() string {
 func (x *JoinLink) GetCreateTime() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreateTime
+	}
+	return nil
+}
+
+func (x *JoinLink) GetDomains() []string {
+	if x != nil {
+		return x.Domains
 	}
 	return nil
 }
@@ -2766,8 +2775,14 @@ func (x *GetJoinLinkResponse) GetUnavailableReason() string {
 // Request of AccessService.SetJoinLink.
 type SetJoinLinkRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// true: turn the link on, with a new address (the old one stops working); false: off.
-	Enabled       bool `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// true: turn the link on, with a new address (the old one stops working) unless
+	// keep_address is set; false: off.
+	Enabled bool `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// The e-mail domains allowed to join through it. Empty: keep the link's domains (a new
+	// link starts with the caller's).
+	Domains []string `protobuf:"bytes,2,rep,name=domains,proto3" json:"domains,omitempty"`
+	// Keep the link's current address (only change its domains).
+	KeepAddress   bool `protobuf:"varint,3,opt,name=keep_address,json=keepAddress,proto3" json:"keep_address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2805,6 +2820,20 @@ func (*SetJoinLinkRequest) Descriptor() ([]byte, []int) {
 func (x *SetJoinLinkRequest) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
+	}
+	return false
+}
+
+func (x *SetJoinLinkRequest) GetDomains() []string {
+	if x != nil {
+		return x.Domains
+	}
+	return nil
+}
+
+func (x *SetJoinLinkRequest) GetKeepAddress() bool {
+	if x != nil {
+		return x.KeepAddress
 	}
 	return false
 }
@@ -3032,19 +3061,22 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"public_url\x18\x02 \x01(\tR\tpublicUrl\x128\n" +
-	"\fteam_address\x18\x03 \x01(\v2\x15.prova.v1.TeamAddressR\vteamAddress\"q\n" +
+	"\fteam_address\x18\x03 \x01(\v2\x15.prova.v1.TeamAddressR\vteamAddress\"\x8b\x01\n" +
 	"\bJoinLink\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06domain\x18\x02 \x01(\tR\x06domain\x12;\n" +
 	"\vcreate_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\"\x14\n" +
+	"createTime\x12\x18\n" +
+	"\adomains\x18\x04 \x03(\tR\adomains\"\x14\n" +
 	"\x12GetJoinLinkRequest\"\x8d\x01\n" +
 	"\x13GetJoinLinkResponse\x12/\n" +
 	"\tjoin_link\x18\x01 \x01(\v2\x12.prova.v1.JoinLinkR\bjoinLink\x12\x16\n" +
 	"\x06domain\x18\x02 \x01(\tR\x06domain\x12-\n" +
-	"\x12unavailable_reason\x18\x03 \x01(\tR\x11unavailableReason\".\n" +
+	"\x12unavailable_reason\x18\x03 \x01(\tR\x11unavailableReason\"k\n" +
 	"\x12SetJoinLinkRequest\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\"F\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x18\n" +
+	"\adomains\x18\x02 \x03(\tR\adomains\x12!\n" +
+	"\fkeep_address\x18\x03 \x01(\bR\vkeepAddress\"F\n" +
 	"\x13SetJoinLinkResponse\x12/\n" +
 	"\tjoin_link\x18\x01 \x01(\v2\x12.prova.v1.JoinLinkR\bjoinLink2\x9c\r\n" +
 	"\rAccessService\x12:\n" +

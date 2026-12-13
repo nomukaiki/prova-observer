@@ -559,7 +559,7 @@ function Members({ me }: { me: GetMeResponse }) {
       {notice && <p className="muted">{notice}</p>}
       {link && (
         <div className="callout">
-          <CopyField label={`Invite link for ${link.email}`} value={link.url} />
+          <CopyField label={`Join link for ${link.email}`} value={link.url} />
           <p className="muted small">
             Send it to them yourself. It is shown only once and works only for
             someone who signs in with that address.
@@ -665,13 +665,26 @@ function Members({ me }: { me: GetMeResponse }) {
   );
 }
 
+function parseDomains(s: string): string[] {
+  return s
+    .split(/[\s,;]+/)
+    .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+    .filter(Boolean);
+}
+
 function JoinLinkCard() {
   const st = useAsync(() => access.getJoinLink({}), []);
   const [error, setError] = useState("");
-  const set = async (enabled: boolean) => {
+  const [domains, setDomains] = useState<string | null>(null);
+  const set = async (enabled: boolean, keepAddress = false) => {
     setError("");
     try {
-      await access.setJoinLink({ enabled });
+      await access.setJoinLink({
+        enabled,
+        keepAddress,
+        domains: enabled && domains !== null ? parseDomains(domains) : [],
+      });
+      setDomains(null);
       st.reload();
     } catch (err) {
       setError(errorMessage(err));
@@ -680,17 +693,39 @@ function JoinLinkCard() {
   if (st.error) return <ErrorBox error={st.error} />;
   if (!st.data) return null;
   const l = st.data.joinLink;
+  const current = l ? l.domains.join(", ") : st.data.domain;
+  const field = (
+    <label className="field">
+      <span>Allowed e-mail domains</span>
+      <input
+        type="text"
+        value={domains ?? current}
+        onChange={(e) => setDomains(e.target.value)}
+        placeholder="acme.com, acme.co.uk"
+      />
+      <span className="muted small">
+        Separate domains with commas. Public mail providers such as gmail.com
+        can't be added.
+      </span>
+    </label>
+  );
   return (
     <div className="join-link">
       <h3 className="sub">Join link</h3>
       {l ? (
         <>
           <p className="muted">
-            Anyone who opens this link and signs in with an{" "}
-            <strong>@{l.domain}</strong> address joins the team as a member.
+            Anyone who opens this link and signs in with an address at one of
+            the allowed domains joins the team as a member.
           </p>
           <CopyField label="Join link" value={l.url} />
+          {field}
           <div className="actions-row">
+            {domains !== null && domains !== current && (
+              <button className="button primary" onClick={() => set(true, true)}>
+                Save domains
+              </button>
+            )}
             <button
               className="button"
               onClick={() =>
@@ -718,12 +753,15 @@ function JoinLinkCard() {
         <>
           <p className="muted">
             One link to share with your colleagues: anyone who signs in through
-            it with an <strong>@{st.data.domain}</strong> address joins the team
-            as a member.
+            it with an address at one of the allowed domains joins the team as a
+            member.
           </p>
-          <button className="button" onClick={() => set(true)}>
-            Create a join link
-          </button>
+          {field}
+          <div className="actions-row">
+            <button className="button" onClick={() => set(true)}>
+              Create a join link
+            </button>
+          </div>
         </>
       )}
       {error && <p className="error-text">{error}</p>}
