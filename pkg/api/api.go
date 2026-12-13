@@ -90,6 +90,10 @@ type Options struct {
 	// AccountURL is the account service of a distribution hosting many teams; the web UI
 	// links to it to switch teams and invite people. Empty hides those links.
 	AccountURL string
+	// AccountMenu fills the menu under the person's name at the top right: the teams they
+	// are in and links such as Create a team (ADR 0033). Nil, or a nil result, leaves the
+	// menu with the person, their role in this team and Sign out.
+	AccountMenu func(ctx context.Context, team uuid.UUID, user uuid.UUID) (*AccountMenu, error)
 	// StorageQuota returns a team's storage limit, shown on the Usage page (ADR 0019).
 	// Nil, or a zero LimitBytes, means no limit. Enforcing it is up to the distribution
 	// (Interceptors, Middleware), which can read the team's total with

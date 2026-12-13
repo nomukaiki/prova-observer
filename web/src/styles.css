@@ -85,6 +85,22 @@ pre { background: var(--code-bg); padding: 0.75rem; border-radius: 8px; overflow
 .topbar nav a { white-space: nowrap; color: var(--text-2); padding: 0.35rem 0.7rem; border-radius: 6px; }
 .topbar nav a.active { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 .topbar nav a:hover { text-decoration: none; background: var(--surface-2); }
+/* The menu under the person's name (ADR 0033). */
+.user-menu { position: relative; }
+.user-button { display: inline-flex; align-items: center; gap: 0.45rem; background: none; border: 1px solid transparent; border-radius: 8px; padding: 0.2rem 0.5rem 0.2rem 0.25rem; color: var(--text-2); font: inherit; font-size: 0.875rem; cursor: pointer; max-width: 18rem; }
+.user-button:hover, .user-button[aria-expanded="true"] { background: var(--surface-2); border-color: var(--border); }
+.user-button .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; font-size: 0.75rem; flex: none; }
+.user-pop { position: absolute; right: 0; top: calc(100% + 6px); min-width: 16rem; max-width: 20rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.14); padding: 0.4rem; z-index: 20; }
+.user-pop-head { padding: 0.45rem 0.5rem 0.35rem; overflow: hidden; }
+.user-pop-head .small { overflow: hidden; text-overflow: ellipsis; }
+.user-role { margin-top: 0.45rem; color: var(--text-2); }
+.user-pop-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 0.3rem 0.5rem 0.2rem; }
+.user-pop a, .user-pop button.link { display: flex; align-items: center; gap: 0.5rem; width: 100%; text-align: left; padding: 0.4rem 0.5rem; border-radius: 6px; color: var(--text); font-size: 0.9rem; }
+.user-pop a > span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-pop a:hover, .user-pop button.link:hover { background: var(--surface-2); text-decoration: none; }
+.user-pop a.current { font-weight: 600; color: var(--accent-ink); }
+.user-pop hr { border: 0; border-top: 1px solid var(--border); margin: 0.35rem 0; }
 .spacer { flex: 1; }
 .content { max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
 .shell { display: flex; flex-direction: column; }
@@ -383,6 +399,7 @@ dialog:focus { outline: none; }
   .topbar { flex-wrap: wrap; gap: 0.25rem 0.75rem; padding: 0.5rem 1rem 0; }
   .team { padding-left: 0.75rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .topbar .who { display: none; }
+  .user-button .user-name { display: none; }
   .topbar nav { order: 10; flex: 1 0 100%; margin: 0 -1rem; padding: 0.25rem 0.75rem 0.4rem; overflow-x: auto; scrollbar-width: none; }
   .topbar nav::-webkit-scrollbar { display: none; }
 }

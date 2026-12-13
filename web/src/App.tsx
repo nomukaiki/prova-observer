@@ -10,6 +10,7 @@ import { Settings } from "./pages/Settings";
 import { ApplicationDetail, Applications } from "./pages/Applications";
 import { Usage } from "./pages/Usage";
 import { NotFound } from "./components/Quantum";
+import { UserMenu } from "./components/UserMenu";
 
 function csrf(): string {
   const m = document.cookie.match(/(?:^|; )(?:__Host-)?prova_csrf=([^;]*)/);
@@ -82,12 +83,11 @@ export function App() {
             Invite people
           </a>
         )}
-        {me.data && <span className="muted small who">{me.data.email || me.data.displayName}</span>}
-        {me.data?.signOutUrl && (
-          <button className="link nowrap" onClick={() => signOut(me.data!.signOutUrl)}>
-            Sign out
-          </button>
-        )}
+        {me.data && (me.data.kind === "user" ? (
+          <UserMenu me={me.data} onSignOut={me.data.signOutUrl ? () => signOut(me.data!.signOutUrl) : undefined} />
+        ) : (
+          <span className="muted small who">{me.data.email || me.data.displayName}</span>
+        ))}
       </header>
       <main className={`content ${section === "proofs" || section === "apps" ? "wide" : ""}`}>{page}</main>
       {me.data?.version && (
