@@ -17,7 +17,9 @@ review without anyone pasting a prompt.
   in a plain confirmation dialog whose "Don't ask again" turns on the app's automatic posting
   for team admins (so later send-backs post on their own and the button posts without
   asking), and for others stops the dialog in that browser (`localStorage`
-  `prova.handoff.noask`). Comments Prova posted on its own read "Posted automatically".
+  `prova.handoff.noask`). Comments Prova posted on its own read "Posted automatically", with the reason (the
+  application's automation) and a link to that setting; the status also shows once a newer proof
+  replaces the proof.
 - **A new comment, not the summary.** Prova's summary comment is edited in place and so does
   not notify; agents and people watching a pull request react to new comments. The hand-off
   starts with `<!-- prova:handoff -->`, so it is never mistaken for the summary

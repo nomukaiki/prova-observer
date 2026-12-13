@@ -174,7 +174,10 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
       <div className="agent-box-main">
         <h3>Hand off to your coding agent</h3>
         {replaced ? (
-          <p className="muted small">A newer proof replaces this one, so hand off from there.</p>
+          <>
+            <p className="muted small">A newer proof replaces this one, so hand off from there.</p>
+            {back && <HandoffStatus p={p} replaced />}
+          </>
         ) : (
           <>
             <ul className="agent-items">
@@ -372,9 +375,10 @@ function PostHandoffDialog({ p, target, canAuto, onClose, onDone }: { p: Proof; 
 }
 
 /** Where the hand-off was posted for this review, and whether Prova posts it on its own. */
-function HandoffStatus({ p }: { p: Proof }) {
+function HandoffStatus({ p, replaced = false }: { p: Proof; replaced?: boolean }) {
   const h = p.handoff;
   const hasPull = openPulls(p).length > 0;
+  if (replaced && !h?.posted.length) return null;
   if (!h || (!h.available && h.posted.length === 0)) {
     if (!hasPull) return null;
     return <p className="handoff-status muted small">Install the GitHub App on the repository to post this hand-off on the pull request.</p>;
@@ -392,6 +396,12 @@ function HandoffStatus({ p }: { p: Proof }) {
             {x.poster ? `by ${x.poster.displayName} · ` : ""}
             {ago(date(x.postTime))}
           </span>
+          {!x.poster && (
+            <div className="muted handoff-why">
+              Prova posted it because {p.app ? <>{p.app}</> : "this application"} posts the hand-off on its own when a proof is sent back.{" "}
+              {p.app && <Link to={`/apps/${encodeURIComponent(p.app)}/automation`}>Change this setting</Link>}
+            </div>
+          )}
         </div>
       ))}
     </div>
