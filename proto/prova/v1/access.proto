@@ -48,6 +48,12 @@ service AccessService {
   // Renames the team and, on a deployment that gives each team its own address
   // (GetMeResponse.team_address), changes that address. Team owners (admins) only.
   rpc UpdateTeam(UpdateTeamRequest) returns (UpdateTeamResponse) {}
+  // The team's join link, when the deployment offers them (GetMeResponse.join_links): anyone
+  // who signs in through it with a verified address at its e-mail domain joins the team as a
+  // member. Team owners (admins) only.
+  rpc GetJoinLink(GetJoinLinkRequest) returns (GetJoinLinkResponse) {}
+  // Turns the join link on (a new address each time) or off. Team owners only.
+  rpc SetJoinLink(SetJoinLinkRequest) returns (SetJoinLinkResponse) {}
 }
 
 // Request of AccessService.GetMe.
@@ -79,6 +85,39 @@ message GetMeResponse {
   // The team's own address on a distribution that gives each team one (prova-cloud:
   // <label>.prova.observer); unset on a single-team deployment.
   TeamAddress team_address = 14;
+  // The menu under the person's name, from a distribution that hosts many teams
+  // (api.Options.AccountMenu); unset on a single-team deployment and for agents.
+  AccountMenu account_menu = 15;
+  // The deployment offers team join links (AccessService.GetJoinLink).
+  bool join_links = 16;
+  // Team admins invite people from Settings even though account_url is set.
+  bool team_invitations = 17;
+}
+
+// What a distribution adds to the menu under the person's name.
+message AccountMenu {
+  // The teams the person is in, this one included (current = true).
+  repeated AccountMenuTeam teams = 1;
+  // Links in menu order, e.g. Create a team, Invites.
+  repeated AccountMenuLink links = 2;
+  // A link also shown in the top bar, e.g. Invite people while the team is new; unset hides it.
+  AccountMenuLink top_link = 3;
+}
+
+// A team in the person's menu.
+message AccountMenuTeam {
+  string name = 1;
+  // Where the team opens.
+  string url = 2;
+  bool current = 3;
+  // owner or member.
+  string role = 4;
+}
+
+// A link in the person's menu.
+message AccountMenuLink {
+  string label = 1;
+  string url = 2;
 }
 
 // A team's address: prefix + label + suffix, e.g. "https://" + "acme" + ".prova.observer".
@@ -298,6 +337,9 @@ message CreateInvitationRequest {
 // Response of AccessService.CreateInvitation.
 message CreateInvitationResponse {
   Invitation invitation = 1;
+  // A link to send the person, when the deployment has one: they accept the invitation by
+  // opening it. Shown once.
+  string link = 2;
 }
 
 // Request of AccessService.RevokeInvitation.
@@ -341,4 +383,46 @@ message UpdateTeamResponse {
   // The team's origin after the change; the web UI moves there when the address changed.
   string public_url = 2;
   TeamAddress team_address = 3;
+}
+
+// A team's join link.
+message JoinLink {
+  string url = 1;
+  // The first of domains (kept for older clients).
+  string domain = 2;
+  google.protobuf.Timestamp create_time = 3;
+  // Only people with a verified address at one of these domains can join through it.
+  repeated string domains = 4;
+}
+
+// Request of AccessService.GetJoinLink.
+message GetJoinLinkRequest {}
+
+// Response of AccessService.GetJoinLink.
+message GetJoinLinkResponse {
+  // Unset while the team has no join link.
+  JoinLink join_link = 1;
+  // The domain a new link would be for: the caller's.
+  string domain = 2;
+  // Set when the caller cannot make a join link, e.g. their address is at a public mail
+  // provider.
+  string unavailable_reason = 3;
+}
+
+// Request of AccessService.SetJoinLink.
+message SetJoinLinkRequest {
+  // true: turn the link on, with a new address (the old one stops working) unless
+  // keep_address is set; false: off.
+  bool enabled = 1;
+  // The e-mail domains allowed to join through it. Empty: keep the link's domains (a new
+  // link starts with the caller's).
+  repeated string domains = 2;
+  // Keep the link's current address (only change its domains).
+  bool keep_address = 3;
+}
+
+// Response of AccessService.SetJoinLink.
+message SetJoinLinkResponse {
+  // Unset when turned off.
+  JoinLink join_link = 1;
 }
