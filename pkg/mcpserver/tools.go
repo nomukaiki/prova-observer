@@ -273,7 +273,8 @@ type RepoListOut struct {
 
 // newServer builds the MCP server for one request, bound to the caller's API token.
 func (s *Server) newServer(origin string, ti *auth.TokenInfo) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "prova", Title: "Prova", Version: s.o.Version}, &mcp.ServerOptions{Instructions: instructions})
+	srv := mcp.NewServer(&mcp.Implementation{Name: "prova", Title: "Prova", Version: s.o.Version, WebsiteURL: origin,
+		Icons: serverIcons(origin)}, &mcp.ServerOptions{Instructions: instructions})
 	if s.o.Sancho != nil {
 		srv.AddReceivingMiddleware(s.o.Sancho.Middleware())
 	}
@@ -646,4 +647,14 @@ func addResources(srv *mcp.Server, c *apiClient) {
 			{Role: "user", Content: &mcp.TextContent{Text: fmt.Sprintf(proveChange, target)}},
 		}}, nil
 	})
+}
+
+// serverIcons is Prova's mark as served by the web UI (web/public), for clients that show
+// the server's icon (MCP 2025-11-25 serverInfo.icons).
+func serverIcons(origin string) []mcp.Icon {
+	return []mcp.Icon{
+		{Source: origin + "/logo.svg", MIMEType: "image/svg+xml", Sizes: []string{"any"}},
+		{Source: origin + "/icon-512.png", MIMEType: "image/png", Sizes: []string{"512x512"}},
+		{Source: origin + "/apple-touch-icon.png", MIMEType: "image/png", Sizes: []string{"180x180"}},
+	}
 }

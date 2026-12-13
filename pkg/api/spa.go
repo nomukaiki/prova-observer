@@ -1,11 +1,19 @@
 package api
 
 import (
+	"bytes"
+	"context"
+	"html"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
+	"time"
 )
+
+// originPlaceholder in index.html is replaced with the team's origin, so Open Graph tags
+// carry absolute URLs (link previews need them).
+const originPlaceholder = "__PROVA_ORIGIN__"
 
 const placeholder = `<!doctype html><meta charset="utf-8"><title>Prova</title>
 <body style="font-family:system-ui;max-width:40rem;margin:4rem auto">
@@ -13,8 +21,8 @@ const placeholder = `<!doctype html><meta charset="utf-8"><title>Prova</title>
 <p>The web UI is not built into this binary. Run <code>make web</code> and restart, or use the dev server (<code>npm run dev</code> in <code>web/</code>).</p>`
 
 // spa serves the built web UI: files when they exist, otherwise index.html so client-side
-// routes such as /proofs/{id} work on reload.
-func spa(web fs.FS) http.Handler {
+// routes such as /proofs/{id} work on reload. origin gives the team's public origin.
+func spa(web fs.FS, origin func(context.Context) string) http.Handler {
 	if web == nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/" {
@@ -47,6 +55,13 @@ func spa(web fs.FS) http.Handler {
 		}
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
-		http.ServeFileFS(w, r, web, "index.html")
+		page, err := fs.ReadFile(web, "index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		page = bytes.ReplaceAll(page, []byte(originPlaceholder), []byte(html.EscapeString(origin(r.Context()))))
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(page))
 	})
 }
