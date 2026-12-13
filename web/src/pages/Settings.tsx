@@ -10,7 +10,6 @@ import {
   ErrorBox,
   Loading,
   Link,
-  SecretField,
 } from "../components/ui";
 import { useLocation } from "../router";
 import { SideLayout } from "./Proofs";
@@ -145,100 +144,6 @@ function Agents({ me }: { me: GetMeResponse }) {
             </button>
           </div>
         </Dialog>
-      )}
-    </section>
-  );
-}
-
-function ApiTokens() {
-  const list = useAsync(() => access.listApiTokens({}), []);
-  const [name, setName] = useState("");
-  const [repos, setRepos] = useState("");
-  const [token, setToken] = useState("");
-  const [error, setError] = useState("");
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    try {
-      const repositories = repos.split(/[\s,]+/).filter(Boolean);
-      const res = await access.createApiToken({ name, repositories });
-      setToken(res.token);
-      setName("");
-      setRepos("");
-      list.reload();
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  };
-  return (
-    <section>
-      <h2>API tokens</h2>
-      <p className="muted">
-        For CI systems without OIDC. Prefer a trust policy for GitHub Actions:
-        it needs no secret.
-      </p>
-      <form className="inline-form" onSubmit={create}>
-        <input
-          placeholder="Name, e.g. Jenkins"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          maxLength={100}
-        />
-        <input
-          placeholder="Limit to repositories (optional): acme/web, acme/api"
-          value={repos}
-          onChange={(e) => setRepos(e.target.value)}
-        />
-        <button className="button">Create token</button>
-      </form>
-      {error && <p className="error-text">{error}</p>}
-      {token && (
-        <SecretField label="New token (shown only once)" value={token} />
-      )}
-      {list.data && list.data.apiTokens.length > 0 && (
-        <div className="card flush">
-          <table className="table stack">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Token</th>
-                <th>Repositories</th>
-                <th>Expires</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.apiTokens.map((t) => (
-                <tr key={t.id}>
-                  <td className="strong primary">{t.name}</td>
-                  <td>
-                    <code>{t.prefix}…</code>
-                  </td>
-                  <td data-label="Repositories">
-                    {t.repositories.join(", ") || "all"}
-                  </td>
-                  <td className="muted" data-label="Expires">
-                    {date(t.expireTime)?.toLocaleDateString()}
-                  </td>
-                  <td className="actions">
-                    <button
-                      className="link danger"
-                      onClick={async () => {
-                        if (confirm(`Revoke ${t.name}?`)) {
-                          await access.revokeApiToken({ id: t.id });
-                          list.reload();
-                        }
-                      }}
-                    >
-                      Revoke
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       )}
     </section>
   );
@@ -692,10 +597,9 @@ function Members({ me }: { me: GetMeResponse }) {
 const sections = [
   { key: "team", label: "Team" },
   { key: "people", label: "People" },
-  { key: "slack", label: "Slack" },
   { key: "mcp", label: "MCP clients" },
+  { key: "slack", label: "Slack" },
   { key: "github", label: "GitHub" },
-  { key: "tokens", label: "API tokens" },
 ] as const;
 
 /** Which section a plain /settings link opens: links from elsewhere (the Slack callback,
@@ -732,7 +636,6 @@ export function Settings({
   else if (current === "slack") main = <SlackSettings back="/settings" />;
   else if (current === "mcp") main = <Agents me={me} />;
   else if (current === "github") main = <TrustPolicies />;
-  else if (current === "tokens") main = <ApiTokens />;
   else main = <Team me={me} onSaved={reloadMe} />;
   return (
     <>
