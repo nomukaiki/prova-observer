@@ -13,10 +13,14 @@ from their first team and later created another got "Connected to another team" 
 new one, with no way to move it short of uninstalling the App on GitHub.
 
 ## Decision
-- **Settings > GitHub** shows the *GitHub App* section above *GitHub Actions*: the
+- **Settings > GitHub** shows the *GitHub App* section: the
   installations linked to the team (account and how many of the team's repositories each
   connects, `RepositoryService.GetGitHubApp`) and the install button for team admins.
-  GitHub returns there (`/github/install?return=/settings/github`).
+  GitHub returns there (`/github/install?return=/settings/github`). The button looks like
+  GitHub's own (black, or light on dark pages, with the GitHub mark).
+- The *GitHub Actions* trust policies leave the web UI for now: they are hard to set up and
+  an agent publishing through MCP serves the same purpose. The API
+  (`AccessService.*TrustPolicy`) and OIDC sign-in stay.
 - Application pages no longer offer the install button: the not-connected banner, the
   onboarding step and the Repositories tab link to Settings > GitHub. The per-application
   Automation choices (pull request comment, hand-off, proof check) stay on the application.

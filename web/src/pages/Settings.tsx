@@ -150,99 +150,6 @@ function Agents({ me }: { me: GetMeResponse }) {
   );
 }
 
-function TrustPolicies() {
-  const list = useAsync(() => access.listTrustPolicies({}), []);
-  const [repos, setRepos] = useState("");
-  const [ref, setRef] = useState("");
-  const [snippet, setSnippet] = useState("");
-  const [error, setError] = useState("");
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    try {
-      const res = await access.createTrustPolicy({
-        policy: {
-          repositories: repos.split(/[\s,]+/).filter(Boolean),
-          refPattern: ref,
-        },
-      });
-      setSnippet(res.workflowSnippet);
-      setRepos("");
-      setRef("");
-      list.reload();
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  };
-  return (
-    <section>
-      <h2>GitHub Actions</h2>
-      <p className="muted">
-        Let workflows in these repositories publish proofs with their OIDC
-        token. No secret is stored in GitHub.
-      </p>
-      <form className="inline-form" onSubmit={create}>
-        <input
-          placeholder="Repositories: acme/web, acme/api"
-          value={repos}
-          onChange={(e) => setRepos(e.target.value)}
-          required
-        />
-        <input
-          placeholder="Branch or ref (optional), e.g. refs/heads/*"
-          value={ref}
-          onChange={(e) => setRef(e.target.value)}
-        />
-        <button className="button">Trust</button>
-      </form>
-      {error && <p className="error-text">{error}</p>}
-      {snippet && (
-        <CopyField label="Add to your workflow" value={snippet} multiline />
-      )}
-      {list.data && list.data.policies.length > 0 && (
-        <div className="card flush">
-          <table className="table stack">
-            <thead>
-              <tr>
-                <th>Repositories</th>
-                <th>Ref</th>
-                <th>Audience</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.policies.map((p) => (
-                <tr key={p.id}>
-                  <td className="strong primary">
-                    {p.repositories.join(", ")}
-                  </td>
-                  <td data-label="Ref">{p.refPattern || "any"}</td>
-                  <td>
-                    <code>{p.audience}</code>
-                  </td>
-                  <td className="actions">
-                    <button
-                      className="link danger"
-                      onClick={async () => {
-                        if (confirm("Delete this trust policy?")) {
-                          await access.deleteTrustPolicy({ id: p.id });
-                          list.reload();
-                        }
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-}
-
 function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
   const isAdmin =
     me.kind === "operator" || (me.kind === "user" && me.role === "owner");
@@ -768,13 +675,7 @@ export function Settings({
   if (current === "people") main = <Members me={me} />;
   else if (current === "slack") main = <SlackSettings back="/settings" />;
   else if (current === "mcp") main = <Agents me={me} />;
-  else if (current === "github")
-    main = (
-      <>
-        <GitHubAppSettings me={me} />
-        <TrustPolicies />
-      </>
-    );
+  else if (current === "github") main = <GitHubAppSettings me={me} />;
   else main = <Team me={me} onSaved={reloadMe} />;
   return (
     <>
