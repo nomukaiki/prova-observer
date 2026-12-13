@@ -367,9 +367,11 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
         address: moving ? newLabel : "",
       });
       if (moving) {
-        // The session belongs to the old address; the new one signs in through the
-        // account host without asking again.
-        window.location.assign(`${res.publicUrl}/settings?moved=1`);
+        // The session belongs to the old address: sign in on the new one, which a
+        // distribution does without asking (its account session is still there).
+        window.location.assign(
+          `${res.publicUrl}/auth/login?return=${encodeURIComponent("/settings?moved=1")}`,
+        );
         return;
       }
       setNotice("Saved.");
@@ -406,7 +408,10 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
           <span>Name</span>
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError("");
+            }}
             disabled={!isAdmin}
             required
             maxLength={100}
@@ -419,7 +424,10 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
               <span className="muted">{addr.prefix}</span>
               <input
                 value={label}
-                onChange={(e) => setLabel(e.target.value)}
+                onChange={(e) => {
+                  setLabel(e.target.value);
+                  setError("");
+                }}
                 disabled={!isAdmin}
                 required
                 minLength={3}
