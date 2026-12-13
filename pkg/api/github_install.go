@@ -192,10 +192,21 @@ func (s *Server) githubSetup(w http.ResponseWriter, r *http.Request) {
 		s.installPage(w, http.StatusServiceUnavailable, "GitHub is not answering", "Try again in a moment.", st.Origin)
 		return
 	}
-	if err := s.linkInstallation(ctx, st.Org, in); err != nil {
-		if errors.Is(err, errOtherTeam) {
-			s.installPage(w, http.StatusConflict, "Connected to another team",
-				"This GitHub account's installation of the App is already connected to another Prova team.", st.Origin)
+	if err := s.linkInstallation(ctx, st.Org, st.User, in); err != nil {
+		var other *otherTeamError
+		if errors.As(err, &other) {
+			s.log.Warn("github setup: installation linked to another team", "installation", inst, "team", st.Org, "linked_team", other.org)
+			msg := "This GitHub installation of the App (" + in.Account.Login + ") is already connected to another Prova team. " +
+				"An admin of that team can connect it here by using Install on GitHub from this team."
+			origin := st.Origin
+			if other.name != "" {
+				msg = "This GitHub installation of the App (" + in.Account.Login + ") is connected to your team " + other.name +
+					". Ask an admin of " + other.name + " to use Install on GitHub from this team to move it here, or uninstall the App on GitHub and install it again."
+				if other.origin != "" {
+					origin = other.origin
+				}
+			}
+			s.installPage(w, http.StatusConflict, "Connected to another team", msg, origin)
 			return
 		}
 		s.log.Error("github setup: link", "installation", inst, "err", err)
@@ -210,22 +221,54 @@ func (s *Server) githubSetup(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, st.Origin+back+"?github=connected", http.StatusFound)
 }
 
-// returnPath keeps an application page of the web UI (/apps/<id>…) and drops anything else.
+// returnPath keeps an application page of the web UI (/apps/<id>…) or Settings > GitHub
+// and drops anything else.
 func returnPath(p string) string {
+	if p == "/settings/github" {
+		return p
+	}
 	if !strings.HasPrefix(p, "/apps") || strings.ContainsAny(p, "?#\\") || strings.Contains(p, "//") || len(p) > 200 {
 		return ""
 	}
 	return p
 }
 
-var errOtherTeam = errors.New("installation belongs to another team")
+// otherTeamError: the installation is linked to another team. name and origin are set only
+// when the person is a member of that team.
+type otherTeamError struct {
+	org          uuid.UUID
+	name, origin string
+}
 
-// linkInstallation links a verified installation to org and records its repositories.
-func (s *Server) linkInstallation(ctx context.Context, org uuid.UUID, in *github.Installation) error {
+func (e *otherTeamError) Error() string { return "installation belongs to another team" }
+
+// linkInstallation links a verified installation to org and records its repositories. An
+// installation linked to another team moves to org when user is an admin of both teams (a
+// person who runs several teams, or a team that replaced another); otherwise it stays.
+func (s *Server) linkInstallation(ctx context.Context, org, user uuid.UUID, in *github.Installation) error {
 	cur, err := s.st.InstallationOrg(ctx, in.ID)
 	switch {
 	case err == nil && cur != org:
-		return errOtherTeam
+		role, err := s.st.MemberRole(ctx, cur, user)
+		switch {
+		case errors.Is(err, store.ErrNotFound) || user == uuid.Nil:
+			return &otherTeamError{org: cur}
+		case err != nil:
+			return err
+		case role != store.RoleOwner:
+			other := &otherTeamError{org: cur}
+			if o, err := s.st.GetOrg(ctx, cur); err == nil {
+				other.name = o.Name
+				if a := s.o.TeamAddress; a != nil && o.Slug != "" {
+					other.origin = a.Prefix + o.Slug + a.Suffix
+				}
+			}
+			return other
+		}
+		if err := s.st.MoveInstallation(ctx, in.ID, cur, org); err != nil {
+			return err
+		}
+		s.log.Info("github installation moved", "installation", in.ID, "from", cur, "to", org)
 	case err != nil && !errors.Is(err, store.ErrNotFound):
 		return err
 	}

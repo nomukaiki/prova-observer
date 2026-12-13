@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/repository.proto.
  */
 export const file_prova_v1_repository: GenFile = /*@__PURE__*/
-  fileDesc("Chlwcm92YS92MS9yZXBvc2l0b3J5LnByb3RvEghwcm92YS52MSJBCg5QdWxsUmVxdWVzdFJlZhISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoBRILCgN1cmwYAyABKAkixwEKClJlcG9zaXRvcnkSCgoCaWQYASABKAkSEQoJZnVsbF9uYW1lGAIgASgJEhAKCHByb3ZpZGVyGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWFwcF9pbnN0YWxsZWQYBSABKAgSEwoLcHJvb2ZfY291bnQYBiABKAUSEgoKY29ubmVjdGlvbhgHIAEoCRIWCg5hcHBsaWNhdGlvbl9pZBgIIAEoCRIYChBhcHBsaWNhdGlvbl9uYW1lGAkgASgJIpoCCgtQdWxsUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoBRINCgV0aXRsZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRIUCgxhdXRob3JfbG9naW4YBSABKAkSEAoIaGVhZF9yZWYYBiABKAkSEAoIaGVhZF9zaGEYByABKAkSEAoIYmFzZV9yZWYYCCABKAkSCwoDdXJsGAkgASgJEhMKC3Byb29mX2NvdW50GAogASgFEhQKDHBhc3NlZF9jb3VudBgLIAEoBRIUCgxmYWlsZWRfY291bnQYDCABKAUSLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhkKF0xpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0IkYKGExpc3RSZXBvc2l0b3JpZXNSZXNwb25zZRIqCgxyZXBvc2l0b3JpZXMYASADKAsyFC5wcm92YS52MS5SZXBvc2l0b3J5Im4KFkxpbmtQdWxsUmVxdWVzdFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSLgoMcHVsbF9yZXF1ZXN0GAIgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYSEgoKY29tbWl0X3NoYRgDIAEoCSJGChdMaW5rUHVsbFJlcXVlc3RSZXNwb25zZRIrCgxwdWxsX3JlcXVlc3QYASABKAsyFS5wcm92YS52MS5QdWxsUmVxdWVzdCJcChhVbmxpbmtQdWxsUmVxdWVzdFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSLgoMcHVsbF9yZXF1ZXN0GAIgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYiGwoZVW5saW5rUHVsbFJlcXVlc3RSZXNwb25zZSJHChVHZXRQdWxsUmVxdWVzdFJlcXVlc3QSLgoMcHVsbF9yZXF1ZXN0GAEgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYiRQoWR2V0UHVsbFJlcXVlc3RSZXNwb25zZRIrCgxwdWxsX3JlcXVlc3QYASABKAsyFS5wcm92YS52MS5QdWxsUmVxdWVzdCJAChdMaXN0UHVsbFJlcXVlc3RzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBSJIChhMaXN0UHVsbFJlcXVlc3RzUmVzcG9uc2USLAoNcHVsbF9yZXF1ZXN0cxgBIAMoCzIVLnByb3ZhLnYxLlB1bGxSZXF1ZXN0Mt4DChFSZXBvc2l0b3J5U2VydmljZRJbChBMaXN0UmVwb3NpdG9yaWVzEiEucHJvdmEudjEuTGlzdFJlcG9zaXRvcmllc1JlcXVlc3QaIi5wcm92YS52MS5MaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2UiABJYCg9MaW5rUHVsbFJlcXVlc3QSIC5wcm92YS52MS5MaW5rUHVsbFJlcXVlc3RSZXF1ZXN0GiEucHJvdmEudjEuTGlua1B1bGxSZXF1ZXN0UmVzcG9uc2UiABJeChFVbmxpbmtQdWxsUmVxdWVzdBIiLnByb3ZhLnYxLlVubGlua1B1bGxSZXF1ZXN0UmVxdWVzdBojLnByb3ZhLnYxLlVubGlua1B1bGxSZXF1ZXN0UmVzcG9uc2UiABJVCg5HZXRQdWxsUmVxdWVzdBIfLnByb3ZhLnYxLkdldFB1bGxSZXF1ZXN0UmVxdWVzdBogLnByb3ZhLnYxLkdldFB1bGxSZXF1ZXN0UmVzcG9uc2UiABJbChBMaXN0UHVsbFJlcXVlc3RzEiEucHJvdmEudjEuTGlzdFB1bGxSZXF1ZXN0c1JlcXVlc3QaIi5wcm92YS52MS5MaXN0UHVsbFJlcXVlc3RzUmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chlwcm92YS92MS9yZXBvc2l0b3J5LnByb3RvEghwcm92YS52MSJBCg5QdWxsUmVxdWVzdFJlZhISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoBRILCgN1cmwYAyABKAkixwEKClJlcG9zaXRvcnkSCgoCaWQYASABKAkSEQoJZnVsbF9uYW1lGAIgASgJEhAKCHByb3ZpZGVyGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWFwcF9pbnN0YWxsZWQYBSABKAgSEwoLcHJvb2ZfY291bnQYBiABKAUSEgoKY29ubmVjdGlvbhgHIAEoCRIWCg5hcHBsaWNhdGlvbl9pZBgIIAEoCRIYChBhcHBsaWNhdGlvbl9uYW1lGAkgASgJIpoCCgtQdWxsUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoBRINCgV0aXRsZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRIUCgxhdXRob3JfbG9naW4YBSABKAkSEAoIaGVhZF9yZWYYBiABKAkSEAoIaGVhZF9zaGEYByABKAkSEAoIYmFzZV9yZWYYCCABKAkSCwoDdXJsGAkgASgJEhMKC3Byb29mX2NvdW50GAogASgFEhQKDHBhc3NlZF9jb3VudBgLIAEoBRIUCgxmYWlsZWRfY291bnQYDCABKAUSLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhkKF0xpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0IkYKGExpc3RSZXBvc2l0b3JpZXNSZXNwb25zZRIqCgxyZXBvc2l0b3JpZXMYASADKAsyFC5wcm92YS52MS5SZXBvc2l0b3J5IhUKE0dldEdpdEh1YkFwcFJlcXVlc3QiYAoUR2V0R2l0SHViQXBwUmVzcG9uc2USEwoLaW5zdGFsbF91cmwYASABKAkSMwoNaW5zdGFsbGF0aW9ucxgCIAMoCzIcLnByb3ZhLnYxLkdpdEh1Ykluc3RhbGxhdGlvbiJFChJHaXRIdWJJbnN0YWxsYXRpb24SFQoNYWNjb3VudF9sb2dpbhgBIAEoCRIYChByZXBvc2l0b3J5X2NvdW50GAIgASgFIm4KFkxpbmtQdWxsUmVxdWVzdFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSLgoMcHVsbF9yZXF1ZXN0GAIgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYSEgoKY29tbWl0X3NoYRgDIAEoCSJGChdMaW5rUHVsbFJlcXVlc3RSZXNwb25zZRIrCgxwdWxsX3JlcXVlc3QYASABKAsyFS5wcm92YS52MS5QdWxsUmVxdWVzdCJcChhVbmxpbmtQdWxsUmVxdWVzdFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSLgoMcHVsbF9yZXF1ZXN0GAIgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYiGwoZVW5saW5rUHVsbFJlcXVlc3RSZXNwb25zZSJHChVHZXRQdWxsUmVxdWVzdFJlcXVlc3QSLgoMcHVsbF9yZXF1ZXN0GAEgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYiRQoWR2V0UHVsbFJlcXVlc3RSZXNwb25zZRIrCgxwdWxsX3JlcXVlc3QYASABKAsyFS5wcm92YS52MS5QdWxsUmVxdWVzdCJAChdMaXN0UHVsbFJlcXVlc3RzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBSJIChhMaXN0UHVsbFJlcXVlc3RzUmVzcG9uc2USLAoNcHVsbF9yZXF1ZXN0cxgBIAMoCzIVLnByb3ZhLnYxLlB1bGxSZXF1ZXN0Mq8EChFSZXBvc2l0b3J5U2VydmljZRJbChBMaXN0UmVwb3NpdG9yaWVzEiEucHJvdmEudjEuTGlzdFJlcG9zaXRvcmllc1JlcXVlc3QaIi5wcm92YS52MS5MaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2UiABJYCg9MaW5rUHVsbFJlcXVlc3QSIC5wcm92YS52MS5MaW5rUHVsbFJlcXVlc3RSZXF1ZXN0GiEucHJvdmEudjEuTGlua1B1bGxSZXF1ZXN0UmVzcG9uc2UiABJeChFVbmxpbmtQdWxsUmVxdWVzdBIiLnByb3ZhLnYxLlVubGlua1B1bGxSZXF1ZXN0UmVxdWVzdBojLnByb3ZhLnYxLlVubGlua1B1bGxSZXF1ZXN0UmVzcG9uc2UiABJVCg5HZXRQdWxsUmVxdWVzdBIfLnByb3ZhLnYxLkdldFB1bGxSZXF1ZXN0UmVxdWVzdBogLnByb3ZhLnYxLkdldFB1bGxSZXF1ZXN0UmVzcG9uc2UiABJbChBMaXN0UHVsbFJlcXVlc3RzEiEucHJvdmEudjEuTGlzdFB1bGxSZXF1ZXN0c1JlcXVlc3QaIi5wcm92YS52MS5MaXN0UHVsbFJlcXVlc3RzUmVzcG9uc2UiABJPCgxHZXRHaXRIdWJBcHASHS5wcm92YS52MS5HZXRHaXRIdWJBcHBSZXF1ZXN0Gh4ucHJvdmEudjEuR2V0R2l0SHViQXBwUmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * A pull request, named by repository and number or by URL.
@@ -237,6 +237,77 @@ export const ListRepositoriesResponseSchema: GenMessage<ListRepositoriesResponse
   messageDesc(file_prova_v1_repository, 4);
 
 /**
+ * Request of RepositoryService.GetGitHubApp.
+ *
+ * @generated from message prova.v1.GetGitHubAppRequest
+ */
+export type GetGitHubAppRequest = Message<"prova.v1.GetGitHubAppRequest"> & {
+};
+
+/**
+ * Describes the message prova.v1.GetGitHubAppRequest.
+ * Use `create(GetGitHubAppRequestSchema)` to create a new message.
+ */
+export const GetGitHubAppRequestSchema: GenMessage<GetGitHubAppRequest> = /*@__PURE__*/
+  messageDesc(file_prova_v1_repository, 5);
+
+/**
+ * Response of RepositoryService.GetGitHubApp.
+ *
+ * @generated from message prova.v1.GetGitHubAppResponse
+ */
+export type GetGitHubAppResponse = Message<"prova.v1.GetGitHubAppResponse"> & {
+  /**
+   * Where to install the GitHub App; empty when this server has no App configured.
+   *
+   * @generated from field: string install_url = 1;
+   */
+  installUrl: string;
+
+  /**
+   * The App's installations linked to the team.
+   *
+   * @generated from field: repeated prova.v1.GitHubInstallation installations = 2;
+   */
+  installations: GitHubInstallation[];
+};
+
+/**
+ * Describes the message prova.v1.GetGitHubAppResponse.
+ * Use `create(GetGitHubAppResponseSchema)` to create a new message.
+ */
+export const GetGitHubAppResponseSchema: GenMessage<GetGitHubAppResponse> = /*@__PURE__*/
+  messageDesc(file_prova_v1_repository, 6);
+
+/**
+ * An installation of the GitHub App linked to the team.
+ *
+ * @generated from message prova.v1.GitHubInstallation
+ */
+export type GitHubInstallation = Message<"prova.v1.GitHubInstallation"> & {
+  /**
+   * The GitHub user or organization it is installed on.
+   *
+   * @generated from field: string account_login = 1;
+   */
+  accountLogin: string;
+
+  /**
+   * How many of the team's repositories it connects.
+   *
+   * @generated from field: int32 repository_count = 2;
+   */
+  repositoryCount: number;
+};
+
+/**
+ * Describes the message prova.v1.GitHubInstallation.
+ * Use `create(GitHubInstallationSchema)` to create a new message.
+ */
+export const GitHubInstallationSchema: GenMessage<GitHubInstallation> = /*@__PURE__*/
+  messageDesc(file_prova_v1_repository, 7);
+
+/**
  * Request of RepositoryService.LinkPullRequest.
  *
  * @generated from message prova.v1.LinkPullRequestRequest
@@ -263,7 +334,7 @@ export type LinkPullRequestRequest = Message<"prova.v1.LinkPullRequestRequest"> 
  * Use `create(LinkPullRequestRequestSchema)` to create a new message.
  */
 export const LinkPullRequestRequestSchema: GenMessage<LinkPullRequestRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_repository, 5);
+  messageDesc(file_prova_v1_repository, 8);
 
 /**
  * Response of RepositoryService.LinkPullRequest.
@@ -282,7 +353,7 @@ export type LinkPullRequestResponse = Message<"prova.v1.LinkPullRequestResponse"
  * Use `create(LinkPullRequestResponseSchema)` to create a new message.
  */
 export const LinkPullRequestResponseSchema: GenMessage<LinkPullRequestResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_repository, 6);
+  messageDesc(file_prova_v1_repository, 9);
 
 /**
  * Request of RepositoryService.UnlinkPullRequest.
@@ -306,7 +377,7 @@ export type UnlinkPullRequestRequest = Message<"prova.v1.UnlinkPullRequestReques
  * Use `create(UnlinkPullRequestRequestSchema)` to create a new message.
  */
 export const UnlinkPullRequestRequestSchema: GenMessage<UnlinkPullRequestRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_repository, 7);
+  messageDesc(file_prova_v1_repository, 10);
 
 /**
  * Response of RepositoryService.UnlinkPullRequest.
@@ -321,7 +392,7 @@ export type UnlinkPullRequestResponse = Message<"prova.v1.UnlinkPullRequestRespo
  * Use `create(UnlinkPullRequestResponseSchema)` to create a new message.
  */
 export const UnlinkPullRequestResponseSchema: GenMessage<UnlinkPullRequestResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_repository, 8);
+  messageDesc(file_prova_v1_repository, 11);
 
 /**
  * Request of RepositoryService.GetPullRequest.
@@ -340,7 +411,7 @@ export type GetPullRequestRequest = Message<"prova.v1.GetPullRequestRequest"> & 
  * Use `create(GetPullRequestRequestSchema)` to create a new message.
  */
 export const GetPullRequestRequestSchema: GenMessage<GetPullRequestRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_repository, 9);
+  messageDesc(file_prova_v1_repository, 12);
 
 /**
  * Response of RepositoryService.GetPullRequest.
@@ -359,7 +430,7 @@ export type GetPullRequestResponse = Message<"prova.v1.GetPullRequestResponse"> 
  * Use `create(GetPullRequestResponseSchema)` to create a new message.
  */
 export const GetPullRequestResponseSchema: GenMessage<GetPullRequestResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_repository, 10);
+  messageDesc(file_prova_v1_repository, 13);
 
 /**
  * Request of RepositoryService.ListPullRequests.
@@ -387,7 +458,7 @@ export type ListPullRequestsRequest = Message<"prova.v1.ListPullRequestsRequest"
  * Use `create(ListPullRequestsRequestSchema)` to create a new message.
  */
 export const ListPullRequestsRequestSchema: GenMessage<ListPullRequestsRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_repository, 11);
+  messageDesc(file_prova_v1_repository, 14);
 
 /**
  * Response of RepositoryService.ListPullRequests.
@@ -406,7 +477,7 @@ export type ListPullRequestsResponse = Message<"prova.v1.ListPullRequestsRespons
  * Use `create(ListPullRequestsResponseSchema)` to create a new message.
  */
 export const ListPullRequestsResponseSchema: GenMessage<ListPullRequestsResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_repository, 12);
+  messageDesc(file_prova_v1_repository, 15);
 
 /**
  * Repositories, pull requests and links between proofs and pull requests.
@@ -463,6 +534,16 @@ export const RepositoryService: GenService<{
     methodKind: "unary";
     input: typeof ListPullRequestsRequestSchema;
     output: typeof ListPullRequestsResponseSchema;
+  },
+  /**
+   * The team's GitHub App connection: the GitHub accounts installed and where to install.
+   *
+   * @generated from rpc prova.v1.RepositoryService.GetGitHubApp
+   */
+  getGitHubApp: {
+    methodKind: "unary";
+    input: typeof GetGitHubAppRequestSchema;
+    output: typeof GetGitHubAppResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_prova_v1_repository, 0);

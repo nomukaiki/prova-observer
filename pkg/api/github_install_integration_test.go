@@ -27,6 +27,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/api"
 	"github.com/nomukaiki/prova-observer/pkg/github"
 	"github.com/nomukaiki/prova-observer/pkg/store"
+	"github.com/nomukaiki/prova-observer/pkg/tokens"
 )
 
 // fakeGitHub answers the GitHub calls of the install flow. Code "code-<login>" signs in as
@@ -169,7 +170,8 @@ func TestGitHubInstallButton(t *testing.T) {
 		t.Fatalf("team B got repositories: %+v", b)
 	}
 
-	// The same installation cannot be moved to team B, even by someone who can see it.
+	// The same installation cannot be moved to team B by someone who is not an admin of
+	// team A, even if they can see it.
 	if res := callback(url.Values{"installation_id": {id}, "setup_action": {"install"}, "code": {"code-acme"}, "state": {stateB}}); res.StatusCode != http.StatusConflict {
 		t.Fatalf("other team = %d, want 409", res.StatusCode)
 	}
@@ -191,6 +193,63 @@ func TestGitHubInstallButton(t *testing.T) {
 	evil := start("a.test", adminA, "?return="+url.QueryEscape("//evil.example/x"))
 	if res := callback(url.Values{"installation_id": {id}, "code": {"code-acme"}, "state": {evil}}); res.Header.Get("Location") != "http://a.test/?github=connected" {
 		t.Fatalf("foreign return = %q", res.Header.Get("Location"))
+	}
+
+	// Settings > GitHub lists the team's installation with its repositories.
+	gha, err := provav1connect.NewRepositoryServiceClient(e.asPerson("a.test", memberA), e.srv.URL+"/api").GetGitHubApp(ctx, connect.NewRequest(&provav1.GetGitHubAppRequest{}))
+	if err != nil || gha.Msg.GetInstallUrl() != "http://a.test/github/install" || len(gha.Msg.GetInstallations()) != 1 ||
+		gha.Msg.GetInstallations()[0].GetAccountLogin() != "acme" || gha.Msg.GetInstallations()[0].GetRepositoryCount() != 1 {
+		t.Fatalf("github app = %v, %v", gha, err)
+	}
+	if gb, err := provav1connect.NewRepositoryServiceClient(e.asPerson("b.test", adminB), e.srv.URL+"/api").GetGitHubApp(ctx, connect.NewRequest(&provav1.GetGitHubAppRequest{})); err != nil || len(gb.Msg.GetInstallations()) != 0 {
+		t.Fatalf("team B github app = %v, %v", gb, err)
+	}
+	// Settings > GitHub is a place to come back to.
+	settings := start("a.test", adminA, "?return=/settings/github")
+	if res := callback(url.Values{"installation_id": {id}, "code": {"code-acme"}, "state": {settings}}); res.Header.Get("Location") != "http://a.test/settings/github?github=connected" {
+		t.Fatalf("settings return = %q", res.Header.Get("Location"))
+	}
+
+	// A member of team A who is an admin of team B cannot take it to team B: the page names
+	// team A. Once they are an admin of both teams, installing from team B moves it there.
+	inB := func() *person {
+		if _, err := e.st.AddMember(ctx, e.orgB, memberA.id, store.RoleOwner); err != nil {
+			t.Fatal(err)
+		}
+		q := *memberA
+		q.cookie, q.csrf = uuid.NewString(), uuid.NewString()
+		if err := e.st.CreateSession(ctx, tokens.Hash(q.cookie), store.Session{UserID: q.id, OrgID: e.orgB, CSRF: q.csrf}, time.Hour); err != nil {
+			t.Fatal(err)
+		}
+		return &q
+	}()
+	stateBoth := start("b.test", inB, "")
+	if res := callback(url.Values{"installation_id": {id}, "code": {"code-acme"}, "state": {stateBoth}}); res.StatusCode != http.StatusConflict {
+		t.Fatalf("member of A = %d, want 409", res.StatusCode)
+	}
+	if org, _ := e.st.InstallationOrg(ctx, inst); org != e.orgA {
+		t.Fatal("installation moved by a member")
+	}
+	if err := e.st.SetMemberRole(ctx, e.orgA, memberA.id, store.RoleOwner); err != nil {
+		t.Fatal(err)
+	}
+	res = callback(url.Values{"installation_id": {id}, "code": {"code-acme"}, "state": {stateBoth}})
+	if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "http://b.test/?github=connected" {
+		t.Fatalf("move = %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	if org, err := e.st.InstallationOrg(ctx, inst); err != nil || org != e.orgB {
+		t.Fatalf("installation org after move = %v, %v", org, err)
+	}
+	for _, check := range []struct {
+		org  uuid.UUID
+		want int64
+	}{{e.orgA, 0}, {e.orgB, inst}} {
+		rs, _ := e.st.ListRepositories(ctx, check.org)
+		for _, r := range rs {
+			if r.FullName() == repo && r.InstallationID != check.want {
+				t.Fatalf("repository in %v: installation %d, want %d", check.org, r.InstallationID, check.want)
+			}
+		}
 	}
 
 	// The Applications page's button points at /github/install on the team's own origin.

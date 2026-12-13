@@ -78,7 +78,8 @@ document as `client_id` and never register. Dynamic registration stays on
 
 ## CI with GitHub Actions
 
-Create a trust policy in Settings → GitHub Actions for the repositories (and optionally a
-ref pattern such as `refs/heads/main`). The workflow requests an OIDC token with
+Create a trust policy with `AccessService.CreateTrustPolicy` for the repositories (and
+optionally a ref pattern such as `refs/heads/main`); the web UI no longer offers it
+(ADR 0035). The workflow requests an OIDC token with
 `permissions: id-token: write` and audience `PROVA_PUBLIC_URL`; `prova login --github-oidc`
 does this. The token is verified against GitHub's keys on every request.

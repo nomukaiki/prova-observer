@@ -19,6 +19,8 @@ service RepositoryService {
   rpc GetPullRequest(GetPullRequestRequest) returns (GetPullRequestResponse) {}
   // Lists pull requests that have proofs, most recently updated first.
   rpc ListPullRequests(ListPullRequestsRequest) returns (ListPullRequestsResponse) {}
+  // The team's GitHub App connection: the GitHub accounts installed and where to install.
+  rpc GetGitHubApp(GetGitHubAppRequest) returns (GetGitHubAppResponse) {}
 }
 
 // A pull request, named by repository and number or by URL.
@@ -75,6 +77,25 @@ message ListRepositoriesRequest {}
 // Response of RepositoryService.ListRepositories.
 message ListRepositoriesResponse {
   repeated Repository repositories = 1;
+}
+
+// Request of RepositoryService.GetGitHubApp.
+message GetGitHubAppRequest {}
+
+// Response of RepositoryService.GetGitHubApp.
+message GetGitHubAppResponse {
+  // Where to install the GitHub App; empty when this server has no App configured.
+  string install_url = 1;
+  // The App's installations linked to the team.
+  repeated GitHubInstallation installations = 2;
+}
+
+// An installation of the GitHub App linked to the team.
+message GitHubInstallation {
+  // The GitHub user or organization it is installed on.
+  string account_login = 1;
+  // How many of the team's repositories it connects.
+  int32 repository_count = 2;
 }
 
 // Request of RepositoryService.LinkPullRequest.

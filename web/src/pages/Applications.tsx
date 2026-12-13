@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { access, applications, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
-import { navigate, useLocation } from "../router";
+import { navigate } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import type {
   Application,
@@ -32,9 +32,10 @@ import {
   useProofQuery,
 } from "./Proofs";
 import { SlackSettings } from "../components/Slack";
-
-const docsURL =
-  "https://github.com/nomukaiki/prova-observer/blob/main/docs/github-app.md";
+import {
+  GitHubConnectedBanner,
+  GitHubSettingsLink,
+} from "../components/GitHubApp";
 
 const connections: Record<
   string,
@@ -82,63 +83,13 @@ function canManage(me: GetMeResponse) {
   );
 }
 
-function isTeamAdmin(me: GetMeResponse) {
-  return me.kind === "operator" || (me.kind === "user" && me.role === "owner");
-}
-
-/**
- * The GitHub App install button. When the server links installations itself
- * (/github/install), the button stays in this tab: GitHub sends the person back here.
- */
-function InstallGitHub({
-  url,
-  back,
-  me,
-  className,
-}: {
-  url: string;
-  back?: string;
-  me: GetMeResponse;
-  className?: string;
-}) {
-  if (!url) {
-    return (
-      <>
-        This server has no GitHub App yet.{" "}
-        <a href={docsURL}>How to set one up</a>.
-      </>
-    );
-  }
-  if (!url.endsWith("/github/install")) {
-    return (
-      <a className={className} href={url} target="_blank" rel="noreferrer">
-        Install on GitHub
-      </a>
-    );
-  }
-  if (!isTeamAdmin(me))
-    return <>Ask a team admin to install Prova's GitHub App.</>;
-  return (
-    <a
-      className={className}
-      href={back ? `${url}?return=${encodeURIComponent(back)}` : url}
-    >
-      Install on GitHub
-    </a>
-  );
-}
-
 /** A banner when some repositories cannot report pull request states. */
 function ConnectBanner({
   repos,
   installUrl,
-  back,
-  me,
 }: {
   repos: Repository[];
   installUrl: string;
-  back?: string;
-  me: GetMeResponse;
 }) {
   const off = repos.filter((r) => r.connection === "unreachable");
   if (off.length === 0) return null;
@@ -152,23 +103,7 @@ function ConnectBanner({
         not connected: {names}.
       </strong>{" "}
       Prova can't see their pull requests, so their proofs stay in Ready after
-      merging. <InstallGitHub url={installUrl} back={back} me={me} />
-    </div>
-  );
-}
-
-/** Shown once GitHub sends the person back after installing the App. */
-function ConnectedBanner() {
-  const { parts, query } = useLocation();
-  if (query.get("github") !== "connected") return null;
-  return (
-    <div className="banner ok" role="status">
-      <strong>GitHub is connected.</strong> The repositories you picked now show
-      as Connected, and their proofs move to Archived when their pull requests
-      merge.{" "}
-      <button className="link" onClick={() => navigate("/" + parts.join("/"))}>
-        Dismiss
-      </button>
+      merging. {installUrl && <GitHubSettingsLink />}
     </div>
   );
 }
@@ -229,11 +164,10 @@ export function Applications({ me }: { me: GetMeResponse }) {
         <Loading />
       ) : (
         <>
-          <ConnectedBanner />
+          <GitHubConnectedBanner />
           <ConnectBanner
             repos={allRepos}
             installUrl={list.data.githubAppInstallUrl}
-            me={me}
           />
           {apps.length === 0 ? (
             <Empty title="No applications yet">
@@ -609,7 +543,6 @@ function AppPage({
     <Onboarding
       a={a}
       setup={setup}
-      me={me}
       manage={manage}
       tick={tick}
       onChange={reload}
@@ -622,7 +555,6 @@ function AppPage({
       <Repositories
         a={a}
         installUrl={setup.githubAppInstallUrl}
-        me={me}
         manage={manage}
         onChange={reload}
       />
@@ -713,12 +645,10 @@ function AppPage({
           </>
         }
       >
-        <ConnectedBanner />
+        <GitHubConnectedBanner />
         <ConnectBanner
           repos={a.repositories}
           installUrl={setup.githubAppInstallUrl}
-          back={path}
-          me={me}
         />
         {main}
       </SideLayout>
@@ -757,14 +687,12 @@ function AgentSetupSection({
 function Onboarding({
   a,
   setup,
-  me,
   manage,
   tick,
   onChange,
 }: {
   a: Application;
   setup: ApplicationSetup;
-  me: GetMeResponse;
   manage: boolean;
   tick: number;
   onChange: () => void;
@@ -822,17 +750,11 @@ function Onboarding({
             <p className="small muted">
               Prova follows its pull requests so proofs move to Archived when
               they merge. Private repositories need Prova's GitHub App.{" "}
-              {!setup.githubAppInstallUrl && <InstallGitHub url="" me={me} />}
-            </p>
-          )}
-          {!repoDone && setup.githubAppInstallUrl && (
-            <p>
-              <InstallGitHub
-                url={setup.githubAppInstallUrl}
-                back={`/apps/${a.id}`}
-                me={me}
-                className="button small primary"
-              />
+              {setup.githubAppInstallUrl && (
+                <GitHubSettingsLink>
+                  Connect GitHub in Settings
+                </GitHubSettingsLink>
+              )}
             </p>
           )}
         </li>
@@ -987,13 +909,11 @@ function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
 function Repositories({
   a,
   installUrl,
-  me,
   manage,
   onChange,
 }: {
   a: Application;
   installUrl: string;
-  me: GetMeResponse;
   manage: boolean;
   onChange: () => void;
 }) {
@@ -1044,11 +964,7 @@ function Repositories({
                   </td>
                   <td className="actions">
                     {r.connection !== "github_app" && installUrl && (
-                      <InstallGitHub
-                        url={installUrl}
-                        back={`/apps/${a.id}/repositories`}
-                        me={me}
-                      />
+                      <GitHubSettingsLink>Connect GitHub</GitHubSettingsLink>
                     )}
                     {manage && (
                       <button className="link danger" onClick={() => remove(r)}>

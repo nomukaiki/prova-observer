@@ -51,6 +51,20 @@ func (s *Server) ListRepositories(ctx context.Context, _ *connect.Request[provav
 	return connect.NewResponse(out), nil
 }
 
+// GetGitHubApp implements RepositoryService: the team's installations of the GitHub App,
+// shown in Settings > GitHub.
+func (s *Server) GetGitHubApp(ctx context.Context, _ *connect.Request[provav1.GetGitHubAppRequest]) (*connect.Response[provav1.GetGitHubAppResponse], error) {
+	list, err := s.st.ListInstallations(ctx, principal(ctx).OrgID)
+	if err != nil {
+		return nil, storeErr(err, "github installations")
+	}
+	out := &provav1.GetGitHubAppResponse{InstallUrl: s.installURL(ctx)}
+	for _, in := range list {
+		out.Installations = append(out.Installations, &provav1.GitHubInstallation{AccountLogin: in.AccountLogin, RepositoryCount: int32(in.RepositoryCount)})
+	}
+	return connect.NewResponse(out), nil
+}
+
 // LinkPullRequest implements RepositoryService.
 func (s *Server) LinkPullRequest(ctx context.Context, req *connect.Request[provav1.LinkPullRequestRequest]) (*connect.Response[provav1.LinkPullRequestResponse], error) {
 	m := req.Msg

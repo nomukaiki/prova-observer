@@ -1,6 +1,6 @@
 # 0021. Install on GitHub returns to Prova
 
-Status: Accepted (2026-12-11)
+Status: Accepted (2026-12-11); moving between teams and the Settings page: ADR 0035
 
 ## Context
 Private repositories need Prova's GitHub App (ADR 0017). Installing it meant leaving Prova

@@ -100,7 +100,8 @@ request description (ADR 0016).
 With the App's OAuth client configured, the web UI's *Install on GitHub* goes through
 `/github/install` and GitHub returns to `/github/setup`, which links the installation to the
 team named in a signed state once the person's own GitHub token shows they can see it
-(ADR 0021).
+(ADR 0021). The button lives in Settings > GitHub; an admin of two teams can move an
+installation between them (ADR 0035).
 
 ## Single origin
 
