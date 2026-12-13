@@ -27,6 +27,7 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequ
 	}
 	if org, err := s.st.GetOrg(ctx, p.OrgID); err == nil {
 		out.TeamName = org.Name
+		out.TeamAddress = s.teamAddress(org)
 	}
 	if s.o.Sessions != nil && p.SessionCSRF != "" {
 		out.SignOutUrl = s.o.Sessions.SignOutPath()

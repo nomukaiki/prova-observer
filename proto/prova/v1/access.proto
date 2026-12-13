@@ -45,6 +45,9 @@ service AccessService {
   // Makes a person an owner (admin) or a member. Team owners only; the last owner cannot
   // be demoted.
   rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse) {}
+  // Renames the team and, on a deployment that gives each team its own address
+  // (GetMeResponse.team_address), changes that address. Team owners (admins) only.
+  rpc UpdateTeam(UpdateTeamRequest) returns (UpdateTeamResponse) {}
 }
 
 // Request of AccessService.GetMe.
@@ -73,6 +76,20 @@ message GetMeResponse {
   string account_url = 12;
   // Version of the server, e.g. a release tag or commit (also on /healthz).
   string version = 13;
+  // The team's own address on a distribution that gives each team one (prova-cloud:
+  // <label>.prova.observer); unset on a single-team deployment.
+  TeamAddress team_address = 14;
+}
+
+// A team's address: prefix + label + suffix, e.g. "https://" + "acme" + ".prova.observer".
+message TeamAddress {
+  // The part team admins choose, e.g. acme.
+  string label = 1;
+  string prefix = 2;
+  string suffix = 3;
+  // How long the old address keeps forwarding people and serving connected agents after a
+  // change, in days; 0 when it stops at once.
+  int32 forward_days = 4;
 }
 
 // An MCP client acting as a bot on behalf of its sponsor.
@@ -308,3 +325,20 @@ message SetMemberRoleRequest {
 
 // Response of AccessService.SetMemberRole.
 message SetMemberRoleResponse {}
+
+// Request of AccessService.UpdateTeam.
+message UpdateTeamRequest {
+  // New name; empty keeps the current one.
+  string name = 1;
+  // New address label (see TeamAddress); empty keeps the current one. Refused on a
+  // deployment without team addresses.
+  string address = 2;
+}
+
+// Response of AccessService.UpdateTeam.
+message UpdateTeamResponse {
+  string name = 1;
+  // The team's origin after the change; the web UI moves there when the address changed.
+  string public_url = 2;
+  TeamAddress team_address = 3;
+}

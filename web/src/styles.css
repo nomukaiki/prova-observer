@@ -876,3 +876,8 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 @media (hover: none) and (pointer: coarse) {
   input:not([type=checkbox]):not([type=radio]), select, textarea, .composer textarea, .step-pick { font-size: max(16px, 1em) !important; }
 }
+
+/* Settings > Team: the address label between its fixed prefix and suffix. */
+.address-input { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+.address-input input { flex: 1 1 8rem; min-width: 0; }
+.notice { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 0.6rem 0.9rem; }
