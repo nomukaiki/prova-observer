@@ -84,6 +84,8 @@ message AccountMenu {
   repeated AccountMenuTeam teams = 1;
   // Links in menu order, e.g. Create a team, Invites.
   repeated AccountMenuLink links = 2;
+  // A link also shown in the top bar, e.g. Invite people while the team is new; unset hides it.
+  AccountMenuLink top_link = 3;
 }
 
 // A team in the person's menu.

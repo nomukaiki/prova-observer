@@ -14,7 +14,10 @@ stays the only level.
   (Admin or Member) and the team, then a distribution's additions, then Sign out.
 - `api.Options.AccountMenu(ctx, team, user)` returns those additions: the teams the person is
   in (the menu lists them under "Switch team" when there is more than one) and ordered links
-  such as Create a team and Invites. Nil, or a nil result, adds nothing.
+  such as Create a team and Invites, and optionally one `TopLink` shown in the top bar too
+  (hosted Prova shows Invite people there while a team is new). When the distribution sets a
+  menu, the top bar shows only that link; otherwise it keeps its old Invite people link.
+  Nil, or a nil result, adds nothing.
 - `GetMeResponse.account_menu` (field 15) carries them for people only; agents and tokens get
   none. Field 14 is left to `team_address` (ADR 0032).
 

@@ -78,10 +78,20 @@ export function App() {
           ))}
         </nav>
         <div className="spacer" />
-        {me.data?.accountUrl && me.data.kind === "user" && me.data.role === "owner" && (
-          <a className="small invite" href={`${me.data.accountUrl}/invite`}>
-            Invite people
-          </a>
+        {me.data?.accountMenu ? (
+          me.data.accountMenu.topLink && (
+            <a className="small invite" href={me.data.accountMenu.topLink.url}>
+              {me.data.accountMenu.topLink.label}
+            </a>
+          )
+        ) : (
+          me.data?.accountUrl &&
+          me.data.kind === "user" &&
+          me.data.role === "owner" && (
+            <a className="small invite" href={`${me.data.accountUrl}/invite`}>
+              Invite people
+            </a>
+          )
         )}
         {me.data && (me.data.kind === "user" ? (
           <UserMenu me={me.data} onSignOut={me.data.signOutUrl ? () => signOut(me.data!.signOutUrl) : undefined} />

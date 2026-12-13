@@ -16,6 +16,8 @@ type AccountMenu struct {
 	Teams []AccountMenuTeam
 	// Links in menu order.
 	Links []AccountMenuLink
+	// TopLink is also shown in the top bar (e.g. Invite people while the team is new).
+	TopLink *AccountMenuLink
 }
 
 // AccountMenuTeam is a team in the menu.
@@ -47,6 +49,9 @@ func (s *Server) accountMenu(ctx context.Context, p *auth.Principal) *provav1.Ac
 	}
 	for _, l := range m.Links {
 		out.Links = append(out.Links, &provav1.AccountMenuLink{Label: l.Label, Url: l.URL})
+	}
+	if m.TopLink != nil {
+		out.TopLink = &provav1.AccountMenuLink{Label: m.TopLink.Label, Url: m.TopLink.URL}
 	}
 	return out
 }

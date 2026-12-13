@@ -21,8 +21,9 @@ func TestGetMeAccountMenu(t *testing.T) {
 		o.AccountMenu = func(_ context.Context, team, user uuid.UUID) (*api.AccountMenu, error) {
 			gotTeam, gotUser = team, user
 			return &api.AccountMenu{
-				Teams: []api.AccountMenuTeam{{Name: "Web", URL: "https://web.example", Current: true, Role: store.RoleMember}, {Name: "Ops", URL: "https://ops.example", Role: store.RoleOwner}},
-				Links: []api.AccountMenuLink{{Label: "Create a team", URL: "https://account.example/#create"}},
+				Teams:   []api.AccountMenuTeam{{Name: "Web", URL: "https://web.example", Current: true, Role: store.RoleMember}, {Name: "Ops", URL: "https://ops.example", Role: store.RoleOwner}},
+				Links:   []api.AccountMenuLink{{Label: "Create a team", URL: "https://account.example/#create"}},
+				TopLink: &api.AccountMenuLink{Label: "Invite people", URL: "https://account.example/invite"},
 			}, nil
 		}
 	})
@@ -33,7 +34,7 @@ func TestGetMeAccountMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := me.Msg.GetAccountMenu()
-	if len(m.GetTeams()) != 2 || !m.GetTeams()[0].GetCurrent() || m.GetTeams()[1].GetRole() != "owner" || m.GetLinks()[0].GetLabel() != "Create a team" {
+	if len(m.GetTeams()) != 2 || !m.GetTeams()[0].GetCurrent() || m.GetTeams()[1].GetRole() != "owner" || m.GetLinks()[0].GetLabel() != "Create a team" || m.GetTopLink().GetLabel() != "Invite people" {
 		t.Fatalf("menu: %+v", m)
 	}
 	if gotTeam != e.orgA || gotUser != alice.id {
