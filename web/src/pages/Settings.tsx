@@ -598,8 +598,8 @@ const sections = [
   { key: "team", label: "Team" },
   { key: "people", label: "People" },
   { key: "mcp", label: "MCP clients" },
-  { key: "slack", label: "Slack" },
   { key: "github", label: "GitHub" },
+  { key: "slack", label: "Slack" },
 ] as const;
 
 /** Which section a plain /settings link opens: links from elsewhere (the Slack callback,
