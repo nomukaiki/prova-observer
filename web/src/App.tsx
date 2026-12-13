@@ -40,7 +40,7 @@ export function App() {
   else if (section === "pulls") page = <PullRequests />;
   else if (section === "apps" && parts[1]) page = <ApplicationDetail id={parts[1]} section={parts[2] ?? ""} me={me.data} />;
   else if (section === "usage") page = <Usage me={me.data} />;
-  else if (section === "settings") page = <Settings me={me.data} reloadMe={me.reload} />;
+  else if (section === "settings") page = <Settings me={me.data} reloadMe={me.reload} section={parts[1] ?? ""} />;
   else if (section === "") page = <Applications me={me.data} />;
   else page = <NotFound />;
 

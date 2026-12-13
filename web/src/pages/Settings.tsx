@@ -9,8 +9,11 @@ import {
   Empty,
   ErrorBox,
   Loading,
+  Link,
   SecretField,
 } from "../components/ui";
+import { useLocation } from "../router";
+import { SideLayout } from "./Proofs";
 import { AgentReady } from "../components/AgentSetup";
 import { SlackSettings } from "../components/Slack";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
@@ -376,7 +379,7 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
         // The session belongs to the old address: sign in on the new one, which a
         // distribution does without asking (its account session is still there).
         window.location.assign(
-          `${res.publicUrl}/auth/login?return=${encodeURIComponent("/settings?moved=1")}`,
+          `${res.publicUrl}/auth/login?return=${encodeURIComponent("/settings/team?moved=1")}`,
         );
         return;
       }
@@ -473,6 +476,7 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
             <label className="field">
               <span>Type {newLabel} to confirm</span>
               <input
+                className="confirm-input"
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 autoCapitalize="off"
@@ -684,13 +688,33 @@ function Members({ me }: { me: GetMeResponse }) {
   );
 }
 
+const sections = [
+  { key: "team", label: "Team" },
+  { key: "people", label: "People" },
+  { key: "slack", label: "Slack" },
+  { key: "mcp", label: "MCP clients" },
+  { key: "github", label: "GitHub Actions" },
+  { key: "tokens", label: "API tokens" },
+] as const;
+
+/** Which section a plain /settings link opens: links from elsewhere (the Slack callback,
+ * Add MCP client) still point at /settings with a query. */
+function defaultSection(query: URLSearchParams): string {
+  if (query.get("slack")) return "slack";
+  if (query.get("add") === "mcp") return "mcp";
+  return "team";
+}
+
 export function Settings({
   me,
   reloadMe,
+  section,
 }: {
   me: GetMeResponse;
   reloadMe: () => void;
+  section: string;
 }) {
+  const { query } = useLocation();
   if (!me.scopes.includes("admin")) {
     return (
       <Empty title="Settings are for people">
@@ -698,17 +722,39 @@ export function Settings({
       </Empty>
     );
   }
+  // One section at a time, picked in a menu on the left, so the page stays short as
+  // settings grow.
+  const current =
+    sections.find((s) => s.key === section)?.key ?? defaultSection(query);
+  let main;
+  if (current === "people") main = <Members me={me} />;
+  else if (current === "slack") main = <SlackSettings back="/settings" />;
+  else if (current === "mcp") main = <Agents me={me} />;
+  else if (current === "github") main = <TrustPolicies />;
+  else if (current === "tokens") main = <ApiTokens />;
+  else main = <Team me={me} onSaved={reloadMe} />;
   return (
     <>
       <div className="page-head">
         <h1>Settings</h1>
       </div>
-      <Team me={me} onSaved={reloadMe} />
-      <Members me={me} />
-      <SlackSettings back="/settings" />
-      <Agents me={me} />
-      <TrustPolicies />
-      <ApiTokens />
+      <SideLayout
+        side={
+          <nav className="side-group" aria-label="Settings">
+            {sections.map((s) => (
+              <Link
+                key={s.key}
+                to={`/settings/${s.key}`}
+                className={`side-link ${current === s.key ? "on" : ""}`}
+              >
+                {s.label}
+              </Link>
+            ))}
+          </nav>
+        }
+      >
+        {main}
+      </SideLayout>
     </>
   );
 }
