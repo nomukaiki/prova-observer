@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -19,7 +20,9 @@ import (
 const (
 	maxRedirectURIs   = 10
 	maxURILength      = 2000
-	cimdCacheTTL      = time.Hour
+	cimdDefaultTTL    = time.Hour      // when the document sends no Cache-Control max-age
+	cimdMaxTTL        = 24 * time.Hour // upper bound on max-age
+	cimdStaleTTL      = 24 * time.Hour // a copy this old still serves while the client's host is down
 	cimdMaxBytes      = 64 << 10
 	registerMaxBytes  = 16 << 10
 	maxClientNameRune = 200
@@ -86,8 +89,7 @@ func (c *Client) allowsRedirect(uri string) bool {
 	return false
 }
 
-// DisplayName is the client name to show people, with the metadata-document host for
-// metadata-document clients.
+// DisplayName is the client name to show people.
 func (c *Client) DisplayName() string {
 	name := c.Name
 	if name == "" {
@@ -99,40 +101,85 @@ func (c *Client) DisplayName() string {
 // isMetadataDocumentID reports whether id is a Client ID Metadata Document URL.
 func isMetadataDocumentID(id string) bool { return strings.HasPrefix(id, "https://") }
 
-// resolveClient returns the client for client_id, fetching (and caching) its metadata
-// document when client_id is an https URL. It returns nil for unknown clients.
-func (s *Server) resolveClient(ctx context.Context, id string) (*Client, error) {
+// errUnreachable marks a metadata document fetch that failed on the network or with a 5xx,
+// as opposed to a document that was fetched and refused.
+var errUnreachable = errors.New("unreachable")
+
+// resolveClient returns the client for client_id, or nil and a reason to show the person
+// for unknown or refused clients. An https client_id is a Client ID Metadata Document: it
+// is fetched, validated and cached for as long as its Cache-Control allows (an hour by
+// default, at most a day). While the client's host is unreachable, a copy fetched in the
+// last day is still used; a document that is gone or invalid is not.
+func (s *Server) resolveClient(ctx context.Context, id string) (*Client, string, error) {
+	const unknown = "Unknown application (client_id). Ask the application to register again."
 	if id == "" || len(id) > maxURILength {
-		return nil, nil
+		return nil, unknown, nil
 	}
 	c, err := s.o.Store.getClient(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if !isMetadataDocumentID(id) {
-		if c != nil && c.Kind != "dcr" {
-			return nil, nil
+		if c == nil || c.Kind != "dcr" {
+			return nil, unknown, nil
 		}
-		return c, nil
+		return c, "", nil
 	}
-	if c != nil && c.Kind == "cimd" && time.Since(c.FetchedAt) < cimdCacheTTL {
-		return c, nil
+	if c != nil && c.Kind != "cimd" {
+		c = nil
 	}
-	fetched, err := s.fetchMetadataDocument(ctx, id)
+	now := time.Now()
+	if c != nil && c.fresh(now) {
+		return c, "", nil
+	}
+	fetched, err := s.fetchMetadataDocument(ctx, id, now)
 	if err != nil {
+		if c != nil && errors.Is(err, errUnreachable) && now.Sub(c.FetchedAt) < cimdStaleTTL {
+			s.log.Warn("oauth: client metadata document unreachable, using cached copy", "client_id", id, "err", err)
+			return c, "", nil
+		}
 		s.log.Info("oauth: client metadata document rejected", "client_id", id, "err", err)
-		return nil, nil
+		return nil, fmt.Sprintf("Prova could not use the client metadata document of this application (%s): %v.", hostOf(id), err), nil
 	}
 	if err := s.o.Store.saveClient(ctx, fetched); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return fetched, nil
+	return fetched, "", nil
+}
+
+// fresh reports whether a cached metadata document may be used without fetching it again.
+// Rows from before expires_at existed fall back to the default lifetime.
+func (c *Client) fresh(now time.Time) bool {
+	if !c.ExpiresAt.IsZero() {
+		return now.Before(c.ExpiresAt)
+	}
+	return !c.FetchedAt.IsZero() && now.Sub(c.FetchedAt) < cimdDefaultTTL
+}
+
+// cacheLifetime returns how long a metadata document may be reused, from its
+// Cache-Control header: no-store and no-cache mean every authorization fetches it again,
+// max-age is honoured up to a day, and anything else gets an hour.
+func cacheLifetime(h http.Header) time.Duration {
+	ttl := cimdDefaultTTL
+	for _, part := range strings.Split(strings.Join(h.Values("Cache-Control"), ","), ",") {
+		k, v, _ := strings.Cut(strings.TrimSpace(strings.ToLower(part)), "=")
+		switch k {
+		case "no-store", "no-cache":
+			return 0
+		case "max-age", "s-maxage":
+			if n, err := strconv.Atoi(strings.Trim(v, `"`)); err == nil && n >= 0 {
+				ttl = time.Duration(n) * time.Second
+			}
+		}
+	}
+	return min(ttl, cimdMaxTTL)
 }
 
 type clientMetadata struct {
 	ClientID                string   `json:"client_id"`
 	ClientName              string   `json:"client_name"`
 	ClientURI               string   `json:"client_uri"`
+	LogoURI                 string   `json:"logo_uri"`
 	RedirectURIs            []string `json:"redirect_uris"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
 	GrantTypes              []string `json:"grant_types"`
@@ -167,18 +214,33 @@ func (m *clientMetadata) validate() error {
 	if len([]rune(m.ClientName)) > maxClientNameRune {
 		return errors.New("client_name is too long")
 	}
-	if m.ClientURI != "" {
-		if u, err := url.Parse(m.ClientURI); err != nil || u.Scheme != "https" || len(m.ClientURI) > maxURILength {
-			m.ClientURI = "" // informational only
-		}
-	}
+	// client_uri and logo_uri are informational: anything but a plain https URL is dropped.
+	m.ClientURI = httpsURLOrEmpty(m.ClientURI)
+	m.LogoURI = httpsURLOrEmpty(m.LogoURI)
 	return nil
 }
 
-func (s *Server) fetchMetadataDocument(ctx context.Context, id string) (*Client, error) {
+func httpsURLOrEmpty(raw string) string {
+	if raw == "" || len(raw) > maxURILength {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+		return ""
+	}
+	return u.String()
+}
+
+func (s *Server) fetchMetadataDocument(ctx context.Context, id string, now time.Time) (*Client, error) {
 	u, err := url.Parse(id)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.Path == "" || u.Path == "/" || u.Fragment != "" || u.User != nil {
 		return nil, errors.New("client_id must be an https URL with a path")
+	}
+	// Dot segments would let one URL name another document (draft-ietf-oauth-client-id-metadata-document §3).
+	for _, seg := range strings.Split(u.EscapedPath(), "/") {
+		if seg == "." || seg == ".." {
+			return nil, errors.New("client_id must not contain dot path segments")
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -189,30 +251,34 @@ func (s *Server) fetchMetadataDocument(ctx context.Context, id string) (*Client,
 	req.Header.Set("Accept", "application/json")
 	res, err := s.o.MetadataClient.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", errUnreachable, err)
 	}
 	defer res.Body.Close()
+	if res.StatusCode >= 500 {
+		return nil, fmt.Errorf("%w: HTTP %d", errUnreachable, res.StatusCode)
+	}
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("metadata document: HTTP %d", res.StatusCode)
+		return nil, fmt.Errorf("HTTP %d", res.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, cimdMaxBytes+1))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %v", errUnreachable, err)
 	}
 	if len(body) > cimdMaxBytes {
-		return nil, errors.New("metadata document is too large")
+		return nil, errors.New("the document is too large")
 	}
 	var m clientMetadata
 	if err := json.Unmarshal(body, &m); err != nil {
-		return nil, fmt.Errorf("metadata document: %w", err)
+		return nil, errors.New("the document is not a JSON object")
 	}
 	if m.ClientID != id {
-		return nil, errors.New("metadata document client_id does not match its URL")
+		return nil, errors.New("its client_id does not match its URL")
 	}
 	if err := m.validate(); err != nil {
 		return nil, err
 	}
-	return &Client{ID: id, Kind: "cimd", Name: m.ClientName, ClientURI: m.ClientURI, RedirectURIs: m.RedirectURIs, FetchedAt: time.Now()}, nil
+	return &Client{ID: id, Kind: "cimd", Name: m.ClientName, ClientURI: m.ClientURI, LogoURI: m.LogoURI,
+		RedirectURIs: m.RedirectURIs, FetchedAt: now, ExpiresAt: now.Add(cacheLifetime(res.Header))}, nil
 }
 
 // register implements RFC 7591 dynamic client registration for public clients.

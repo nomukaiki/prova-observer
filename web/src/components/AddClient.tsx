@@ -290,7 +290,7 @@ function AddApp({ c, mcpUrl }: { c: Client; mcpUrl: string }) {
         <BrandButton icon="claude" href={claudeLink(mcpUrl)} newTab>
           Add to Claude
         </BrandButton>
-        <p className="muted small">Adding a custom connector by hand? Paste this server URL.</p>
+        <p className="muted small">Adding a custom connector by hand? Paste this server URL and leave the OAuth client ID and secret empty: Claude identifies itself to Prova.</p>
         <CopyField label="MCP server" value={mcpUrl} />
         {local && <p className="muted small">Claude connects from the internet, so this needs Prova on a public HTTPS address.</p>}
       </>

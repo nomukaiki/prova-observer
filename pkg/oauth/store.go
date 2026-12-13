@@ -25,34 +25,42 @@ type Client struct {
 	Kind         string // "dcr" or "cimd"
 	Name         string
 	ClientURI    string
+	LogoURI      string // cimd only: https logo from the metadata document
 	RedirectURIs []string
 	FetchedAt    time.Time // cimd only
+	ExpiresAt    time.Time // cimd only: refetch after this (HTTP caching)
 }
 
 func (st *Store) getClient(ctx context.Context, id string) (*Client, error) {
 	c := &Client{}
-	var fetched *time.Time
-	err := st.pg.QueryRow(ctx, `SELECT id, kind, name, client_uri, redirect_uris, fetched_at FROM oauth_clients WHERE id = $1`, id).
-		Scan(&c.ID, &c.Kind, &c.Name, &c.ClientURI, &c.RedirectURIs, &fetched)
+	var fetched, expires *time.Time
+	err := st.pg.QueryRow(ctx, `SELECT id, kind, name, client_uri, logo_uri, redirect_uris, fetched_at, expires_at FROM oauth_clients WHERE id = $1`, id).
+		Scan(&c.ID, &c.Kind, &c.Name, &c.ClientURI, &c.LogoURI, &c.RedirectURIs, &fetched, &expires)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if fetched != nil {
 		c.FetchedAt = *fetched
 	}
+	if expires != nil {
+		c.ExpiresAt = *expires
+	}
 	return c, err
 }
 
 func (st *Store) saveClient(ctx context.Context, c *Client) error {
-	var fetched *time.Time
+	var fetched, expires *time.Time
 	if !c.FetchedAt.IsZero() {
 		fetched = &c.FetchedAt
 	}
-	_, err := st.pg.Exec(ctx, `INSERT INTO oauth_clients (id, kind, name, client_uri, redirect_uris, fetched_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, client_uri = EXCLUDED.client_uri,
-			redirect_uris = EXCLUDED.redirect_uris, fetched_at = EXCLUDED.fetched_at`,
-		c.ID, c.Kind, c.Name, c.ClientURI, c.RedirectURIs, fetched)
+	if !c.ExpiresAt.IsZero() {
+		expires = &c.ExpiresAt
+	}
+	_, err := st.pg.Exec(ctx, `INSERT INTO oauth_clients (id, kind, name, client_uri, logo_uri, redirect_uris, fetched_at, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, client_uri = EXCLUDED.client_uri, logo_uri = EXCLUDED.logo_uri,
+			redirect_uris = EXCLUDED.redirect_uris, fetched_at = EXCLUDED.fetched_at, expires_at = EXCLUDED.expires_at`,
+		c.ID, c.Kind, c.Name, c.ClientURI, c.LogoURI, c.RedirectURIs, fetched, expires)
 	return err
 }
 
