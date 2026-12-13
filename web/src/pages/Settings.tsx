@@ -667,7 +667,9 @@ export function Settings({
       <div className="page-head">
         <h1>Settings</h1>
       </div>
-      <Team me={me} onSaved={reloadMe} />
+      {/* A distribution that hosts many teams (accountUrl) manages them on its account
+          site; Settings keeps to the team's day-to-day work. */}
+      {!me.accountUrl && <Team me={me} onSaved={reloadMe} />}
       <Members me={me} />
       <SlackSettings back="/settings" />
       <Agents me={me} />

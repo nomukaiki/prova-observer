@@ -17,7 +17,9 @@ that a team's admin can edit both.
   `UpdateTeam` calls `Change`, which validates the label, keeps it unique and does whatever
   moving the team needs. Its `*connect.Error` reaches the person as it is. The address
   changes before the name, so a refused address changes nothing.
-- **Settings > Team** shows the name (and the address where there is one). Admins edit them;
+- **Settings > Team** (single-team deployments only; a distribution with an account site,
+  `AccountURL`, manages the team there and Settings keeps to day-to-day work, per Joao
+  2026-12-13) shows the name (and the address where there is one). Admins edit them;
   others read them. Changing the address asks first, says where people and MCP clients go
   and how long the old address keeps working, then moves the browser to the new origin, where
   the distribution signs the person in again.
