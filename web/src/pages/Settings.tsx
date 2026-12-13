@@ -342,9 +342,14 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [typed, setTyped] = useState("");
   const newLabel = label.trim().toLowerCase();
   const moving = !!addr && newLabel !== "" && newLabel !== addr.label;
-  const changed = name.trim() !== me.teamName || moving;
+  // Without forwarding a move breaks every link and MCP client at once (ADR 0032), so the
+  // admin types the new address to confirm.
+  const breaking = moving && addr!.forwardDays === 0;
+  const confirmed = !breaking || typed.trim().toLowerCase() === newLabel;
+  const changed = (name.trim() !== me.teamName || moving) && confirmed;
   const shown = (l: string) => `${addr?.prefix ?? ""}${l}${addr?.suffix ?? ""}`;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -352,6 +357,7 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
     setNotice("");
     if (
       moving &&
+      !breaking &&
       !confirm(
         `Move this team to ${shown(newLabel)}? Everyone signs in there from now on, and MCP clients should be pointed at ${shown(newLabel)}/mcp.` +
           (addr!.forwardDays > 0
@@ -399,8 +405,8 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
       </div>
       {moved && addr && (
         <p className="notice">
-          The team now lives at <strong>{shown(addr.label)}</strong>. Update the
-          MCP URL in your agents to {shown(addr.label)}/mcp.
+          The team now lives at <strong>{shown(addr.label)}</strong>. Reconnect
+          your MCP clients to {shown(addr.label)}/mcp.
         </p>
       )}
       <form className="card" onSubmit={save}>
@@ -439,20 +445,50 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
               />
               <span className="muted">{addr.suffix}</span>
             </div>
-            {moving && (
+            {moving && !breaking && (
               <small className="muted">
-                People and agents move to {shown(newLabel)}.
-                {addr.forwardDays > 0 &&
-                  ` The old address forwards to it for ${addr.forwardDays} days, and nobody else can take it in that time.`}
+                People and agents move to {shown(newLabel)}. The old address
+                forwards to it for {addr.forwardDays} days, and nobody else can
+                take it in that time.
               </small>
             )}
           </label>
         )}
+        {breaking && (
+          <div className="danger-zone">
+            <strong>
+              {shown(addr!.label)} stops working as soon as you save.
+            </strong>
+            <ul>
+              <li>
+                Links to it in pull requests, Slack and bookmarks stop working.
+                Nothing forwards to the new address.
+              </li>
+              <li>
+                Connected MCP clients stop working. Reconnect them to{" "}
+                {shown(newLabel)}/mcp.
+              </li>
+              <li>Everyone in the team signs in again at {shown(newLabel)}.</li>
+            </ul>
+            <label className="field">
+              <span>Type {newLabel} to confirm</span>
+              <input
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+            </label>
+          </div>
+        )}
         {error && <p className="error-text">{error}</p>}
         {notice && <p className="muted">{notice}</p>}
         {isAdmin && (
-          <button className="button primary" disabled={!changed || saving}>
-            {saving ? "Saving…" : moving ? "Save and move" : "Save"}
+          <button
+            className={`button ${breaking ? "danger" : "primary"}`}
+            disabled={!changed || saving}
+          >
+            {saving ? "Saving…" : moving ? "Move team" : "Save"}
           </button>
         )}
       </form>
