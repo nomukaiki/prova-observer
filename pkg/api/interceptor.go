@@ -24,6 +24,7 @@ var procedureScopes = map[string]string{
 	"ListApps":         auth.ScopeProofsRead,
 	"GetPullRequest":   auth.ScopeProofsRead,
 	"ListPullRequests": auth.ScopeProofsRead,
+	"GetGitHubApp":     auth.ScopeProofsRead,
 	"ListApplications": auth.ScopeProofsRead,
 	"GetApplication":   auth.ScopeProofsRead,
 	"GetUsage":         auth.ScopeProofsRead,

@@ -15,6 +15,7 @@ import { useLocation } from "../router";
 import { SideLayout } from "./Proofs";
 import { AgentReady } from "../components/AgentSetup";
 import { SlackSettings } from "../components/Slack";
+import { GitHubAppSettings } from "../components/GitHubApp";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 function Agents({ me }: { me: GetMeResponse }) {
@@ -767,7 +768,13 @@ export function Settings({
   if (current === "people") main = <Members me={me} />;
   else if (current === "slack") main = <SlackSettings back="/settings" />;
   else if (current === "mcp") main = <Agents me={me} />;
-  else if (current === "github") main = <TrustPolicies />;
+  else if (current === "github")
+    main = (
+      <>
+        <GitHubAppSettings me={me} />
+        <TrustPolicies />
+      </>
+    );
   else main = <Team me={me} onSaved={reloadMe} />;
   return (
     <>

@@ -253,6 +253,54 @@ func (s *Store) SaveInstallation(ctx context.Context, org uuid.UUID, installatio
 	return err
 }
 
+// MoveInstallation moves an installation from team from to team to. The repositories of
+// team from stop using it. ErrNotFound when it is not linked to from.
+func (s *Store) MoveInstallation(ctx context.Context, installationID int64, from, to uuid.UUID) error {
+	tx, err := s.PG.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx, `UPDATE github_installations SET org_id = $3 WHERE installation_id = $1 AND org_id = $2`, installationID, from, to)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	if _, err := tx.Exec(ctx, `UPDATE repositories SET installation_id = NULL WHERE installation_id = $1 AND org_id = $2`, installationID, from); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// Installation is a GitHub App installation linked to a team.
+type Installation struct {
+	ID              int64
+	AccountLogin    string
+	RepositoryCount int
+}
+
+// ListInstallations lists the team's installations of the GitHub App, by account.
+func (s *Store) ListInstallations(ctx context.Context, org uuid.UUID) ([]Installation, error) {
+	rows, err := s.PG.Query(ctx, `SELECT i.installation_id, i.account_login,
+			(SELECT count(*) FROM repositories r WHERE r.org_id = i.org_id AND r.installation_id = i.installation_id)
+		FROM github_installations i WHERE i.org_id = $1 AND i.suspended_at IS NULL ORDER BY lower(i.account_login), i.installation_id`, org)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Installation
+	for rows.Next() {
+		var in Installation
+		if err := rows.Scan(&in.ID, &in.AccountLogin, &in.RepositoryCount); err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, rows.Err()
+}
+
 // InstallationOrg returns the team of an installation.
 func (s *Store) InstallationOrg(ctx context.Context, installationID int64) (uuid.UUID, error) {
 	var org uuid.UUID
