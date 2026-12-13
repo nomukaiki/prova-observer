@@ -91,9 +91,13 @@ type GetMeResponse struct {
 	TeamAddress *TeamAddress `protobuf:"bytes,14,opt,name=team_address,json=teamAddress,proto3" json:"team_address,omitempty"`
 	// The menu under the person's name, from a distribution that hosts many teams
 	// (api.Options.AccountMenu); unset on a single-team deployment and for agents.
-	AccountMenu   *AccountMenu `protobuf:"bytes,15,opt,name=account_menu,json=accountMenu,proto3" json:"account_menu,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AccountMenu *AccountMenu `protobuf:"bytes,15,opt,name=account_menu,json=accountMenu,proto3" json:"account_menu,omitempty"`
+	// The deployment offers team join links (AccessService.GetJoinLink).
+	JoinLinks bool `protobuf:"varint,16,opt,name=join_links,json=joinLinks,proto3" json:"join_links,omitempty"`
+	// Team admins invite people from Settings even though account_url is set.
+	TeamInvitations bool `protobuf:"varint,17,opt,name=team_invitations,json=teamInvitations,proto3" json:"team_invitations,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetMeResponse) Reset() {
@@ -229,6 +233,20 @@ func (x *GetMeResponse) GetAccountMenu() *AccountMenu {
 		return x.AccountMenu
 	}
 	return nil
+}
+
+func (x *GetMeResponse) GetJoinLinks() bool {
+	if x != nil {
+		return x.JoinLinks
+	}
+	return false
+}
+
+func (x *GetMeResponse) GetTeamInvitations() bool {
+	if x != nil {
+		return x.TeamInvitations
+	}
+	return false
 }
 
 // What a distribution adds to the menu under the person's name.
@@ -2155,8 +2173,11 @@ func (x *CreateInvitationRequest) GetRole() string {
 
 // Response of AccessService.CreateInvitation.
 type CreateInvitationResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Invitation    *Invitation            `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Invitation *Invitation            `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	// A link to send the person, when the deployment has one: they accept the invitation by
+	// opening it. Shown once.
+	Link          string `protobuf:"bytes,2,opt,name=link,proto3" json:"link,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2196,6 +2217,13 @@ func (x *CreateInvitationResponse) GetInvitation() *Invitation {
 		return x.Invitation
 	}
 	return nil
+}
+
+func (x *CreateInvitationResponse) GetLink() string {
+	if x != nil {
+		return x.Link
+	}
+	return ""
 }
 
 // Request of AccessService.RevokeInvitation.
@@ -2571,12 +2599,268 @@ func (x *UpdateTeamResponse) GetTeamAddress() *TeamAddress {
 	return nil
 }
 
+// A team's join link.
+type JoinLink struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// Only people with a verified address at this domain can join through it.
+	Domain        string                 `protobuf:"bytes,2,opt,name=domain,proto3" json:"domain,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *JoinLink) Reset() {
+	*x = JoinLink{}
+	mi := &file_prova_v1_access_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JoinLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JoinLink) ProtoMessage() {}
+
+func (x *JoinLink) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JoinLink.ProtoReflect.Descriptor instead.
+func (*JoinLink) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *JoinLink) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *JoinLink) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *JoinLink) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+// Request of AccessService.GetJoinLink.
+type GetJoinLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetJoinLinkRequest) Reset() {
+	*x = GetJoinLinkRequest{}
+	mi := &file_prova_v1_access_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetJoinLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetJoinLinkRequest) ProtoMessage() {}
+
+func (x *GetJoinLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetJoinLinkRequest.ProtoReflect.Descriptor instead.
+func (*GetJoinLinkRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{46}
+}
+
+// Response of AccessService.GetJoinLink.
+type GetJoinLinkResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset while the team has no join link.
+	JoinLink *JoinLink `protobuf:"bytes,1,opt,name=join_link,json=joinLink,proto3" json:"join_link,omitempty"`
+	// The domain a new link would be for: the caller's.
+	Domain string `protobuf:"bytes,2,opt,name=domain,proto3" json:"domain,omitempty"`
+	// Set when the caller cannot make a join link, e.g. their address is at a public mail
+	// provider.
+	UnavailableReason string `protobuf:"bytes,3,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GetJoinLinkResponse) Reset() {
+	*x = GetJoinLinkResponse{}
+	mi := &file_prova_v1_access_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetJoinLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetJoinLinkResponse) ProtoMessage() {}
+
+func (x *GetJoinLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetJoinLinkResponse.ProtoReflect.Descriptor instead.
+func (*GetJoinLinkResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *GetJoinLinkResponse) GetJoinLink() *JoinLink {
+	if x != nil {
+		return x.JoinLink
+	}
+	return nil
+}
+
+func (x *GetJoinLinkResponse) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *GetJoinLinkResponse) GetUnavailableReason() string {
+	if x != nil {
+		return x.UnavailableReason
+	}
+	return ""
+}
+
+// Request of AccessService.SetJoinLink.
+type SetJoinLinkRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// true: turn the link on, with a new address (the old one stops working); false: off.
+	Enabled       bool `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetJoinLinkRequest) Reset() {
+	*x = SetJoinLinkRequest{}
+	mi := &file_prova_v1_access_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetJoinLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetJoinLinkRequest) ProtoMessage() {}
+
+func (x *SetJoinLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetJoinLinkRequest.ProtoReflect.Descriptor instead.
+func (*SetJoinLinkRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *SetJoinLinkRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+// Response of AccessService.SetJoinLink.
+type SetJoinLinkResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when turned off.
+	JoinLink      *JoinLink `protobuf:"bytes,1,opt,name=join_link,json=joinLink,proto3" json:"join_link,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetJoinLinkResponse) Reset() {
+	*x = SetJoinLinkResponse{}
+	mi := &file_prova_v1_access_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetJoinLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetJoinLinkResponse) ProtoMessage() {}
+
+func (x *SetJoinLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetJoinLinkResponse.ProtoReflect.Descriptor instead.
+func (*SetJoinLinkResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *SetJoinLinkResponse) GetJoinLink() *JoinLink {
+	if x != nil {
+		return x.JoinLink
+	}
+	return nil
+}
+
 var File_prova_v1_access_proto protoreflect.FileDescriptor
 
 const file_prova_v1_access_proto_rawDesc = "" +
 	"\n" +
 	"\x15prova/v1/access.proto\x12\bprova.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x0e\n" +
-	"\fGetMeRequest\"\xd7\x03\n" +
+	"\fGetMeRequest\"\xa1\x04\n" +
 	"\rGetMeResponse\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -2596,7 +2880,10 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"accountUrl\x12\x18\n" +
 	"\aversion\x18\r \x01(\tR\aversion\x128\n" +
 	"\fteam_address\x18\x0e \x01(\v2\x15.prova.v1.TeamAddressR\vteamAddress\x128\n" +
-	"\faccount_menu\x18\x0f \x01(\v2\x15.prova.v1.AccountMenuR\vaccountMenu\"\xa5\x01\n" +
+	"\faccount_menu\x18\x0f \x01(\v2\x15.prova.v1.AccountMenuR\vaccountMenu\x12\x1d\n" +
+	"\n" +
+	"join_links\x18\x10 \x01(\bR\tjoinLinks\x12)\n" +
+	"\x10team_invitations\x18\x11 \x01(\bR\x0fteamInvitations\"\xa5\x01\n" +
 	"\vAccountMenu\x12/\n" +
 	"\x05teams\x18\x01 \x03(\v2\x19.prova.v1.AccountMenuTeamR\x05teams\x12/\n" +
 	"\x05links\x18\x02 \x03(\v2\x19.prova.v1.AccountMenuLinkR\x05links\x124\n" +
@@ -2722,11 +3009,12 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\vinvitations\x18\x02 \x03(\v2\x14.prova.v1.InvitationR\vinvitations\"C\n" +
 	"\x17CreateInvitationRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x12\n" +
-	"\x04role\x18\x02 \x01(\tR\x04role\"P\n" +
+	"\x04role\x18\x02 \x01(\tR\x04role\"d\n" +
 	"\x18CreateInvitationResponse\x124\n" +
 	"\n" +
 	"invitation\x18\x01 \x01(\v2\x14.prova.v1.InvitationR\n" +
-	"invitation\")\n" +
+	"invitation\x12\x12\n" +
+	"\x04link\x18\x02 \x01(\tR\x04link\")\n" +
 	"\x17RevokeInvitationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1a\n" +
 	"\x18RevokeInvitationResponse\".\n" +
@@ -2744,7 +3032,21 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"public_url\x18\x02 \x01(\tR\tpublicUrl\x128\n" +
-	"\fteam_address\x18\x03 \x01(\v2\x15.prova.v1.TeamAddressR\vteamAddress2\x80\f\n" +
+	"\fteam_address\x18\x03 \x01(\v2\x15.prova.v1.TeamAddressR\vteamAddress\"q\n" +
+	"\bJoinLink\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
+	"\x06domain\x18\x02 \x01(\tR\x06domain\x12;\n" +
+	"\vcreate_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"createTime\"\x14\n" +
+	"\x12GetJoinLinkRequest\"\x8d\x01\n" +
+	"\x13GetJoinLinkResponse\x12/\n" +
+	"\tjoin_link\x18\x01 \x01(\v2\x12.prova.v1.JoinLinkR\bjoinLink\x12\x16\n" +
+	"\x06domain\x18\x02 \x01(\tR\x06domain\x12-\n" +
+	"\x12unavailable_reason\x18\x03 \x01(\tR\x11unavailableReason\".\n" +
+	"\x12SetJoinLinkRequest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"F\n" +
+	"\x13SetJoinLinkResponse\x12/\n" +
+	"\tjoin_link\x18\x01 \x01(\v2\x12.prova.v1.JoinLinkR\bjoinLink2\x9c\r\n" +
 	"\rAccessService\x12:\n" +
 	"\x05GetMe\x12\x16.prova.v1.GetMeRequest\x1a\x17.prova.v1.GetMeResponse\"\x00\x12L\n" +
 	"\vCreateAgent\x12\x1c.prova.v1.CreateAgentRequest\x1a\x1d.prova.v1.CreateAgentResponse\"\x00\x12I\n" +
@@ -2765,7 +3067,9 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\fRemoveMember\x12\x1d.prova.v1.RemoveMemberRequest\x1a\x1e.prova.v1.RemoveMemberResponse\"\x00\x12R\n" +
 	"\rSetMemberRole\x12\x1e.prova.v1.SetMemberRoleRequest\x1a\x1f.prova.v1.SetMemberRoleResponse\"\x00\x12I\n" +
 	"\n" +
-	"UpdateTeam\x12\x1b.prova.v1.UpdateTeamRequest\x1a\x1c.prova.v1.UpdateTeamResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
+	"UpdateTeam\x12\x1b.prova.v1.UpdateTeamRequest\x1a\x1c.prova.v1.UpdateTeamResponse\"\x00\x12L\n" +
+	"\vGetJoinLink\x12\x1c.prova.v1.GetJoinLinkRequest\x1a\x1d.prova.v1.GetJoinLinkResponse\"\x00\x12L\n" +
+	"\vSetJoinLink\x12\x1c.prova.v1.SetJoinLinkRequest\x1a\x1d.prova.v1.SetJoinLinkResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
 	file_prova_v1_access_proto_rawDescOnce sync.Once
@@ -2779,7 +3083,7 @@ func file_prova_v1_access_proto_rawDescGZIP() []byte {
 	return file_prova_v1_access_proto_rawDescData
 }
 
-var file_prova_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_prova_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_prova_v1_access_proto_goTypes = []any{
 	(*GetMeRequest)(nil),              // 0: prova.v1.GetMeRequest
 	(*GetMeResponse)(nil),             // 1: prova.v1.GetMeResponse
@@ -2826,7 +3130,12 @@ var file_prova_v1_access_proto_goTypes = []any{
 	(*SetMemberRoleResponse)(nil),     // 42: prova.v1.SetMemberRoleResponse
 	(*UpdateTeamRequest)(nil),         // 43: prova.v1.UpdateTeamRequest
 	(*UpdateTeamResponse)(nil),        // 44: prova.v1.UpdateTeamResponse
-	(*timestamppb.Timestamp)(nil),     // 45: google.protobuf.Timestamp
+	(*JoinLink)(nil),                  // 45: prova.v1.JoinLink
+	(*GetJoinLinkRequest)(nil),        // 46: prova.v1.GetJoinLinkRequest
+	(*GetJoinLinkResponse)(nil),       // 47: prova.v1.GetJoinLinkResponse
+	(*SetJoinLinkRequest)(nil),        // 48: prova.v1.SetJoinLinkRequest
+	(*SetJoinLinkResponse)(nil),       // 49: prova.v1.SetJoinLinkResponse
+	(*timestamppb.Timestamp)(nil),     // 50: google.protobuf.Timestamp
 }
 var file_prova_v1_access_proto_depIdxs = []int32{
 	5,  // 0: prova.v1.GetMeResponse.team_address:type_name -> prova.v1.TeamAddress
@@ -2834,69 +3143,76 @@ var file_prova_v1_access_proto_depIdxs = []int32{
 	3,  // 2: prova.v1.AccountMenu.teams:type_name -> prova.v1.AccountMenuTeam
 	4,  // 3: prova.v1.AccountMenu.links:type_name -> prova.v1.AccountMenuLink
 	4,  // 4: prova.v1.AccountMenu.top_link:type_name -> prova.v1.AccountMenuLink
-	45, // 5: prova.v1.Agent.create_time:type_name -> google.protobuf.Timestamp
-	45, // 6: prova.v1.Agent.last_seen_time:type_name -> google.protobuf.Timestamp
-	45, // 7: prova.v1.Agent.revoke_time:type_name -> google.protobuf.Timestamp
+	50, // 5: prova.v1.Agent.create_time:type_name -> google.protobuf.Timestamp
+	50, // 6: prova.v1.Agent.last_seen_time:type_name -> google.protobuf.Timestamp
+	50, // 7: prova.v1.Agent.revoke_time:type_name -> google.protobuf.Timestamp
 	6,  // 8: prova.v1.CreateAgentResponse.agent:type_name -> prova.v1.Agent
 	6,  // 9: prova.v1.ListAgentsResponse.agents:type_name -> prova.v1.Agent
-	45, // 10: prova.v1.ApiToken.create_time:type_name -> google.protobuf.Timestamp
-	45, // 11: prova.v1.ApiToken.expire_time:type_name -> google.protobuf.Timestamp
-	45, // 12: prova.v1.ApiToken.last_used_time:type_name -> google.protobuf.Timestamp
+	50, // 10: prova.v1.ApiToken.create_time:type_name -> google.protobuf.Timestamp
+	50, // 11: prova.v1.ApiToken.expire_time:type_name -> google.protobuf.Timestamp
+	50, // 12: prova.v1.ApiToken.last_used_time:type_name -> google.protobuf.Timestamp
 	17, // 13: prova.v1.CreateApiTokenResponse.api_token:type_name -> prova.v1.ApiToken
 	17, // 14: prova.v1.ListApiTokensResponse.api_tokens:type_name -> prova.v1.ApiToken
-	45, // 15: prova.v1.TrustPolicy.create_time:type_name -> google.protobuf.Timestamp
+	50, // 15: prova.v1.TrustPolicy.create_time:type_name -> google.protobuf.Timestamp
 	24, // 16: prova.v1.CreateTrustPolicyRequest.policy:type_name -> prova.v1.TrustPolicy
 	24, // 17: prova.v1.CreateTrustPolicyResponse.policy:type_name -> prova.v1.TrustPolicy
 	24, // 18: prova.v1.ListTrustPoliciesResponse.policies:type_name -> prova.v1.TrustPolicy
-	45, // 19: prova.v1.Member.join_time:type_name -> google.protobuf.Timestamp
-	45, // 20: prova.v1.Member.last_sign_in_time:type_name -> google.protobuf.Timestamp
-	45, // 21: prova.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
-	45, // 22: prova.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
+	50, // 19: prova.v1.Member.join_time:type_name -> google.protobuf.Timestamp
+	50, // 20: prova.v1.Member.last_sign_in_time:type_name -> google.protobuf.Timestamp
+	50, // 21: prova.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
+	50, // 22: prova.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
 	31, // 23: prova.v1.ListMembersResponse.members:type_name -> prova.v1.Member
 	32, // 24: prova.v1.ListMembersResponse.invitations:type_name -> prova.v1.Invitation
 	32, // 25: prova.v1.CreateInvitationResponse.invitation:type_name -> prova.v1.Invitation
 	5,  // 26: prova.v1.UpdateTeamResponse.team_address:type_name -> prova.v1.TeamAddress
-	0,  // 27: prova.v1.AccessService.GetMe:input_type -> prova.v1.GetMeRequest
-	7,  // 28: prova.v1.AccessService.CreateAgent:input_type -> prova.v1.CreateAgentRequest
-	9,  // 29: prova.v1.AccessService.ListAgents:input_type -> prova.v1.ListAgentsRequest
-	11, // 30: prova.v1.AccessService.RotateAgentToken:input_type -> prova.v1.RotateAgentTokenRequest
-	15, // 31: prova.v1.AccessService.RevokeAgent:input_type -> prova.v1.RevokeAgentRequest
-	13, // 32: prova.v1.AccessService.GetSetupPrompt:input_type -> prova.v1.GetSetupPromptRequest
-	18, // 33: prova.v1.AccessService.CreateApiToken:input_type -> prova.v1.CreateApiTokenRequest
-	20, // 34: prova.v1.AccessService.ListApiTokens:input_type -> prova.v1.ListApiTokensRequest
-	22, // 35: prova.v1.AccessService.RevokeApiToken:input_type -> prova.v1.RevokeApiTokenRequest
-	25, // 36: prova.v1.AccessService.CreateTrustPolicy:input_type -> prova.v1.CreateTrustPolicyRequest
-	27, // 37: prova.v1.AccessService.ListTrustPolicies:input_type -> prova.v1.ListTrustPoliciesRequest
-	29, // 38: prova.v1.AccessService.DeleteTrustPolicy:input_type -> prova.v1.DeleteTrustPolicyRequest
-	33, // 39: prova.v1.AccessService.ListMembers:input_type -> prova.v1.ListMembersRequest
-	35, // 40: prova.v1.AccessService.CreateInvitation:input_type -> prova.v1.CreateInvitationRequest
-	37, // 41: prova.v1.AccessService.RevokeInvitation:input_type -> prova.v1.RevokeInvitationRequest
-	39, // 42: prova.v1.AccessService.RemoveMember:input_type -> prova.v1.RemoveMemberRequest
-	41, // 43: prova.v1.AccessService.SetMemberRole:input_type -> prova.v1.SetMemberRoleRequest
-	43, // 44: prova.v1.AccessService.UpdateTeam:input_type -> prova.v1.UpdateTeamRequest
-	1,  // 45: prova.v1.AccessService.GetMe:output_type -> prova.v1.GetMeResponse
-	8,  // 46: prova.v1.AccessService.CreateAgent:output_type -> prova.v1.CreateAgentResponse
-	10, // 47: prova.v1.AccessService.ListAgents:output_type -> prova.v1.ListAgentsResponse
-	12, // 48: prova.v1.AccessService.RotateAgentToken:output_type -> prova.v1.RotateAgentTokenResponse
-	16, // 49: prova.v1.AccessService.RevokeAgent:output_type -> prova.v1.RevokeAgentResponse
-	14, // 50: prova.v1.AccessService.GetSetupPrompt:output_type -> prova.v1.GetSetupPromptResponse
-	19, // 51: prova.v1.AccessService.CreateApiToken:output_type -> prova.v1.CreateApiTokenResponse
-	21, // 52: prova.v1.AccessService.ListApiTokens:output_type -> prova.v1.ListApiTokensResponse
-	23, // 53: prova.v1.AccessService.RevokeApiToken:output_type -> prova.v1.RevokeApiTokenResponse
-	26, // 54: prova.v1.AccessService.CreateTrustPolicy:output_type -> prova.v1.CreateTrustPolicyResponse
-	28, // 55: prova.v1.AccessService.ListTrustPolicies:output_type -> prova.v1.ListTrustPoliciesResponse
-	30, // 56: prova.v1.AccessService.DeleteTrustPolicy:output_type -> prova.v1.DeleteTrustPolicyResponse
-	34, // 57: prova.v1.AccessService.ListMembers:output_type -> prova.v1.ListMembersResponse
-	36, // 58: prova.v1.AccessService.CreateInvitation:output_type -> prova.v1.CreateInvitationResponse
-	38, // 59: prova.v1.AccessService.RevokeInvitation:output_type -> prova.v1.RevokeInvitationResponse
-	40, // 60: prova.v1.AccessService.RemoveMember:output_type -> prova.v1.RemoveMemberResponse
-	42, // 61: prova.v1.AccessService.SetMemberRole:output_type -> prova.v1.SetMemberRoleResponse
-	44, // 62: prova.v1.AccessService.UpdateTeam:output_type -> prova.v1.UpdateTeamResponse
-	45, // [45:63] is the sub-list for method output_type
-	27, // [27:45] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	50, // 27: prova.v1.JoinLink.create_time:type_name -> google.protobuf.Timestamp
+	45, // 28: prova.v1.GetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
+	45, // 29: prova.v1.SetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
+	0,  // 30: prova.v1.AccessService.GetMe:input_type -> prova.v1.GetMeRequest
+	7,  // 31: prova.v1.AccessService.CreateAgent:input_type -> prova.v1.CreateAgentRequest
+	9,  // 32: prova.v1.AccessService.ListAgents:input_type -> prova.v1.ListAgentsRequest
+	11, // 33: prova.v1.AccessService.RotateAgentToken:input_type -> prova.v1.RotateAgentTokenRequest
+	15, // 34: prova.v1.AccessService.RevokeAgent:input_type -> prova.v1.RevokeAgentRequest
+	13, // 35: prova.v1.AccessService.GetSetupPrompt:input_type -> prova.v1.GetSetupPromptRequest
+	18, // 36: prova.v1.AccessService.CreateApiToken:input_type -> prova.v1.CreateApiTokenRequest
+	20, // 37: prova.v1.AccessService.ListApiTokens:input_type -> prova.v1.ListApiTokensRequest
+	22, // 38: prova.v1.AccessService.RevokeApiToken:input_type -> prova.v1.RevokeApiTokenRequest
+	25, // 39: prova.v1.AccessService.CreateTrustPolicy:input_type -> prova.v1.CreateTrustPolicyRequest
+	27, // 40: prova.v1.AccessService.ListTrustPolicies:input_type -> prova.v1.ListTrustPoliciesRequest
+	29, // 41: prova.v1.AccessService.DeleteTrustPolicy:input_type -> prova.v1.DeleteTrustPolicyRequest
+	33, // 42: prova.v1.AccessService.ListMembers:input_type -> prova.v1.ListMembersRequest
+	35, // 43: prova.v1.AccessService.CreateInvitation:input_type -> prova.v1.CreateInvitationRequest
+	37, // 44: prova.v1.AccessService.RevokeInvitation:input_type -> prova.v1.RevokeInvitationRequest
+	39, // 45: prova.v1.AccessService.RemoveMember:input_type -> prova.v1.RemoveMemberRequest
+	41, // 46: prova.v1.AccessService.SetMemberRole:input_type -> prova.v1.SetMemberRoleRequest
+	43, // 47: prova.v1.AccessService.UpdateTeam:input_type -> prova.v1.UpdateTeamRequest
+	46, // 48: prova.v1.AccessService.GetJoinLink:input_type -> prova.v1.GetJoinLinkRequest
+	48, // 49: prova.v1.AccessService.SetJoinLink:input_type -> prova.v1.SetJoinLinkRequest
+	1,  // 50: prova.v1.AccessService.GetMe:output_type -> prova.v1.GetMeResponse
+	8,  // 51: prova.v1.AccessService.CreateAgent:output_type -> prova.v1.CreateAgentResponse
+	10, // 52: prova.v1.AccessService.ListAgents:output_type -> prova.v1.ListAgentsResponse
+	12, // 53: prova.v1.AccessService.RotateAgentToken:output_type -> prova.v1.RotateAgentTokenResponse
+	16, // 54: prova.v1.AccessService.RevokeAgent:output_type -> prova.v1.RevokeAgentResponse
+	14, // 55: prova.v1.AccessService.GetSetupPrompt:output_type -> prova.v1.GetSetupPromptResponse
+	19, // 56: prova.v1.AccessService.CreateApiToken:output_type -> prova.v1.CreateApiTokenResponse
+	21, // 57: prova.v1.AccessService.ListApiTokens:output_type -> prova.v1.ListApiTokensResponse
+	23, // 58: prova.v1.AccessService.RevokeApiToken:output_type -> prova.v1.RevokeApiTokenResponse
+	26, // 59: prova.v1.AccessService.CreateTrustPolicy:output_type -> prova.v1.CreateTrustPolicyResponse
+	28, // 60: prova.v1.AccessService.ListTrustPolicies:output_type -> prova.v1.ListTrustPoliciesResponse
+	30, // 61: prova.v1.AccessService.DeleteTrustPolicy:output_type -> prova.v1.DeleteTrustPolicyResponse
+	34, // 62: prova.v1.AccessService.ListMembers:output_type -> prova.v1.ListMembersResponse
+	36, // 63: prova.v1.AccessService.CreateInvitation:output_type -> prova.v1.CreateInvitationResponse
+	38, // 64: prova.v1.AccessService.RevokeInvitation:output_type -> prova.v1.RevokeInvitationResponse
+	40, // 65: prova.v1.AccessService.RemoveMember:output_type -> prova.v1.RemoveMemberResponse
+	42, // 66: prova.v1.AccessService.SetMemberRole:output_type -> prova.v1.SetMemberRoleResponse
+	44, // 67: prova.v1.AccessService.UpdateTeam:output_type -> prova.v1.UpdateTeamResponse
+	47, // 68: prova.v1.AccessService.GetJoinLink:output_type -> prova.v1.GetJoinLinkResponse
+	49, // 69: prova.v1.AccessService.SetJoinLink:output_type -> prova.v1.SetJoinLinkResponse
+	50, // [50:70] is the sub-list for method output_type
+	30, // [30:50] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_access_proto_init() }
@@ -2911,7 +3227,7 @@ func file_prova_v1_access_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_access_proto_rawDesc), len(file_prova_v1_access_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   45,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

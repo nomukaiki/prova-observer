@@ -469,6 +469,12 @@ function Members({ me }: { me: GetMeResponse }) {
   const isAdmin =
     me.kind === "operator" || (me.kind === "user" && me.role === "owner");
   const hosted = !!me.accountUrl;
+  // A distribution that signs people in itself either takes invitations here
+  // (teamInvitations) or on its account site.
+  const inviteHere = isAdmin && (!hosted || me.teamInvitations);
+  const [link, setLink] = useState<{ email: string; url: string } | null>(
+    null,
+  );
   const run = async (f: () => Promise<unknown>, done?: () => void) => {
     setError("");
     setNotice("");
@@ -483,20 +489,20 @@ function Members({ me }: { me: GetMeResponse }) {
   const invite = (e: React.FormEvent) => {
     e.preventDefault();
     const to = email.trim();
-    run(
-      () =>
-        access.createInvitation({
-          email: to,
-          role: admin ? "owner" : "member",
-        }),
-      () => {
-        setEmail("");
-        setAdmin(false);
+    setLink(null);
+    run(async () => {
+      const res = await access.createInvitation({
+        email: to,
+        role: admin ? "owner" : "member",
+      });
+      setEmail("");
+      setAdmin(false);
+      if (res.link) setLink({ email: to, url: res.link });
+      else
         setNotice(
           `Invited ${to}. They join when they sign in to ${me.publicUrl} with that Google account.`,
         );
-      },
-    );
+    });
   };
   const remove = (id: string, label: string, self: boolean) => {
     const q = self
@@ -511,7 +517,7 @@ function Members({ me }: { me: GetMeResponse }) {
   const owners =
     list.data?.members.filter((m) => m.role === "owner").length ?? 0;
   return (
-    <section>
+    <section id="people">
       <div className="section-head">
         <div>
           <h2>People</h2>
@@ -521,13 +527,14 @@ function Members({ me }: { me: GetMeResponse }) {
             promote people.
           </p>
         </div>
-        {hosted && isAdmin && (
+        {hosted && isAdmin && !me.teamInvitations && (
           <a className="button primary" href={`${me.accountUrl}/invite`}>
             Invite people
           </a>
         )}
       </div>
-      {isAdmin && !hosted && (
+      {inviteHere && <h3 className="sub">Add users</h3>}
+      {inviteHere && (
         <form className="inline-form" onSubmit={invite}>
           <input
             type="email"
@@ -550,6 +557,16 @@ function Members({ me }: { me: GetMeResponse }) {
       )}
       {error && <p className="error-text">{error}</p>}
       {notice && <p className="muted">{notice}</p>}
+      {link && (
+        <div className="callout">
+          <CopyField label={`Invite link for ${link.email}`} value={link.url} />
+          <p className="muted small">
+            Send it to them yourself. It is shown only once and works only for
+            someone who signs in with that address.
+          </p>
+        </div>
+      )}
+      {isAdmin && me.joinLinks && <JoinLinkCard />}
       {list.error ? (
         <ErrorBox error={list.error} />
       ) : !list.data ? (
@@ -645,6 +662,72 @@ function Members({ me }: { me: GetMeResponse }) {
         </div>
       )}
     </section>
+  );
+}
+
+function JoinLinkCard() {
+  const st = useAsync(() => access.getJoinLink({}), []);
+  const [error, setError] = useState("");
+  const set = async (enabled: boolean) => {
+    setError("");
+    try {
+      await access.setJoinLink({ enabled });
+      st.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  if (st.error) return <ErrorBox error={st.error} />;
+  if (!st.data) return null;
+  const l = st.data.joinLink;
+  return (
+    <div className="join-link">
+      <h3 className="sub">Join link</h3>
+      {l ? (
+        <>
+          <p className="muted">
+            Anyone who opens this link and signs in with an{" "}
+            <strong>@{l.domain}</strong> address joins the team as a member.
+          </p>
+          <CopyField label="Join link" value={l.url} />
+          <div className="actions-row">
+            <button
+              className="button"
+              onClick={() =>
+                confirm(
+                  "Make a new join link? The current one stops working.",
+                ) && set(true)
+              }
+            >
+              New link
+            </button>
+            <button
+              className="link danger"
+              onClick={() =>
+                confirm("Turn the join link off? It stops working.") &&
+                set(false)
+              }
+            >
+              Turn off
+            </button>
+          </div>
+        </>
+      ) : st.data.unavailableReason ? (
+        <p className="muted">{st.data.unavailableReason}</p>
+      ) : (
+        <>
+          <p className="muted">
+            One link to share with your colleagues: anyone who signs in through
+            it with an <strong>@{st.data.domain}</strong> address joins the team
+            as a member.
+          </p>
+          <button className="button" onClick={() => set(true)}>
+            Create a join link
+          </button>
+        </>
+      )}
+      {error && <p className="error-text">{error}</p>}
+    </div>
   );
 }
 

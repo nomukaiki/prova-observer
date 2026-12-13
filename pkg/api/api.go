@@ -103,6 +103,10 @@ type Options struct {
 	// that gives each team its own (ADR 0032). Nil: teams have no address of their own
 	// and only the name can change.
 	TeamAddress *TeamAddress
+	// Invitations replaces the engine's own invitations on a distribution that signs people
+	// in itself (AccountURL set), so team admins still add people from Settings (ADR 0034).
+	// Nil there: Settings links to AccountURL to invite people instead.
+	Invitations *Invitations
 	// Live fans database changes out to open pages through GET /api/events (ADR 0025).
 	// The caller runs it (Hub.Run). Nil turns live updates off: pages show what they
 	// loaded until reloaded.

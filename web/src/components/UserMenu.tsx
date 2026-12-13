@@ -15,8 +15,8 @@ function Tick() {
 
 /**
  * The menu under the person's name at the top right (ADR 0033): who they are, their role in
- * this team, the teams they can switch to and a distribution's links (Create a team,
- * Invites, …), then Sign out.
+ * this team ("Admin · Acme", with Add users beside it for admins), the teams they can switch
+ * to and a distribution's links (Create a team, Prova codes, …), then Sign out.
  */
 export function UserMenu({ me, onSignOut }: { me: GetMeResponse; onSignOut?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -56,12 +56,13 @@ export function UserMenu({ me, onSignOut }: { me: GetMeResponse; onSignOut?: () 
             {me.displayName && me.email && <div className="muted small">{me.email}</div>}
             {me.teamName && (
               <div className="small user-role">
-                {role ? (
-                  <>
-                    <span className="badge">{role}</span> of {me.teamName}
-                  </>
-                ) : (
-                  me.teamName
+                <span>
+                  {role && <span className="badge">{role}</span>} {me.teamName}
+                </span>
+                {me.role === "owner" && me.scopes.includes("admin") && (
+                  <a role="menuitem" className="user-role-add" href="/settings#people">
+                    Add users
+                  </a>
                 )}
               </div>
             )}

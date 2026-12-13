@@ -72,7 +72,9 @@ var procedureScopes = map[string]string{
 	"RemoveMember":     auth.ScopeAdmin,
 	"SetMemberRole":    auth.ScopeAdmin,
 	// Team name and address (ADR 0032): people only, and the owner role (team.go).
-	"UpdateTeam": auth.ScopeAdmin,
+	"UpdateTeam":  auth.ScopeAdmin,
+	"GetJoinLink": auth.ScopeAdmin,
+	"SetJoinLink": auth.ScopeAdmin,
 
 	// Slack (ADR 0026): people only; slack.go checks who may change what.
 	"GetSlackSettings":        auth.ScopeAdmin,

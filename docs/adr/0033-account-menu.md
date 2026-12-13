@@ -1,6 +1,6 @@
 # 0033. A menu under the person's name
 
-Status: Proposed (2026-12-13)
+Status: Accepted; the role line and Add users changed in ADR 0034 (2026-12-13)
 
 ## Context
 The top bar showed the person's e-mail address and a Sign out button. A distribution that

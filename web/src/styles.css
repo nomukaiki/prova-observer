@@ -94,7 +94,8 @@ pre { background: var(--code-bg); padding: 0.75rem; border-radius: 8px; overflow
 .user-pop { position: absolute; right: 0; top: calc(100% + 6px); min-width: 16rem; max-width: 20rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px rgb(0 0 0 / 0.14); padding: 0.4rem; z-index: 20; }
 .user-pop-head { padding: 0.45rem 0.5rem 0.35rem; overflow: hidden; }
 .user-pop-head .small { overflow: hidden; text-overflow: ellipsis; }
-.user-role { margin-top: 0.45rem; color: var(--text-2); }
+.user-role { margin-top: 0.45rem; color: var(--text-2); display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.user-pop .user-role a.user-role-add { display: inline; width: auto; padding: 0; color: var(--accent-ink, var(--accent)); font-weight: 500; }
 .user-pop-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 0.3rem 0.5rem 0.2rem; }
 .user-pop a, .user-pop button.link { display: flex; align-items: center; gap: 0.5rem; width: 100%; text-align: left; padding: 0.4rem 0.5rem; border-radius: 6px; color: var(--text); font-size: 0.9rem; }
 .user-pop a > span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -898,3 +899,9 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .address-input { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
 .address-input input { flex: 1 1 8rem; min-width: 0; }
 .notice { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 0.6rem 0.9rem; }
+
+/* Settings > People: Add users and the join link (ADR 0034). */
+h3.sub { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
+.callout { border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem 1rem; margin: 0.75rem 0; background: var(--surface); }
+.join-link { border-top: 1px solid var(--border); margin: 1rem 0; padding-top: 0.25rem; }
+.join-link .actions-row { display: flex; gap: 1rem; align-items: center; margin-top: 0.5rem; }

@@ -30,6 +30,8 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequ
 		out.TeamAddress = s.teamAddress(org)
 	}
 	out.AccountMenu = s.accountMenu(ctx, p)
+	out.JoinLinks = s.joinLinks()
+	out.TeamInvitations = s.o.Invitations != nil
 	if s.o.Sessions != nil && p.SessionCSRF != "" {
 		out.SignOutUrl = s.o.Sessions.SignOutPath()
 	}
