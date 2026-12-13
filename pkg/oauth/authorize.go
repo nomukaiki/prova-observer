@@ -48,13 +48,13 @@ type authError struct {
 
 func (s *Server) parseAuthRequest(r *http.Request, v url.Values) (*authRequest, *authError) {
 	a := &authRequest{clientID: v.Get("client_id"), redirectURI: v.Get("redirect_uri"), state: v.Get("state")}
-	client, err := s.resolveClient(r.Context(), a.clientID)
+	client, reason, err := s.resolveClient(r.Context(), a.clientID)
 	if err != nil {
 		s.log.Error("oauth: resolve client", "err", err)
 		return nil, &authError{code: "temporarily_unavailable", desc: "The authorization server is unavailable. Try again later."}
 	}
 	if client == nil {
-		return nil, &authError{code: "invalid_client", desc: "Unknown application (client_id). Ask the application to register again."}
+		return nil, &authError{code: "invalid_client", desc: reason}
 	}
 	a.client = client
 	if a.redirectURI == "" && len(client.RedirectURIs) == 1 {
@@ -133,17 +133,37 @@ func (s *Server) authorizeGet(w http.ResponseWriter, r *http.Request) {
 	}
 	csrf := newToken("")
 	http.SetCookie(w, s.cookie(csrfCookie, csrf, 600))
-	s.renderConsent(w, consentData{
+	verified := a.client.Kind == "cimd"
+	d := consentData{
 		Resource:     s.o.ResourceName,
 		Client:       a.client.DisplayName(),
-		Verified:     a.client.Kind == "cimd",
+		Initial:      initial(a.client.DisplayName()),
+		Verified:     verified,
 		ClientHost:   hostOf(a.clientID),
 		RedirectHost: hostOf(a.redirectURI),
+		Loopback:     isLoopbackRedirect(a.redirectURI),
 		Account:      accountName(p),
 		Scopes:       s.describeScopes(a.scopes),
 		Hidden:       a.values(),
 		CSRF:         csrf,
-	})
+	}
+	if verified {
+		d.Logo = a.client.LogoURI
+	}
+	s.renderConsent(w, d)
+}
+
+// initial is the letter shown in place of a client without a logo.
+func initial(name string) string {
+	for _, r := range name {
+		return strings.ToUpper(string(r))
+	}
+	return "?"
+}
+
+func isLoopbackRedirect(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme == "http" && isLoopbackHost(u.Hostname())
 }
 
 func (s *Server) authorizePost(w http.ResponseWriter, r *http.Request) {
@@ -274,10 +294,12 @@ func (s *Server) cookie(base, value string, maxAge int) *http.Cookie {
 }
 
 type consentData struct {
-	Resource, Client, ClientHost, RedirectHost, Account, CSRF string
-	Verified                                                  bool
-	Scopes                                                    []Scope
-	Hidden                                                    url.Values
+	Resource, Client, Initial, ClientHost, RedirectHost, Account, CSRF string
+	// Logo is the metadata document's https logo_uri; only verified clients have one.
+	Logo               string
+	Verified, Loopback bool
+	Scopes             []Scope
+	Hidden             url.Values
 }
 
 // pageHeaders forbids framing (clickjacking) and everything a static page does not need.
@@ -293,6 +315,12 @@ func pageHeaders(w http.ResponseWriter) {
 
 func (s *Server) renderConsent(w http.ResponseWriter, d consentData) {
 	pageHeaders(w)
+	if d.Logo != "" {
+		// Images may load from the logo's origin only; scripts and everything else stay off.
+		if u, err := url.Parse(d.Logo); err == nil {
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src https://"+u.Host+"; frame-ancestors 'none'; base-uri 'none'")
+		}
+	}
 	if err := consentTmpl.Execute(w, d); err != nil {
 		s.log.Error("oauth: consent page", "err", err)
 	}
@@ -311,19 +339,26 @@ h1{font-size:20px;margin:0 0 12px}ul{padding-left:20px}.muted{color:#5b616b;font
 .row{display:flex;gap:12px;margin-top:20px}button{flex:1;font:inherit;padding:10px;border-radius:8px;border:1px solid #c9ccd1;background:#fff;cursor:pointer}
 button.primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}input{font:inherit;width:100%;box-sizing:border-box;padding:9px;border:1px solid #c9ccd1;border-radius:8px}
 .error{color:#b42318}
-@media (prefers-color-scheme:dark){body{background:#0f1115;color:#e8e8e8}main{background:#171a20;border-color:#2a2e36}.muted{color:#9aa1ab}button{background:#1f232b;color:#e8e8e8;border-color:#3a3f48}input{background:#1f232b;color:#e8e8e8;border-color:#3a3f48}.warn{color:#f5b45a}}`
+.client{display:flex;align-items:center;gap:12px;margin-bottom:16px}.client img,.client .mark{width:44px;height:44px;border-radius:10px;flex:none;object-fit:contain}
+.client .mark{display:flex;align-items:center;justify-content:center;background:#eceef1;font-weight:600;font-size:20px}
+.client strong{display:block}.client span{font-size:13px;color:#5b616b}.ok{color:#067647}.note{background:#fff7e6;border:1px solid #f3d9a4;border-radius:8px;padding:10px 12px;font-size:13px}
+@media (prefers-color-scheme:dark){body{background:#0f1115;color:#e8e8e8}main{background:#171a20;border-color:#2a2e36}.muted{color:#9aa1ab}button{background:#1f232b;color:#e8e8e8;border-color:#3a3f48}input{background:#1f232b;color:#e8e8e8;border-color:#3a3f48}.warn{color:#f5b45a}
+.client .mark{background:#262a33}.client span{color:#9aa1ab}.ok{color:#47cd89}.note{background:#2a2112;border-color:#5c4a22}}`
 
 var consentTmpl = template.Must(template.New("consent").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Connect to {{.Resource}}</title><style>` + PageStyle + `</style></head>
 <body><main>
+<div class="client">{{if .Logo}}<img src="{{.Logo}}" alt="" referrerpolicy="no-referrer">{{else}}<div class="mark" aria-hidden="true">{{.Initial}}</div>{{end}}
+<div><strong>{{.Client}}</strong>{{if .Verified}}<span><span class="ok">&#10003;</span> Published by {{.ClientHost}}</span>{{else}}<span class="warn">Name not verified</span>{{end}}</div></div>
 <h1>Allow {{.Client}} to access {{.Resource}}?</h1>
 <p>Signed in as <strong>{{.Account}}</strong>.</p>
 <p>{{.Client}} will act as an agent on your behalf: proofs it creates are shown as authored by
 {{.Client}}, not by you. You can revoke it any time in Settings, MCP clients. It will be able to:</p>
 <ul>{{range .Scopes}}<li>{{.Description}}</li>{{end}}</ul>
+{{if and .Verified .Loopback}}<p class="note">{{.Client}} receives access through <strong>{{.RedirectHost}}</strong>, a program on this computer. Only allow if you just started connecting {{.Client}} on this computer: another program could use its name.</p>{{end}}
 <p class="muted">After you allow access you will be sent to <strong>{{.RedirectHost}}</strong>.
-{{if .Verified}}Application identity published at {{.ClientHost}}.{{else}}<span class="warn">The application's name is not verified; only continue if you just started connecting it.</span>{{end}}</p>
+{{if .Verified}}{{.ClientHost}} publishes this application's name and the addresses it may return to.{{else}}<span class="warn">The application's name is not verified; only continue if you just started connecting it.</span>{{end}}</p>
 <form method="post" action="/oauth/authorize">
 {{range $k, $vs := .Hidden}}{{range $vs}}<input type="hidden" name="{{$k}}" value="{{.}}">{{end}}{{end}}
 <input type="hidden" name="csrf" value="{{.CSRF}}">
