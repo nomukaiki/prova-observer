@@ -16,6 +16,7 @@ import { SideLayout } from "./Proofs";
 import { AgentReady } from "../components/AgentSetup";
 import { SlackSettings } from "../components/Slack";
 import { GitHubAppSettings } from "../components/GitHubApp";
+import { DangerZone } from "../components/DeleteTeam";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 function Agents({ me }: { me: GetMeResponse }) {
@@ -310,6 +311,7 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
           </button>
         )}
       </form>
+      {isAdmin && me.teamDeletion && <DangerZone me={me} />}
     </section>
   );
 }

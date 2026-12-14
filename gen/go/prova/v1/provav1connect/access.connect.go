@@ -88,6 +88,12 @@ const (
 	// AccessServiceUpdateTeamProcedure is the fully-qualified name of the AccessService's UpdateTeam
 	// RPC.
 	AccessServiceUpdateTeamProcedure = "/prova.v1.AccessService/UpdateTeam"
+	// AccessServicePreviewTeamDeletionProcedure is the fully-qualified name of the AccessService's
+	// PreviewTeamDeletion RPC.
+	AccessServicePreviewTeamDeletionProcedure = "/prova.v1.AccessService/PreviewTeamDeletion"
+	// AccessServiceDeleteTeamProcedure is the fully-qualified name of the AccessService's DeleteTeam
+	// RPC.
+	AccessServiceDeleteTeamProcedure = "/prova.v1.AccessService/DeleteTeam"
 	// AccessServiceGetJoinLinkProcedure is the fully-qualified name of the AccessService's GetJoinLink
 	// RPC.
 	AccessServiceGetJoinLinkProcedure = "/prova.v1.AccessService/GetJoinLink"
@@ -136,6 +142,14 @@ type AccessServiceClient interface {
 	// Renames the team and, on a deployment that gives each team its own address
 	// (GetMeResponse.team_address), changes that address. Team owners (admins) only.
 	UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error)
+	// What deleting the team would remove, for the confirmation in Settings > Team. Team
+	// owners (admins) only, on a deployment that lets teams be deleted
+	// (GetMeResponse.team_deletion).
+	PreviewTeamDeletion(context.Context, *connect.Request[v1.PreviewTeamDeletionRequest]) (*connect.Response[v1.PreviewTeamDeletionResponse], error)
+	// Deletes the team for good: its proofs and evidence, applications, people's memberships,
+	// MCP clients, tokens and its GitHub and Slack connections. Team owners (admins) only,
+	// people only, on a deployment that lets teams be deleted (GetMeResponse.team_deletion).
+	DeleteTeam(context.Context, *connect.Request[v1.DeleteTeamRequest]) (*connect.Response[v1.DeleteTeamResponse], error)
 	// The team's join link, when the deployment offers them (GetMeResponse.join_links): anyone
 	// who signs in through it with a verified address at its e-mail domain joins the team as a
 	// member. Team owners (admins) only.
@@ -263,6 +277,18 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(accessServiceMethods.ByName("UpdateTeam")),
 			connect.WithClientOptions(opts...),
 		),
+		previewTeamDeletion: connect.NewClient[v1.PreviewTeamDeletionRequest, v1.PreviewTeamDeletionResponse](
+			httpClient,
+			baseURL+AccessServicePreviewTeamDeletionProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("PreviewTeamDeletion")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteTeam: connect.NewClient[v1.DeleteTeamRequest, v1.DeleteTeamResponse](
+			httpClient,
+			baseURL+AccessServiceDeleteTeamProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("DeleteTeam")),
+			connect.WithClientOptions(opts...),
+		),
 		getJoinLink: connect.NewClient[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse](
 			httpClient,
 			baseURL+AccessServiceGetJoinLinkProcedure,
@@ -280,26 +306,28 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // accessServiceClient implements AccessServiceClient.
 type accessServiceClient struct {
-	getMe             *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
-	createAgent       *connect.Client[v1.CreateAgentRequest, v1.CreateAgentResponse]
-	listAgents        *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
-	rotateAgentToken  *connect.Client[v1.RotateAgentTokenRequest, v1.RotateAgentTokenResponse]
-	revokeAgent       *connect.Client[v1.RevokeAgentRequest, v1.RevokeAgentResponse]
-	getSetupPrompt    *connect.Client[v1.GetSetupPromptRequest, v1.GetSetupPromptResponse]
-	createApiToken    *connect.Client[v1.CreateApiTokenRequest, v1.CreateApiTokenResponse]
-	listApiTokens     *connect.Client[v1.ListApiTokensRequest, v1.ListApiTokensResponse]
-	revokeApiToken    *connect.Client[v1.RevokeApiTokenRequest, v1.RevokeApiTokenResponse]
-	createTrustPolicy *connect.Client[v1.CreateTrustPolicyRequest, v1.CreateTrustPolicyResponse]
-	listTrustPolicies *connect.Client[v1.ListTrustPoliciesRequest, v1.ListTrustPoliciesResponse]
-	deleteTrustPolicy *connect.Client[v1.DeleteTrustPolicyRequest, v1.DeleteTrustPolicyResponse]
-	listMembers       *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
-	createInvitation  *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
-	revokeInvitation  *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
-	removeMember      *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
-	setMemberRole     *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
-	updateTeam        *connect.Client[v1.UpdateTeamRequest, v1.UpdateTeamResponse]
-	getJoinLink       *connect.Client[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse]
-	setJoinLink       *connect.Client[v1.SetJoinLinkRequest, v1.SetJoinLinkResponse]
+	getMe               *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
+	createAgent         *connect.Client[v1.CreateAgentRequest, v1.CreateAgentResponse]
+	listAgents          *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
+	rotateAgentToken    *connect.Client[v1.RotateAgentTokenRequest, v1.RotateAgentTokenResponse]
+	revokeAgent         *connect.Client[v1.RevokeAgentRequest, v1.RevokeAgentResponse]
+	getSetupPrompt      *connect.Client[v1.GetSetupPromptRequest, v1.GetSetupPromptResponse]
+	createApiToken      *connect.Client[v1.CreateApiTokenRequest, v1.CreateApiTokenResponse]
+	listApiTokens       *connect.Client[v1.ListApiTokensRequest, v1.ListApiTokensResponse]
+	revokeApiToken      *connect.Client[v1.RevokeApiTokenRequest, v1.RevokeApiTokenResponse]
+	createTrustPolicy   *connect.Client[v1.CreateTrustPolicyRequest, v1.CreateTrustPolicyResponse]
+	listTrustPolicies   *connect.Client[v1.ListTrustPoliciesRequest, v1.ListTrustPoliciesResponse]
+	deleteTrustPolicy   *connect.Client[v1.DeleteTrustPolicyRequest, v1.DeleteTrustPolicyResponse]
+	listMembers         *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	createInvitation    *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
+	revokeInvitation    *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
+	removeMember        *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
+	setMemberRole       *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
+	updateTeam          *connect.Client[v1.UpdateTeamRequest, v1.UpdateTeamResponse]
+	previewTeamDeletion *connect.Client[v1.PreviewTeamDeletionRequest, v1.PreviewTeamDeletionResponse]
+	deleteTeam          *connect.Client[v1.DeleteTeamRequest, v1.DeleteTeamResponse]
+	getJoinLink         *connect.Client[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse]
+	setJoinLink         *connect.Client[v1.SetJoinLinkRequest, v1.SetJoinLinkResponse]
 }
 
 // GetMe calls prova.v1.AccessService.GetMe.
@@ -392,6 +420,16 @@ func (c *accessServiceClient) UpdateTeam(ctx context.Context, req *connect.Reque
 	return c.updateTeam.CallUnary(ctx, req)
 }
 
+// PreviewTeamDeletion calls prova.v1.AccessService.PreviewTeamDeletion.
+func (c *accessServiceClient) PreviewTeamDeletion(ctx context.Context, req *connect.Request[v1.PreviewTeamDeletionRequest]) (*connect.Response[v1.PreviewTeamDeletionResponse], error) {
+	return c.previewTeamDeletion.CallUnary(ctx, req)
+}
+
+// DeleteTeam calls prova.v1.AccessService.DeleteTeam.
+func (c *accessServiceClient) DeleteTeam(ctx context.Context, req *connect.Request[v1.DeleteTeamRequest]) (*connect.Response[v1.DeleteTeamResponse], error) {
+	return c.deleteTeam.CallUnary(ctx, req)
+}
+
 // GetJoinLink calls prova.v1.AccessService.GetJoinLink.
 func (c *accessServiceClient) GetJoinLink(ctx context.Context, req *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error) {
 	return c.getJoinLink.CallUnary(ctx, req)
@@ -442,6 +480,14 @@ type AccessServiceHandler interface {
 	// Renames the team and, on a deployment that gives each team its own address
 	// (GetMeResponse.team_address), changes that address. Team owners (admins) only.
 	UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error)
+	// What deleting the team would remove, for the confirmation in Settings > Team. Team
+	// owners (admins) only, on a deployment that lets teams be deleted
+	// (GetMeResponse.team_deletion).
+	PreviewTeamDeletion(context.Context, *connect.Request[v1.PreviewTeamDeletionRequest]) (*connect.Response[v1.PreviewTeamDeletionResponse], error)
+	// Deletes the team for good: its proofs and evidence, applications, people's memberships,
+	// MCP clients, tokens and its GitHub and Slack connections. Team owners (admins) only,
+	// people only, on a deployment that lets teams be deleted (GetMeResponse.team_deletion).
+	DeleteTeam(context.Context, *connect.Request[v1.DeleteTeamRequest]) (*connect.Response[v1.DeleteTeamResponse], error)
 	// The team's join link, when the deployment offers them (GetMeResponse.join_links): anyone
 	// who signs in through it with a verified address at its e-mail domain joins the team as a
 	// member. Team owners (admins) only.
@@ -565,6 +611,18 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(accessServiceMethods.ByName("UpdateTeam")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accessServicePreviewTeamDeletionHandler := connect.NewUnaryHandler(
+		AccessServicePreviewTeamDeletionProcedure,
+		svc.PreviewTeamDeletion,
+		connect.WithSchema(accessServiceMethods.ByName("PreviewTeamDeletion")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceDeleteTeamHandler := connect.NewUnaryHandler(
+		AccessServiceDeleteTeamProcedure,
+		svc.DeleteTeam,
+		connect.WithSchema(accessServiceMethods.ByName("DeleteTeam")),
+		connect.WithHandlerOptions(opts...),
+	)
 	accessServiceGetJoinLinkHandler := connect.NewUnaryHandler(
 		AccessServiceGetJoinLinkProcedure,
 		svc.GetJoinLink,
@@ -615,6 +673,10 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 			accessServiceSetMemberRoleHandler.ServeHTTP(w, r)
 		case AccessServiceUpdateTeamProcedure:
 			accessServiceUpdateTeamHandler.ServeHTTP(w, r)
+		case AccessServicePreviewTeamDeletionProcedure:
+			accessServicePreviewTeamDeletionHandler.ServeHTTP(w, r)
+		case AccessServiceDeleteTeamProcedure:
+			accessServiceDeleteTeamHandler.ServeHTTP(w, r)
 		case AccessServiceGetJoinLinkProcedure:
 			accessServiceGetJoinLinkHandler.ServeHTTP(w, r)
 		case AccessServiceSetJoinLinkProcedure:
@@ -698,6 +760,14 @@ func (UnimplementedAccessServiceHandler) SetMemberRole(context.Context, *connect
 
 func (UnimplementedAccessServiceHandler) UpdateTeam(context.Context, *connect.Request[v1.UpdateTeamRequest]) (*connect.Response[v1.UpdateTeamResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.UpdateTeam is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) PreviewTeamDeletion(context.Context, *connect.Request[v1.PreviewTeamDeletionRequest]) (*connect.Response[v1.PreviewTeamDeletionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.PreviewTeamDeletion is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) DeleteTeam(context.Context, *connect.Request[v1.DeleteTeamRequest]) (*connect.Response[v1.DeleteTeamResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.DeleteTeam is not implemented"))
 }
 
 func (UnimplementedAccessServiceHandler) GetJoinLink(context.Context, *connect.Request[v1.GetJoinLinkRequest]) (*connect.Response[v1.GetJoinLinkResponse], error) {

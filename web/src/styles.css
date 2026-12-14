@@ -911,6 +911,18 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .danger-zone ul { margin: 0.4rem 0 0.75rem; padding-left: 1.2rem; }
 .danger-zone .field { margin-bottom: 0; }
 .danger-zone .confirm-input { width: 100%; max-width: 50ch; }
+/* Settings > Team: deleting the team (ADR 0036). */
+.danger-panel { margin-top: 2rem; }
+.danger-panel h3 { color: var(--bad); margin: 0 0 0.5rem; font-size: 1rem; }
+.danger-row { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; border: 1px solid var(--bad); border-radius: var(--radius); background: var(--surface); padding: 1rem 1.25rem; }
+.danger-row p { margin: 0.25rem 0 0; max-width: 62ch; }
+.danger-row .button { flex: none; }
+@media (max-width: 640px) { .danger-row { flex-direction: column; align-items: stretch; } }
+.delete-team .delete-list { margin: 0.5rem 0 1rem; padding: 0.75rem 1rem 0.75rem 2rem; border: 1px solid var(--bad); background: var(--bad-bg); border-radius: var(--radius); }
+.delete-team .delete-list li + li { margin-top: 0.35rem; }
+.delete-team .confirm-input { width: 100%; }
+.delete-team .check { display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.25rem; }
+.delete-team .check input { margin-top: 0.2rem; flex: none; }
 
 /* Settings > People: Add users and the join link (ADR 0034). */
 h3.sub { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }

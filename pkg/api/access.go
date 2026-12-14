@@ -29,6 +29,9 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequ
 		out.TeamName = org.Name
 		out.TeamAddress = s.teamAddress(org)
 	}
+	if p.Kind == auth.KindUser && p.Role == store.RoleOwner {
+		out.TeamDeletion = s.teamDeletion()
+	}
 	out.AccountMenu = s.accountMenu(ctx, p)
 	out.JoinLinks = s.joinLinks()
 	out.TeamInvitations = s.o.Invitations != nil
