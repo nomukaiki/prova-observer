@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 // Local stores objects under a directory: objects/<key> and uploads/<key>/<part>.
@@ -162,6 +163,19 @@ func (l *Local) Delete(_ context.Context, key string) error {
 	}
 	for _, p := range []string{l.object(key), l.object(key) + ".type"} {
 		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+// DeletePrefix removes every object and unfinished upload under prefix ("<segment>/...").
+func (l *Local) DeletePrefix(_ context.Context, prefix string) error {
+	if err := validPrefix(prefix); err != nil {
+		return err
+	}
+	for _, d := range []string{"objects", "uploads"} {
+		if err := os.RemoveAll(filepath.Join(l.dir, d, filepath.FromSlash(strings.TrimSuffix(prefix, "/")))); err != nil {
 			return err
 		}
 	}

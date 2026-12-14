@@ -92,6 +92,14 @@ message GetMeResponse {
   bool join_links = 16;
   // Team admins invite people from Settings even though account_url is set.
   bool team_invitations = 17;
+  // Where team admins rename, move or delete the team, on a distribution that manages teams
+  // outside the team (prova-cloud: its account site). Set: Settings > Team is read-only and
+  // UpdateTeam is refused. Empty on a single-team deployment.
+  string team_settings_url = 18;
+  // A square picture of the team (its logo), shown beside the team's name so people see at a
+  // glance which team they are in. Set by a distribution that lets admins upload one; empty:
+  // none.
+  string team_icon_url = 19;
 }
 
 // What a distribution adds to the menu under the person's name.

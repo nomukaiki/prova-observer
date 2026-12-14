@@ -19,6 +19,7 @@ func TestLocalPartsAndRanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	exerciseStore(t, s)
+	exercisePrefix(t, s)
 }
 
 // TestGCSPartsAndRanges runs against a GCS emulator when PROVA_TEST_GCS_ENDPOINT is set
@@ -33,6 +34,7 @@ func TestGCSPartsAndRanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	exerciseStore(t, s)
+	exercisePrefix(t, s)
 }
 
 // exerciseStore checks the Store contract: parts joined in order (more than one compose
@@ -109,5 +111,46 @@ func TestValidKey(t *testing.T) {
 	}
 	if err := ValidKey("org-1/ev_2/file.png"); err != nil {
 		t.Error(err)
+	}
+}
+
+// exercisePrefix checks DeletePrefix: one team's objects and unfinished uploads go, another
+// team's whose id starts the same stay.
+func exercisePrefix(t *testing.T, s Store) {
+	t.Helper()
+	ctx := context.Background()
+	pd, ok := s.(PrefixDeleter)
+	if !ok {
+		t.Fatal("store cannot delete by prefix")
+	}
+	for _, k := range []string{"team1/p1/e1", "team1/p2/e2", "team10/p1/e1"} {
+		if _, err := s.Put(ctx, k, strings.NewReader("x"), "text/plain"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.WritePart(ctx, "team1/p3/e3", 0, strings.NewReader("part")); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"", "team1", "../", "/"} {
+		if err := pd.DeletePrefix(ctx, bad); err == nil {
+			t.Fatalf("DeletePrefix(%q) accepted", bad)
+		}
+	}
+	if err := pd.DeletePrefix(ctx, "team1/"); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"team1/p1/e1", "team1/p2/e2"} {
+		if _, err := s.Stat(ctx, k); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("%s after DeletePrefix: %v", k, err)
+		}
+	}
+	if _, err := s.Complete(ctx, "team1/p3/e3", 1, "text/plain"); err == nil {
+		t.Fatal("unfinished upload survived DeletePrefix")
+	}
+	if _, err := s.Stat(ctx, "team10/p1/e1"); err != nil {
+		t.Fatalf("other team's object: %v", err)
+	}
+	if err := pd.DeletePrefix(ctx, "team1/"); err != nil {
+		t.Fatalf("second DeletePrefix: %v", err)
 	}
 }

@@ -96,8 +96,16 @@ type GetMeResponse struct {
 	JoinLinks bool `protobuf:"varint,16,opt,name=join_links,json=joinLinks,proto3" json:"join_links,omitempty"`
 	// Team admins invite people from Settings even though account_url is set.
 	TeamInvitations bool `protobuf:"varint,17,opt,name=team_invitations,json=teamInvitations,proto3" json:"team_invitations,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Where team admins rename, move or delete the team, on a distribution that manages teams
+	// outside the team (prova-cloud: its account site). Set: Settings > Team is read-only and
+	// UpdateTeam is refused. Empty on a single-team deployment.
+	TeamSettingsUrl string `protobuf:"bytes,18,opt,name=team_settings_url,json=teamSettingsUrl,proto3" json:"team_settings_url,omitempty"`
+	// A square picture of the team (its logo), shown beside the team's name so people see at a
+	// glance which team they are in. Set by a distribution that lets admins upload one; empty:
+	// none.
+	TeamIconUrl   string `protobuf:"bytes,19,opt,name=team_icon_url,json=teamIconUrl,proto3" json:"team_icon_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetMeResponse) Reset() {
@@ -247,6 +255,20 @@ func (x *GetMeResponse) GetTeamInvitations() bool {
 		return x.TeamInvitations
 	}
 	return false
+}
+
+func (x *GetMeResponse) GetTeamSettingsUrl() string {
+	if x != nil {
+		return x.TeamSettingsUrl
+	}
+	return ""
+}
+
+func (x *GetMeResponse) GetTeamIconUrl() string {
+	if x != nil {
+		return x.TeamIconUrl
+	}
+	return ""
 }
 
 // What a distribution adds to the menu under the person's name.
@@ -2889,7 +2911,7 @@ var File_prova_v1_access_proto protoreflect.FileDescriptor
 const file_prova_v1_access_proto_rawDesc = "" +
 	"\n" +
 	"\x15prova/v1/access.proto\x12\bprova.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x0e\n" +
-	"\fGetMeRequest\"\xa1\x04\n" +
+	"\fGetMeRequest\"\xf1\x04\n" +
 	"\rGetMeResponse\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
@@ -2912,7 +2934,9 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\faccount_menu\x18\x0f \x01(\v2\x15.prova.v1.AccountMenuR\vaccountMenu\x12\x1d\n" +
 	"\n" +
 	"join_links\x18\x10 \x01(\bR\tjoinLinks\x12)\n" +
-	"\x10team_invitations\x18\x11 \x01(\bR\x0fteamInvitations\"\xa5\x01\n" +
+	"\x10team_invitations\x18\x11 \x01(\bR\x0fteamInvitations\x12*\n" +
+	"\x11team_settings_url\x18\x12 \x01(\tR\x0fteamSettingsUrl\x12\"\n" +
+	"\rteam_icon_url\x18\x13 \x01(\tR\vteamIconUrl\"\xa5\x01\n" +
 	"\vAccountMenu\x12/\n" +
 	"\x05teams\x18\x01 \x03(\v2\x19.prova.v1.AccountMenuTeamR\x05teams\x12/\n" +
 	"\x05links\x18\x02 \x03(\v2\x19.prova.v1.AccountMenuLinkR\x05links\x124\n" +

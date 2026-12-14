@@ -14,6 +14,7 @@ import { cameFrom, navigate, useLocation } from "../router";
 import { useEffect, useRef, useState } from "react";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { MissingProof, ProofInBox } from "../components/Quantum";
+import { Markdown } from "../components/Markdown";
 
 export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const res = useAsync(() => proofs.getProof({ id }), [id], ["proofs", "pulls"]);
@@ -166,7 +167,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         <div className="banner warn">Some evidence is not flagged as synthetic data and may contain real user or customer data. Handle it accordingly.</div>
       )}
 
-      {p.summary && <p className="summary">{p.summary}</p>}
+      {p.summary && <Markdown className="summary" text={p.summary} />}
 
       <section className="grid2">
         {p.preconditions && (

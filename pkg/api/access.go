@@ -28,6 +28,12 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequ
 	if org, err := s.st.GetOrg(ctx, p.OrgID); err == nil {
 		out.TeamName = org.Name
 		out.TeamAddress = s.teamAddress(org)
+		if f := s.o.TeamSettingsURL; f != nil {
+			out.TeamSettingsUrl = f(org)
+		}
+		if f := s.o.TeamIconURL; f != nil {
+			out.TeamIconUrl = f(ctx, org)
+		}
 	}
 	out.AccountMenu = s.accountMenu(ctx, p)
 	out.JoinLinks = s.joinLinks()

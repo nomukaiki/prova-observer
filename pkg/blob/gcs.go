@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"cloud.google.com/go/storage"
+	"google.golang.org/api/iterator"
 	"google.golang.org/api/option"
 )
 
@@ -197,4 +198,27 @@ func (g *GCS) Delete(ctx context.Context, key string) error {
 		return nil
 	}
 	return err
+}
+
+// DeletePrefix removes every object and unfinished upload under prefix ("<segment>/...").
+func (g *GCS) DeletePrefix(ctx context.Context, prefix string) error {
+	if err := validPrefix(prefix); err != nil {
+		return err
+	}
+	for _, p := range []string{g.prefix + "objects/" + prefix, g.prefix + "uploads/" + prefix} {
+		it := g.bucket.Objects(ctx, &storage.Query{Prefix: p})
+		for {
+			a, err := it.Next()
+			if errors.Is(err, iterator.Done) {
+				break
+			}
+			if err != nil {
+				return err
+			}
+			if err := g.bucket.Object(a.Name).Delete(ctx); err != nil && !errors.Is(err, storage.ErrObjectNotExist) {
+				return err
+			}
+		}
+	}
+	return nil
 }

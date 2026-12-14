@@ -150,7 +150,65 @@ function Agents({ me }: { me: GetMeResponse }) {
   );
 }
 
+/** Settings > Team on a distribution that manages teams elsewhere (ADR 0036): the team's
+ * details, read-only, and for admins a link to where they rename, move or delete it. */
+function TeamDetails({ me }: { me: GetMeResponse }) {
+  const isAdmin = me.kind === "user" && me.role === "owner";
+  const addr = me.teamAddress;
+  const url = addr ? `${addr.prefix}${addr.label}${addr.suffix}` : "";
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>Team</h2>
+          <p className="muted">
+            {isAdmin
+              ? "You rename the team, change its logo, move it or delete it in your teams' admin area."
+              : "Team admins rename the team, change its logo, move it or delete it."}
+          </p>
+        </div>
+      </div>
+      <div className="card">
+        <dl className="team-details">
+          {me.teamIconUrl && (
+            <>
+              <dt>Logo</dt>
+              <dd>
+                <img
+                  className="team-logo"
+                  src={me.teamIconUrl}
+                  alt={`${me.teamName} logo`}
+                  width={64}
+                  height={64}
+                />
+              </dd>
+            </>
+          )}
+          <dt>Name</dt>
+          <dd>{me.teamName}</dd>
+          {addr && (
+            <>
+              <dt>Address</dt>
+              <dd>
+                <a href={url}>{url}</a>
+              </dd>
+            </>
+          )}
+          <dt>Your role</dt>
+          <dd>{me.role === "owner" ? "Admin" : "Member"}</dd>
+        </dl>
+        {isAdmin && (
+          <a className="button" href={me.teamSettingsUrl}>
+            Manage team
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
+  if (me.teamSettingsUrl) return <TeamDetails me={me} />;
   const isAdmin =
     me.kind === "operator" || (me.kind === "user" && me.role === "owner");
   const addr = me.teamAddress;
