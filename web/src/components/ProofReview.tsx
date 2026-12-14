@@ -324,9 +324,10 @@ function PostHandoffButton({ p, admin, onChange }: { p: Proof; admin: boolean; o
   );
 }
 
-/** Confirms posting the hand-off. Team admins can make it automatic for the proof's app
- *  (the app's Automation setting), so it is posted on its own and this dialog no longer
- *  shows; others can stop it asking in this browser. */
+/** Confirms posting the hand-off. "Don't ask again" is saved only when the person posts:
+ *  Cancel or the close button keep asking next time. For team admins it makes posting
+ *  automatic for the proof's app (the app's Automation setting); for others it stops the
+ *  dialog in this browser. */
 function PostHandoffDialog({ p, target, canAuto, onClose, onDone }: { p: Proof; target: string; canAuto: boolean; onClose: () => void; onDone: () => void }) {
   const [always, setAlways] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -358,7 +359,7 @@ function PostHandoffDialog({ p, target, canAuto, onClose, onDone }: { p: Proof; 
       <form onSubmit={submit} className="handoff-dialog">
         <label className="handoff-auto">
           <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
-          <span>{canAuto ? "Don't ask again: post automatically" : "Don't ask again"}</span>
+          <span>Don't ask again</span>
         </label>
         {error && <p className="error-text">{error}</p>}
         <div className="dialog-actions">
