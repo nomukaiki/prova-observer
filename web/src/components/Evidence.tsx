@@ -3,6 +3,7 @@ import type { Comment } from "../gen/prova/v1/comment_pb";
 import { PinMarkers } from "./Comments";
 import { EvidenceKind, EvidenceState, DataSource, type Evidence, type HttpExchange } from "../gen/prova/v1/evidence_pb";
 import { bytes, kindLabel, sourceLabel } from "../format";
+import { Markdown } from "./Markdown";
 
 function prettyBody(body: string): string {
   try {
@@ -54,7 +55,7 @@ function Body({ e }: { e: Evidence }) {
     case EvidenceKind.HTTP_EXCHANGE:
       return e.httpExchange ? <HttpView x={e.httpExchange} /> : null;
     case EvidenceKind.NOTE:
-      return <div className="note">{e.text}</div>;
+      return <Markdown className="note" text={e.text} />;
     case EvidenceKind.LOG:
       return e.text ? <pre className="log">{e.text}</pre> : <FileLink e={e} />;
     default:
