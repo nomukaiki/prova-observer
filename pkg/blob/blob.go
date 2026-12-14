@@ -45,6 +45,20 @@ type Store interface {
 	Delete(ctx context.Context, key string) error
 }
 
+// PrefixDeleter is a Store that can delete every object (and unfinished upload) whose key
+// starts with a prefix, such as all of a deleted team's evidence ("<team id>/").
+type PrefixDeleter interface {
+	DeletePrefix(ctx context.Context, prefix string) error
+}
+
+// validPrefix checks a DeletePrefix argument: one or more whole key segments ending in "/".
+func validPrefix(prefix string) error {
+	if !strings.HasSuffix(prefix, "/") {
+		return fmt.Errorf("blob: prefix %q must end with /", prefix)
+	}
+	return ValidKey(strings.TrimSuffix(prefix, "/"))
+}
+
 // ValidKey reports whether key is a safe relative path.
 func ValidKey(key string) error {
 	if key == "" || len(key) > 512 || strings.HasPrefix(key, "/") {

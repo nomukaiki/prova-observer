@@ -153,6 +153,11 @@ func (w *Worker) Handle(ctx context.Context, j store.Job) error {
 		if json.Unmarshal(j.Payload, &h) == nil {
 			err = w.handoff(ctx, h)
 		}
+	case store.JobPurgeTeamObjects:
+		var t store.TeamObjects
+		if json.Unmarshal(j.Payload, &t) == nil && t.OrgID != uuid.Nil {
+			err = w.purgeTeamObjects(ctx, t.OrgID)
+		}
 	case store.JobSlackPost:
 		var m store.SlackPost
 		if json.Unmarshal(j.Payload, &m) == nil {
@@ -302,6 +307,21 @@ func PurgeProof(ctx context.Context, st *store.Store, blobs blob.Store, org, id 
 			slog.Warn("delete evidence object", "key", k, "err", err)
 		}
 	}
+	return nil
+}
+
+// purgeTeamObjects deletes every stored object of a deleted team (ADR 0036): evidence
+// keys start with the team's id.
+func (w *Worker) purgeTeamObjects(ctx context.Context, org uuid.UUID) error {
+	pd, ok := w.o.Blob.(blob.PrefixDeleter)
+	if !ok {
+		w.log.Warn("blob store cannot delete a deleted team's objects", "team", org)
+		return nil
+	}
+	if err := pd.DeletePrefix(ctx, org.String()+"/"); err != nil {
+		return err
+	}
+	w.log.Info("deleted team objects", "team", org)
 	return nil
 }
 
