@@ -41,6 +41,10 @@ func (s *Server) UpdateTeam(ctx context.Context, req *connect.Request[provav1.Up
 	if !isTeamAdmin(p) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only team admins can rename the team"))
 	}
+	if s.o.TeamSettingsURL != nil {
+		// The distribution manages teams elsewhere (ADR 0036).
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("rename the team in its settings on the account site"))
+	}
 	name := strings.TrimSpace(req.Msg.Name)
 	if req.Msg.Name != "" && (name == "" || len([]rune(name)) > 100) {
 		return nil, invalid("enter a team name (at most 100 characters)")

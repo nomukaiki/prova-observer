@@ -48,14 +48,6 @@ service AccessService {
   // Renames the team and, on a deployment that gives each team its own address
   // (GetMeResponse.team_address), changes that address. Team owners (admins) only.
   rpc UpdateTeam(UpdateTeamRequest) returns (UpdateTeamResponse) {}
-  // What deleting the team would remove, for the confirmation in Settings > Team. Team
-  // owners (admins) only, on a deployment that lets teams be deleted
-  // (GetMeResponse.team_deletion).
-  rpc PreviewTeamDeletion(PreviewTeamDeletionRequest) returns (PreviewTeamDeletionResponse) {}
-  // Deletes the team for good: its proofs and evidence, applications, people's memberships,
-  // MCP clients, tokens and its GitHub and Slack connections. Team owners (admins) only,
-  // people only, on a deployment that lets teams be deleted (GetMeResponse.team_deletion).
-  rpc DeleteTeam(DeleteTeamRequest) returns (DeleteTeamResponse) {}
   // The team's join link, when the deployment offers them (GetMeResponse.join_links): anyone
   // who signs in through it with a verified address at its e-mail domain joins the team as a
   // member. Team owners (admins) only.
@@ -100,16 +92,10 @@ message GetMeResponse {
   bool join_links = 16;
   // Team admins invite people from Settings even though account_url is set.
   bool team_invitations = 17;
-  // The deployment lets team admins delete the team (AccessService.DeleteTeam); unset when
-  // it does not.
-  TeamDeletion team_deletion = 18;
-}
-
-// How a deployment deletes teams.
-message TeamDeletion {
-  // How long the deleted team's address stays held so that nobody else can take it, in
-  // days; 0 when the team has no address or it is free at once.
-  int32 address_hold_days = 1;
+  // Where team admins rename, move or delete the team, on a distribution that manages teams
+  // outside the team (prova-cloud: its account site). Set: Settings > Team is read-only and
+  // UpdateTeam is refused. Empty on a single-team deployment.
+  string team_settings_url = 18;
 }
 
 // What a distribution adds to the menu under the person's name.
@@ -401,44 +387,6 @@ message UpdateTeamResponse {
   // The team's origin after the change; the web UI moves there when the address changed.
   string public_url = 2;
   TeamAddress team_address = 3;
-}
-
-// Request of AccessService.PreviewTeamDeletion.
-message PreviewTeamDeletionRequest {}
-
-// Response of AccessService.PreviewTeamDeletion: what DeleteTeam removes.
-message PreviewTeamDeletionResponse {
-  // Proofs, the trash included.
-  int64 proofs = 1;
-  int64 applications = 2;
-  // Evidence stored, in bytes.
-  int64 evidence_bytes = 3;
-  // People in the team, the caller included.
-  int32 people = 4;
-  // MCP clients that are not revoked.
-  int32 mcp_clients = 5;
-  // API tokens that are not revoked.
-  int32 api_tokens = 6;
-  int32 repositories = 7;
-  // GitHub accounts whose App installation is linked to the team.
-  repeated string github_accounts = 8;
-  // The connected Slack workspace; empty when none.
-  string slack_workspace = 9;
-  // What the caller types to confirm: the address label, or the name on a deployment
-  // without team addresses.
-  string confirm_text = 10;
-}
-
-// Request of AccessService.DeleteTeam.
-message DeleteTeamRequest {
-  // PreviewTeamDeletionResponse.confirm_text, typed by the person.
-  string confirm = 1;
-}
-
-// Response of AccessService.DeleteTeam.
-message DeleteTeamResponse {
-  // Where the web UI goes next, e.g. the distribution's account site.
-  string redirect_url = 1;
 }
 
 // A team's join link.

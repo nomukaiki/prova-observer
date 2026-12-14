@@ -16,7 +16,6 @@ import { SideLayout } from "./Proofs";
 import { AgentReady } from "../components/AgentSetup";
 import { SlackSettings } from "../components/Slack";
 import { GitHubAppSettings } from "../components/GitHubApp";
-import { DangerZone } from "../components/DeleteTeam";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
 function Agents({ me }: { me: GetMeResponse }) {
@@ -151,7 +150,51 @@ function Agents({ me }: { me: GetMeResponse }) {
   );
 }
 
+/** Settings > Team on a distribution that manages teams elsewhere (ADR 0036): the team's
+ * details, read-only, and for admins a link to where they rename, move or delete it. */
+function TeamDetails({ me }: { me: GetMeResponse }) {
+  const isAdmin = me.kind === "user" && me.role === "owner";
+  const addr = me.teamAddress;
+  const url = addr ? `${addr.prefix}${addr.label}${addr.suffix}` : "";
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>Team</h2>
+          <p className="muted">
+            {isAdmin
+              ? "You rename, move or delete the team in your teams' admin area."
+              : "Team admins rename, move or delete the team."}
+          </p>
+        </div>
+      </div>
+      <div className="card">
+        <dl className="team-details">
+          <dt>Name</dt>
+          <dd>{me.teamName}</dd>
+          {addr && (
+            <>
+              <dt>Address</dt>
+              <dd>
+                <a href={url}>{url}</a>
+              </dd>
+            </>
+          )}
+          <dt>Your role</dt>
+          <dd>{me.role === "owner" ? "Admin" : "Member"}</dd>
+        </dl>
+        {isAdmin && (
+          <a className="button" href={me.teamSettingsUrl}>
+            Manage team
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
+  if (me.teamSettingsUrl) return <TeamDetails me={me} />;
   const isAdmin =
     me.kind === "operator" || (me.kind === "user" && me.role === "owner");
   const addr = me.teamAddress;
@@ -311,7 +354,6 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
           </button>
         )}
       </form>
-      {isAdmin && me.teamDeletion && <DangerZone me={me} />}
     </section>
   );
 }

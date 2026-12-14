@@ -103,9 +103,10 @@ type Options struct {
 	// that gives each team its own (ADR 0032). Nil: teams have no address of their own
 	// and only the name can change.
 	TeamAddress *TeamAddress
-	// TeamDeletion lets team admins delete their team (ADR 0036). Nil: Settings offers no
-	// deletion; a single-team deployment keeps its one team.
-	TeamDeletion *TeamDeletion
+	// TeamSettingsURL is where team admins rename, move or delete a team on a distribution
+	// that manages teams outside the team (ADR 0036). Set: Settings > Team shows the team
+	// read-only with a link there, and UpdateTeam is refused. Nil: Settings > Team edits it.
+	TeamSettingsURL func(org store.Org) string
 	// Invitations replaces the engine's own invitations on a distribution that signs people
 	// in itself (AccountURL set), so team admins still add people from Settings (ADR 0034).
 	// Nil there: Settings links to AccountURL to invite people instead.

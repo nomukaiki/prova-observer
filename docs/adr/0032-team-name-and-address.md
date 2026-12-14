@@ -1,6 +1,6 @@
 # 0032. Team admins rename their team and change its address
 
-Status: Accepted (2026-12-13)
+Status: Accepted (2026-12-13); editing in Settings > Team on distributions superseded by 0036
 
 ## Context
 A team's name was fixed when the team was created, and on a distribution that gives each
