@@ -71,6 +71,9 @@ const (
 	// ProofServicePostHandoffProcedure is the fully-qualified name of the ProofService's PostHandoff
 	// RPC.
 	ProofServicePostHandoffProcedure = "/prova.v1.ProofService/PostHandoff"
+	// ProofServiceApprovePullRequestsProcedure is the fully-qualified name of the ProofService's
+	// ApprovePullRequests RPC.
+	ProofServiceApprovePullRequestsProcedure = "/prova.v1.ProofService/ApprovePullRequests"
 )
 
 // ProofServiceClient is a client for the prova.v1.ProofService service.
@@ -116,6 +119,10 @@ type ProofServiceClient interface {
 	// (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
 	// (changes requested or rejected); needs the GitHub App on the repository. People only.
 	PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error)
+	// Approves the proof's open pull requests on GitHub (ADR 0037): the GitHub App submits an
+	// approving review that cites the proof. Only for an approved proof; needs the GitHub App
+	// on the repository. People only.
+	ApprovePullRequests(context.Context, *connect.Request[v1.ApprovePullRequestsRequest]) (*connect.Response[v1.ApprovePullRequestsResponse], error)
 }
 
 // NewProofServiceClient constructs a client for the prova.v1.ProofService service. By default, it
@@ -213,25 +220,32 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("PostHandoff")),
 			connect.WithClientOptions(opts...),
 		),
+		approvePullRequests: connect.NewClient[v1.ApprovePullRequestsRequest, v1.ApprovePullRequestsResponse](
+			httpClient,
+			baseURL+ProofServiceApprovePullRequestsProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("ApprovePullRequests")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // proofServiceClient implements ProofServiceClient.
 type proofServiceClient struct {
-	createProof     *connect.Client[v1.CreateProofRequest, v1.CreateProofResponse]
-	updateProof     *connect.Client[v1.UpdateProofRequest, v1.UpdateProofResponse]
-	setProofStatus  *connect.Client[v1.SetProofStatusRequest, v1.SetProofStatusResponse]
-	getProof        *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
-	listProofs      *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
-	deleteProof     *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
-	restoreProof    *connect.Client[v1.RestoreProofRequest, v1.RestoreProofResponse]
-	getDeletedProof *connect.Client[v1.GetDeletedProofRequest, v1.GetDeletedProofResponse]
-	moveProofs      *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
-	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
-	setProofsViewed *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
-	reviewProof     *connect.Client[v1.ReviewProofRequest, v1.ReviewProofResponse]
-	closeProof      *connect.Client[v1.CloseProofRequest, v1.CloseProofResponse]
-	postHandoff     *connect.Client[v1.PostHandoffRequest, v1.PostHandoffResponse]
+	createProof         *connect.Client[v1.CreateProofRequest, v1.CreateProofResponse]
+	updateProof         *connect.Client[v1.UpdateProofRequest, v1.UpdateProofResponse]
+	setProofStatus      *connect.Client[v1.SetProofStatusRequest, v1.SetProofStatusResponse]
+	getProof            *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
+	listProofs          *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
+	deleteProof         *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
+	restoreProof        *connect.Client[v1.RestoreProofRequest, v1.RestoreProofResponse]
+	getDeletedProof     *connect.Client[v1.GetDeletedProofRequest, v1.GetDeletedProofResponse]
+	moveProofs          *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
+	listApps            *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
+	setProofsViewed     *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
+	reviewProof         *connect.Client[v1.ReviewProofRequest, v1.ReviewProofResponse]
+	closeProof          *connect.Client[v1.CloseProofRequest, v1.CloseProofResponse]
+	postHandoff         *connect.Client[v1.PostHandoffRequest, v1.PostHandoffResponse]
+	approvePullRequests *connect.Client[v1.ApprovePullRequestsRequest, v1.ApprovePullRequestsResponse]
 }
 
 // CreateProof calls prova.v1.ProofService.CreateProof.
@@ -304,6 +318,11 @@ func (c *proofServiceClient) PostHandoff(ctx context.Context, req *connect.Reque
 	return c.postHandoff.CallUnary(ctx, req)
 }
 
+// ApprovePullRequests calls prova.v1.ProofService.ApprovePullRequests.
+func (c *proofServiceClient) ApprovePullRequests(ctx context.Context, req *connect.Request[v1.ApprovePullRequestsRequest]) (*connect.Response[v1.ApprovePullRequestsResponse], error) {
+	return c.approvePullRequests.CallUnary(ctx, req)
+}
+
 // ProofServiceHandler is an implementation of the prova.v1.ProofService service.
 type ProofServiceHandler interface {
 	// Creates a proof (status draft unless given) and optionally links it to pull requests.
@@ -347,6 +366,10 @@ type ProofServiceHandler interface {
 	// (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
 	// (changes requested or rejected); needs the GitHub App on the repository. People only.
 	PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error)
+	// Approves the proof's open pull requests on GitHub (ADR 0037): the GitHub App submits an
+	// approving review that cites the proof. Only for an approved proof; needs the GitHub App
+	// on the repository. People only.
+	ApprovePullRequests(context.Context, *connect.Request[v1.ApprovePullRequestsRequest]) (*connect.Response[v1.ApprovePullRequestsResponse], error)
 }
 
 // NewProofServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -440,6 +463,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("PostHandoff")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceApprovePullRequestsHandler := connect.NewUnaryHandler(
+		ProofServiceApprovePullRequestsProcedure,
+		svc.ApprovePullRequests,
+		connect.WithSchema(proofServiceMethods.ByName("ApprovePullRequests")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ProofService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProofServiceCreateProofProcedure:
@@ -470,6 +499,8 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceCloseProofHandler.ServeHTTP(w, r)
 		case ProofServicePostHandoffProcedure:
 			proofServicePostHandoffHandler.ServeHTTP(w, r)
+		case ProofServiceApprovePullRequestsProcedure:
+			proofServiceApprovePullRequestsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -533,4 +564,8 @@ func (UnimplementedProofServiceHandler) CloseProof(context.Context, *connect.Req
 
 func (UnimplementedProofServiceHandler) PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.PostHandoff is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) ApprovePullRequests(context.Context, *connect.Request[v1.ApprovePullRequestsRequest]) (*connect.Response[v1.ApprovePullRequestsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.ApprovePullRequests is not implemented"))
 }

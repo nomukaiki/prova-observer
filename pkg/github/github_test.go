@@ -68,3 +68,15 @@ func TestRenderHandoff(t *testing.T) {
 		t.Error("no open comments: the comment should not mention them")
 	}
 }
+
+func TestRenderApproval(t *testing.T) {
+	body := RenderApproval(Approval{Title: "Calls [iOS]", URL: "https://prova.example/proofs/p1", Reviewer: "Joao", Commit: "2d59c62aa0b1c2d3"})
+	for _, want := range []string{ApprovalMarker, "proof approved", "**Joao** approved the proof [Calls \\[iOS\\]](https://prova.example/proofs/p1)", "for commit `2d59c62`"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("approval lacks %q:\n%s", want, body)
+		}
+	}
+	if b := RenderApproval(Approval{URL: "u"}); !strings.Contains(b, "**A reviewer** approved") || strings.Contains(b, "commit") {
+		t.Errorf("approval without reviewer or commit:\n%s", b)
+	}
+}

@@ -1012,6 +1012,7 @@ function Automation({
     v.archiveOnClose !== initial.archiveOnClose ||
     v.prComment !== initial.prComment ||
     v.prHandoff !== initial.prHandoff ||
+    v.prApprove !== initial.prApprove ||
     (v.proofCheck || "remind") !== (initial.proofCheck || "remind");
   const set = (patch: Partial<ApplicationAutomation>) => {
     setSaved(false);
@@ -1074,6 +1075,13 @@ function Automation({
           onChange={(c) => set({ prHandoff: c })}
           title="Post the hand-off on pull requests when a proof is sent back"
           hint="When someone requests changes or rejects a proof, a new comment on its open pull requests tells the coding agent watching them to address the review. Needs the GitHub App."
+        />
+        <Toggle
+          checked={v.prApprove}
+          disabled={!manage}
+          onChange={(c) => set({ prApprove: c })}
+          title="Approve pull requests when a proof is approved"
+          hint="The Prova GitHub App approves the proof's open pull requests on GitHub, except ones that changed after the proof. Undoing the proof's approval dismisses it. Needs the GitHub App."
         />
         <div className="toggle-row">
           <div>

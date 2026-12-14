@@ -59,6 +59,10 @@ message ApplicationAutomation {
   // person sends back (changes requested or rejected), so an agent watching them picks it
   // up (ADR 0031). Needs the GitHub App. Off by default.
   bool pr_handoff = 5;
+  // Approve the open pull requests of a proof a person approves, on GitHub, as the GitHub
+  // App (ADR 0037). Skips a pull request that changed after the proof. Needs the GitHub
+  // App. Off by default.
+  bool pr_approve = 6;
 }
 
 // An application of the team.

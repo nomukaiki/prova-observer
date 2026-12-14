@@ -58,6 +58,15 @@ requests when a proof is sent back* does it on its own (ADR 0031). The comment l
 proof and never repeats the review note or comments. It needs no permission beyond
 *Pull requests: write*.
 
+## Approving pull requests
+
+Once a person approves a proof, *Approve PR #n* beside the approved badge has the App submit
+an approving review on the proof's open pull requests, citing the proof; the application's
+automation *Approve pull requests when a proof is approved* does it on its own, except for
+pull requests that changed after the proof. Undoing the proof's approval dismisses the
+review. The App is the reviewer, so it works on pull requests the reviewer opened (ADR 0037).
+It needs no permission beyond *Pull requests: write*.
+
 ## Pull request state
 
 Prova stores whether each pull request with proofs is open, a draft, merged or closed, and

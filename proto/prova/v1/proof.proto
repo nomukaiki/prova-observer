@@ -52,6 +52,10 @@ service ProofService {
   // (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
   // (changes requested or rejected); needs the GitHub App on the repository. People only.
   rpc PostHandoff(PostHandoffRequest) returns (PostHandoffResponse) {}
+  // Approves the proof's open pull requests on GitHub (ADR 0037): the GitHub App submits an
+  // approving review that cites the proof. Only for an approved proof; needs the GitHub App
+  // on the repository. People only.
+  rpc ApprovePullRequests(ApprovePullRequestsRequest) returns (ApprovePullRequestsResponse) {}
 }
 
 // A person's verdict on a proof.
@@ -215,6 +219,36 @@ message Proof {
   // Posting the hand-off on pull requests for the current review (ADR 0031); GetProof only,
   // and only for a proof sent back.
   ProofHandoff handoff = 33;
+  // Approving the proof's pull requests on GitHub for the current review (ADR 0037);
+  // GetProof only, and only for an approved proof.
+  ProofPullRequestApproval pull_request_approval = 34;
+}
+
+// Approving an approved proof's pull requests on GitHub, as the GitHub App.
+message ProofPullRequestApproval {
+  // Whether it can be done: a linked pull request is open and its repository has the
+  // GitHub App.
+  bool available = 1;
+  // Whether Prova approves them on its own when a person approves the proof (the
+  // application's automation pr_approve).
+  bool automatic = 2;
+  // The approving reviews Prova submitted for the current review, oldest first.
+  repeated PullRequestApproval approved = 3;
+  // An open pull request whose latest commit is not the commit the proof ran on: it changed
+  // after the proof. Prova does not approve those on its own.
+  bool outdated = 4;
+}
+
+// One approving review Prova submitted on a pull request.
+message PullRequestApproval {
+  // "owner/name".
+  string repository = 1;
+  int32 pull_request_number = 2;
+  // The review on GitHub.
+  string review_url = 3;
+  google.protobuf.Timestamp approve_time = 4;
+  // Who asked for it; unset when Prova approved it on its own.
+  Author approver = 5;
 }
 
 // The hand-off for the coding agent, posted as a comment on a proof's pull requests.
@@ -515,5 +549,15 @@ message PostHandoffRequest {
 
 // Response of ProofService.PostHandoff.
 message PostHandoffResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.ApprovePullRequests.
+message ApprovePullRequestsRequest {
+  string id = 1;
+}
+
+// Response of ProofService.ApprovePullRequests.
+message ApprovePullRequestsResponse {
   Proof proof = 1;
 }

@@ -10,6 +10,7 @@ import (
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 	"github.com/nomukaiki/prova-observer/pkg/auth"
+	"github.com/nomukaiki/prova-observer/pkg/github"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 	"github.com/nomukaiki/prova-observer/pkg/worker"
 )
@@ -93,6 +94,13 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		// is still a send-back when the wait is over (ADR 0031).
 		if err := s.st.Enqueue(ctx, store.JobPRHandoff, pr.ID.String(), worker.HandoffPayload{OrgID: p.OrgID, ProofID: pr.ID}, 15*time.Second); err != nil {
 			s.log.Warn("queue hand-off", "err", err)
+		}
+	}
+	if s.o.GitHub != nil && (verdict == store.ReviewApproved || pr.Review == store.ReviewApproved) {
+		// Approves the pull requests on its own where the app asks for it, and dismisses
+		// Prova's approvals once the proof's approval is undone or changed (ADR 0037).
+		if err := s.st.Enqueue(ctx, store.JobPRApprove, pr.ID.String(), worker.HandoffPayload{OrgID: p.OrgID, ProofID: pr.ID}, 15*time.Second); err != nil {
+			s.log.Warn("queue pull request approval", "err", err)
 		}
 	}
 	s.touch(ctx, pr.ID)
@@ -210,6 +218,104 @@ func (s *Server) toHandoff(ctx context.Context, pr store.Proof) (*provav1.ProofH
 			ph.Poster = &provav1.Author{Kind: reverse(authorNames, h.Poster.Kind), Id: h.Poster.ID, DisplayName: h.Poster.Name}
 		}
 		out.Posted = append(out.Posted, ph)
+	}
+	return out, nil
+}
+
+// ApprovePullRequests implements ProofService: a person who approved a proof approves its
+// open pull requests on GitHub, as the GitHub App (ADR 0037).
+func (s *Server) ApprovePullRequests(ctx context.Context, req *connect.Request[provav1.ApprovePullRequestsRequest]) (*connect.Response[provav1.ApprovePullRequestsResponse], error) {
+	p := principal(ctx)
+	if !isPerson(p) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people approve pull requests"))
+	}
+	pr, err := s.loadWritable(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkProofAccess(ctx, pr, true); err != nil {
+		return nil, err
+	}
+	if !worker.Approved(pr) || pr.DeletedAt != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("approve the proof before approving its pull requests"))
+	}
+	if s.o.GitHub == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this server has no GitHub App, so Prova cannot approve pull requests"))
+	}
+	targets, err := worker.HandoffTargets(ctx, s.st, pr.ID)
+	if err != nil {
+		return nil, storeErr(err, "proof")
+	}
+	// Each pull request once per approval of the proof.
+	done, err := s.st.PRApprovals(ctx, pr.ID, *pr.ReviewedAt)
+	if err != nil {
+		return nil, storeErr(err, "proof")
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, d := range done {
+		seen[d.PullRequestID] = true
+	}
+	var todo []worker.HandoffTarget
+	for _, t := range targets {
+		if !seen[t.PR.ID] {
+			todo = append(todo, t)
+		}
+	}
+	if len(todo) == 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the proof has no open pull request left to approve in a repository with the GitHub App"))
+	}
+	approved, err := worker.ApprovePullRequests(ctx, s.st, s.o.GitHub, s.publicURL(ctx), pr, todo, store.Actor{Kind: p.AuthorKind(), ID: p.ID, Name: p.Name})
+	if len(approved) > 0 {
+		s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.approve_pull_requests", pr.ID.String(), map[string]any{"pull_requests": len(approved)})
+	}
+	if err != nil {
+		s.log.Warn("approve pull requests", "proof", pr.ID, "err", err)
+		if len(approved) == 0 {
+			if errors.Is(err, github.ErrOwnPullRequest) {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("GitHub does not let the Prova GitHub App approve a pull request it opened"))
+			}
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("GitHub did not take the approval; try again in a moment"))
+		}
+	}
+	out, err := s.getProof(ctx, pr.ID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.ApprovePullRequestsResponse{Proof: out}), nil
+}
+
+// toPullRequestApproval says whether an approved proof's pull requests can be approved on
+// GitHub, whether its app does it on its own, and where Prova approved them (ADR 0037).
+func (s *Server) toPullRequestApproval(ctx context.Context, pr store.Proof) (*provav1.ProofPullRequestApproval, error) {
+	if !worker.Approved(pr) {
+		return nil, nil
+	}
+	out := &provav1.ProofPullRequestApproval{}
+	done, err := s.st.PRApprovals(ctx, pr.ID, *pr.ReviewedAt)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, a := range done {
+		seen[a.PullRequestID] = true
+		pa := &provav1.PullRequestApproval{Repository: a.Repository, PullRequestNumber: int32(a.Number), ReviewUrl: a.ReviewURL, ApproveTime: tsp(&a.CreatedAt)}
+		if a.Approver.Kind != "" {
+			pa.Approver = &provav1.Author{Kind: reverse(authorNames, a.Approver.Kind), Id: a.Approver.ID, DisplayName: a.Approver.Name}
+		}
+		out.Approved = append(out.Approved, pa)
+	}
+	if s.o.GitHub != nil {
+		targets, err := worker.HandoffTargets(ctx, s.st, pr.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, t := range targets {
+			out.Automatic = out.Automatic || t.AutoApprove
+			if !seen[t.PR.ID] {
+				out.Available = true
+				out.Outdated = out.Outdated || worker.Outdated(pr, t.PR)
+			}
+		}
 	}
 	return out, nil
 }

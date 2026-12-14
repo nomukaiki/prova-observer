@@ -24,6 +24,9 @@ type HandoffTarget struct {
 	Installation int64
 	// Automatic is true when the pull request's app posts hand-offs on its own.
 	Automatic bool
+	// AutoApprove is true when the pull request's app approves pull requests on GitHub on
+	// its own once a person approves a proof (ADR 0037).
+	AutoApprove bool
 }
 
 // SentBack reports whether a proof's review asks for a new proof.
@@ -54,7 +57,7 @@ func HandoffTargets(ctx context.Context, st *store.Store, proofID uuid.UUID) ([]
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, HandoffTarget{PR: pr, Installation: inst, Automatic: auto.PRHandoff})
+		out = append(out, HandoffTarget{PR: pr, Installation: inst, Automatic: auto.PRHandoff, AutoApprove: auto.PRApprove})
 	}
 	return out, nil
 }
