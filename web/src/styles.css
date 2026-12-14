@@ -816,8 +816,9 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .comment-preview blockquote { margin: 0 0 0.4rem; padding: 0 0 0 0.7rem; border-left: 3px solid var(--border); color: var(--muted, inherit); }
 .comment-preview .comment-link { color: var(--accent); }
 @media (max-width: 800px) { .handoff-options { grid-template-columns: 1fr; } }
-.handoff-dialog .handoff-auto { align-items: flex-start; margin: 0.4rem 0 0.2rem; }
-.handoff-dialog .handoff-auto input { margin-top: 0.2rem; }
+/* "Don't ask again" sits at the bottom, on the left of the dialog's buttons. */
+.handoff-dialog .dialog-actions { align-items: center; }
+.handoff-dialog .handoff-auto { margin-right: auto; }
 .handoff-status { margin-top: 0.6rem; display: grid; gap: 0.35rem; }
 .handoff-posted a { font-weight: 500; }
 .handoff-why { margin: 0.15rem 0 0 1.1rem; }

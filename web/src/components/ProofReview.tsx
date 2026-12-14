@@ -357,12 +357,12 @@ function PostHandoffDialog({ p, target, canAuto, onClose, onDone }: { p: Proof; 
   return (
     <Dialog title={`Post on ${target}?`} onClose={onClose}>
       <form onSubmit={submit} className="handoff-dialog">
-        <label className="handoff-auto">
-          <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
-          <span>Don't ask again</span>
-        </label>
         {error && <p className="error-text">{error}</p>}
         <div className="dialog-actions">
+          <label className="handoff-auto">
+            <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
+            <span>Don't ask again</span>
+          </label>
           <button type="button" className="button" onClick={onClose}>
             Cancel
           </button>
