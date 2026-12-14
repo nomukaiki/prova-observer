@@ -182,9 +182,6 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 	if out.Handoff, err = s.toHandoff(ctx, pr); err != nil {
 		return nil, storeErr(err, "proof")
 	}
-	if out.PullRequestApproval, err = s.toPullRequestApproval(ctx, pr); err != nil {
-		return nil, storeErr(err, "proof")
-	}
 	return out, nil
 }
 

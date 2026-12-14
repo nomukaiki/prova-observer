@@ -83,6 +83,9 @@ working on (it starts with `<!-- prova:handoff -->` and is posted by Prova's Git
 4. `resolve_comment` on the reviewed proof's threads you addressed (reply only when you
    disagree or cannot do what it asks), and refresh the pull request's `## Proof` section.
 
+The same comment is posted when a person approves a proof ("Prova: proof approved"): then
+there is nothing to change for that proof, unless it names open review comments.
+
 ## Rules
 
 - Only publish what you observed. Never mark a proof `passed` without running it.

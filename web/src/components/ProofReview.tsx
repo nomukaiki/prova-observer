@@ -30,19 +30,7 @@ export function ReviewBadge({ verdict, by }: { verdict?: ReviewVerdict; by?: str
 export const sentBack = (p: Proof) => p.review?.verdict === ReviewVerdict.CHANGES_REQUESTED || p.review?.verdict === ReviewVerdict.REJECTED;
 
 /** Approve, Request changes and Reject; once reviewed, the verdict with Undo. */
-export function ReviewButtons({
-  p,
-  canReview,
-  admin = false,
-  onAsk,
-  onChange,
-}: {
-  p: Proof;
-  canReview: boolean;
-  admin?: boolean;
-  onAsk: (v: ReviewVerdict) => void;
-  onChange: () => void;
-}) {
+export function ReviewButtons({ p, canReview, onAsk, onChange }: { p: Proof; canReview: boolean; onAsk: (v: ReviewVerdict) => void; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const review = async (verdict: ReviewVerdict) => {
@@ -69,8 +57,6 @@ export function ReviewButtons({
             Undo
           </button>
         )}
-        {canReview && <ApprovePullButton p={p} admin={admin} onChange={onChange} />}
-        <PullApprovalStatus p={p} />
         {error && <span className="error-text small">{error}</span>}
       </div>
     );
@@ -165,6 +151,7 @@ export function ReviewBanner({ p }: { p: Proof }) {
 export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proof; openComments: number; admin?: boolean; onChange?: () => void }) {
   const r = p.review;
   const back = sentBack(p);
+  const approved = r?.verdict === ReviewVerdict.APPROVED;
   const replaced = p.supersededBy.length > 0;
   const by = r?.reviewer?.displayName || "a reviewer";
   const items: { icon: string; cls?: string; text: React.ReactNode }[] = [];
@@ -190,7 +177,7 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
         {replaced ? (
           <>
             <p className="muted small">A newer proof replaces this one, so hand off from there.</p>
-            {back && <HandoffStatus p={p} replaced />}
+            {(back || approved) && <HandoffStatus p={p} replaced />}
           </>
         ) : (
           <>
@@ -204,17 +191,19 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
                 </li>
               ))}
             </ul>
-            {back && prompt && openPulls(p).length > 0 ? (
-              <div className="handoff-options">
-                <div className="handoff-option">
-                  <h4>Prompt</h4>
-                  <code className="prompt-preview">{prompt}</code>
-                  <div className="agent-box-actions">
-                    <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
-                      Copy prompt
-                    </CopyPromptButton>
+            {(back || approved) && p.handoff && openPulls(p).length > 0 ? (
+              <div className={`handoff-options${prompt ? "" : " single"}`}>
+                {prompt && (
+                  <div className="handoff-option">
+                    <h4>Prompt</h4>
+                    <code className="prompt-preview">{prompt}</code>
+                    <div className="agent-box-actions">
+                      <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
+                        Copy prompt
+                      </CopyPromptButton>
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="handoff-option">
                   <h4>GitHub comment</h4>
                   {p.handoff?.available && p.handoff.comment ? (
@@ -329,7 +318,7 @@ function PostHandoffButton({ p, admin, onChange }: { p: Proof; admin: boolean; o
         className="button"
         disabled={busy}
         onClick={() => (h.automatic || noAsk() ? post() : setAsking(true))}
-        title={`Post this hand-off as a comment on ${target}, so the agent watching it picks up the review.`}
+        title={`Post this as a comment on ${target}, so the agent watching it picks up the review.`}
       >
         {busy ? "Posting…" : again ? `Post again on ${target}` : `Post on ${target}`}
       </button>
@@ -396,7 +385,7 @@ function HandoffStatus({ p, replaced = false }: { p: Proof; replaced?: boolean }
   if (replaced && !h?.posted.length) return null;
   if (!h || (!h.available && h.posted.length === 0)) {
     if (!hasPull) return null;
-    return <p className="handoff-status muted small">Install the GitHub App on the repository to post this hand-off on the pull request.</p>;
+    return <p className="handoff-status muted small">Install the GitHub App on the repository to post the review on the pull request.</p>;
   }
   if (h.posted.length === 0) return null;
   return (
@@ -413,156 +402,13 @@ function HandoffStatus({ p, replaced = false }: { p: Proof; replaced?: boolean }
           </span>
           {!x.poster && (
             <div className="muted handoff-why">
-              Prova posted it because {p.app ? <>{p.app}</> : "this application"} posts the hand-off on its own when a proof is sent back.{" "}
+              Prova posted it because {p.app ? <>{p.app}</> : "this application"} posts the review on its own when a proof is reviewed.{" "}
               {p.app && <Link to={`/apps/${encodeURIComponent(p.app)}/automation`}>Change this setting</Link>}
             </div>
           )}
         </div>
       ))}
     </div>
-  );
-}
-
-/** Set when a person ticked "Don't ask again" in the Approve PR dialog (this browser). */
-const NO_ASK_APPROVE_KEY = "prova.approve.noask";
-const noAskApprove = () => {
-  try {
-    return localStorage.getItem(NO_ASK_APPROVE_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
-/** Approves the open pull requests of an approved proof on GitHub, as the Prova GitHub App
- *  (ADR 0037), so the approval works on pull requests the reviewer opened. Shown when the
- *  App can approve one Prova has not approved yet. It asks first, like Post on PR: "Don't
- *  ask again" makes it automatic for the app (team admins) or stops asking in this browser.
- *  It always asks when a pull request changed after the proof. */
-function ApprovePullButton({ p, admin, onChange }: { p: Proof; admin: boolean; onChange: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const a = p.pullRequestApproval;
-  if (!a?.available) return null;
-  const done = new Set(a.approved.map((x) => `${x.repository}#${x.pullRequestNumber}`));
-  const pulls = openPulls(p).filter((l) => !done.has(`${l.repository}#${l.pullRequestNumber}`));
-  const target = pulls.length === 1 ? `PR #${pulls[0].pullRequestNumber}` : "the pull requests";
-  const approve = async () => {
-    setBusy(true);
-    try {
-      await api.approvePullRequests({ id: p.id });
-      onChange();
-    } catch (e) {
-      window.alert(errorMessage(e));
-    }
-    setBusy(false);
-  };
-  return (
-    <>
-      <button
-        className="button small approve-pr"
-        disabled={busy}
-        onClick={() => (!a.outdated && (a.automatic || noAskApprove()) ? approve() : setAsking(true))}
-        title={`Approve ${target} on GitHub as the Prova GitHub App, citing this proof.`}
-      >
-        <GitHubMark /> {busy ? "Approving…" : `Approve ${target}`}
-      </button>
-      {asking && (
-        <ApprovePullDialog
-          p={p}
-          target={target}
-          canAuto={admin && !!p.app}
-          onClose={() => setAsking(false)}
-          onDone={() => (setAsking(false), onChange())}
-        />
-      )}
-    </>
-  );
-}
-
-/** Confirms approving the pull requests. "Don't ask again" is saved only when the person
- *  approves: for team admins it makes the proof's app approve on its own (its Automation
- *  setting); for others it stops the dialog in this browser. */
-function ApprovePullDialog({ p, target, canAuto, onClose, onDone }: { p: Proof; target: string; canAuto: boolean; onClose: () => void; onDone: () => void }) {
-  const [always, setAlways] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const outdated = p.pullRequestApproval?.outdated;
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await api.approvePullRequests({ id: p.id });
-      if (always && canAuto) {
-        const { application: a } = await applications.getApplication({ application: p.app });
-        if (a?.automation) await applications.updateApplication({ id: a.id, automation: { ...a.automation, prApprove: true } });
-      } else if (always) {
-        try {
-          localStorage.setItem(NO_ASK_APPROVE_KEY, "1");
-        } catch {
-          /* private mode: it asks again next time */
-        }
-      }
-      onDone();
-    } catch (err) {
-      setError(errorMessage(err));
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog title={`Approve ${target}?`} onClose={onClose}>
-      <form onSubmit={submit} className="handoff-dialog">
-        <p className="muted">The Prova GitHub App approves it on GitHub, with a link to this proof.</p>
-        {outdated && (
-          <p className="banner warn small">
-            {target === "the pull requests" ? "A pull request has" : `${target} has`} changed since this proof ran
-            {p.commitSha ? <> on <code>{p.commitSha.slice(0, 7)}</code></> : null}: the approval covers code the proof didn't check.
-          </p>
-        )}
-        {error && <p className="error-text">{error}</p>}
-        <div className="dialog-actions">
-          {!outdated && (
-            <label className="handoff-auto">
-              <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
-              <span>Don't ask again</span>
-            </label>
-          )}
-          <button type="button" className="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="button primary" disabled={busy}>
-            {busy ? "Approving…" : `Approve ${target}`}
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  );
-}
-
-/** Where Prova approved the pull requests for this approval, linked to the review on GitHub. */
-function PullApprovalStatus({ p }: { p: Proof }) {
-  const list = p.pullRequestApproval?.approved ?? [];
-  if (list.length === 0) return null;
-  return (
-    <>
-      {list.map((x, i) => (
-        <span key={i} className="pr-approved small" title={x.approver ? `Approved on GitHub at ${x.approver.displayName}'s request` : `Approved automatically: ${p.app || "this application"} approves pull requests when a proof is approved`}>
-          <span aria-hidden>✓</span>{" "}
-          <a href={x.reviewUrl} target="_blank" rel="noreferrer">
-            PR #{x.pullRequestNumber} approved{x.approver ? "" : " automatically"} ↗
-          </a>
-        </span>
-      ))}
-    </>
-  );
-}
-
-/** The GitHub mark, small, for buttons that act on GitHub. */
-function GitHubMark() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
-      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
-    </svg>
   );
 }
 

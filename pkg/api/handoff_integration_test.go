@@ -54,9 +54,9 @@ func (f *handoffGitHub) posted() []string {
 }
 
 // TestPostHandoff: a person who sent a proof back posts the hand-off on its open pull
-// requests in a repository with the GitHub App; agents cannot, approved proofs have none,
-// other teams get not_found. With the app's pr_handoff automation the worker posts it on its
-// own, once per review.
+// requests in a repository with the GitHub App; agents cannot, other teams get not_found.
+// With the app's pr_handoff automation the worker posts it on its own, once per review,
+// approvals included.
 func TestPostHandoff(t *testing.T) {
 	gh := &handoffGitHub{}
 	srv := httptest.NewServer(gh)
@@ -205,7 +205,18 @@ func TestPostHandoff(t *testing.T) {
 		t.Fatalf("automatic hand-off: %v", h)
 	}
 
-	// Approved proofs and merged pull requests have nothing to post.
+	// An approval is posted too: it says there is nothing to change.
+	review(provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED)
+	if h := get().GetHandoff(); !h.GetAvailable() || !strings.Contains(h.GetComment(), "proof approved") {
+		t.Fatalf("hand-off of an approval: %v", h)
+	}
+	runJob()
+	c = gh.posted()
+	if len(c) != 3 || !strings.Contains(c[2], "proof approved") || !strings.Contains(c[2], "nothing to change") || strings.Contains(c[2], "The badge is too small") {
+		t.Fatalf("approval comment: %v", c)
+	}
+
+	// Merged pull requests have nothing to post.
 	pr, err := e.st.GetPullRequest(ctx, e.orgA, "acme", name, 7)
 	if err != nil {
 		t.Fatal(err)
@@ -216,9 +227,8 @@ func TestPostHandoff(t *testing.T) {
 	if h := get().GetHandoff(); h.GetAvailable() {
 		t.Fatalf("merged pull request: %v", h)
 	}
-	review(provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED)
-	if get().GetHandoff() != nil {
-		t.Fatal("hand-off on an approved proof")
+	if _, err := post(people); code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("posting on a merged pull request: %v", err)
 	}
 }
 

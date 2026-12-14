@@ -153,11 +153,6 @@ func (w *Worker) Handle(ctx context.Context, j store.Job) error {
 		if json.Unmarshal(j.Payload, &h) == nil {
 			err = w.handoff(ctx, h)
 		}
-	case store.JobPRApprove:
-		var h HandoffPayload
-		if json.Unmarshal(j.Payload, &h) == nil {
-			err = w.approve(ctx, h)
-		}
 	case store.JobPurgeTeamObjects:
 		var t store.TeamObjects
 		if json.Unmarshal(j.Payload, &t) == nil && t.OrgID != uuid.Nil {

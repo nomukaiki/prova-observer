@@ -94,7 +94,6 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
       where={where}
       p={p}
       person={person}
-      admin={admin}
       trashed={trashed}
       onAction={setAction}
       onAsk={(v) => ((actedAtEnd.current = where === "bottom"), setAsking(v))}
@@ -289,7 +288,6 @@ function ActionBar({
   where,
   p,
   person,
-  admin,
   trashed,
   onAction,
   onAsk,
@@ -299,7 +297,6 @@ function ActionBar({
   where: "top" | "bottom";
   p: Proof;
   person: boolean;
-  admin: boolean;
   trashed: boolean;
   onAction: (a: "move" | "delete" | "purge") => void;
   onAsk: (v: ReviewVerdict) => void;
@@ -308,7 +305,7 @@ function ActionBar({
 }) {
   return (
     <div className={`action-bar ${where}`} role="toolbar" aria-label={where === "top" ? "Proof actions" : "Proof actions (end of proof)"}>
-      {!trashed ? <ReviewButtons p={p} canReview={person} admin={admin} onAsk={onAsk} onChange={onChange} /> : <div />}
+      {!trashed ? <ReviewButtons p={p} canReview={person} onAsk={onAsk} onChange={onChange} /> : <div />}
       <div className="action-bar-right">
         {person && !trashed && <CloseButton p={p} onChange={onChange} />}
         <button className="button small icon-only" onClick={() => onAction("move")} title={p.app ? "Move to another app" : "Add to an app"} aria-label={p.app ? "Move to app…" : "Add to app…"}>

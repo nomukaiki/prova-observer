@@ -56,3 +56,13 @@ longer ask agents to reply to every comment. Agents resolve the comments they ad
 only when they disagree, cannot do what a comment asks, or need to ask something; replying to
 each comment made reviewers read a reply per change. This also replaces the "reply to each
 comment" wording of ADR 0023's prompt.
+
+## Update: approvals are posted too (2026-12-14)
+
+Joao asked that approving a proof can also be posted on the pull request, as a comment like
+the one for requested changes, rather than as an approving review by the App. The hand-off
+now covers every verdict: an approved proof shows the GitHub comment ("Prova: proof
+approved", nothing to change unless it names open review comments) with *Post on PR*, and
+the `pr_handoff` automation, now titled *Post the review on pull requests*, posts approvals
+as well as send-backs. `Proof.handoff` is set for approved proofs; `PostHandoff` accepts
+them. Prova never submits a GitHub review, so it cannot approve on anyone's behalf.

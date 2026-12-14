@@ -107,14 +107,10 @@ type ApplicationAutomation struct {
 	// "remind", "block" or "off": the Prova proofs check for repositories without a
 	// .prova.yml (the file wins). Empty means remind.
 	ProofCheck string `protobuf:"bytes,4,opt,name=proof_check,json=proofCheck,proto3" json:"proof_check,omitempty"`
-	// Post the hand-off for the coding agent as a comment on the pull requests of a proof a
-	// person sends back (changes requested or rejected), so an agent watching them picks it
-	// up (ADR 0031). Needs the GitHub App. Off by default.
-	PrHandoff bool `protobuf:"varint,5,opt,name=pr_handoff,json=prHandoff,proto3" json:"pr_handoff,omitempty"`
-	// Approve the open pull requests of a proof a person approves, on GitHub, as the GitHub
-	// App (ADR 0037). Skips a pull request that changed after the proof. Needs the GitHub
-	// App. Off by default.
-	PrApprove     bool `protobuf:"varint,6,opt,name=pr_approve,json=prApprove,proto3" json:"pr_approve,omitempty"`
+	// Post the outcome of a proof's review for the coding agent as a comment on its pull
+	// requests when a person approves it, requests changes or rejects it, so an agent
+	// watching them picks it up (ADR 0031). Needs the GitHub App. Off by default.
+	PrHandoff     bool `protobuf:"varint,5,opt,name=pr_handoff,json=prHandoff,proto3" json:"pr_handoff,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -180,13 +176,6 @@ func (x *ApplicationAutomation) GetProofCheck() string {
 func (x *ApplicationAutomation) GetPrHandoff() bool {
 	if x != nil {
 		return x.PrHandoff
-	}
-	return false
-}
-
-func (x *ApplicationAutomation) GetPrApprove() bool {
-	if x != nil {
-		return x.PrApprove
 	}
 	return false
 }
@@ -1376,7 +1365,7 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
-	"\x04role\x18\x04 \x01(\tR\x04role\"\xe9\x01\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"\xca\x01\n" +
 	"\x15ApplicationAutomation\x12(\n" +
 	"\x10archive_on_merge\x18\x01 \x01(\bR\x0earchiveOnMerge\x12(\n" +
 	"\x10archive_on_close\x18\x02 \x01(\bR\x0earchiveOnClose\x12\x1d\n" +
@@ -1385,9 +1374,7 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\vproof_check\x18\x04 \x01(\tR\n" +
 	"proofCheck\x12\x1d\n" +
 	"\n" +
-	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\x12\x1d\n" +
-	"\n" +
-	"pr_approve\x18\x06 \x01(\bR\tprApprove\"\xb3\x04\n" +
+	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\xb3\x04\n" +
 	"\vApplication\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +

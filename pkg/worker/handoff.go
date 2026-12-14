@@ -12,7 +12,8 @@ import (
 )
 
 // HandoffPayload is a store.JobPRHandoff job: post the hand-off for the proof's current
-// review on the pull requests whose app posts it on its own (ADR 0031).
+// review (approved, changes requested or rejected) on the pull requests whose app posts it
+// on its own (ADR 0031).
 type HandoffPayload struct {
 	OrgID   uuid.UUID `json:"org_id"`
 	ProofID uuid.UUID `json:"proof_id"`
@@ -24,14 +25,17 @@ type HandoffTarget struct {
 	Installation int64
 	// Automatic is true when the pull request's app posts hand-offs on its own.
 	Automatic bool
-	// AutoApprove is true when the pull request's app approves pull requests on GitHub on
-	// its own once a person approves a proof (ADR 0037).
-	AutoApprove bool
 }
 
 // SentBack reports whether a proof's review asks for a new proof.
 func SentBack(p store.Proof) bool {
 	return (p.Review == "changes_requested" || p.Review == "rejected") && p.ReviewedAt != nil
+}
+
+// Reviewed reports whether a proof has a review whose outcome can be posted on its pull
+// requests: sent back, or approved.
+func Reviewed(p store.Proof) bool {
+	return SentBack(p) || (p.Review == store.ReviewApproved && p.ReviewedAt != nil)
 }
 
 // HandoffTargets lists a proof's pull requests that a hand-off can be posted on: not merged
@@ -57,7 +61,7 @@ func HandoffTargets(ctx context.Context, st *store.Store, proofID uuid.UUID) ([]
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, HandoffTarget{PR: pr, Installation: inst, Automatic: auto.PRHandoff, AutoApprove: auto.PRApprove})
+		out = append(out, HandoffTarget{PR: pr, Installation: inst, Automatic: auto.PRHandoff})
 	}
 	return out, nil
 }
@@ -74,7 +78,7 @@ func HandoffComment(origin string, p store.Proof) string {
 // records it. by is who posted it; the zero Actor when Prova posts it on its own. It goes on
 // with the other pull requests when one fails and returns what it posted with the errors.
 func PostHandoff(ctx context.Context, st *store.Store, gh *github.App, origin string, p store.Proof, targets []HandoffTarget, by store.Actor) ([]store.Handoff, error) {
-	if gh == nil || !SentBack(p) {
+	if gh == nil || !Reviewed(p) {
 		return nil, nil
 	}
 	body := HandoffComment(origin, p)
@@ -97,7 +101,7 @@ func PostHandoff(ctx context.Context, st *store.Store, gh *github.App, origin st
 	return posted, errors.Join(errs...)
 }
 
-// handoff posts the hand-off on its own after a person sent a proof back, on the pull
+// handoff posts the hand-off on its own after a person reviewed a proof, on the pull
 // requests whose app asks for it and that do not have one for this review yet.
 func (w *Worker) handoff(ctx context.Context, h HandoffPayload) error {
 	if w.o.GitHub == nil {
@@ -110,8 +114,8 @@ func (w *Worker) handoff(ctx context.Context, h HandoffPayload) error {
 	if err != nil {
 		return err
 	}
-	// Undone, changed to an approval or deleted while the job waited.
-	if !SentBack(p) || p.DeletedAt != nil {
+	// Undone or deleted while the job waited.
+	if !Reviewed(p) || p.DeletedAt != nil {
 		return nil
 	}
 	targets, err := HandoffTargets(ctx, w.o.Store, p.ID)
