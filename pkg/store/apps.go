@@ -39,8 +39,8 @@ type Automation struct {
 	// ProofCheck is the check mode for repositories without .prova.yml: "" (remind),
 	// "remind", "block" or "off".
 	ProofCheck string
-	// PRHandoff posts the hand-off for the coding agent on the pull requests of a proof a
-	// person sends back (ADR 0031).
+	// PRHandoff posts the outcome of a proof's review (approved, changes requested or
+	// rejected) for the coding agent on its pull requests (ADR 0031).
 	PRHandoff bool
 }
 

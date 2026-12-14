@@ -1072,8 +1072,8 @@ function Automation({
           checked={v.prHandoff}
           disabled={!manage}
           onChange={(c) => set({ prHandoff: c })}
-          title="Post the hand-off on pull requests when a proof is sent back"
-          hint="When someone requests changes or rejects a proof, a new comment on its open pull requests tells the coding agent watching them to address the review. Needs the GitHub App."
+          title="Post the review on pull requests"
+          hint="When someone approves a proof, requests changes or rejects it, a new comment on its open pull requests tells the coding agent watching them. Needs the GitHub App."
         />
         <div className="toggle-row">
           <div>

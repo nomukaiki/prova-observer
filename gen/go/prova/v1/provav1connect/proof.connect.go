@@ -113,8 +113,9 @@ type ProofServiceClient interface {
 	// Closed folder whatever its pull requests say. Closing is separate from review. People only.
 	CloseProof(context.Context, *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error)
 	// Posts the hand-off for the coding agent as a comment on the proof's open pull requests
-	// (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
-	// (changes requested or rejected); needs the GitHub App on the repository. People only.
+	// (ADR 0031), so an agent watching them picks up the review. Only for a reviewed proof
+	// (approved, changes requested or rejected); needs the GitHub App on the repository.
+	// People only.
 	PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error)
 }
 
@@ -344,8 +345,9 @@ type ProofServiceHandler interface {
 	// Closed folder whatever its pull requests say. Closing is separate from review. People only.
 	CloseProof(context.Context, *connect.Request[v1.CloseProofRequest]) (*connect.Response[v1.CloseProofResponse], error)
 	// Posts the hand-off for the coding agent as a comment on the proof's open pull requests
-	// (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
-	// (changes requested or rejected); needs the GitHub App on the repository. People only.
+	// (ADR 0031), so an agent watching them picks up the review. Only for a reviewed proof
+	// (approved, changes requested or rejected); needs the GitHub App on the repository.
+	// People only.
 	PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error)
 }
 

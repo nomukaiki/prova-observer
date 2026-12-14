@@ -51,11 +51,11 @@ then Prova skips the check run and uses the default UI paths, and still posts th
 
 ## Review hand-off
 
-When a person requests changes on a proof or rejects it, *Post on PR* in the proof's hand-off
-posts the prompt for the coding agent as a new comment on its open pull requests, so an agent
-watching them picks up the review; the application's automation *Post the hand-off on pull
-requests when a proof is sent back* does it on its own (ADR 0031). The comment links to the
-proof and never repeats the review note or comments. It needs no permission beyond
+When a person approves a proof, requests changes on it or rejects it, *Post on PR* in the
+proof's hand-off posts the outcome for the coding agent as a new comment on its open pull
+requests, so an agent watching them picks up the review; the application's automation *Post
+the review on pull requests* does it on its own (ADR 0031). The comment links to the proof
+and never repeats the review note or comments. It needs no permission beyond
 *Pull requests: write*.
 
 ## Pull request state

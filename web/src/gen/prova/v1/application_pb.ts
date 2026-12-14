@@ -91,9 +91,9 @@ export type ApplicationAutomation = Message<"prova.v1.ApplicationAutomation"> & 
   proofCheck: string;
 
   /**
-   * Post the hand-off for the coding agent as a comment on the pull requests of a proof a
-   * person sends back (changes requested or rejected), so an agent watching them picks it
-   * up (ADR 0031). Needs the GitHub App. Off by default.
+   * Post the outcome of a proof's review for the coding agent as a comment on its pull
+   * requests when a person approves it, requests changes or rejects it, so an agent
+   * watching them picks it up (ADR 0031). Needs the GitHub App. Off by default.
    *
    * @generated from field: bool pr_handoff = 5;
    */

@@ -88,9 +88,9 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		// A short wait: a verdict changed straight back is announced once, as it ends up.
 		s.announce(ctx, store.SlackEventReview, pr.ID, 15*time.Second)
 	}
-	if (verdict == "changes_requested" || verdict == "rejected") && s.o.GitHub != nil {
-		// Posted on its own only where the app asks for it; the worker checks the review
-		// is still a send-back when the wait is over (ADR 0031).
+	if verdict != "" && s.o.GitHub != nil {
+		// Posted on its own only where the app asks for it; the worker checks the proof is
+		// still reviewed when the wait is over (ADR 0031).
 		if err := s.st.Enqueue(ctx, store.JobPRHandoff, pr.ID.String(), worker.HandoffPayload{OrgID: p.OrgID, ProofID: pr.ID}, 15*time.Second); err != nil {
 			s.log.Warn("queue hand-off", "err", err)
 		}
@@ -136,8 +136,9 @@ func (s *Server) CloseProof(ctx context.Context, req *connect.Request[provav1.Cl
 	return connect.NewResponse(&provav1.CloseProofResponse{Proof: out}), nil
 }
 
-// PostHandoff implements ProofService: a person posts the hand-off for the coding agent on
-// the open pull requests of a proof they sent back (ADR 0031).
+// PostHandoff implements ProofService: a person posts the outcome of a proof's review for
+// the coding agent on its open pull requests (ADR 0031): approved, changes requested or
+// rejected.
 func (s *Server) PostHandoff(ctx context.Context, req *connect.Request[provav1.PostHandoffRequest]) (*connect.Response[provav1.PostHandoffResponse], error) {
 	p := principal(ctx)
 	if !isPerson(p) {
@@ -150,8 +151,8 @@ func (s *Server) PostHandoff(ctx context.Context, req *connect.Request[provav1.P
 	if err := s.checkProofAccess(ctx, pr, true); err != nil {
 		return nil, err
 	}
-	if !worker.SentBack(pr) || pr.DeletedAt != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("only a proof sent back (changes requested or rejected) has a hand-off to post"))
+	if !worker.Reviewed(pr) || pr.DeletedAt != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("only a reviewed proof (approved, changes requested or rejected) has a hand-off to post"))
 	}
 	if s.o.GitHub == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this server has no GitHub App, so Prova cannot comment on pull requests"))
@@ -180,10 +181,10 @@ func (s *Server) PostHandoff(ctx context.Context, req *connect.Request[provav1.P
 	return connect.NewResponse(&provav1.PostHandoffResponse{Proof: out}), nil
 }
 
-// toHandoff says whether the hand-off for a proof sent back can be posted on its pull
+// toHandoff says whether the hand-off for a reviewed proof can be posted on its pull
 // requests, whether its app posts it on its own, and where it was posted (ADR 0031).
 func (s *Server) toHandoff(ctx context.Context, pr store.Proof) (*provav1.ProofHandoff, error) {
-	if !worker.SentBack(pr) {
+	if !worker.Reviewed(pr) {
 		return nil, nil
 	}
 	out := &provav1.ProofHandoff{}

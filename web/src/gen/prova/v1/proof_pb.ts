@@ -321,7 +321,7 @@ export type Proof = Message<"prova.v1.Proof"> & {
 
   /**
    * Posting the hand-off on pull requests for the current review (ADR 0031); GetProof only,
-   * and only for a proof sent back.
+   * and only for a reviewed proof (approved, changes requested or rejected).
    *
    * @generated from field: prova.v1.ProofHandoff handoff = 33;
    */
@@ -350,7 +350,7 @@ export type ProofHandoff = Message<"prova.v1.ProofHandoff"> & {
   available: boolean;
 
   /**
-   * Whether Prova posts it on its own when a person sends the proof back (the application's
+   * Whether Prova posts it on its own when a person reviews the proof (the application's
    * automation pr_handoff).
    *
    * @generated from field: bool automatic = 2;
@@ -1919,8 +1919,9 @@ export const ProofService: GenService<{
   },
   /**
    * Posts the hand-off for the coding agent as a comment on the proof's open pull requests
-   * (ADR 0031), so an agent watching them picks up the review. Only for a proof sent back
-   * (changes requested or rejected); needs the GitHub App on the repository. People only.
+   * (ADR 0031), so an agent watching them picks up the review. Only for a reviewed proof
+   * (approved, changes requested or rejected); needs the GitHub App on the repository.
+   * People only.
    *
    * @generated from rpc prova.v1.ProofService.PostHandoff
    */

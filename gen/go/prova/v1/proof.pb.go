@@ -676,7 +676,7 @@ type Proof struct {
 	// deleted before this was recorded).
 	DeletedBy *Author `protobuf:"bytes,32,opt,name=deleted_by,json=deletedBy,proto3" json:"deleted_by,omitempty"`
 	// Posting the hand-off on pull requests for the current review (ADR 0031); GetProof only,
-	// and only for a proof sent back.
+	// and only for a reviewed proof (approved, changes requested or rejected).
 	Handoff       *ProofHandoff `protobuf:"bytes,33,opt,name=handoff,proto3" json:"handoff,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -949,7 +949,7 @@ type ProofHandoff struct {
 	// Whether it can be posted: a linked pull request is open and its repository has the
 	// GitHub App.
 	Available bool `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
-	// Whether Prova posts it on its own when a person sends the proof back (the application's
+	// Whether Prova posts it on its own when a person reviews the proof (the application's
 	// automation pr_handoff).
 	Automatic bool `protobuf:"varint,2,opt,name=automatic,proto3" json:"automatic,omitempty"`
 	// Where it was posted for the current review, oldest first.

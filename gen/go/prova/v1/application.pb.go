@@ -107,9 +107,9 @@ type ApplicationAutomation struct {
 	// "remind", "block" or "off": the Prova proofs check for repositories without a
 	// .prova.yml (the file wins). Empty means remind.
 	ProofCheck string `protobuf:"bytes,4,opt,name=proof_check,json=proofCheck,proto3" json:"proof_check,omitempty"`
-	// Post the hand-off for the coding agent as a comment on the pull requests of a proof a
-	// person sends back (changes requested or rejected), so an agent watching them picks it
-	// up (ADR 0031). Needs the GitHub App. Off by default.
+	// Post the outcome of a proof's review for the coding agent as a comment on its pull
+	// requests when a person approves it, requests changes or rejects it, so an agent
+	// watching them picks it up (ADR 0031). Needs the GitHub App. Off by default.
 	PrHandoff     bool `protobuf:"varint,5,opt,name=pr_handoff,json=prHandoff,proto3" json:"pr_handoff,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

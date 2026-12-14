@@ -67,4 +67,16 @@ func TestRenderHandoff(t *testing.T) {
 	if strings.Contains(rej, "open review comment") {
 		t.Error("no open comments: the comment should not mention them")
 	}
+	ok := RenderHandoff(Handoff{ProofID: "p3", Verdict: "approved", Reviewer: "Joao"})
+	for _, want := range []string{HandoffMarker, "Prova: proof approved", "**Joao** approved the proof", "nothing to change"} {
+		if !strings.Contains(ok, want) {
+			t.Errorf("approval lacks %q:\n%s", want, ok)
+		}
+	}
+	if strings.Contains(ok, "get_proof") {
+		t.Error("an approval without open comments gives the agent nothing to read")
+	}
+	if withComments := RenderHandoff(Handoff{ProofID: "p4", Verdict: "approved", OpenComments: 1}); !strings.Contains(withComments, "`get_proof` for proof `p4`") {
+		t.Errorf("an approval with open comments should send the agent to get_proof:\n%s", withComments)
+	}
 }

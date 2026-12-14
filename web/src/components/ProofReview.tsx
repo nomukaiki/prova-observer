@@ -151,6 +151,7 @@ export function ReviewBanner({ p }: { p: Proof }) {
 export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proof; openComments: number; admin?: boolean; onChange?: () => void }) {
   const r = p.review;
   const back = sentBack(p);
+  const approved = r?.verdict === ReviewVerdict.APPROVED;
   const replaced = p.supersededBy.length > 0;
   const by = r?.reviewer?.displayName || "a reviewer";
   const items: { icon: string; cls?: string; text: React.ReactNode }[] = [];
@@ -176,7 +177,7 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
         {replaced ? (
           <>
             <p className="muted small">A newer proof replaces this one, so hand off from there.</p>
-            {back && <HandoffStatus p={p} replaced />}
+            {(back || approved) && <HandoffStatus p={p} replaced />}
           </>
         ) : (
           <>
@@ -190,17 +191,19 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
                 </li>
               ))}
             </ul>
-            {back && prompt && openPulls(p).length > 0 ? (
-              <div className="handoff-options">
-                <div className="handoff-option">
-                  <h4>Prompt</h4>
-                  <code className="prompt-preview">{prompt}</code>
-                  <div className="agent-box-actions">
-                    <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
-                      Copy prompt
-                    </CopyPromptButton>
+            {(back || approved) && p.handoff && openPulls(p).length > 0 ? (
+              <div className={`handoff-options${prompt ? "" : " single"}`}>
+                {prompt && (
+                  <div className="handoff-option">
+                    <h4>Prompt</h4>
+                    <code className="prompt-preview">{prompt}</code>
+                    <div className="agent-box-actions">
+                      <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
+                        Copy prompt
+                      </CopyPromptButton>
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="handoff-option">
                   <h4>GitHub comment</h4>
                   {p.handoff?.available && p.handoff.comment ? (
@@ -315,7 +318,7 @@ function PostHandoffButton({ p, admin, onChange }: { p: Proof; admin: boolean; o
         className="button"
         disabled={busy}
         onClick={() => (h.automatic || noAsk() ? post() : setAsking(true))}
-        title={`Post this hand-off as a comment on ${target}, so the agent watching it picks up the review.`}
+        title={`Post this as a comment on ${target}, so the agent watching it picks up the review.`}
       >
         {busy ? "Posting…" : again ? `Post again on ${target}` : `Post on ${target}`}
       </button>
@@ -382,7 +385,7 @@ function HandoffStatus({ p, replaced = false }: { p: Proof; replaced?: boolean }
   if (replaced && !h?.posted.length) return null;
   if (!h || (!h.available && h.posted.length === 0)) {
     if (!hasPull) return null;
-    return <p className="handoff-status muted small">Install the GitHub App on the repository to post this hand-off on the pull request.</p>;
+    return <p className="handoff-status muted small">Install the GitHub App on the repository to post the review on the pull request.</p>;
   }
   if (h.posted.length === 0) return null;
   return (
@@ -399,7 +402,7 @@ function HandoffStatus({ p, replaced = false }: { p: Proof; replaced?: boolean }
           </span>
           {!x.poster && (
             <div className="muted handoff-why">
-              Prova posted it because {p.app ? <>{p.app}</> : "this application"} posts the hand-off on its own when a proof is sent back.{" "}
+              Prova posted it because {p.app ? <>{p.app}</> : "this application"} posts the review on its own when a proof is reviewed.{" "}
               {p.app && <Link to={`/apps/${encodeURIComponent(p.app)}/automation`}>Change this setting</Link>}
             </div>
           )}
