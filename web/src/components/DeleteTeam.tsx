@@ -94,8 +94,11 @@ function DeleteTeamDialog({
               their settings, and every review comment.
             </li>
             <li>
-              <strong>{plural(p.people, "person", "people")}</strong> lose
-              access, you included. Their Prova accounts and other teams stay.
+              <strong>{plural(p.people, "person", "people")}</strong>{" "}
+              {p.people === 1
+                ? "(you) loses access."
+                : "lose access, you included."}{" "}
+              Prova accounts and their other teams stay.
             </li>
             <li>
               <strong>{plural(p.mcpClients, "MCP client")}</strong>
