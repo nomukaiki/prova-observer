@@ -35,13 +35,27 @@ export function App() {
   let page;
   if (me.error) page = <ErrorBox error={me.error} retry={me.reload} />;
   else if (!me.data) page = <Loading />;
-  else if (section === "proofs" && parts[1]) page = <ProofDetail id={parts[1]} me={me.data} />;
+  else if (section === "proofs" && parts[1])
+    page = <ProofDetail id={parts[1]} me={me.data} />;
   else if (section === "proofs") page = <Proofs me={me.data} />;
-  else if (section === "pulls" && parts.length === 4) page = <PullRequestDetail owner={parts[1]} name={parts[2]} number={Number(parts[3])} />;
+  else if (section === "pulls" && parts.length === 4)
+    page = (
+      <PullRequestDetail
+        owner={parts[1]}
+        name={parts[2]}
+        number={Number(parts[3])}
+      />
+    );
   else if (section === "pulls") page = <PullRequests />;
-  else if (section === "apps" && parts[1]) page = <ApplicationDetail id={parts[1]} section={parts[2] ?? ""} me={me.data} />;
+  else if (section === "apps" && parts[1])
+    page = (
+      <ApplicationDetail id={parts[1]} section={parts[2] ?? ""} me={me.data} />
+    );
   else if (section === "usage") page = <Usage me={me.data} />;
-  else if (section === "settings") page = <Settings me={me.data} reloadMe={me.reload} section={parts[1] ?? ""} />;
+  else if (section === "settings")
+    page = (
+      <Settings me={me.data} reloadMe={me.reload} section={parts[1] ?? ""} />
+    );
   else if (section === "") page = <Applications me={me.data} />;
   else page = <NotFound />;
 
@@ -54,7 +68,8 @@ export function App() {
     ["usage", "Usage"],
     ["settings", "Settings"],
   ];
-  const current = section === "apps" ? "" : section === "proofs" && parts[1] ? "" : section;
+  const current =
+    section === "apps" ? "" : section === "proofs" && parts[1] ? "" : section;
   return (
     <div className="shell">
       <header className="topbar">
@@ -65,41 +80,80 @@ export function App() {
         {me.data?.teamName &&
           (me.data.accountUrl ? (
             <a className="team" href={me.data.accountUrl} title="Switch team">
-              {me.data.teamName}
+              {me.data.teamIconUrl && (
+                <img
+                  className="team-icon"
+                  src={me.data.teamIconUrl}
+                  alt=""
+                  width={22}
+                  height={22}
+                />
+              )}
+              <span className="team-name">{me.data.teamName}</span>
             </a>
           ) : (
-            <span className="team">{me.data.teamName}</span>
+            <span className="team">
+              {me.data.teamIconUrl && (
+                <img
+                  className="team-icon"
+                  src={me.data.teamIconUrl}
+                  alt=""
+                  width={22}
+                  height={22}
+                />
+              )}
+              <span className="team-name">{me.data.teamName}</span>
+            </span>
           ))}
         <nav>
           {nav.map(([path, label]) => (
-            <Link key={path} to={`/${path}`} className={current === path ? "active" : ""}>
+            <Link
+              key={path}
+              to={`/${path}`}
+              className={current === path ? "active" : ""}
+            >
               {label}
             </Link>
           ))}
         </nav>
         <div className="spacer" />
-        {me.data?.accountMenu ? (
-          me.data.accountMenu.topLink && (
-            <a className="small invite" href={me.data.accountMenu.topLink.url}>
-              {me.data.accountMenu.topLink.label}
-            </a>
-          )
-        ) : (
-          me.data?.accountUrl &&
-          me.data.kind === "user" &&
-          me.data.role === "owner" && (
-            <a className="small invite" href={`${me.data.accountUrl}/invite`}>
-              Invite people
-            </a>
-          )
-        )}
-        {me.data && (me.data.kind === "user" ? (
-          <UserMenu me={me.data} onSignOut={me.data.signOutUrl ? () => signOut(me.data!.signOutUrl) : undefined} />
-        ) : (
-          <span className="muted small who">{me.data.email || me.data.displayName}</span>
-        ))}
+        {me.data?.accountMenu
+          ? me.data.accountMenu.topLink && (
+              <a
+                className="small invite"
+                href={me.data.accountMenu.topLink.url}
+              >
+                {me.data.accountMenu.topLink.label}
+              </a>
+            )
+          : me.data?.accountUrl &&
+            me.data.kind === "user" &&
+            me.data.role === "owner" && (
+              <a className="small invite" href={`${me.data.accountUrl}/invite`}>
+                Invite people
+              </a>
+            )}
+        {me.data &&
+          (me.data.kind === "user" ? (
+            <UserMenu
+              me={me.data}
+              onSignOut={
+                me.data.signOutUrl
+                  ? () => signOut(me.data!.signOutUrl)
+                  : undefined
+              }
+            />
+          ) : (
+            <span className="muted small who">
+              {me.data.email || me.data.displayName}
+            </span>
+          ))}
       </header>
-      <main className={`content ${section === "proofs" || section === "apps" ? "wide" : ""}`}>{page}</main>
+      <main
+        className={`content ${section === "proofs" || section === "apps" ? "wide" : ""}`}
+      >
+        {page}
+      </main>
       {me.data?.version && (
         <footer className="version">{me.data.version}</footer>
       )}

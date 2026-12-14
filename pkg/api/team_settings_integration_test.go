@@ -20,12 +20,13 @@ import (
 func TestTeamSettingsElsewhere(t *testing.T) {
 	e := setup(t, func(o *api.Options) {
 		o.TeamSettingsURL = func(org store.Org) string { return "https://account.test/teams/" + org.Slug + "/manage" }
+		o.TeamIconURL = func(_ context.Context, org store.Org) string { return "/team-icon?v=1" }
 	})
 	ctx := context.Background()
 	o := e.personAccess("a.test", e.join(t, e.orgA, store.RoleOwner))
 	org, _ := e.st.GetOrg(ctx, e.orgA)
 	me, err := o.GetMe(ctx, connect.NewRequest(&provav1.GetMeRequest{}))
-	if err != nil || me.Msg.GetTeamSettingsUrl() != "https://account.test/teams/"+org.Slug+"/manage" {
+	if err != nil || me.Msg.GetTeamSettingsUrl() != "https://account.test/teams/"+org.Slug+"/manage" || me.Msg.GetTeamIconUrl() != "/team-icon?v=1" {
 		t.Fatalf("GetMe: %+v %v", me.Msg, err)
 	}
 	if _, err := o.UpdateTeam(ctx, connect.NewRequest(&provav1.UpdateTeamRequest{Name: "Elsewhere"})); code(err) != connect.CodeFailedPrecondition {

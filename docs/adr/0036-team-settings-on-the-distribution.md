@@ -16,6 +16,9 @@ has distributions edit name and address in Settings > Team.
   the person's role read-only, admins get a *Manage team* link there, and `UpdateTeam` answers
   `failed_precondition`. Unset (a single-team deployment), Settings > Team edits the name as
   before.
+- **`api.Options.TeamIconURL`** gives the team's square logo, which the distribution stores
+  and serves (admins upload it where they manage the team). `GetMeResponse.team_icon_url`
+  carries it; the top bar shows it beside the team's name, and Settings > Team shows it.
 - **Deleting is the distribution's**, since only a distribution hosts more than one team.
   The engine gives it the parts that touch engine data:
   - `store.TeamContents`: what a team holds (proofs, evidence bytes, applications, people,

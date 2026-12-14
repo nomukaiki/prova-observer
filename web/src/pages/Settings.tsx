@@ -163,13 +163,27 @@ function TeamDetails({ me }: { me: GetMeResponse }) {
           <h2>Team</h2>
           <p className="muted">
             {isAdmin
-              ? "You rename, move or delete the team in your teams' admin area."
-              : "Team admins rename, move or delete the team."}
+              ? "You rename the team, change its logo, move it or delete it in your teams' admin area."
+              : "Team admins rename the team, change its logo, move it or delete it."}
           </p>
         </div>
       </div>
       <div className="card">
         <dl className="team-details">
+          {me.teamIconUrl && (
+            <>
+              <dt>Logo</dt>
+              <dd>
+                <img
+                  className="team-logo"
+                  src={me.teamIconUrl}
+                  alt={`${me.teamName} logo`}
+                  width={64}
+                  height={64}
+                />
+              </dd>
+            </>
+          )}
           <dt>Name</dt>
           <dd>{me.teamName}</dd>
           {addr && (

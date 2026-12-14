@@ -107,6 +107,9 @@ type Options struct {
 	// that manages teams outside the team (ADR 0036). Set: Settings > Team shows the team
 	// read-only with a link there, and UpdateTeam is refused. Nil: Settings > Team edits it.
 	TeamSettingsURL func(org store.Org) string
+	// TeamIconURL returns where the team's square logo is served, or "" when it has none
+	// (ADR 0036). The web UI shows it beside the team's name.
+	TeamIconURL func(ctx context.Context, org store.Org) string
 	// Invitations replaces the engine's own invitations on a distribution that signs people
 	// in itself (AccountURL set), so team admins still add people from Settings (ADR 0034).
 	// Nil there: Settings links to AccountURL to invite people instead.
