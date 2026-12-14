@@ -3,6 +3,7 @@ import { date } from "../api";
 import { ago, envLabel } from "../format";
 import { Link, RepoLinks, SensitivityBadge, StatusBadge } from "./ui";
 import { ReviewBadge } from "./ProofReview";
+import { markdownToText } from "./Markdown";
 
 /** Selection of proofs in a list, for moving or deleting several at once. */
 export interface Selection {
@@ -130,7 +131,7 @@ function ProofRow({ p, showLinks, selection, showApp, fresh }: { p: Proof; showL
           {fresh && <span className="new-dot" title="New: you have not opened this proof yet" aria-label="New, " />}
           {p.title}
         </Link>
-        {p.summary && <p className="row-summary">{p.summary}</p>}
+        {p.summary && <p className="row-summary">{markdownToText(p.summary)}</p>}
         <div className="row-meta">
           {p.author?.displayName && <span>{p.author.displayName}</span>}
           {env && <span>ran in {env}</span>}
