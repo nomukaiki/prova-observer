@@ -339,6 +339,8 @@ dialog:focus { outline: none; }
 .media-frame:hover { border-color: var(--muted); }
 .media-open { display: block; width: 100%; padding: 0; border: none; border-radius: 9px; overflow: hidden; background: none; cursor: var(--look-cursor), pointer; }
 .media img, .media video { display: block; width: 100%; height: auto; }
+/* Reserve the image's shape, so a reload of its link never collapses the row and moves the page. */
+.media-open img { aspect-ratio: var(--ar); }
 .media video { border-radius: 10px; background: #000; }
 .media figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; margin-top: 0.5rem; font-size: 0.88rem; }
 .media-title { font-weight: 600; color: var(--text-2); }
@@ -727,6 +729,10 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .viewer-stage:focus { outline: none; }
 .zoom-text.on { background: var(--accent-soft) !important; color: var(--accent-ink) !important; font-weight: 600; }
 .viewer-body { flex: 1; min-height: 0; display: flex; }
+.viewer-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+.viewer-original { font-size: 0.88rem; color: var(--muted); }
+.viewer-original:hover { color: var(--text); }
+.viewer-close { min-width: 9rem; min-height: 2.75rem; justify-content: center; font-weight: 600; font-size: 1rem; }
 .viewer-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; touch-action: none; cursor: var(--comment-cursor), crosshair; user-select: none; background:
   repeating-conic-gradient(var(--surface-2) 0% 25%, transparent 0% 50%) 0 0 / 24px 24px, var(--bg); }
 .viewer-stage.panning { cursor: grab; }
@@ -786,7 +792,7 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
   .viewer-bar { gap: 0.4rem; padding: 0.5rem 0.6rem; }
   .viewer-title { flex-basis: 100%; }
   .viewer-actions { margin-left: auto; gap: 0.3rem; }
-  .viewer-actions .nowrap, .viewer-actions a.button, .zoom-text.width, .hide-sm { display: none; }
+  .viewer-actions .nowrap, .zoom-text.width, .hide-sm { display: none; }
   .zoom-controls button { padding: 0 0.5rem; }
   .fit-ask { left: 0; transform: none; }
   .viewer-step { max-height: 4.8em; overflow-y: auto; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
@@ -795,6 +801,8 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
   .viewer-body { flex-direction: column; }
   .viewer-stage { min-height: 0; }
   .viewer-panel { width: auto; max-height: 46dvh; border-left: none; border-top: 1px solid var(--border); }
+  .viewer-foot { padding: 0.5rem 0.6rem calc(0.5rem + env(safe-area-inset-bottom)); }
+  .viewer-close { flex: 1; max-width: 16rem; }
 }
 .comment-count { font-variant-numeric: tabular-nums; font-weight: 600; }
 

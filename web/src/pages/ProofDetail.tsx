@@ -1,5 +1,6 @@
 import { proofs, comments, date } from "../api";
 import { useAsync } from "../useAsync";
+import { keepEvidenceUrls } from "../stableUrls";
 import { ago, envLabel, isSensitive, shortSha } from "../format";
 import { Link, Loading, MoveIcon, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon } from "../components/ui";
 import { EvidenceGroup, isMedia } from "../components/Evidence";
@@ -17,7 +18,8 @@ import { MissingProof, ProofInBox } from "../components/Quantum";
 import { Markdown } from "../components/Markdown";
 
 export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
-  const res = useAsync(() => proofs.getProof({ id }), [id], ["proofs", "pulls"]);
+  // Live reloads keep the evidence links already on screen, so images don't load again.
+  const res = useAsync(() => proofs.getProof({ id }).then((r) => (keepEvidenceUrls(r.proof?.evidence), r)), [id], ["proofs", "pulls"]);
   const [action, setAction] = useState<"" | "move" | "delete" | "purge">("");
   const [asking, setAsking] = useState<ReviewVerdict>(ReviewVerdict.UNSPECIFIED);
   const [shot, setShot] = useState(-1);
