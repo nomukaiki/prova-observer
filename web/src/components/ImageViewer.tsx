@@ -95,7 +95,8 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
   const dialog = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const e = shots[index];
-  const [img, setImg] = useState<Size | null>(null);
+  // The loaded image's size, with the evidence it belongs to (a stale one is never placed).
+  const [img, setImg] = useState<(Size & { id: string }) | null>(null);
   const [stage, setStage] = useState<Size>({ w: 0, h: 0 });
   const [view, setView] = useState<View>({ s: 1, x: 0, y: 0 });
   const [fit, setFit] = useState<Fit>(null);
@@ -139,6 +140,10 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
     stageRef.current?.focus({ preventScroll: true });
   }, []);
 
+  // The evidence whose first view has been set: later loads of the same image (a refreshed
+  // signed link) keep the zoom and position the person chose.
+  const placed = useRef<string | null>(null);
+
   // A new image starts unmeasured, fitted once it loads.
   useEffect(() => {
     setImg(null);
@@ -162,9 +167,24 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
     setFit(mode);
   }, []);
 
+  // The first view of an image waits for both its size and the stage's: the stage measures
+  // 0 × 0 until the dialog is shown, and fitting to that zoomed comment pins to 8%.
+  useEffect(() => {
+    if (!e || !img || img.id !== e.id || stage.w === 0 || stage.h === 0 || placed.current === e.id) return;
+    placed.current = e.id;
+    const t = focusPending.current ? threads.find((x) => x.id === focusPending.current) : undefined;
+    focusPending.current = undefined;
+    if (t?.pin) {
+      setSelected(t.id);
+      setPanel(true);
+      centerOn(t, img, stage);
+    } else applyFit(savedFit() ?? autoFit(img, stage), img, stage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [e?.id, img, stage.w, stage.h]);
+
   // Keep a fitted image fitted when the window or the panel changes the stage size.
   useEffect(() => {
-    if (!img || stage.w === 0) return;
+    if (!img || stage.w === 0 || placed.current !== img.id) return;
     if (fit) applyFit(fit, img, stage);
     else setView((v) => clampView(v, img, stage));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -178,17 +198,9 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
     setFit(null);
   }, []);
 
-  const onLoad = (el: HTMLImageElement) => {
-    const im = { w: el.naturalWidth || 1, h: el.naturalHeight || 1 };
-    setImg(im);
-    const st = live.current.stage;
-    const t = focusPending.current ? threads.find((x) => x.id === focusPending.current) : undefined;
-    focusPending.current = undefined;
-    if (t?.pin) {
-      setSelected(t.id);
-      setPanel(true);
-      centerOn(t, im, st);
-    } else applyFit(savedFit() ?? autoFit(im, st), im, st);
+  const onLoad = (el: HTMLImageElement, id: string) => {
+    const im = { id, w: el.naturalWidth || 1, h: el.naturalHeight || 1 };
+    setImg((prev) => (prev && prev.id === im.id && prev.w === im.w && prev.h === im.h ? prev : im));
   };
 
   const zoomAt = useCallback((factor: number, cx: number, cy: number) => {
@@ -551,12 +563,6 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
               {mine.filter((t) => !t.resolved).length}
             </span>
           </button>
-          <a className="button small" href={e.url} target="_blank" rel="noreferrer">
-            Original ↗
-          </a>
-          <button className="button small" onClick={() => dialog.current?.close()}>
-            Close
-          </button>
         </div>
       </div>
       {step && (
@@ -596,7 +602,7 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
               visibility: img ? "visible" : "hidden",
             }}
           >
-            <img key={e.id} src={e.url} alt={e.title || "Screenshot"} draggable={false} onLoad={(ev) => onLoad(ev.currentTarget)} />
+            <img key={e.id} src={e.url} alt={e.title || "Screenshot"} draggable={false} onLoad={(ev) => onLoad(ev.currentTarget, e.id)} />
           </div>
           {img &&
             pinned.map((t) => (
@@ -661,6 +667,16 @@ export function ImageViewer({ shots, index, label, onIndex, onClose, proofId, th
             <Composer placeholder="Comment on the whole screenshot…" submit={(body) => api.addComment({ proofId, evidenceId: e.id, body }).then(onChange)} />
           </aside>
         )}
+      </div>
+      {/* Close sits alone at the bottom, large, away from the top-right corner where it was
+          easy to hit by mistake; the original image is a plain link at the other end. */}
+      <div className="viewer-foot">
+        <a className="viewer-original" href={e.url} target="_blank" rel="noreferrer">
+          View original image ↗
+        </a>
+        <button type="button" className="button viewer-close" onClick={() => dialog.current?.close()} title="Close (Esc)">
+          Close
+        </button>
       </div>
     </dialog>
   );
