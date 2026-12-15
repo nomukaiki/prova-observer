@@ -11,14 +11,14 @@ https://github.com/nomukaiki/prova-observer/releases with upgrade notes; tags fo
 semantic versioning (`vMAJOR.MINOR.PATCH`, still `v0.x` while APIs may change).
 
 ```bash
-git clone --branch v0.1.0 https://github.com/nomukaiki/prova-observer   # or: git checkout <tag>
-export PROVA_VERSION=v0.1.0   # image tag, and the version /healthz and the UI footer show
+git clone --branch v0.1.55 https://github.com/nomukaiki/prova-observer   # or: git checkout <tag>
+export PROVA_VERSION=v0.1.55   # image tag, and the version /healthz and the UI footer show
 ```
 
 To upgrade, check out the new tag, read its release notes and redeploy: migrations run on
 start (the `migrate` service, or the Helm pre-upgrade hook) and only move forward, so back
 up Postgres first. Distributions pin the Go module the same way:
-`go get github.com/nomukaiki/prova-observer@v0.1.0`.
+`go get github.com/nomukaiki/prova-observer@v0.1.55`.
 
 No images are published yet: build them from the tag (`docker compose build`, or
 `docker build --target <service> --build-arg VERSION=$PROVA_VERSION -f deploy/docker/Dockerfile .`)

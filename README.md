@@ -36,7 +36,7 @@ Prova is source-available under the [Functional Source License](LICENSE.md) (FSL
 You need Docker with Compose.
 
 ```bash
-git clone --branch v0.1.0 https://github.com/nomukaiki/prova-observer && cd prova-observer
+git clone --branch v0.1.55 https://github.com/nomukaiki/prova-observer && cd prova-observer
 make up                       # creates .env with fresh secrets, builds, starts on :8080
 make seed AGENT=Claude        # demo proofs + an agent token and setup prompt
 ```
