@@ -35,6 +35,28 @@ func (a *App) SetRepositoryVariable(ctx context.Context, installationID int64, r
 	return err
 }
 
+// GetRepositoryVariable reads an Actions variable of a repository; found is false when the
+// repository has none by that name.
+func (a *App) GetRepositoryVariable(ctx context.Context, installationID int64, repo, name string) (value string, found bool, err error) {
+	tok, err := a.InstallationToken(ctx, installationID)
+	if err != nil {
+		return "", false, err
+	}
+	var out struct {
+		Value string `json:"value"`
+	}
+	err = a.do(ctx, http.MethodGet, fmt.Sprintf("/repos/%s/actions/variables/%s", repo, name), tok, nil, &out)
+	switch status(err) {
+	case 0:
+		return out.Value, err == nil, err
+	case http.StatusNotFound:
+		return "", false, nil
+	case http.StatusForbidden:
+		return "", false, fmt.Errorf("%w: %v", ErrNoVariablesPermission, err)
+	}
+	return "", false, err
+}
+
 func status(err error) int {
 	var ae *APIError
 	if errors.As(err, &ae) {

@@ -133,10 +133,23 @@ func Prompt(publicURL, mcpURL, token string) string {
 // the repository to the application, adds the rule block and AppHint's line to CLAUDE.md /
 // AGENTS.md, and learns how to publish proofs on pull requests (ADR 0020).
 func AgentPrompt(publicURL, app, appID string) string {
+	return AgentPromptWorkflow(publicURL, app, appID, "")
+}
+
+// workflowSummaries say what each PR workflow means for the agent, in the setup prompt.
+var workflowSummaries = map[string]string{
+	"ready":           "ready: open pull requests ready for review, as usual",
+	"draft":           "draft: open drafts and keep them drafts; never mark one ready for review or merge it yourself, and push each feedback round to the draft (drafts run no CI, so run the checks and build locally); I mark it ready",
+	"draft-automerge": "draft-automerge: open drafts and keep them drafts; never mark one ready for review or merge it yourself, and push each feedback round to the draft (drafts run no CI, so run the checks and build locally); I mark it ready and it merges itself once its checks pass",
+}
+
+// AgentPromptWorkflow is AgentPrompt that also names the application's PR workflow
+// ("ready", "draft" or "draft-automerge"; "" leaves it out) (ADR 0038).
+func AgentPromptWorkflow(publicURL, app, appID, workflow string) string {
 	var b strings.Builder
 	_ = agentPromptTmpl.Execute(&b, struct {
-		PublicURL, App, AppID, AppHint, RuleBlock string
-	}{strings.TrimSuffix(publicURL, "/"), app, appID, AppHint(app, appID), strings.TrimSuffix(RuleBlock(), "\n")})
+		PublicURL, App, AppID, AppHint, RuleBlock, Workflow string
+	}{strings.TrimSuffix(publicURL, "/"), app, appID, AppHint(app, appID), strings.TrimSuffix(RuleBlock(), "\n"), workflowSummaries[workflow]})
 	return b.String()
 }
 

@@ -62,9 +62,12 @@ message Repository {
   // when it never wrote one.
   string pr_workflow_variable = 12;
   // Why the last write of PR_WORKFLOW failed: "no_app" (the GitHub App does not cover the
-  // repository), "no_permission" (the App lacks Variables: read and write) or GitHub's
-  // error. Empty when it worked or was never tried.
+  // repository), "no_permission" (the App lacks Variables: read and write), "kept" (someone
+  // else set PR_WORKFLOW, see pr_workflow_found) or GitHub's error. Empty when it worked or
+  // was never tried.
   string pr_workflow_error = 13;
+  // The PR_WORKFLOW value someone else set on GitHub, which Prova left (error "kept").
+  string pr_workflow_found = 14;
 }
 
 // A pull request with its proof counts.

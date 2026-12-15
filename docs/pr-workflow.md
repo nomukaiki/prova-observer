@@ -32,17 +32,20 @@ rounds to the draft.
 
 ## How CI follows it
 
-Prova's GitHub App writes the Actions repository variable `PR_WORKFLOW` (`ready`, `draft` or
-`draft-automerge`) on each repository when the setting changes, when a repository joins or
-leaves the application, and when the App is installed on a repository or its permissions are
-accepted. Repositories of teams that never chose a workflow are left alone. The App needs
-the **Variables: Read and write** permission ([github-app.md](github-app.md)); without it the
-PR workflow page shows *Needs Variables permission* on each repository. A repository without
-the App shows *No GitHub App*: set `PR_WORKFLOW` by hand in its Settings → Secrets and
-variables → Actions → Variables.
+Prova never changes a repository's Actions setup unless you turn it on. With **Set
+PR_WORKFLOW on GitHub** on (off by default), Prova's GitHub App writes the Actions repository
+variable `PR_WORKFLOW` (`ready`, `draft` or `draft-automerge`) on each of the app's
+repositories when the setting changes, when a repository joins the application, and when the
+App is installed on a repository or its permissions are accepted. It only replaces a value it
+wrote itself: a `PR_WORKFLOW` someone else set stays, shown as *set on GitHub, kept*, until
+you press **Replace**. A repository that leaves the application, or an app that turns writing
+off, keeps its variable as it is. The App needs the **Variables: Read and write** permission
+([github-app.md](github-app.md)); without it the page shows *Needs Variables permission*. A
+repository without the App shows *No GitHub App*: set `PR_WORKFLOW` by hand in its Settings
+→ Secrets and variables → Actions → Variables.
 
 The repository's workflows then need to follow the variable: gate each pull request job on
 it and add an auto-merge job. The template is
 [`pkg/setup/pr-workflow.md`](../pkg/setup/pr-workflow.md), served at
 `<PROVA_PUBLIC_URL>/setup/pr-workflow.md`; the PR workflow page has a prompt that asks a
-coding agent to apply it.
+coding agent to apply it. Prova never edits workflow files itself.

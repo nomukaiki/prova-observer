@@ -33,9 +33,10 @@ service ApplicationService {
   // there, and the response names that application. Needs an editor of the application.
   rpc ConnectRepository(ConnectRepositoryRequest) returns (ConnectRepositoryResponse) {}
   // Sets an application's pull request workflow and its repositories' own modes (ADR 0038),
-  // then writes the effective mode to each repository's Actions variable PR_WORKFLOW through
-  // the GitHub App. The response's repositories carry the outcome of each write. Needs an
-  // editor of the application.
+  // then, when the application allows it, writes the effective mode to each repository's
+  // Actions variable PR_WORKFLOW through the GitHub App, never over a value someone else set
+  // unless replace_variable names the repository. The response's repositories carry the
+  // outcome of each write. Needs an editor of the application.
   rpc SetPullRequestWorkflow(SetPullRequestWorkflowRequest) returns (SetPullRequestWorkflowResponse) {}
 }
 
@@ -90,6 +91,9 @@ message Application {
   // person marks them ready) or "draft-automerge" (as draft, and the pull request merges
   // itself once every check passed). A repository may override it.
   string pr_workflow = 14;
+  // Prova writes the mode to the Actions variable PR_WORKFLOW on the application's
+  // repositories (off by default): never over a value someone else set.
+  bool set_pr_workflow_variable = 15;
 }
 
 // How to set up agents to publish proofs for an application.
@@ -248,6 +252,10 @@ message SetPullRequestWorkflowRequest {
   string mode = 2;
   // Repositories whose own mode changes; the others keep theirs.
   repeated RepositoryWorkflow repositories = 3;
+  // Turns writing PR_WORKFLOW on the repositories on or off; unset leaves it.
+  optional bool set_variable = 4;
+  // "owner/name" repositories whose PR_WORKFLOW, set by someone else, Prova may replace.
+  repeated string replace_variable = 5;
 }
 
 // Response of ApplicationService.SetPullRequestWorkflow.

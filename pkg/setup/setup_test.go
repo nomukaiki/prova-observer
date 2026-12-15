@@ -145,6 +145,8 @@ func TestAgentPrompt(t *testing.T) {
 		`"## Proof" section`,
 		"get_pull_request_section",
 		"Always add it, even when Prova also comments",
+		"call get_workflow", WorkflowRule,
+		"leave .github/workflows and repository variables as they are unless I ask",
 	} {
 		if !strings.Contains(p, want) {
 			t.Errorf("prompt lacks %q:\n%s", want, p)
@@ -152,5 +154,11 @@ func TestAgentPrompt(t *testing.T) {
 	}
 	if strings.Contains(p, "PROVA_TOKEN") || strings.Contains(p, "prova_agt_") {
 		t.Error("prompt mentions a token")
+	}
+	if strings.Contains(p, "Today it is") {
+		t.Error("prompt names a workflow it was not given")
+	}
+	if d := AgentPromptWorkflow("https://prova.example.com", "Shop", id, "draft"); !strings.Contains(d, "Today it is draft: open drafts and keep them drafts") {
+		t.Errorf("draft prompt:\n%s", d)
 	}
 }

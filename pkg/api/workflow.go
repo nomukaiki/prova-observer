@@ -24,6 +24,8 @@ import (
 const (
 	workflowNoApp        = "no_app"
 	workflowNoPermission = "no_permission"
+	// Someone else set PR_WORKFLOW; Prova leaves it (repositories.pr_workflow_found).
+	workflowKept = "kept"
 )
 
 // GetPullRequestWorkflow implements RepositoryService.
@@ -73,12 +75,21 @@ func (s *Server) SetPullRequestWorkflow(ctx context.Context, req *connect.Reques
 		}
 		own[rid] = rw.GetMode()
 	}
+	replace := map[uuid.UUID]bool{}
+	for _, full := range m.GetReplaceVariable() {
+		rid, ok := byName[strings.ToLower(strings.TrimSpace(full))]
+		if !ok {
+			return nil, invalid("%s is not a repository of %s", full, a.Name)
+		}
+		replace[rid] = true
+	}
 	p := principal(ctx)
-	if err := s.st.SetAppWorkflow(ctx, p.OrgID, a.ID, m.GetMode(), own); err != nil {
+	if err := s.st.SetAppWorkflow(ctx, p.OrgID, a.ID, m.GetMode(), m.SetVariable, own); err != nil {
 		return nil, storeErr(err, "application")
 	}
-	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.pr_workflow", a.ID.String(), map[string]any{"mode": m.GetMode(), "repositories": len(own)})
-	s.writeWorkflows(ctx, p.OrgID, a.ID, nil, true)
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.pr_workflow", a.ID.String(), map[string]any{"mode": m.GetMode(), "repositories": len(own),
+		"set_variable": m.SetVariable, "replace_variable": len(replace)})
+	s.writeWorkflows(ctx, p.OrgID, a.ID, nil, replace)
 	a, repos, err = s.loadApp(ctx, a.ID.String())
 	if err != nil {
 		return nil, err
@@ -91,11 +102,11 @@ func (s *Server) SetPullRequestWorkflow(ctx context.Context, req *connect.Reques
 }
 
 // writeWorkflows writes PR_WORKFLOW on the team's repositories among ids (all of app's when
-// app is set) and records each outcome. Unless all is set, it skips repositories whose
-// variable it never tried to write and that are on the default, so teams that never chose a workflow
-// see no writes (nor errors) when repositories join or leave apps. Failures are recorded,
-// not returned: the change that started the write stands.
-func (s *Server) writeWorkflows(ctx context.Context, org, app uuid.UUID, ids []uuid.UUID, all bool) {
+// app is set) whose application lets Prova write it, and records each outcome. Prova only
+// replaces a value it wrote itself or that already matches: a PR_WORKFLOW someone else set
+// stays ("kept") unless replace names the repository. Failures are recorded, not returned:
+// the change that started the write stands.
+func (s *Server) writeWorkflows(ctx context.Context, org, app uuid.UUID, ids []uuid.UUID, replace map[uuid.UUID]bool) {
 	if app == uuid.Nil && len(ids) == 0 {
 		return
 	}
@@ -105,26 +116,36 @@ func (s *Server) writeWorkflows(ctx context.Context, org, app uuid.UUID, ids []u
 		return
 	}
 	for _, t := range targets {
-		if !all && t.Written == "" && !t.Failed && t.Mode == store.WorkflowReady {
+		if !t.Enabled {
 			continue
 		}
-		errText := s.writeWorkflow(ctx, t)
+		errText, found := s.writeWorkflow(ctx, t, replace[t.RepoID])
 		if errText != "" {
 			s.log.Info("pr workflow not written", "repository", t.FullName, "error", errText)
 		}
-		if err := s.st.RecordWorkflowWrite(context.WithoutCancel(ctx), t.RepoID, t.Mode, errText); err != nil {
+		if err := s.st.RecordWorkflowWrite(context.WithoutCancel(ctx), t.RepoID, t.Mode, errText, found); err != nil {
 			s.log.Warn("record pr workflow write", "err", err)
 		}
 	}
 }
 
-func (s *Server) writeWorkflow(ctx context.Context, t store.WorkflowTarget) string {
+func (s *Server) writeWorkflow(ctx context.Context, t store.WorkflowTarget, replace bool) (errText, found string) {
 	if s.o.GitHub == nil || t.InstallationID == 0 {
-		return workflowNoApp
+		return workflowNoApp, ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	err := s.o.GitHub.SetRepositoryVariable(ctx, t.InstallationID, t.FullName, github.WorkflowVariable, t.Mode)
+	cur, exists, err := s.o.GitHub.GetRepositoryVariable(ctx, t.InstallationID, t.FullName, github.WorkflowVariable)
+	if err == nil && exists && cur != t.Mode && cur != t.Written && !replace {
+		return workflowKept, cur
+	}
+	if err == nil && !(exists && cur == t.Mode) {
+		err = s.o.GitHub.SetRepositoryVariable(ctx, t.InstallationID, t.FullName, github.WorkflowVariable, t.Mode)
+	}
+	return workflowErr(err), ""
+}
+
+func workflowErr(err error) string {
 	switch {
 	case err == nil:
 		return ""

@@ -199,7 +199,7 @@ func (s *Server) writeInstallationWorkflows(ctx context.Context, installationID 
 		byOrg[o] = append(byOrg[o], ids[i])
 	}
 	for o, list := range byOrg {
-		s.writeWorkflows(ctx, o, uuid.Nil, list, false)
+		s.writeWorkflows(ctx, o, uuid.Nil, list, nil)
 	}
 	return nil
 }

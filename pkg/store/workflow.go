@@ -24,15 +24,17 @@ func ValidWorkflow(mode string) bool {
 // JOIN apps a: its own, else its app's, else ready.
 const workflowExpr = `COALESCE(NULLIF(r.pr_workflow, ''), a.pr_workflow, 'ready')`
 
-// SetAppWorkflow sets an app's workflow and the own workflow of some of its repositories
+// SetAppWorkflow sets an app's workflow, whether Prova writes PR_WORKFLOW on its
+// repositories (nil leaves it), and the own workflow of some of its repositories
 // (repository id -> mode, "" following the app). A repository of another app is ErrNotFound.
-func (s *Store) SetAppWorkflow(ctx context.Context, org, app uuid.UUID, mode string, repos map[uuid.UUID]string) error {
+func (s *Store) SetAppWorkflow(ctx context.Context, org, app uuid.UUID, mode string, setVariable *bool, repos map[uuid.UUID]string) error {
 	tx, err := s.PG.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	tag, err := tx.Exec(ctx, `UPDATE apps SET pr_workflow = $3, updated_at = now() WHERE org_id = $1 AND id = $2`, org, app, mode)
+	tag, err := tx.Exec(ctx, `UPDATE apps SET pr_workflow = $3, pr_workflow_variable = COALESCE($4, pr_workflow_variable), updated_at = now()
+		WHERE org_id = $1 AND id = $2`, org, app, mode, setVariable)
 	if err != nil {
 		return err
 	}
@@ -84,14 +86,14 @@ type WorkflowTarget struct {
 	InstallationID int64
 	// Mode is the workflow in effect; Written the value last written ("" never).
 	Mode, Written string
-	// Failed is true when the last write failed.
-	Failed bool
+	// Enabled is true when the repository's app lets Prova write PR_WORKFLOW.
+	Enabled bool
 }
 
 // WorkflowTargets returns the team's repositories among ids (all of the app's when app is
 // set) with the workflow in effect.
 func (s *Store) WorkflowTargets(ctx context.Context, org, app uuid.UUID, ids []uuid.UUID) ([]WorkflowTarget, error) {
-	rows, err := s.PG.Query(ctx, `SELECT r.id, r.owner || '/' || r.name, COALESCE(r.installation_id, 0), `+workflowExpr+`, r.pr_workflow_variable, r.pr_workflow_error <> ''
+	rows, err := s.PG.Query(ctx, `SELECT r.id, r.owner || '/' || r.name, COALESCE(r.installation_id, 0), `+workflowExpr+`, r.pr_workflow_variable, COALESCE(a.pr_workflow_variable, false)
 		FROM repositories r LEFT JOIN apps a ON a.id = r.app_id
 		WHERE r.org_id = $1 AND (r.id = ANY($3) OR ($2::uuid IS NOT NULL AND r.app_id = $2))
 		ORDER BY lower(r.owner), lower(r.name)`, org, nullID(app), ids)
@@ -102,7 +104,7 @@ func (s *Store) WorkflowTargets(ctx context.Context, org, app uuid.UUID, ids []u
 	var out []WorkflowTarget
 	for rows.Next() {
 		var t WorkflowTarget
-		if err := rows.Scan(&t.RepoID, &t.FullName, &t.InstallationID, &t.Mode, &t.Written, &t.Failed); err != nil {
+		if err := rows.Scan(&t.RepoID, &t.FullName, &t.InstallationID, &t.Mode, &t.Written, &t.Enabled); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -129,9 +131,10 @@ func (s *Store) InstallationRepositoryIDs(ctx context.Context, installationID in
 }
 
 // RecordWorkflowWrite records the outcome of writing a repository's PR_WORKFLOW variable:
-// the value written (kept from before when the write failed) and the error ("" none).
-func (s *Store) RecordWorkflowWrite(ctx context.Context, repoID uuid.UUID, written, errText string) error {
+// the value written (kept from before when the write failed), the error ("" none) and the
+// value someone else set that Prova kept (error "kept").
+func (s *Store) RecordWorkflowWrite(ctx context.Context, repoID uuid.UUID, written, errText, found string) error {
 	_, err := s.PG.Exec(ctx, `UPDATE repositories SET pr_workflow_variable = CASE WHEN $3 = '' THEN $2 ELSE pr_workflow_variable END,
-		pr_workflow_error = $3, pr_workflow_synced_at = now() WHERE id = $1`, repoID, written, errText)
+		pr_workflow_error = $3, pr_workflow_found = $4, pr_workflow_synced_at = now() WHERE id = $1`, repoID, written, errText, found)
 	return err
 }

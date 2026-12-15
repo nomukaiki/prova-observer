@@ -1135,7 +1135,29 @@ const modeLabel = (m: string) =>
   workflowModes.find((x) => x.value === m)?.label ?? m;
 
 /** Where PR_WORKFLOW stands on a repository: written, or why not. */
-function VariableStatus({ r }: { r: Repository }) {
+function VariableStatus({
+  r,
+  onReplace,
+}: {
+  r: Repository;
+  onReplace?: () => void;
+}) {
+  if (r.prWorkflowError === "kept")
+    return (
+      <>
+        <span
+          className="conn conn-public"
+          title="Someone else set PR_WORKFLOW on this repository. Prova leaves it as it is."
+        >
+          <code>PR_WORKFLOW={r.prWorkflowFound}</code> set on GitHub, kept
+        </span>
+        {onReplace && (
+          <button type="button" className="link small" onClick={onReplace}>
+            Replace
+          </button>
+        )}
+      </>
+    );
   if (r.prWorkflowError === "no_app")
     return (
       <span
@@ -1190,6 +1212,7 @@ function PRWorkflow({
     a.repositories.map((r) => [r.fullName, r.prWorkflowOverride]),
   );
   const [mode, setMode] = useState(a.prWorkflow || "ready");
+  const [setVariable, setSetVariable] = useState(a.setPrWorkflowVariable);
   const [own, setOwn] = useState<Record<string, string>>(initialOwn);
   const [repos, setRepos] = useState(a.repositories);
   const [busy, setBusy] = useState(false);
@@ -1197,16 +1220,19 @@ function PRWorkflow({
   const [error, setError] = useState("");
   const dirty =
     mode !== (a.prWorkflow || "ready") ||
+    setVariable !== a.setPrWorkflowVariable ||
     a.repositories.some(
       (r) => (own[r.fullName] ?? "") !== r.prWorkflowOverride,
     );
-  const save = async () => {
+  const save = async (replace: string[] = []) => {
     setBusy(true);
     setError("");
     try {
       const res = await applications.setPullRequestWorkflow({
         applicationId: a.id,
         mode,
+        setVariable,
+        replaceVariable: replace,
         repositories: a.repositories
           .filter((r) => (own[r.fullName] ?? "") !== r.prWorkflowOverride)
           .map((r) => ({
@@ -1230,8 +1256,7 @@ function PRWorkflow({
         <div>
           <h2>PR workflow</h2>
           <p className="muted">
-            How agents open pull requests, and when CI runs. Prova sets{" "}
-            <code>PR_WORKFLOW</code> on each repository.
+            How agents open pull requests, and when CI runs.
           </p>
         </div>
       </div>
@@ -1255,7 +1280,23 @@ function PRWorkflow({
           <div className="toggle-row" key={r.id}>
             <div className="repo-workflow">
               <span className="mono-name">{r.fullName}</span>
-              <VariableStatus r={r} />
+              {(setVariable || r.prWorkflowError) && (
+                <VariableStatus
+                  r={r}
+                  onReplace={
+                    manage && !dirty && !busy
+                      ? () => {
+                          if (
+                            confirm(
+                              `Replace PR_WORKFLOW=${r.prWorkflowFound} on ${r.fullName} with ${r.prWorkflow}?`,
+                            )
+                          )
+                            save([r.fullName]);
+                        }
+                      : undefined
+                  }
+                />
+              )}
             </div>
             <select
               value={own[r.fullName] ?? ""}
@@ -1278,6 +1319,13 @@ function PRWorkflow({
         {repos.length === 0 && (
           <p className="muted small">No repositories yet.</p>
         )}
+        <Toggle
+          checked={setVariable}
+          disabled={!manage}
+          onChange={(c) => (setSaved(false), setSetVariable(c))}
+          title="Set PR_WORKFLOW on GitHub"
+          hint="Prova writes the mode to each repository's Actions variable, so CI can follow it. It never replaces a value someone else set, and never changes workflow files. Needs the GitHub App."
+        />
         {failed.length > 0 && (
           <p className="error-text small" role="alert">
             Prova's GitHub App can't write <code>PR_WORKFLOW</code> on{" "}
@@ -1294,10 +1342,12 @@ function PRWorkflow({
             )}
             <button
               className="button primary"
-              disabled={busy || (!dirty && repos.length === 0)}
-              onClick={save}
+              disabled={
+                busy || (!dirty && (!setVariable || repos.length === 0))
+              }
+              onClick={() => save()}
             >
-              {busy ? "Saving…" : dirty ? "Save" : "Save again"}
+              {busy ? "Saving…" : dirty || !setVariable ? "Save" : "Save again"}
             </button>
           </div>
         )}

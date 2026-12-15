@@ -90,9 +90,10 @@ type ApplicationServiceClient interface {
 	// there, and the response names that application. Needs an editor of the application.
 	ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error)
 	// Sets an application's pull request workflow and its repositories' own modes (ADR 0038),
-	// then writes the effective mode to each repository's Actions variable PR_WORKFLOW through
-	// the GitHub App. The response's repositories carry the outcome of each write. Needs an
-	// editor of the application.
+	// then, when the application allows it, writes the effective mode to each repository's
+	// Actions variable PR_WORKFLOW through the GitHub App, never over a value someone else set
+	// unless replace_variable names the repository. The response's repositories carry the
+	// outcome of each write. Needs an editor of the application.
 	SetPullRequestWorkflow(context.Context, *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error)
 }
 
@@ -258,9 +259,10 @@ type ApplicationServiceHandler interface {
 	// there, and the response names that application. Needs an editor of the application.
 	ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error)
 	// Sets an application's pull request workflow and its repositories' own modes (ADR 0038),
-	// then writes the effective mode to each repository's Actions variable PR_WORKFLOW through
-	// the GitHub App. The response's repositories carry the outcome of each write. Needs an
-	// editor of the application.
+	// then, when the application allows it, writes the effective mode to each repository's
+	// Actions variable PR_WORKFLOW through the GitHub App, never over a value someone else set
+	// unless replace_variable names the repository. The response's repositories carry the
+	// outcome of each write. Needs an editor of the application.
 	SetPullRequestWorkflow(context.Context, *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error)
 }
 

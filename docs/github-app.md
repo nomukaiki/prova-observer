@@ -122,9 +122,10 @@ mobile frameworks, and leave out tests, stories and generated code.
 
 ## PR workflow variable
 
-When an application's PR workflow changes (Applications → the app → PR workflow), Prova
-writes the Actions repository variable `PR_WORKFLOW` on each of its repositories, and again
-when a repository joins or leaves the application or the App is installed on it (ADR 0038).
+When an application has *Set PR_WORKFLOW on GitHub* on (Applications → the app → PR
+workflow; off by default), Prova writes the Actions repository variable `PR_WORKFLOW` on each
+of its repositories when the setting changes, when a repository joins the application and
+when the App is installed on it, never over a value someone else set (ADR 0038).
 That needs the **Variables: Read and write** repository permission. An existing App needs it
 added (GitHub → the App → Permissions & events); each installation's owner then accepts it,
 which sends Prova an `installation` event that writes the variable again. Until then the PR

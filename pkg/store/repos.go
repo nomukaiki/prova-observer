@@ -27,8 +27,9 @@ type Repository struct {
 	// PRWorkflow is the pull request workflow in effect (ADR 0038); PRWorkflowOverride the
 	// repository's own ("" follows the app). PRWorkflowVariable is the value last written to
 	// its Actions variable PR_WORKFLOW and PRWorkflowError why the last write failed
-	// (ListRepositories).
-	PRWorkflow, PRWorkflowOverride, PRWorkflowVariable, PRWorkflowError string
+	// (ListRepositories). PRWorkflowFound is the value someone else set on GitHub, which
+	// Prova kept (PRWorkflowError "kept").
+	PRWorkflow, PRWorkflowOverride, PRWorkflowVariable, PRWorkflowError, PRWorkflowFound string
 }
 
 // connectionExpr says how Prova follows a repository's pull requests: through the App;
@@ -92,7 +93,7 @@ func (s *Store) ListRepositories(ctx context.Context, org uuid.UUID) ([]Reposito
 	rows, err := s.PG.Query(ctx, `SELECT r.id, r.provider, r.owner, r.name, COALESCE(r.external_id, 0), COALESCE(r.installation_id, 0), r.default_branch,
 			(SELECT count(DISTINCT l.proof_id) FROM proof_links l JOIN proofs lp ON lp.id = l.proof_id WHERE l.repository_id = r.id AND lp.deleted_at IS NULL),
 			COALESCE(a.id, '00000000-0000-0000-0000-000000000000'::uuid), COALESCE(a.name, ''), `+connectionExpr+`,
-			`+workflowExpr+`, r.pr_workflow, r.pr_workflow_variable, r.pr_workflow_error
+			`+workflowExpr+`, r.pr_workflow, r.pr_workflow_variable, r.pr_workflow_error, r.pr_workflow_found
 		FROM repositories r LEFT JOIN apps a ON a.id = r.app_id WHERE r.org_id = $1 ORDER BY lower(r.owner), lower(r.name)`, org)
 	if err != nil {
 		return nil, err
@@ -102,7 +103,7 @@ func (s *Store) ListRepositories(ctx context.Context, org uuid.UUID) ([]Reposito
 	for rows.Next() {
 		var r Repository
 		if err := rows.Scan(&r.ID, &r.Provider, &r.Owner, &r.Name, &r.ExternalID, &r.InstallationID, &r.DefaultBranch, &r.ProofCount,
-			&r.AppID, &r.AppName, &r.Connection, &r.PRWorkflow, &r.PRWorkflowOverride, &r.PRWorkflowVariable, &r.PRWorkflowError); err != nil {
+			&r.AppID, &r.AppName, &r.Connection, &r.PRWorkflow, &r.PRWorkflowOverride, &r.PRWorkflowVariable, &r.PRWorkflowError, &r.PRWorkflowFound); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

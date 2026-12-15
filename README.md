@@ -16,8 +16,8 @@ rest of the evidence in Prova.
   `get_pull_request_section`: works on every repository, with or without the GitHub App.
 - **GitHub App** (optional) that keeps one summary comment per pull request up to date.
 - **PR workflow** per application or repository: agents open drafts that run no CI until a
-  person marks them ready, optionally merging by themselves once checks pass; Prova sets the
-  `PR_WORKFLOW` Actions variable CI follows ([docs/pr-workflow.md](docs/pr-workflow.md)).
+  person marks them ready, optionally merging by themselves once checks pass; Prova can set the
+  `PR_WORKFLOW` Actions variable CI follows, if you turn it on ([docs/pr-workflow.md](docs/pr-workflow.md)).
 - **Slack notifications** (optional): each application picks Slack channels that hear about
   its new proofs, reviews and comments ([docs/slack.md](docs/slack.md)).
 - **Agents are identities of their own.** Add an MCP client in the dashboard by name (for

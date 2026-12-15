@@ -115,9 +115,12 @@ type Repository struct {
 	// when it never wrote one.
 	PrWorkflowVariable string `protobuf:"bytes,12,opt,name=pr_workflow_variable,json=prWorkflowVariable,proto3" json:"pr_workflow_variable,omitempty"`
 	// Why the last write of PR_WORKFLOW failed: "no_app" (the GitHub App does not cover the
-	// repository), "no_permission" (the App lacks Variables: read and write) or GitHub's
-	// error. Empty when it worked or was never tried.
+	// repository), "no_permission" (the App lacks Variables: read and write), "kept" (someone
+	// else set PR_WORKFLOW, see pr_workflow_found) or GitHub's error. Empty when it worked or
+	// was never tried.
 	PrWorkflowError string `protobuf:"bytes,13,opt,name=pr_workflow_error,json=prWorkflowError,proto3" json:"pr_workflow_error,omitempty"`
+	// The PR_WORKFLOW value someone else set on GitHub, which Prova left (error "kept").
+	PrWorkflowFound string `protobuf:"bytes,14,opt,name=pr_workflow_found,json=prWorkflowFound,proto3" json:"pr_workflow_found,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -239,6 +242,13 @@ func (x *Repository) GetPrWorkflowVariable() string {
 func (x *Repository) GetPrWorkflowError() string {
 	if x != nil {
 		return x.PrWorkflowError
+	}
+	return ""
+}
+
+func (x *Repository) GetPrWorkflowFound() string {
+	if x != nil {
+		return x.PrWorkflowFound
 	}
 	return ""
 }
@@ -1128,7 +1138,7 @@ const file_prova_v1_repository_proto_rawDesc = "" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x10\n" +
-	"\x03url\x18\x03 \x01(\tR\x03url\"\xe5\x03\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"\x91\x04\n" +
 	"\n" +
 	"Repository\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
@@ -1148,7 +1158,8 @@ const file_prova_v1_repository_proto_rawDesc = "" +
 	"prWorkflow\x120\n" +
 	"\x14pr_workflow_override\x18\v \x01(\tR\x12prWorkflowOverride\x120\n" +
 	"\x14pr_workflow_variable\x18\f \x01(\tR\x12prWorkflowVariable\x12*\n" +
-	"\x11pr_workflow_error\x18\r \x01(\tR\x0fprWorkflowError\"\x9b\x03\n" +
+	"\x11pr_workflow_error\x18\r \x01(\tR\x0fprWorkflowError\x12*\n" +
+	"\x11pr_workflow_found\x18\x0e \x01(\tR\x0fprWorkflowFound\"\x9b\x03\n" +
 	"\vPullRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +

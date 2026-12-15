@@ -204,9 +204,12 @@ type Application struct {
 	// "ready" (ready for review, CI on every push), "draft" (drafts that run no CI until a
 	// person marks them ready) or "draft-automerge" (as draft, and the pull request merges
 	// itself once every check passed). A repository may override it.
-	PrWorkflow    string `protobuf:"bytes,14,opt,name=pr_workflow,json=prWorkflow,proto3" json:"pr_workflow,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	PrWorkflow string `protobuf:"bytes,14,opt,name=pr_workflow,json=prWorkflow,proto3" json:"pr_workflow,omitempty"`
+	// Prova writes the mode to the Actions variable PR_WORKFLOW on the application's
+	// repositories (off by default): never over a value someone else set.
+	SetPrWorkflowVariable bool `protobuf:"varint,15,opt,name=set_pr_workflow_variable,json=setPrWorkflowVariable,proto3" json:"set_pr_workflow_variable,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Application) Reset() {
@@ -335,6 +338,13 @@ func (x *Application) GetPrWorkflow() string {
 		return x.PrWorkflow
 	}
 	return ""
+}
+
+func (x *Application) GetSetPrWorkflowVariable() bool {
+	if x != nil {
+		return x.SetPrWorkflowVariable
+	}
+	return false
 }
 
 // How to set up agents to publish proofs for an application.
@@ -1449,9 +1459,13 @@ type SetPullRequestWorkflowRequest struct {
 	// The application's mode: "ready", "draft" or "draft-automerge".
 	Mode string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
 	// Repositories whose own mode changes; the others keep theirs.
-	Repositories  []*RepositoryWorkflow `protobuf:"bytes,3,rep,name=repositories,proto3" json:"repositories,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Repositories []*RepositoryWorkflow `protobuf:"bytes,3,rep,name=repositories,proto3" json:"repositories,omitempty"`
+	// Turns writing PR_WORKFLOW on the repositories on or off; unset leaves it.
+	SetVariable *bool `protobuf:"varint,4,opt,name=set_variable,json=setVariable,proto3,oneof" json:"set_variable,omitempty"`
+	// "owner/name" repositories whose PR_WORKFLOW, set by someone else, Prova may replace.
+	ReplaceVariable []string `protobuf:"bytes,5,rep,name=replace_variable,json=replaceVariable,proto3" json:"replace_variable,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SetPullRequestWorkflowRequest) Reset() {
@@ -1501,6 +1515,20 @@ func (x *SetPullRequestWorkflowRequest) GetMode() string {
 func (x *SetPullRequestWorkflowRequest) GetRepositories() []*RepositoryWorkflow {
 	if x != nil {
 		return x.Repositories
+	}
+	return nil
+}
+
+func (x *SetPullRequestWorkflowRequest) GetSetVariable() bool {
+	if x != nil && x.SetVariable != nil {
+		return *x.SetVariable
+	}
+	return false
+}
+
+func (x *SetPullRequestWorkflowRequest) GetReplaceVariable() []string {
+	if x != nil {
+		return x.ReplaceVariable
 	}
 	return nil
 }
@@ -1569,7 +1597,7 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\vproof_check\x18\x04 \x01(\tR\n" +
 	"proofCheck\x12\x1d\n" +
 	"\n" +
-	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\xd4\x04\n" +
+	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\x8d\x05\n" +
 	"\vApplication\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1593,7 +1621,8 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\amembers\x18\f \x03(\v2\x1b.prova.v1.ApplicationMemberR\amembers\x12\x17\n" +
 	"\amy_role\x18\r \x01(\tR\x06myRole\x12\x1f\n" +
 	"\vpr_workflow\x18\x0e \x01(\tR\n" +
-	"prWorkflow\"\xb7\x02\n" +
+	"prWorkflow\x127\n" +
+	"\x18set_pr_workflow_variable\x18\x0f \x01(\bR\x15setPrWorkflowVariable\"\xb7\x02\n" +
 	"\x10ApplicationSetup\x12\x1d\n" +
 	"\n" +
 	"agent_rule\x18\x01 \x01(\tR\tagentRule\x12(\n" +
@@ -1672,11 +1701,14 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x12\n" +
-	"\x04mode\x18\x02 \x01(\tR\x04mode\"\x9c\x01\n" +
+	"\x04mode\x18\x02 \x01(\tR\x04mode\"\x80\x02\n" +
 	"\x1dSetPullRequestWorkflowRequest\x12%\n" +
 	"\x0eapplication_id\x18\x01 \x01(\tR\rapplicationId\x12\x12\n" +
 	"\x04mode\x18\x02 \x01(\tR\x04mode\x12@\n" +
-	"\frepositories\x18\x03 \x03(\v2\x1c.prova.v1.RepositoryWorkflowR\frepositories\"Y\n" +
+	"\frepositories\x18\x03 \x03(\v2\x1c.prova.v1.RepositoryWorkflowR\frepositories\x12&\n" +
+	"\fset_variable\x18\x04 \x01(\bH\x00R\vsetVariable\x88\x01\x01\x12)\n" +
+	"\x10replace_variable\x18\x05 \x03(\tR\x0freplaceVariableB\x0f\n" +
+	"\r_set_variable\"Y\n" +
 	"\x1eSetPullRequestWorkflowResponse\x127\n" +
 	"\vapplication\x18\x01 \x01(\v2\x15.prova.v1.ApplicationR\vapplication2\xf2\a\n" +
 	"\x12ApplicationService\x12[\n" +
@@ -1788,6 +1820,7 @@ func file_prova_v1_application_proto_init() {
 	}
 	file_prova_v1_repository_proto_init()
 	file_prova_v1_application_proto_msgTypes[10].OneofWrappers = []any{}
+	file_prova_v1_application_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

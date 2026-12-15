@@ -31,17 +31,27 @@ Actions API), so the mode has to reach them through Prova.
   PR workflow; under draft modes, open a draft, never mark it ready or merge it yourself, and
   push feedback rounds to the draft. The rule block changes, so `prova init` and the setup
   prompt replace older blocks.
-- **CI follows the same setting.** The GitHub App writes the Actions repository variable
-  `PR_WORKFLOW` (`PATCH /repos/{owner}/{repo}/actions/variables/PR_WORKFLOW`, `POST` when it
-  doesn't exist) synchronously after the change, on every repository of the app; again when a
-  repository joins or leaves an app (create with repositories, move, connect, merge, delete);
-  and on `installation` / `installation_repositories` events (a new installation, new
-  repositories, or new permissions accepted). Those automatic writes skip repositories on the
-  default whose variable Prova never tried to write, so teams that never chose a workflow see
-  no writes and no errors. The outcome is recorded per repository (`pr_workflow_variable`,
-  `pr_workflow_error`: `no_app`, `no_permission` or GitHub's message) and shown on the page;
-  a failure never undoes the setting. Writing needs the App's **Variables: Read and write**
-  permission, which the App owner adds and each installation accepts.
+- **CI follows the same setting, when the team asks.** Prova never changes a repository's
+  Actions setup on its own (Joao: no changes to workflows or variables already set on a
+  repository without the user wanting it). Writing is opt-in per application
+  (`apps.pr_workflow_variable`, off by default; *Set PR_WORKFLOW on GitHub* on the page).
+  When on, the GitHub App writes the Actions repository variable `PR_WORKFLOW`
+  (`PATCH /repos/{owner}/{repo}/actions/variables/PR_WORKFLOW`, `POST` when it doesn't
+  exist) synchronously after a change, on every repository of the app; when a repository
+  joins the app (create with repositories, move, connect, merge); and on `installation` /
+  `installation_repositories` events (new repositories, or new permissions accepted). It
+  first reads the variable and only replaces a value it wrote itself: a `PR_WORKFLOW` someone
+  else set (or changed since) stays, shown as *set on GitHub, kept* with a **Replace** button
+  (`replace_variable`). A repository that leaves the app, or an app that turns writing off,
+  is left as it is. Prova never writes workflow files: the template below is applied by a
+  coding agent only when a person asks. The outcome is recorded per repository
+  (`pr_workflow_variable`, `pr_workflow_error`: `no_app`, `no_permission`, `kept` with
+  `pr_workflow_found`, or GitHub's message) and shown on the page; a failure never undoes
+  the setting. Writing needs the App's **Variables: Read and write** permission, which the
+  App owner adds and each installation accepts.
+- **Agent setup.** The application's setup prompt names the app's current mode, tells the
+  agent to ask `get_workflow` before each pull request since it can change, and says setting
+  Prova up never touches `.github/workflows` or repository variables unless the person asks.
 - **Workflow template.** `pkg/setup/pr-workflow.md`, served at `/setup/pr-workflow.md`, holds
   the pattern: pull request workflows on `[opened, synchronize, reopened, ready_for_review]`,
   every job gated on `PR_WORKFLOW` and the draft flag, `concurrency` with
@@ -54,10 +64,10 @@ Actions API), so the mode has to reach them through Prova.
   coding agent to apply the template.
 
 ## Consequences
-- Prova can change a repository's CI behaviour; only editors of the app can, and the audit
-  log records `app.pr_workflow`.
+- Prova can change a repository's CI behaviour only after an editor of the app turns it on,
+  and never over someone else's value; the audit log records `app.pr_workflow`.
 - Saving writes to GitHub inside the request (15 s per repository at most); apps have a
   handful of repositories, so a job queue isn't worth the delay before the page can show the
-  outcome. "Save again" retries.
+  outcome. "Save again" retries. Each write reads the variable first (one more request).
 - Repositories without the App still get the mode through MCP; CI there needs the variable
   set by hand.

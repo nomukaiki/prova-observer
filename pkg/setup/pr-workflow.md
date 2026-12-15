@@ -1,8 +1,9 @@
 # Make CI follow the Prova PR workflow
 
-Prova keeps the repository's Actions variable `PR_WORKFLOW` set to the team's pull request
-workflow for this repository (`ready`, `draft` or `draft-automerge`). These changes make the
-repository's GitHub Actions follow it, so draft pull requests spend no Actions minutes while
+The repository's Actions variable `PR_WORKFLOW` holds the team's pull request workflow
+(`ready`, `draft` or `draft-automerge`): Prova sets it when the application has *Set
+PR_WORKFLOW on GitHub* on, otherwise set it by hand. These changes make the repository's
+GitHub Actions follow it, so draft pull requests spend no Actions minutes while
 an agent iterates on Prova feedback:
 
 | `PR_WORKFLOW` | Agents open | Checks run | Merge |
