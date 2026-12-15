@@ -64,6 +64,15 @@ const (
 	// ApplicationServiceSetPullRequestWorkflowProcedure is the fully-qualified name of the
 	// ApplicationService's SetPullRequestWorkflow RPC.
 	ApplicationServiceSetPullRequestWorkflowProcedure = "/prova.v1.ApplicationService/SetPullRequestWorkflow"
+	// ApplicationServiceListPullRequestWorkflowsProcedure is the fully-qualified name of the
+	// ApplicationService's ListPullRequestWorkflows RPC.
+	ApplicationServiceListPullRequestWorkflowsProcedure = "/prova.v1.ApplicationService/ListPullRequestWorkflows"
+	// ApplicationServiceSavePullRequestWorkflowProcedure is the fully-qualified name of the
+	// ApplicationService's SavePullRequestWorkflow RPC.
+	ApplicationServiceSavePullRequestWorkflowProcedure = "/prova.v1.ApplicationService/SavePullRequestWorkflow"
+	// ApplicationServiceDeletePullRequestWorkflowProcedure is the fully-qualified name of the
+	// ApplicationService's DeletePullRequestWorkflow RPC.
+	ApplicationServiceDeletePullRequestWorkflowProcedure = "/prova.v1.ApplicationService/DeletePullRequestWorkflow"
 )
 
 // ApplicationServiceClient is a client for the prova.v1.ApplicationService service.
@@ -95,6 +104,15 @@ type ApplicationServiceClient interface {
 	// unless replace_variable names the repository. The response's repositories carry the
 	// outcome of each write. Needs an editor of the application.
 	SetPullRequestWorkflow(context.Context, *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error)
+	// Lists the pull request workflows applications can use: the built-in ones, then the
+	// team's own.
+	ListPullRequestWorkflows(context.Context, *connect.Request[v1.ListPullRequestWorkflowsRequest]) (*connect.Response[v1.ListPullRequestWorkflowsResponse], error)
+	// Creates (empty id) or updates one of the team's own pull request workflows. Updating
+	// one rewrites PR_WORKFLOW where applications using it allow it. Needs a team admin.
+	SavePullRequestWorkflow(context.Context, *connect.Request[v1.SavePullRequestWorkflowRequest]) (*connect.Response[v1.SavePullRequestWorkflowResponse], error)
+	// Deletes one of the team's own pull request workflows; one in use is failed_precondition.
+	// Needs a team admin.
+	DeletePullRequestWorkflow(context.Context, *connect.Request[v1.DeletePullRequestWorkflowRequest]) (*connect.Response[v1.DeletePullRequestWorkflowResponse], error)
 }
 
 // NewApplicationServiceClient constructs a client for the prova.v1.ApplicationService service. By
@@ -168,21 +186,42 @@ func NewApplicationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(applicationServiceMethods.ByName("SetPullRequestWorkflow")),
 			connect.WithClientOptions(opts...),
 		),
+		listPullRequestWorkflows: connect.NewClient[v1.ListPullRequestWorkflowsRequest, v1.ListPullRequestWorkflowsResponse](
+			httpClient,
+			baseURL+ApplicationServiceListPullRequestWorkflowsProcedure,
+			connect.WithSchema(applicationServiceMethods.ByName("ListPullRequestWorkflows")),
+			connect.WithClientOptions(opts...),
+		),
+		savePullRequestWorkflow: connect.NewClient[v1.SavePullRequestWorkflowRequest, v1.SavePullRequestWorkflowResponse](
+			httpClient,
+			baseURL+ApplicationServiceSavePullRequestWorkflowProcedure,
+			connect.WithSchema(applicationServiceMethods.ByName("SavePullRequestWorkflow")),
+			connect.WithClientOptions(opts...),
+		),
+		deletePullRequestWorkflow: connect.NewClient[v1.DeletePullRequestWorkflowRequest, v1.DeletePullRequestWorkflowResponse](
+			httpClient,
+			baseURL+ApplicationServiceDeletePullRequestWorkflowProcedure,
+			connect.WithSchema(applicationServiceMethods.ByName("DeletePullRequestWorkflow")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // applicationServiceClient implements ApplicationServiceClient.
 type applicationServiceClient struct {
-	listApplications         *connect.Client[v1.ListApplicationsRequest, v1.ListApplicationsResponse]
-	getApplication           *connect.Client[v1.GetApplicationRequest, v1.GetApplicationResponse]
-	createApplication        *connect.Client[v1.CreateApplicationRequest, v1.CreateApplicationResponse]
-	updateApplication        *connect.Client[v1.UpdateApplicationRequest, v1.UpdateApplicationResponse]
-	deleteApplication        *connect.Client[v1.DeleteApplicationRequest, v1.DeleteApplicationResponse]
-	mergeApplication         *connect.Client[v1.MergeApplicationRequest, v1.MergeApplicationResponse]
-	setRepositoryApplication *connect.Client[v1.SetRepositoryApplicationRequest, v1.SetRepositoryApplicationResponse]
-	setApplicationAccess     *connect.Client[v1.SetApplicationAccessRequest, v1.SetApplicationAccessResponse]
-	connectRepository        *connect.Client[v1.ConnectRepositoryRequest, v1.ConnectRepositoryResponse]
-	setPullRequestWorkflow   *connect.Client[v1.SetPullRequestWorkflowRequest, v1.SetPullRequestWorkflowResponse]
+	listApplications          *connect.Client[v1.ListApplicationsRequest, v1.ListApplicationsResponse]
+	getApplication            *connect.Client[v1.GetApplicationRequest, v1.GetApplicationResponse]
+	createApplication         *connect.Client[v1.CreateApplicationRequest, v1.CreateApplicationResponse]
+	updateApplication         *connect.Client[v1.UpdateApplicationRequest, v1.UpdateApplicationResponse]
+	deleteApplication         *connect.Client[v1.DeleteApplicationRequest, v1.DeleteApplicationResponse]
+	mergeApplication          *connect.Client[v1.MergeApplicationRequest, v1.MergeApplicationResponse]
+	setRepositoryApplication  *connect.Client[v1.SetRepositoryApplicationRequest, v1.SetRepositoryApplicationResponse]
+	setApplicationAccess      *connect.Client[v1.SetApplicationAccessRequest, v1.SetApplicationAccessResponse]
+	connectRepository         *connect.Client[v1.ConnectRepositoryRequest, v1.ConnectRepositoryResponse]
+	setPullRequestWorkflow    *connect.Client[v1.SetPullRequestWorkflowRequest, v1.SetPullRequestWorkflowResponse]
+	listPullRequestWorkflows  *connect.Client[v1.ListPullRequestWorkflowsRequest, v1.ListPullRequestWorkflowsResponse]
+	savePullRequestWorkflow   *connect.Client[v1.SavePullRequestWorkflowRequest, v1.SavePullRequestWorkflowResponse]
+	deletePullRequestWorkflow *connect.Client[v1.DeletePullRequestWorkflowRequest, v1.DeletePullRequestWorkflowResponse]
 }
 
 // ListApplications calls prova.v1.ApplicationService.ListApplications.
@@ -235,6 +274,21 @@ func (c *applicationServiceClient) SetPullRequestWorkflow(ctx context.Context, r
 	return c.setPullRequestWorkflow.CallUnary(ctx, req)
 }
 
+// ListPullRequestWorkflows calls prova.v1.ApplicationService.ListPullRequestWorkflows.
+func (c *applicationServiceClient) ListPullRequestWorkflows(ctx context.Context, req *connect.Request[v1.ListPullRequestWorkflowsRequest]) (*connect.Response[v1.ListPullRequestWorkflowsResponse], error) {
+	return c.listPullRequestWorkflows.CallUnary(ctx, req)
+}
+
+// SavePullRequestWorkflow calls prova.v1.ApplicationService.SavePullRequestWorkflow.
+func (c *applicationServiceClient) SavePullRequestWorkflow(ctx context.Context, req *connect.Request[v1.SavePullRequestWorkflowRequest]) (*connect.Response[v1.SavePullRequestWorkflowResponse], error) {
+	return c.savePullRequestWorkflow.CallUnary(ctx, req)
+}
+
+// DeletePullRequestWorkflow calls prova.v1.ApplicationService.DeletePullRequestWorkflow.
+func (c *applicationServiceClient) DeletePullRequestWorkflow(ctx context.Context, req *connect.Request[v1.DeletePullRequestWorkflowRequest]) (*connect.Response[v1.DeletePullRequestWorkflowResponse], error) {
+	return c.deletePullRequestWorkflow.CallUnary(ctx, req)
+}
+
 // ApplicationServiceHandler is an implementation of the prova.v1.ApplicationService service.
 type ApplicationServiceHandler interface {
 	// Lists the team's applications, sorted by name.
@@ -264,6 +318,15 @@ type ApplicationServiceHandler interface {
 	// unless replace_variable names the repository. The response's repositories carry the
 	// outcome of each write. Needs an editor of the application.
 	SetPullRequestWorkflow(context.Context, *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error)
+	// Lists the pull request workflows applications can use: the built-in ones, then the
+	// team's own.
+	ListPullRequestWorkflows(context.Context, *connect.Request[v1.ListPullRequestWorkflowsRequest]) (*connect.Response[v1.ListPullRequestWorkflowsResponse], error)
+	// Creates (empty id) or updates one of the team's own pull request workflows. Updating
+	// one rewrites PR_WORKFLOW where applications using it allow it. Needs a team admin.
+	SavePullRequestWorkflow(context.Context, *connect.Request[v1.SavePullRequestWorkflowRequest]) (*connect.Response[v1.SavePullRequestWorkflowResponse], error)
+	// Deletes one of the team's own pull request workflows; one in use is failed_precondition.
+	// Needs a team admin.
+	DeletePullRequestWorkflow(context.Context, *connect.Request[v1.DeletePullRequestWorkflowRequest]) (*connect.Response[v1.DeletePullRequestWorkflowResponse], error)
 }
 
 // NewApplicationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -333,6 +396,24 @@ func NewApplicationServiceHandler(svc ApplicationServiceHandler, opts ...connect
 		connect.WithSchema(applicationServiceMethods.ByName("SetPullRequestWorkflow")),
 		connect.WithHandlerOptions(opts...),
 	)
+	applicationServiceListPullRequestWorkflowsHandler := connect.NewUnaryHandler(
+		ApplicationServiceListPullRequestWorkflowsProcedure,
+		svc.ListPullRequestWorkflows,
+		connect.WithSchema(applicationServiceMethods.ByName("ListPullRequestWorkflows")),
+		connect.WithHandlerOptions(opts...),
+	)
+	applicationServiceSavePullRequestWorkflowHandler := connect.NewUnaryHandler(
+		ApplicationServiceSavePullRequestWorkflowProcedure,
+		svc.SavePullRequestWorkflow,
+		connect.WithSchema(applicationServiceMethods.ByName("SavePullRequestWorkflow")),
+		connect.WithHandlerOptions(opts...),
+	)
+	applicationServiceDeletePullRequestWorkflowHandler := connect.NewUnaryHandler(
+		ApplicationServiceDeletePullRequestWorkflowProcedure,
+		svc.DeletePullRequestWorkflow,
+		connect.WithSchema(applicationServiceMethods.ByName("DeletePullRequestWorkflow")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ApplicationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ApplicationServiceListApplicationsProcedure:
@@ -355,6 +436,12 @@ func NewApplicationServiceHandler(svc ApplicationServiceHandler, opts ...connect
 			applicationServiceConnectRepositoryHandler.ServeHTTP(w, r)
 		case ApplicationServiceSetPullRequestWorkflowProcedure:
 			applicationServiceSetPullRequestWorkflowHandler.ServeHTTP(w, r)
+		case ApplicationServiceListPullRequestWorkflowsProcedure:
+			applicationServiceListPullRequestWorkflowsHandler.ServeHTTP(w, r)
+		case ApplicationServiceSavePullRequestWorkflowProcedure:
+			applicationServiceSavePullRequestWorkflowHandler.ServeHTTP(w, r)
+		case ApplicationServiceDeletePullRequestWorkflowProcedure:
+			applicationServiceDeletePullRequestWorkflowHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -402,4 +489,16 @@ func (UnimplementedApplicationServiceHandler) ConnectRepository(context.Context,
 
 func (UnimplementedApplicationServiceHandler) SetPullRequestWorkflow(context.Context, *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.SetPullRequestWorkflow is not implemented"))
+}
+
+func (UnimplementedApplicationServiceHandler) ListPullRequestWorkflows(context.Context, *connect.Request[v1.ListPullRequestWorkflowsRequest]) (*connect.Response[v1.ListPullRequestWorkflowsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.ListPullRequestWorkflows is not implemented"))
+}
+
+func (UnimplementedApplicationServiceHandler) SavePullRequestWorkflow(context.Context, *connect.Request[v1.SavePullRequestWorkflowRequest]) (*connect.Response[v1.SavePullRequestWorkflowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.SavePullRequestWorkflow is not implemented"))
+}
+
+func (UnimplementedApplicationServiceHandler) DeletePullRequestWorkflow(context.Context, *connect.Request[v1.DeletePullRequestWorkflowRequest]) (*connect.Response[v1.DeletePullRequestWorkflowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.DeletePullRequestWorkflow is not implemented"))
 }

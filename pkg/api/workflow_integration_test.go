@@ -239,3 +239,132 @@ func TestPullRequestWorkflow(t *testing.T) {
 		t.Fatalf("other team reads: %v", w)
 	}
 }
+
+// TestCustomPullRequestWorkflow: team admins build their own workflows from the steps'
+// choices; apps and repositories use them like built-in ones, agents get their choices and
+// instructions, PR_WORKFLOW gets their value, and one in use can't be deleted (ADR 0038).
+func TestCustomPullRequestWorkflow(t *testing.T) {
+	inst := time.Now().UnixNano() % 1e12
+	fake := &fakeVariables{inst: strconv.FormatInt(inst, 10), vars: map[string]string{}}
+	gh := httptest.NewServer(fake)
+	t.Cleanup(gh.Close)
+	e := setup(t, func(o *api.Options) { o.GitHub = newTestApp(t, gh.URL) })
+	ctx := context.Background()
+	admin := e.join(t, e.orgA, store.RoleOwner)
+	member := e.join(t, e.orgA, store.RoleMember)
+	apps := e.personApps("a.test", admin)
+	web := "acme/web" + e.suffix
+	if err := e.st.SetRepositoryInstallation(ctx, e.orgA, "acme", "web"+e.suffix, 1, inst, "main"); err != nil {
+		t.Fatal(err)
+	}
+	created, err := apps.CreateApplication(ctx, connect.NewRequest(&provav1.CreateApplicationRequest{Name: "Shop" + e.suffix, Repositories: []string{web}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := created.Msg.GetApplication()
+	save := func(c provav1connect.ApplicationServiceClient, w *provav1.PullRequestWorkflow) (*provav1.PullRequestWorkflow, error) {
+		res, err := c.SavePullRequestWorkflow(ctx, connect.NewRequest(&provav1.SavePullRequestWorkflowRequest{Workflow: w}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg.GetWorkflow(), nil
+	}
+
+	// Only team admins build workflows; choices must fit; names are unique.
+	if _, err := save(e.personApps("a.test", member), &provav1.PullRequestWorkflow{Name: "Fast", OpenAs: "ready", MergeBy: "auto"}); code(err) != connect.CodePermissionDenied {
+		t.Fatalf("member saving: %v", err)
+	}
+	for _, bad := range []*provav1.PullRequestWorkflow{
+		{Name: "", OpenAs: "ready", MergeBy: "auto"},
+		{Name: "X", OpenAs: "later", MergeBy: "auto"},
+		{Name: "X", OpenAs: "draft", MergeBy: "user"},
+		{Name: "X", OpenAs: "ready", MergeBy: "agent"},
+		{Id: "draft", Name: "X", OpenAs: "draft", ReadyBy: "user", MergeBy: "user"},
+	} {
+		if _, err := save(apps, bad); code(err) != connect.CodeInvalidArgument {
+			t.Fatalf("saving %v: %v", bad, err)
+		}
+	}
+	fast, err := save(apps, &provav1.PullRequestWorkflow{Name: "Fast", OpenAs: "ready", ReadyBy: "agent", MergeBy: "auto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fast.GetId() == "" || fast.GetReadyBy() != "" || fast.GetVariable() != "ready-automerge" || fast.GetBuiltin() {
+		t.Fatalf("saved: %v", fast)
+	}
+	for _, name := range []string{"fast", "Draft"} {
+		if _, err := save(apps, &provav1.PullRequestWorkflow{Name: name, OpenAs: "ready", MergeBy: "user"}); code(err) != connect.CodeAlreadyExists {
+			t.Fatalf("name %q taken: %v", name, err)
+		}
+	}
+	list, err := e.personApps("a.test", member).ListPullRequestWorkflows(ctx, connect.NewRequest(&provav1.ListPullRequestWorkflowsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws := list.Msg.GetWorkflows(); len(ws) != 4 || ws[0].GetId() != "ready" || !ws[0].GetBuiltin() || ws[3].GetId() != fast.GetId() {
+		t.Fatalf("list: %v", ws)
+	}
+
+	// An app uses it like a built-in one: PR_WORKFLOW and agents follow its choices.
+	on := true
+	if _, err := apps.SetPullRequestWorkflow(ctx, connect.NewRequest(&provav1.SetPullRequestWorkflowRequest{ApplicationId: app.GetId(), Mode: fast.GetId(), SetVariable: &on})); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := fake.get(web); v != "ready-automerge" {
+		t.Fatalf("PR_WORKFLOW = %q", v)
+	}
+	repos := provav1connect.NewRepositoryServiceClient(e.http("a.test", member.agent), e.srv.URL+"/api")
+	res, err := repos.GetPullRequestWorkflow(ctx, connect.NewRequest(&provav1.GetPullRequestWorkflowRequest{Repository: web}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := res.Msg; w.GetMode() != "ready-automerge" || w.GetWorkflow().GetName() != "Fast" || w.GetWorkflow().GetMergeBy() != "auto" {
+		t.Fatalf("agent reads: %v", w)
+	}
+
+	// Changing its choices rewrites PR_WORKFLOW where it is used.
+	fast.OpenAs, fast.ReadyBy = "draft", "agent"
+	if fast, err = save(apps, fast); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := fake.get(web); v != "draft-automerge" {
+		t.Fatalf("after changing it PR_WORKFLOW = %q", v)
+	}
+	res, err = repos.GetPullRequestWorkflow(ctx, connect.NewRequest(&provav1.GetPullRequestWorkflowRequest{Repository: web}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := res.Msg.GetWorkflow(); w.GetOpenAs() != "draft" || w.GetReadyBy() != "agent" {
+		t.Fatalf("agent reads after change: %v", w)
+	}
+
+	// Other teams can neither use nor see it.
+	b := e.join(t, e.orgB, store.RoleOwner)
+	if _, err := e.personApps("b.test", b).DeletePullRequestWorkflow(ctx, connect.NewRequest(&provav1.DeletePullRequestWorkflowRequest{Id: fast.GetId()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("other team deleting: %v", err)
+	}
+	if _, err := save(e.personApps("b.test", b), &provav1.PullRequestWorkflow{Id: fast.GetId(), Name: "Mine", OpenAs: "ready", MergeBy: "user"}); code(err) != connect.CodeNotFound {
+		t.Fatalf("other team saving: %v", err)
+	}
+	bApp, err := e.personApps("b.test", b).CreateApplication(ctx, connect.NewRequest(&provav1.CreateApplicationRequest{Name: "B" + e.suffix}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.personApps("b.test", b).SetPullRequestWorkflow(ctx, connect.NewRequest(&provav1.SetPullRequestWorkflowRequest{ApplicationId: bApp.Msg.GetApplication().GetId(), Mode: fast.GetId()})); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("other team using it: %v", err)
+	}
+
+	// In use, it can't be deleted; built-in ones never can.
+	if _, err := apps.DeletePullRequestWorkflow(ctx, connect.NewRequest(&provav1.DeletePullRequestWorkflowRequest{Id: fast.GetId()})); code(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("deleting one in use: %v", err)
+	}
+	if _, err := apps.DeletePullRequestWorkflow(ctx, connect.NewRequest(&provav1.DeletePullRequestWorkflowRequest{Id: "draft"})); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("deleting a built-in one: %v", err)
+	}
+	if _, err := apps.SetPullRequestWorkflow(ctx, connect.NewRequest(&provav1.SetPullRequestWorkflowRequest{ApplicationId: app.GetId(), Mode: "ready"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := apps.DeletePullRequestWorkflow(ctx, connect.NewRequest(&provav1.DeletePullRequestWorkflowRequest{Id: fast.GetId()})); err != nil {
+		t.Fatalf("deleting one no longer used: %v", err)
+	}
+}

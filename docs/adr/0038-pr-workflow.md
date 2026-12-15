@@ -63,6 +63,19 @@ Actions API), so the mode has to reach them through Prova.
   `.github/workflows`, so it comments for a manual merge. The page offers a prompt that asks a
   coding agent to apply the template.
 
+### Team workflows
+
+Joao asked to build workflows and reuse them in the dropdowns. Steps can't be reordered
+freely (a merge needs a pull request, a review needs a proof), so a team workflow is a name
+and three choices on the fixed flow: open as draft or ready; who marks a draft ready (a user,
+or the agent once its proof is approved); who merges (a user, or auto-merge). Team admins
+build them (`pr_workflows`, migration 0017; Save/List/DeletePullRequestWorkflow); apps and
+repositories store a built-in key or the workflow's id. `PR_WORKFLOW` carries
+`open_as[-automerge]`, so CI needs only `startsWith(…, 'draft')` and `endsWith(…, '-automerge')`;
+`get_workflow` returns the choices and instructions built from them
+(`setup.WorkflowInstructions`). Editing one rewrites `PR_WORKFLOW` where it is used; one in
+use can't be deleted.
+
 ## Consequences
 - Prova can change a repository's CI behaviour only after an editor of the app turns it on,
   and never over someone else's value; the audit log records `app.pr_workflow`.

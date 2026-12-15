@@ -15,7 +15,7 @@ const (
 	RuleEnd   = "<!-- /prova:rule -->"
 	Rule      = "Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR, with a Proof section in the PR description (proof links, screenshots and video)."
 	// WorkflowRule makes agents follow the team's pull request workflow (ADR 0038).
-	WorkflowRule = "Before opening a pull request, ask Prova for the PR workflow (get_workflow). Under draft modes, open a draft, never mark it ready or merge it yourself, and push feedback rounds to the draft."
+	WorkflowRule = "Before opening a pull request, ask Prova for the PR workflow (get_workflow) and follow its instructions. Under draft workflows, open a draft, push feedback rounds to the draft, and never mark it ready or merge it yourself unless the instructions say so."
 )
 
 // RuleBlock is the text between and including the markers.

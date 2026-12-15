@@ -3,21 +3,225 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // Pull request workflows (ADR 0038): how coding agents open pull requests and when CI runs.
+// Three are built in; a team can build its own (pr_workflows), referred to by id.
 const (
 	WorkflowReady          = "ready"
 	WorkflowDraft          = "draft"
 	WorkflowDraftAutomerge = "draft-automerge"
 )
 
-// ValidWorkflow reports whether mode is a pull request workflow.
+// Choices of a workflow's steps.
+const (
+	OpenReady = "ready"
+	OpenDraft = "draft"
+	ByUser    = "user"
+	ByAgent   = "agent"
+	MergeAuto = "auto"
+)
+
+// ErrWorkflowExists: the team already has a workflow with that name.
+var ErrWorkflowExists = errors.New("a workflow with that name exists")
+
+// Workflow is a pull request workflow: built in or one of the team's own.
+type Workflow struct {
+	// ID is "ready", "draft", "draft-automerge" or the id of the team's own workflow.
+	ID      string
+	Name    string
+	Builtin bool
+	// OpenAs is how the agent opens the pull request: OpenReady or OpenDraft.
+	OpenAs string
+	// ReadyBy marks a draft ready: ByUser or ByAgent (once its proof is approved); "" when
+	// opened ready.
+	ReadyBy string
+	// MergeBy is ByUser or MergeAuto (merges itself once every check passed).
+	MergeBy string
+}
+
+// Variable is the value of the Actions variable PR_WORKFLOW for the workflow: "ready",
+// "draft", "ready-automerge" or "draft-automerge".
+func (w Workflow) Variable() string {
+	if w.MergeBy == MergeAuto {
+		return w.OpenAs + "-automerge"
+	}
+	return w.OpenAs
+}
+
+// BuiltinWorkflows are the workflows every team has.
+var BuiltinWorkflows = []Workflow{
+	{ID: WorkflowReady, Name: "Ready for review", Builtin: true, OpenAs: OpenReady, MergeBy: ByUser},
+	{ID: WorkflowDraft, Name: "Draft", Builtin: true, OpenAs: OpenDraft, ReadyBy: ByUser, MergeBy: ByUser},
+	{ID: WorkflowDraftAutomerge, Name: "Draft + auto-merge", Builtin: true, OpenAs: OpenDraft, ReadyBy: ByUser, MergeBy: MergeAuto},
+}
+
+// BuiltinWorkflow returns the built-in workflow id.
+func BuiltinWorkflow(id string) (Workflow, bool) {
+	for _, w := range BuiltinWorkflows {
+		if w.ID == id {
+			return w, true
+		}
+	}
+	return Workflow{}, false
+}
+
+// ValidWorkflow reports whether mode is a built-in pull request workflow.
 func ValidWorkflow(mode string) bool {
-	return mode == WorkflowReady || mode == WorkflowDraft || mode == WorkflowDraftAutomerge
+	_, ok := BuiltinWorkflow(mode)
+	return ok
+}
+
+// ValidWorkflowChoices reports whether a workflow's step choices fit together.
+func ValidWorkflowChoices(w Workflow) bool {
+	switch w.OpenAs {
+	case OpenReady:
+		if w.ReadyBy != "" {
+			return false
+		}
+	case OpenDraft:
+		if w.ReadyBy != ByUser && w.ReadyBy != ByAgent {
+			return false
+		}
+	default:
+		return false
+	}
+	return w.MergeBy == ByUser || w.MergeBy == MergeAuto
+}
+
+// Workflows returns the built-in workflows, then the team's own by name.
+func (s *Store) Workflows(ctx context.Context, org uuid.UUID) ([]Workflow, error) {
+	rows, err := s.PG.Query(ctx, `SELECT id, name, open_as, ready_by, merge_by FROM pr_workflows WHERE org_id = $1 ORDER BY lower(name)`, org)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := append([]Workflow(nil), BuiltinWorkflows...)
+	for rows.Next() {
+		var w Workflow
+		var id uuid.UUID
+		if err := rows.Scan(&id, &w.Name, &w.OpenAs, &w.ReadyBy, &w.MergeBy); err != nil {
+			return nil, err
+		}
+		w.ID = id.String()
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
+// ResolveWorkflow returns the team's workflow id (built in or its own); ErrNotFound when the
+// team has no such workflow.
+func (s *Store) ResolveWorkflow(ctx context.Context, org uuid.UUID, id string) (Workflow, error) {
+	if w, ok := BuiltinWorkflow(id); ok {
+		return w, nil
+	}
+	wid, err := uuid.Parse(id)
+	if err != nil {
+		return Workflow{}, ErrNotFound
+	}
+	w := Workflow{ID: wid.String()}
+	err = s.PG.QueryRow(ctx, `SELECT name, open_as, ready_by, merge_by FROM pr_workflows WHERE org_id = $1 AND id = $2`, org, wid).
+		Scan(&w.Name, &w.OpenAs, &w.ReadyBy, &w.MergeBy)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Workflow{}, ErrNotFound
+	}
+	return w, err
+}
+
+// SaveWorkflow creates the team's own workflow (empty ID) or updates it. A name another of
+// the team's workflows uses (or a built-in one's) is ErrWorkflowExists.
+func (s *Store) SaveWorkflow(ctx context.Context, org uuid.UUID, w Workflow) (Workflow, error) {
+	for _, b := range BuiltinWorkflows {
+		if strings.EqualFold(b.Name, w.Name) {
+			return Workflow{}, ErrWorkflowExists
+		}
+	}
+	var err error
+	var tag pgconn.CommandTag
+	if w.ID == "" {
+		id := newID()
+		w.ID = id.String()
+		tag, err = s.PG.Exec(ctx, `INSERT INTO pr_workflows (id, org_id, name, open_as, ready_by, merge_by) VALUES ($1, $2, $3, $4, $5, $6)`,
+			id, org, w.Name, w.OpenAs, w.ReadyBy, w.MergeBy)
+	} else {
+		id, perr := uuid.Parse(w.ID)
+		if perr != nil {
+			return Workflow{}, ErrNotFound
+		}
+		tag, err = s.PG.Exec(ctx, `UPDATE pr_workflows SET name = $3, open_as = $4, ready_by = $5, merge_by = $6, updated_at = now()
+			WHERE org_id = $1 AND id = $2`, org, id, w.Name, w.OpenAs, w.ReadyBy, w.MergeBy)
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return Workflow{}, ErrWorkflowExists
+	}
+	if err != nil {
+		return Workflow{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return Workflow{}, ErrNotFound
+	}
+	return w, nil
+}
+
+// WorkflowUsers returns the names of the team's apps and repositories ("owner/name") that
+// use workflow id.
+func (s *Store) WorkflowUsers(ctx context.Context, org uuid.UUID, id string) ([]string, error) {
+	rows, err := s.PG.Query(ctx, `SELECT name FROM apps WHERE org_id = $1 AND pr_workflow = $2
+		UNION ALL SELECT owner || '/' || name FROM repositories WHERE org_id = $1 AND pr_workflow = $2`, org, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// DeleteWorkflow deletes the team's own workflow id.
+func (s *Store) DeleteWorkflow(ctx context.Context, org uuid.UUID, id string) error {
+	wid, err := uuid.Parse(id)
+	if err != nil {
+		return ErrNotFound
+	}
+	tag, err := s.PG.Exec(ctx, `DELETE FROM pr_workflows WHERE org_id = $1 AND id = $2`, org, wid)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// WorkflowRepositoryIDs returns the team's repositories whose workflow in effect is id.
+func (s *Store) WorkflowRepositoryIDs(ctx context.Context, org uuid.UUID, id string) ([]uuid.UUID, error) {
+	rows, err := s.PG.Query(ctx, `SELECT r.id FROM repositories r LEFT JOIN apps a ON a.id = r.app_id
+		WHERE r.org_id = $1 AND `+workflowExpr+` = $2`, org, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []uuid.UUID
+	for rows.Next() {
+		var rid uuid.UUID
+		if err := rows.Scan(&rid); err != nil {
+			return nil, err
+		}
+		out = append(out, rid)
+	}
+	return out, rows.Err()
 }
 
 // workflowExpr is a repository's workflow in effect, for queries on repositories r LEFT

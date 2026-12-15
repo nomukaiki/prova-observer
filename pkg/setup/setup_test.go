@@ -158,7 +158,32 @@ func TestAgentPrompt(t *testing.T) {
 	if strings.Contains(p, "Today it is") {
 		t.Error("prompt names a workflow it was not given")
 	}
-	if d := AgentPromptWorkflow("https://prova.example.com", "Shop", id, "draft"); !strings.Contains(d, "Today it is draft: open drafts and keep them drafts") {
+	sum := `"Draft" (PR_WORKFLOW=draft): ` + WorkflowInstructions("draft", "user", "user")
+	if d := AgentPromptWorkflow("https://prova.example.com", "Shop", id, sum); !strings.Contains(d, "Today it is "+sum+" Setting Prova up") {
 		t.Errorf("draft prompt:\n%s", d)
+	}
+}
+
+func TestWorkflowInstructions(t *testing.T) {
+	for _, c := range []struct {
+		open, ready, merge string
+		want, not          []string
+	}{
+		{"ready", "", "user", []string{"ready for review, as usual", "a person merges it"}, []string{"draft", "merges by itself"}},
+		{"ready", "", "auto", []string{"ready for review, as usual", "merges by itself once every check"}, []string{"a person merges"}},
+		{"draft", "user", "user", []string{"as a draft", "Never mark it ready for review yourself", "a person merges it"}, []string{"once its proof is approved"}},
+		{"draft", "agent", "auto", []string{"as a draft", "Mark it ready for review yourself once its proof is approved", "merges by itself"}, []string{"a person does"}},
+	} {
+		got := WorkflowInstructions(c.open, c.ready, c.merge)
+		for _, w := range c.want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s/%s/%s lacks %q: %s", c.open, c.ready, c.merge, w, got)
+			}
+		}
+		for _, n := range c.not {
+			if strings.Contains(got, n) {
+				t.Errorf("%s/%s/%s has %q: %s", c.open, c.ready, c.merge, n, got)
+			}
+		}
 	}
 }

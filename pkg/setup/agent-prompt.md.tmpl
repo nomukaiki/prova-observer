@@ -10,7 +10,7 @@ Set up Prova in this repository. Its proofs go to the Prova application "{{.App}
 
 4. Commit it, so every agent session in this repository follows it.
 
-PR workflow: before opening any pull request, call get_workflow with this repository and follow the mode it returns, since I can change it in Prova.{{if .Workflow}} Today it is {{.Workflow}}.{{else}} Under "draft" or "draft-automerge", open a draft, never mark it ready for review or merge it yourself, and push each feedback round to the draft: drafts run no CI, so run the checks and build locally and publish proofs from your machine. I mark it ready.{{end}} Setting Prova up never changes this repository's GitHub Actions workflows or variables: leave .github/workflows and repository variables as they are unless I ask.
+PR workflow: before opening any pull request, call get_workflow with this repository and follow the instructions it returns, since I can change the workflow in Prova.{{if .Workflow}} Today it is {{.Workflow}}{{else}} Under a draft workflow, open a draft, never mark it ready for review or merge it yourself unless get_workflow says so, and push each feedback round to the draft: drafts run no CI, so run the checks and build locally and publish proofs from your machine.{{end}} Setting Prova up never changes this repository's GitHub Actions workflows or variables: leave .github/workflows and repository variables as they are unless I ask.
 
 From now on, on every pull request that changes UI or user-visible behaviour:
 - Run the change for real and publish a Prova proof with app set to "{{.AppID}}", screenshots, and a video when the flow has several steps. Follow the prova skill. Set the result to what you saw: passed, failed or blocked.

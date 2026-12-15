@@ -38,6 +38,15 @@ service ApplicationService {
   // unless replace_variable names the repository. The response's repositories carry the
   // outcome of each write. Needs an editor of the application.
   rpc SetPullRequestWorkflow(SetPullRequestWorkflowRequest) returns (SetPullRequestWorkflowResponse) {}
+  // Lists the pull request workflows applications can use: the built-in ones, then the
+  // team's own.
+  rpc ListPullRequestWorkflows(ListPullRequestWorkflowsRequest) returns (ListPullRequestWorkflowsResponse) {}
+  // Creates (empty id) or updates one of the team's own pull request workflows. Updating
+  // one rewrites PR_WORKFLOW where applications using it allow it. Needs a team admin.
+  rpc SavePullRequestWorkflow(SavePullRequestWorkflowRequest) returns (SavePullRequestWorkflowResponse) {}
+  // Deletes one of the team's own pull request workflows; one in use is failed_precondition.
+  // Needs a team admin.
+  rpc DeletePullRequestWorkflow(DeletePullRequestWorkflowRequest) returns (DeletePullRequestWorkflowResponse) {}
 }
 
 // A person with access to a restricted application.
@@ -241,14 +250,14 @@ message ConnectRepositoryResponse {
 message RepositoryWorkflow {
   // "owner/name"; must belong to the application.
   string repository = 1;
-  // "ready", "draft" or "draft-automerge"; empty follows the application.
+  // A workflow id (see PullRequestWorkflow); empty follows the application.
   string mode = 2;
 }
 
 // Request of ApplicationService.SetPullRequestWorkflow.
 message SetPullRequestWorkflowRequest {
   string application_id = 1;
-  // The application's mode: "ready", "draft" or "draft-automerge".
+  // The application's workflow id (see PullRequestWorkflow).
   string mode = 2;
   // Repositories whose own mode changes; the others keep theirs.
   repeated RepositoryWorkflow repositories = 3;
@@ -257,6 +266,33 @@ message SetPullRequestWorkflowRequest {
   // "owner/name" repositories whose PR_WORKFLOW, set by someone else, Prova may replace.
   repeated string replace_variable = 5;
 }
+
+// Request of ApplicationService.ListPullRequestWorkflows.
+message ListPullRequestWorkflowsRequest {}
+
+// Response of ApplicationService.ListPullRequestWorkflows.
+message ListPullRequestWorkflowsResponse {
+  repeated PullRequestWorkflow workflows = 1;
+}
+
+// Request of ApplicationService.SavePullRequestWorkflow.
+message SavePullRequestWorkflowRequest {
+  // id empty creates; builtin and variable are ignored.
+  PullRequestWorkflow workflow = 1;
+}
+
+// Response of ApplicationService.SavePullRequestWorkflow.
+message SavePullRequestWorkflowResponse {
+  PullRequestWorkflow workflow = 1;
+}
+
+// Request of ApplicationService.DeletePullRequestWorkflow.
+message DeletePullRequestWorkflowRequest {
+  string id = 1;
+}
+
+// Response of ApplicationService.DeletePullRequestWorkflow.
+message DeletePullRequestWorkflowResponse {}
 
 // Response of ApplicationService.SetPullRequestWorkflow.
 message SetPullRequestWorkflowResponse {

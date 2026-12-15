@@ -570,6 +570,12 @@ td .pr-state { margin-left: 0; }
 .flow-actor svg, .flow-actor img { flex: none; }
 .flow-actor.who-user { color: var(--accent-ink); background: var(--accent-soft); }
 .flow-what { flex: 0 1 auto; }
+.flow-choice { flex: 0 1 auto; max-width: 100%; border-color: var(--accent); }
+.warn-text { color: var(--warn); }
+.team-workflows { list-style: none; padding: 0; margin: 0.25rem 0 0.75rem; max-width: 46rem; }
+.team-workflows li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--border); }
+.team-workflows .row-actions { margin-left: auto; display: inline-flex; gap: 0.75rem; }
+.workflow-builder .flow { margin-top: 0.25rem; }
 .pill.warn { background: var(--warn-bg); border-color: transparent; color: var(--warn); }
 .switch { appearance: none; flex: none; width: 2.4rem; height: 1.35rem; border-radius: 999px; background: var(--border); position: relative; cursor: pointer; padding: 0; border: none; transition: background 0.15s; }
 .switch::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--surface); transition: transform 0.15s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }

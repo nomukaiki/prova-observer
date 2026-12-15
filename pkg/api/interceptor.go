@@ -57,13 +57,16 @@ var procedureScopes = map[string]string{
 
 	// Applications are set up by people (ADR 0017); agents create apps only by naming one
 	// on a proof.
-	"CreateApplication":        auth.ScopeAdmin,
-	"UpdateApplication":        auth.ScopeAdmin,
-	"DeleteApplication":        auth.ScopeAdmin,
-	"MergeApplication":         auth.ScopeAdmin,
-	"SetRepositoryApplication": auth.ScopeAdmin,
-	"SetApplicationAccess":     auth.ScopeAdmin,
-	"SetPullRequestWorkflow":   auth.ScopeAdmin,
+	"CreateApplication":         auth.ScopeAdmin,
+	"UpdateApplication":         auth.ScopeAdmin,
+	"DeleteApplication":         auth.ScopeAdmin,
+	"MergeApplication":          auth.ScopeAdmin,
+	"SetRepositoryApplication":  auth.ScopeAdmin,
+	"SetApplicationAccess":      auth.ScopeAdmin,
+	"SetPullRequestWorkflow":    auth.ScopeAdmin,
+	"ListPullRequestWorkflows":  auth.ScopeProofsRead,
+	"SavePullRequestWorkflow":   auth.ScopeAdmin,
+	"DeletePullRequestWorkflow": auth.ScopeAdmin,
 	// Agents connect the repository they work in to an app at setup; it never moves a
 	// repository from another app (ADR 0020) and needs an editor of the app.
 	"ConnectRepository": auth.ScopeProofsWrite,

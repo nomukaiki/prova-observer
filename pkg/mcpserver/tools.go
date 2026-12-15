@@ -13,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
+	"github.com/nomukaiki/prova-observer/pkg/setup"
 )
 
 const instructions = `Prova stores proofs that a change works: a test scenario (steps, expected and actual result, pass/fail) with evidence such as screenshots, videos, HTTP exchanges and logs, linked to the pull request it verifies.
@@ -261,23 +262,18 @@ type WorkflowIn struct {
 
 type WorkflowOut struct {
 	Repository string `json:"repository"`
-	// Mode is "ready", "draft" or "draft-automerge".
+	// Mode is the PR_WORKFLOW value: "ready", "draft", "ready-automerge" or "draft-automerge".
 	Mode string `json:"mode"`
+	// Workflow is the workflow's name, as people see it in Prova.
+	Workflow string `json:"workflow"`
+	// OpenAs, ReadyBy and MergeBy are its step choices.
+	OpenAs  string `json:"open_as"`
+	ReadyBy string `json:"ready_by,omitempty"`
+	MergeBy string `json:"merge_by"`
 	// Source is "repository", "application" or "default".
 	Source       string `json:"source"`
 	Application  string `json:"application,omitempty"`
 	Instructions string `json:"instructions"`
-}
-
-// workflowInstructions tells agents what a pull request workflow means for them (ADR 0038).
-var workflowInstructions = map[string]string{
-	"ready": "Open the pull request ready for review, as usual. CI runs on every push.",
-	"draft": "Open the pull request as a draft and keep it a draft: never mark it ready for review and never merge it yourself. " +
-		"Drafts run no CI, so run the checks and build locally and publish proofs from your machine, then push each feedback round to the draft. " +
-		"The owner marks it ready for review, which runs full CI, and merges it.",
-	"draft-automerge": "Open the pull request as a draft and keep it a draft: never mark it ready for review and never merge it yourself. " +
-		"Drafts run no CI, so run the checks and build locally and publish proofs from your machine, then push each feedback round to the draft. " +
-		"The owner marks it ready for review, which runs full CI; it then merges by itself once every check on its latest commit passed.",
 }
 
 type ConnectRepoIn struct {
@@ -564,7 +560,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "get_workflow", Title: "Get pull request workflow",
-		Description: "Before opening a pull request, ask how to open it: \"ready\" (ready for review; CI runs on every push), \"draft\" (open a draft and keep it a draft: never mark it ready or merge it; drafts run no CI, so check, build and publish proofs locally and push feedback rounds to the draft; the owner marks it ready) or \"draft-automerge\" (as draft; it merges by itself once its checks pass after the owner marks it ready). The team sets it per application or repository in Prova.",
+		Description: "Before opening a pull request, ask how to open it and follow the returned instructions: whether to open it ready for review or as a draft (drafts run no CI, so check, build and publish proofs locally and push feedback rounds to the draft), who marks a draft ready (a person, or you once its proof is approved), and who merges (a person, or it merges itself once its checks pass). The team sets the workflow per application or repository in Prova.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in WorkflowIn) (*mcp.CallToolResult, WorkflowOut, error) {
 		res, err := c.repos.GetPullRequestWorkflow(ctx, connect.NewRequest(&provav1.GetPullRequestWorkflowRequest{Repository: in.Repository}))
@@ -572,8 +568,10 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			return nil, WorkflowOut{}, apiErr(err)
 		}
 		m := res.Msg
+		w := m.GetWorkflow()
 		return nil, WorkflowOut{Repository: m.GetRepository(), Mode: m.GetMode(), Source: m.GetSource(), Application: m.GetApplication(),
-			Instructions: workflowInstructions[m.GetMode()]}, nil
+			Workflow: w.GetName(), OpenAs: w.GetOpenAs(), ReadyBy: w.GetReadyBy(), MergeBy: w.GetMergeBy(),
+			Instructions: setup.WorkflowInstructions(w.GetOpenAs(), w.GetReadyBy(), w.GetMergeBy())}, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_repositories", Title: "List repositories",

@@ -1,7 +1,7 @@
 # Make CI follow the Prova PR workflow
 
 The repository's Actions variable `PR_WORKFLOW` holds the team's pull request workflow
-(`ready`, `draft` or `draft-automerge`): Prova sets it when the application has *Set
+(`ready`, `draft`, `ready-automerge` or `draft-automerge`): Prova sets it when the application has *Set
 PR_WORKFLOW on GitHub* on, otherwise set it by hand. These changes make the repository's
 GitHub Actions follow it, so draft pull requests spend no Actions minutes while
 an agent iterates on Prova feedback:
@@ -10,7 +10,11 @@ an agent iterates on Prova feedback:
 | --- | --- | --- | --- |
 | unset or `ready` | ready for review | on every push | a person |
 | `draft` | drafts | none on drafts; all of them once a person marks it **Ready for review**, then on every push | a person |
+| `ready-automerge` | ready for review | as `ready` | by itself once every check on its latest commit passed |
 | `draft-automerge` | drafts | as `draft` | by itself once every check on its latest commit passed |
+
+A team's own workflows map to these four values; who marks a draft ready (a person, or the
+agent once its proof is approved) only changes what the agent does.
 
 A draft push still lists the workflows, with every job skipped: that costs no minutes.
 
@@ -54,7 +58,7 @@ jobs:
     needs: [test]
     if: >-
       !cancelled() && !contains(needs.*.result, 'failure') &&
-      vars.PR_WORKFLOW == 'draft-automerge' && !github.event.pull_request.draft
+      endsWith(vars.PR_WORKFLOW, '-automerge') && !github.event.pull_request.draft
     permissions:
       contents: write
       pull-requests: write
@@ -77,7 +81,7 @@ the others see checks still running and leave it to that one.
 name: Auto-merge
 
 # Merges a ready pull request once every check on its latest commit passed, when the
-# repository variable PR_WORKFLOW is "draft-automerge" (set by Prova).
+# repository variable PR_WORKFLOW ends in "-automerge" (set by Prova).
 # The label "no-auto-merge" keeps a pull request for a manual merge.
 
 on:
@@ -174,7 +178,7 @@ concurrency:
 
 jobs:
   auto-merge:
-    if: vars.PR_WORKFLOW == 'draft-automerge' && !github.event.pull_request.draft
+    if: endsWith(vars.PR_WORKFLOW, '-automerge') && !github.event.pull_request.draft
     permissions:
       contents: write
       pull-requests: write
@@ -192,4 +196,4 @@ jobs:
   request that adds these files is one of them.
 - Branch protection that requires reviews also stops the merge; it then comments the same way.
 - Agents do not read `PR_WORKFLOW` (cloud sessions cannot reach the Actions API): they ask
-  Prova with `get_workflow`, which returns the same mode.
+  Prova with `get_workflow`, which returns the same value as `mode` with instructions.

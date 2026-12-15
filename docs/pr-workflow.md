@@ -15,6 +15,23 @@ once a person marks the pull request ready (ADR 0038).
 Under the draft modes agents run the checks and the build locally, publish proofs from their
 machine and push each feedback round to the draft.
 
+## Team workflows
+
+Team admins build their own workflows on the PR workflow page (**New workflow**, also at the
+end of each dropdown): a name, and a choice at three steps of the flow.
+
+| Step | Choices |
+| --- | --- |
+| The agent opens the pull request | as a draft, or ready for review |
+| A draft is marked ready | by a user, or by the agent once its proof is approved in Prova |
+| The pull request merges | by a user, or by itself once every check passed (auto-merge) |
+
+The other steps (change, proof, push, review, fix rounds) stay in their order. A team
+workflow appears in the dropdowns next to the built-in ones; editing it rewrites
+`PR_WORKFLOW` where it is used, and one in use can't be deleted. Its `PR_WORKFLOW` value is
+`ready`, `draft`, `ready-automerge` or `draft-automerge`; who marks a draft ready only
+changes what the agent does.
+
 ## Setting it
 
 Applications → the app → **PR workflow**: one mode for all its repositories, and optionally
@@ -28,17 +45,17 @@ GitHub Actions. With overrides, one tab per mode lists the repositories it cover
 
 Agents can't read GitHub repository variables (cloud sessions can't reach the Actions API),
 so Prova tells them: the MCP tool `get_workflow(repository)` returns the mode, where it comes
-from (`repository`, `application` or `default`) and what to do; `list_repositories` shows
-each repository's `pr_workflow`. The prova skill, the setup prompt and the rule block in
-`CLAUDE.md` / `AGENTS.md` say: before opening a pull request, ask Prova for the PR workflow;
-under draft modes, open a draft, never mark it ready or merge it yourself, and push feedback
-rounds to the draft.
+from (`repository`, `application` or `default`), the workflow's name and step choices, and
+instructions; `list_repositories` shows each repository's `pr_workflow`. The prova skill,
+the setup prompt (which names the app's workflow) and the rule block in `CLAUDE.md` /
+`AGENTS.md` say: before opening a pull request, ask Prova for the PR workflow and follow its
+instructions.
 
 ## How CI follows it
 
 Prova never changes a repository's Actions setup unless you turn it on. With **Set
 PR_WORKFLOW on GitHub** on (off by default), Prova's GitHub App writes the Actions repository
-variable `PR_WORKFLOW` (`ready`, `draft` or `draft-automerge`) on each of the app's
+variable `PR_WORKFLOW` (`ready`, `draft`, `ready-automerge` or `draft-automerge`) on each of the app's
 repositories when the setting changes, when a repository joins the application, and when the
 App is installed on a repository or its permissions are accepted. It only replaces a value it
 wrote itself: a `PR_WORKFLOW` someone else set stays, shown as *set on GitHub, kept*, until

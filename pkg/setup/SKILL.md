@@ -20,16 +20,18 @@ no observable change and say so in the pull request.
 
 ## Pull request workflow
 
-Before opening a pull request, call `get_workflow` with the repository (`owner/name`). The
-team chooses the mode in Prova, per application or repository:
+Before opening a pull request, call `get_workflow` with the repository (`owner/name`) and
+follow the `instructions` it returns. The team chooses the workflow in Prova, per
+application or repository: a built-in one (`ready`, `draft`, `draft-automerge`) or one
+the team built. Its step choices:
 
-- `ready`: open the pull request ready for review, as usual. CI runs on every push.
-- `draft`: open a **draft** and keep it a draft. Never mark it ready for review and never
-  merge it yourself. Drafts run no CI, so run the checks and the build locally and publish
-  proofs from your machine, then push each feedback round to the draft. The owner marks it
-  ready, which runs full CI, and merges it.
-- `draft-automerge`: as `draft`; once the owner marks it ready, it merges by itself when
-  every check on its latest commit has passed.
+- `open_as`: `ready` (ready for review, as usual; CI runs on every push) or `draft`. Drafts
+  run no CI, so run the checks and the build locally, publish proofs from your machine and
+  push each feedback round to the draft.
+- `ready_by` (drafts): `user` (never mark it ready yourself) or `agent` (mark it ready
+  yourself once its proof is approved in Prova, never before).
+- `merge_by`: `user` (a person merges) or `auto` (it merges itself once every check on its
+  latest commit has passed). Never merge it yourself.
 
 ## How
 

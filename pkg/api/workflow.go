@@ -13,6 +13,7 @@ import (
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 	"github.com/nomukaiki/prova-observer/pkg/github"
+	"github.com/nomukaiki/prova-observer/pkg/setup"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
@@ -34,11 +35,108 @@ func (s *Server) GetPullRequestWorkflow(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, invalid("repository must be OWNER/REPO")
 	}
-	mode, source, app, err := s.st.RepositoryWorkflow(ctx, principal(ctx).OrgID, owner, name)
+	org := principal(ctx).OrgID
+	mode, source, app, err := s.st.RepositoryWorkflow(ctx, org, owner, name)
 	if err != nil {
 		return nil, storeErr(err, "repository")
 	}
-	return connect.NewResponse(&provav1.GetPullRequestWorkflowResponse{Repository: owner + "/" + name, Mode: mode, Source: source, Application: app}), nil
+	w, err := s.st.ResolveWorkflow(ctx, org, mode)
+	if errors.Is(err, store.ErrNotFound) {
+		// A workflow deleted under the app: fall back to the default.
+		w, _ = store.BuiltinWorkflow(store.WorkflowReady)
+	} else if err != nil {
+		return nil, storeErr(err, "workflow")
+	}
+	return connect.NewResponse(&provav1.GetPullRequestWorkflowResponse{Repository: owner + "/" + name, Mode: w.Variable(), Source: source,
+		Application: app, Workflow: toWorkflow(w)}), nil
+}
+
+// workflowSummary names the team's workflow id and says what it means for agents, for the
+// setup prompt.
+func (s *Server) workflowSummary(ctx context.Context, org uuid.UUID, id string) string {
+	w, err := s.st.ResolveWorkflow(ctx, org, id)
+	if err != nil {
+		w, _ = store.BuiltinWorkflow(store.WorkflowReady)
+	}
+	return fmt.Sprintf("%q (PR_WORKFLOW=%s): %s", w.Name, w.Variable(), setup.WorkflowInstructions(w.OpenAs, w.ReadyBy, w.MergeBy))
+}
+
+func toWorkflow(w store.Workflow) *provav1.PullRequestWorkflow {
+	return &provav1.PullRequestWorkflow{Id: w.ID, Name: w.Name, Builtin: w.Builtin, OpenAs: w.OpenAs, ReadyBy: w.ReadyBy, MergeBy: w.MergeBy, Variable: w.Variable()}
+}
+
+// ListPullRequestWorkflows implements ApplicationService.
+func (s *Server) ListPullRequestWorkflows(ctx context.Context, _ *connect.Request[provav1.ListPullRequestWorkflowsRequest]) (*connect.Response[provav1.ListPullRequestWorkflowsResponse], error) {
+	ws, err := s.st.Workflows(ctx, principal(ctx).OrgID)
+	if err != nil {
+		return nil, storeErr(err, "workflows")
+	}
+	out := &provav1.ListPullRequestWorkflowsResponse{}
+	for _, w := range ws {
+		out.Workflows = append(out.Workflows, toWorkflow(w))
+	}
+	return connect.NewResponse(out), nil
+}
+
+// SavePullRequestWorkflow implements ApplicationService.
+func (s *Server) SavePullRequestWorkflow(ctx context.Context, req *connect.Request[provav1.SavePullRequestWorkflowRequest]) (*connect.Response[provav1.SavePullRequestWorkflowResponse], error) {
+	p := principal(ctx)
+	if !isTeamAdmin(p) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only team admins can build pull request workflows"))
+	}
+	in := req.Msg.GetWorkflow()
+	w := store.Workflow{ID: strings.TrimSpace(in.GetId()), Name: strings.TrimSpace(in.GetName()), OpenAs: in.GetOpenAs(), ReadyBy: in.GetReadyBy(), MergeBy: in.GetMergeBy()}
+	if w.OpenAs == store.OpenReady {
+		w.ReadyBy = ""
+	}
+	switch {
+	case store.ValidWorkflow(w.ID):
+		return nil, invalid("built-in workflows can't change")
+	case w.Name == "" || len(w.Name) > 60:
+		return nil, invalid("name is required (at most 60 characters)")
+	case !store.ValidWorkflowChoices(w):
+		return nil, invalid("open_as must be ready or draft, ready_by user or agent for drafts, merge_by user or auto")
+	}
+	w, err := s.st.SaveWorkflow(ctx, p.OrgID, w)
+	if errors.Is(err, store.ErrWorkflowExists) {
+		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("a workflow with that name already exists"))
+	}
+	if err != nil {
+		return nil, storeErr(err, "workflow")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "pr_workflow.save", w.ID, map[string]any{"name": w.Name, "variable": w.Variable(), "ready_by": w.ReadyBy})
+	if in.GetId() != "" {
+		ids, err := s.st.WorkflowRepositoryIDs(ctx, p.OrgID, w.ID)
+		if err != nil {
+			s.log.Warn("pr workflow repositories", "err", err)
+		}
+		s.writeWorkflows(ctx, p.OrgID, uuid.Nil, ids, nil)
+	}
+	return connect.NewResponse(&provav1.SavePullRequestWorkflowResponse{Workflow: toWorkflow(w)}), nil
+}
+
+// DeletePullRequestWorkflow implements ApplicationService.
+func (s *Server) DeletePullRequestWorkflow(ctx context.Context, req *connect.Request[provav1.DeletePullRequestWorkflowRequest]) (*connect.Response[provav1.DeletePullRequestWorkflowResponse], error) {
+	p := principal(ctx)
+	if !isTeamAdmin(p) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only team admins can delete pull request workflows"))
+	}
+	id := strings.TrimSpace(req.Msg.GetId())
+	if store.ValidWorkflow(id) {
+		return nil, invalid("built-in workflows can't be deleted")
+	}
+	users, err := s.st.WorkflowUsers(ctx, p.OrgID, id)
+	if err != nil {
+		return nil, storeErr(err, "workflow")
+	}
+	if len(users) > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("the workflow is in use by %s; choose another workflow there first", strings.Join(users, ", ")))
+	}
+	if err := s.st.DeleteWorkflow(ctx, p.OrgID, id); err != nil {
+		return nil, storeErr(err, "workflow")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "pr_workflow.delete", id, nil)
+	return connect.NewResponse(&provav1.DeletePullRequestWorkflowResponse{}), nil
 }
 
 // SetPullRequestWorkflow implements ApplicationService.
@@ -48,8 +146,9 @@ func (s *Server) SetPullRequestWorkflow(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	if !store.ValidWorkflow(m.GetMode()) {
-		return nil, invalid("mode must be ready, draft or draft-automerge")
+	org := principal(ctx).OrgID
+	if _, err := s.st.ResolveWorkflow(ctx, org, m.GetMode()); err != nil {
+		return nil, invalid("mode must be ready, draft, draft-automerge or one of the team's workflows")
 	}
 	a, repos, err := s.loadApp(ctx, id.String())
 	if err != nil {
@@ -70,8 +169,10 @@ func (s *Server) SetPullRequestWorkflow(ctx context.Context, req *connect.Reques
 		if !ok {
 			return nil, invalid("%s is not a repository of %s", rw.GetRepository(), a.Name)
 		}
-		if rw.GetMode() != "" && !store.ValidWorkflow(rw.GetMode()) {
-			return nil, invalid("a repository's mode must be empty, ready, draft or draft-automerge")
+		if rw.GetMode() != "" {
+			if _, err := s.st.ResolveWorkflow(ctx, org, rw.GetMode()); err != nil {
+				return nil, invalid("a repository's mode must be empty or one of the team's workflows")
+			}
 		}
 		own[rid] = rw.GetMode()
 	}
@@ -115,9 +216,21 @@ func (s *Server) writeWorkflows(ctx context.Context, org, app uuid.UUID, ids []u
 		s.log.Warn("pr workflow targets", "err", err)
 		return
 	}
+	ws, err := s.st.Workflows(ctx, org)
+	if err != nil {
+		s.log.Warn("pr workflows", "err", err)
+		return
+	}
+	variable := map[string]string{}
+	for _, w := range ws {
+		variable[w.ID] = w.Variable()
+	}
 	for _, t := range targets {
 		if !t.Enabled {
 			continue
+		}
+		if t.Mode = variable[t.Mode]; t.Mode == "" {
+			t.Mode = store.WorkflowReady
 		}
 		errText, found := s.writeWorkflow(ctx, t, replace[t.RepoID])
 		if errText != "" {

@@ -165,7 +165,7 @@ func (s *Server) GetApplication(ctx context.Context, req *connect.Request[provav
 			AppHint:             setup.AppHint(a.Name, a.ID.String()),
 			GithubAppInstallUrl: s.installURL(ctx),
 			McpUrl:              origin + "/mcp",
-			AgentPrompt:         setup.AgentPromptWorkflow(origin, a.Name, a.ID.String(), a.PRWorkflow),
+			AgentPrompt:         setup.AgentPromptWorkflow(origin, a.Name, a.ID.String(), s.workflowSummary(ctx, a.OrgID, a.PRWorkflow)),
 			CiPrompt:            setup.CIPrompt(origin),
 			PrWorkflowGuideUrl:  origin + "/setup/pr-workflow.md",
 		},

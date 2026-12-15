@@ -159,6 +159,25 @@ message ListPullRequestsResponse {
   repeated PullRequest pull_requests = 1;
 }
 
+// A pull request workflow: how the agent opens the pull request, who marks a draft ready
+// and who merges.
+message PullRequestWorkflow {
+  // "ready", "draft", "draft-automerge" (built in) or the id of the team's own workflow.
+  string id = 1;
+  string name = 2;
+  bool builtin = 3;
+  // How the agent opens the pull request: "ready" or "draft".
+  string open_as = 4;
+  // Who marks the draft ready: "user", or "agent" once its proof is approved; empty when
+  // opened ready.
+  string ready_by = 5;
+  // Who merges: "user", or "auto" (merges itself once every check passed).
+  string merge_by = 6;
+  // The Actions variable PR_WORKFLOW's value for it: "ready", "draft", "ready-automerge" or
+  // "draft-automerge".
+  string variable = 7;
+}
+
 // Request of RepositoryService.GetPullRequestWorkflow.
 message GetPullRequestWorkflowRequest {
   // "owner/name".
@@ -168,10 +187,13 @@ message GetPullRequestWorkflowRequest {
 // Response of RepositoryService.GetPullRequestWorkflow.
 message GetPullRequestWorkflowResponse {
   string repository = 1;
-  // "ready", "draft" or "draft-automerge".
+  // The workflow's PR_WORKFLOW value: "ready", "draft", "ready-automerge" or
+  // "draft-automerge".
   string mode = 2;
-  // Where the mode comes from: "repository" (its own), "application" or "default".
+  // Where the workflow comes from: "repository" (its own), "application" or "default".
   string source = 3;
   // The application the repository belongs to; empty when none.
   string application = 4;
+  // The workflow in effect, with its step choices.
+  PullRequestWorkflow workflow = 5;
 }
