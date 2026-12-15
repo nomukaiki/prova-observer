@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 )
@@ -60,6 +61,8 @@ type replyView struct {
 	Author    string `json:"author"`
 	Body      string `json:"body"`
 	CreatedAt string `json:"created_at,omitempty"`
+	// EditedAt is set when the author changed the text after writing it.
+	EditedAt string `json:"edited_at,omitempty"`
 }
 
 type commentView struct {
@@ -73,6 +76,7 @@ type commentView struct {
 	Pin        *pinView    `json:"pin,omitempty"`
 	Replies    []replyView `json:"replies,omitempty"`
 	CreatedAt  string      `json:"created_at,omitempty"`
+	EditedAt   string      `json:"edited_at,omitempty"`
 }
 
 type CommentsOut struct {
@@ -95,7 +99,7 @@ type CommentOut struct {
 	NextStep string      `json:"next_step,omitempty"`
 }
 
-const commentsHowTo = "Each comment is a reviewer's request. A comment with image and pin points at a spot on that screenshot (open image.url to see it); with image but no pin it is about the whole screenshot; without image, about the whole proof. Read the replies too: other reviewers may add to or change the request. Make the changes, then resolve each thread you addressed with resolve_comment. Reply with reply_to_comment only when you disagree, cannot do what it asks, or need to ask something. Update the proof's evidence if the screenshots changed."
+const commentsHowTo = "Each comment is a reviewer's request. A comment with image and pin points at a spot on that screenshot (open image.url to see it); with image but no pin it is about the whole screenshot; without image, about the whole proof. Read the replies too: other reviewers may add to or change the request. edited_at means the author changed the text after writing it: follow the text as it is now. Make the changes, then resolve each thread you addressed with resolve_comment. Reply with reply_to_comment only when you disagree, cannot do what it asks, or need to ask something. Update the proof's evidence if the screenshots changed."
 
 func pinWords(x, y float64) string {
 	horiz := "center"
@@ -121,16 +125,20 @@ func pinWords(x, y float64) string {
 
 func round4(v float64) float64 { return math.Round(v*10000) / 10000 }
 
-func stamp(c *provav1.Comment) string {
-	if t := c.GetCreateTime(); t != nil {
-		return t.AsTime().UTC().Format("2006-01-02T15:04:05Z")
+func stamp(c *provav1.Comment) string { return rfc3339(c.GetCreateTime()) }
+
+func edited(c *provav1.Comment) string { return rfc3339(c.GetEditTime()) }
+
+func rfc3339(t *timestamppb.Timestamp) string {
+	if t == nil {
+		return ""
 	}
-	return ""
+	return t.AsTime().UTC().Format("2006-01-02T15:04:05Z")
 }
 
 func viewComment(c *provav1.Comment, p *provav1.Proof) commentView {
 	v := commentView{ID: c.GetId(), Number: int(c.GetNumber()), Author: c.GetAuthor().GetDisplayName(), Body: c.GetBody(),
-		Resolved: c.GetResolved(), ResolvedBy: c.GetResolvedBy().GetDisplayName(), CreatedAt: stamp(c)}
+		Resolved: c.GetResolved(), ResolvedBy: c.GetResolvedBy().GetDisplayName(), CreatedAt: stamp(c), EditedAt: edited(c)}
 	if id := c.GetEvidenceId(); id != "" {
 		v.Image = &imageView{EvidenceID: id}
 		for _, e := range p.GetEvidence() {
@@ -146,7 +154,7 @@ func viewComment(c *provav1.Comment, p *provav1.Proof) commentView {
 		v.Pin = &pinView{X: round4(pin.GetX()), Y: round4(pin.GetY()), Description: pinWords(pin.GetX(), pin.GetY())}
 	}
 	for _, r := range c.GetReplies() {
-		v.Replies = append(v.Replies, replyView{ID: r.GetId(), Author: r.GetAuthor().GetDisplayName(), Body: r.GetBody(), CreatedAt: stamp(r)})
+		v.Replies = append(v.Replies, replyView{ID: r.GetId(), Author: r.GetAuthor().GetDisplayName(), Body: r.GetBody(), CreatedAt: stamp(r), EditedAt: edited(r)})
 	}
 	return v
 }

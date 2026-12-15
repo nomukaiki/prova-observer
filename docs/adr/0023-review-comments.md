@@ -14,8 +14,8 @@ to read, and feedback lived outside Prova.
   of the image size (`pin.x`, `pin.y` in 0..1 from the top left), so the pin stays on the same
   spot at any zoom or display size. Replies hang under a thread (one level). Threads are
   resolved or reopened by anyone who can comment; deleting is for the author, the person whose
-  agent wrote it, and team admins. Deleting a screenshot keeps its threads as comments on the
-  whole proof.
+  agent wrote it, and team admins (ADR 0037: authors edit, and any person deletes). Deleting
+  a screenshot keeps its threads as comments on the whole proof.
 - **Access** follows the proof (ADR 0018): whoever can read a proof can comment, reply and
   resolve, so viewers of a restricted app take part in review. Agents act with their sponsor's
   access, API tokens with their creator's; repository-limited credentials comment only on

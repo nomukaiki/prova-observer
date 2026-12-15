@@ -2,6 +2,9 @@ package mcpserver
 
 import (
 	"testing"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 )
@@ -32,5 +35,15 @@ func TestViewComment(t *testing.T) {
 	}
 	if v.Pin == nil || v.Pin.X != 0.1235 || v.Number != 2 || len(v.Replies) != 1 || v.Replies[0].Author != "Claude" {
 		t.Fatalf("view: %+v", v)
+	}
+}
+
+// Agents see that a comment or reply was edited, and when.
+func TestViewCommentEdited(t *testing.T) {
+	at := timestamppb.New(time.Date(2026, 12, 15, 3, 40, 0, 0, time.UTC))
+	c := &provav1.Comment{Id: "c1", Body: "Now blue", EditTime: at, Replies: []*provav1.Comment{{Id: "r1", Body: "Ok"}, {Id: "r2", Body: "Done", EditTime: at}}}
+	v := viewComment(c, nil)
+	if v.EditedAt != "2026-12-15T03:40:00Z" || v.Replies[0].EditedAt != "" || v.Replies[1].EditedAt != "2026-12-15T03:40:00Z" {
+		t.Fatalf("edited: %+v", v)
 	}
 }

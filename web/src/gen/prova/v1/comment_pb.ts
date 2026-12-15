@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/comment.proto.
  */
 export const file_prova_v1_comment: GenFile = /*@__PURE__*/
-  fileDesc("ChZwcm92YS92MS9jb21tZW50LnByb3RvEghwcm92YS52MSIbCgNQaW4SCQoBeBgBIAEoARIJCgF5GAIgASgBIv8CCgdDb21tZW50EgoKAmlkGAEgASgJEhAKCHByb29mX2lkGAIgASgJEhEKCXBhcmVudF9pZBgDIAEoCRITCgtldmlkZW5jZV9pZBgEIAEoCRIaCgNwaW4YBSABKAsyDS5wcm92YS52MS5QaW4SDAoEYm9keRgGIAEoCRIgCgZhdXRob3IYByABKAsyEC5wcm92YS52MS5BdXRob3ISEAoIcmVzb2x2ZWQYCCABKAgSJQoLcmVzb2x2ZWRfYnkYCSABKAsyEC5wcm92YS52MS5BdXRob3ISMAoMcmVzb2x2ZV90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoHcmVwbGllcxgMIAMoCzIRLnByb3ZhLnYxLkNvbW1lbnQSDgoGbnVtYmVyGA0gASgFEhIKCmNhbl9kZWxldGUYDiABKAgiOgoTTGlzdENvbW1lbnRzUmVxdWVzdBIQCghwcm9vZl9pZBgBIAEoCRIRCglvcGVuX29ubHkYAiABKAgiTwoUTGlzdENvbW1lbnRzUmVzcG9uc2USIwoIY29tbWVudHMYASADKAsyES5wcm92YS52MS5Db21tZW50EhIKCm9wZW5fY291bnQYAiABKAUiiAEKEUFkZENvbW1lbnRSZXF1ZXN0EhAKCHByb29mX2lkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRITCgtldmlkZW5jZV9pZBgDIAEoCRIaCgNwaW4YBCABKAsyDS5wcm92YS52MS5QaW4SDAoEYm9keRgFIAEoCRIPCgdyZXNvbHZlGAYgASgIIjgKEkFkZENvbW1lbnRSZXNwb25zZRIiCgdjb21tZW50GAEgASgLMhEucHJvdmEudjEuQ29tbWVudCI1ChVSZXNvbHZlQ29tbWVudFJlcXVlc3QSCgoCaWQYASABKAkSEAoIcmVzb2x2ZWQYAiABKAgiPAoWUmVzb2x2ZUNvbW1lbnRSZXNwb25zZRIiCgdjb21tZW50GAEgASgLMhEucHJvdmEudjEuQ29tbWVudCIiChREZWxldGVDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCSIXChVEZWxldGVDb21tZW50UmVzcG9uc2Uy1wIKDkNvbW1lbnRTZXJ2aWNlEk8KDExpc3RDb21tZW50cxIdLnByb3ZhLnYxLkxpc3RDb21tZW50c1JlcXVlc3QaHi5wcm92YS52MS5MaXN0Q29tbWVudHNSZXNwb25zZSIAEkkKCkFkZENvbW1lbnQSGy5wcm92YS52MS5BZGRDb21tZW50UmVxdWVzdBocLnByb3ZhLnYxLkFkZENvbW1lbnRSZXNwb25zZSIAElUKDlJlc29sdmVDb21tZW50Eh8ucHJvdmEudjEuUmVzb2x2ZUNvbW1lbnRSZXF1ZXN0GiAucHJvdmEudjEuUmVzb2x2ZUNvbW1lbnRSZXNwb25zZSIAElIKDURlbGV0ZUNvbW1lbnQSHi5wcm92YS52MS5EZWxldGVDb21tZW50UmVxdWVzdBofLnByb3ZhLnYxLkRlbGV0ZUNvbW1lbnRSZXNwb25zZSIAQj1aO2dpdGh1Yi5jb20vbm9tdWthaWtpL3Byb3ZhLW9ic2VydmVyL2dlbi9nby9wcm92YS92MTtwcm92YXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_prova_v1_proof]);
+  fileDesc("ChZwcm92YS92MS9jb21tZW50LnByb3RvEghwcm92YS52MSIbCgNQaW4SCQoBeBgBIAEoARIJCgF5GAIgASgBIsADCgdDb21tZW50EgoKAmlkGAEgASgJEhAKCHByb29mX2lkGAIgASgJEhEKCXBhcmVudF9pZBgDIAEoCRITCgtldmlkZW5jZV9pZBgEIAEoCRIaCgNwaW4YBSABKAsyDS5wcm92YS52MS5QaW4SDAoEYm9keRgGIAEoCRIgCgZhdXRob3IYByABKAsyEC5wcm92YS52MS5BdXRob3ISEAoIcmVzb2x2ZWQYCCABKAgSJQoLcmVzb2x2ZWRfYnkYCSABKAsyEC5wcm92YS52MS5BdXRob3ISMAoMcmVzb2x2ZV90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoHcmVwbGllcxgMIAMoCzIRLnByb3ZhLnYxLkNvbW1lbnQSDgoGbnVtYmVyGA0gASgFEhIKCmNhbl9kZWxldGUYDiABKAgSLQoJZWRpdF90aW1lGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghjYW5fZWRpdBgQIAEoCCI6ChNMaXN0Q29tbWVudHNSZXF1ZXN0EhAKCHByb29mX2lkGAEgASgJEhEKCW9wZW5fb25seRgCIAEoCCJPChRMaXN0Q29tbWVudHNSZXNwb25zZRIjCghjb21tZW50cxgBIAMoCzIRLnByb3ZhLnYxLkNvbW1lbnQSEgoKb3Blbl9jb3VudBgCIAEoBSKIAQoRQWRkQ29tbWVudFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSEQoJcGFyZW50X2lkGAIgASgJEhMKC2V2aWRlbmNlX2lkGAMgASgJEhoKA3BpbhgEIAEoCzINLnByb3ZhLnYxLlBpbhIMCgRib2R5GAUgASgJEg8KB3Jlc29sdmUYBiABKAgiOAoSQWRkQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50IjUKFVJlc29sdmVDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXNvbHZlZBgCIAEoCCI8ChZSZXNvbHZlQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50Ii4KEkVkaXRDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJIjkKE0VkaXRDb21tZW50UmVzcG9uc2USIgoHY29tbWVudBgBIAEoCzIRLnByb3ZhLnYxLkNvbW1lbnQiIgoURGVsZXRlQ29tbWVudFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ29tbWVudFJlc3BvbnNlMqUDCg5Db21tZW50U2VydmljZRJPCgxMaXN0Q29tbWVudHMSHS5wcm92YS52MS5MaXN0Q29tbWVudHNSZXF1ZXN0Gh4ucHJvdmEudjEuTGlzdENvbW1lbnRzUmVzcG9uc2UiABJJCgpBZGRDb21tZW50EhsucHJvdmEudjEuQWRkQ29tbWVudFJlcXVlc3QaHC5wcm92YS52MS5BZGRDb21tZW50UmVzcG9uc2UiABJVCg5SZXNvbHZlQ29tbWVudBIfLnByb3ZhLnYxLlJlc29sdmVDb21tZW50UmVxdWVzdBogLnByb3ZhLnYxLlJlc29sdmVDb21tZW50UmVzcG9uc2UiABJMCgtFZGl0Q29tbWVudBIcLnByb3ZhLnYxLkVkaXRDb21tZW50UmVxdWVzdBodLnByb3ZhLnYxLkVkaXRDb21tZW50UmVzcG9uc2UiABJSCg1EZWxldGVDb21tZW50Eh4ucHJvdmEudjEuRGVsZXRlQ29tbWVudFJlcXVlc3QaHy5wcm92YS52MS5EZWxldGVDb21tZW50UmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_prova_v1_proof]);
 
 /**
  * A point on an image, relative to its size: (0, 0) is the top left corner and (1, 1) the
@@ -135,6 +135,20 @@ export type Comment = Message<"prova.v1.Comment"> & {
    * @generated from field: bool can_delete = 14;
    */
   canDelete: boolean;
+
+  /**
+   * When its author last changed the text; unset if never edited.
+   *
+   * @generated from field: google.protobuf.Timestamp edit_time = 15;
+   */
+  editTime?: Timestamp | undefined;
+
+  /**
+   * Whether the caller may edit the comment: only its author.
+   *
+   * @generated from field: bool can_edit = 16;
+   */
+  canEdit: boolean;
 };
 
 /**
@@ -320,6 +334,53 @@ export const ResolveCommentResponseSchema: GenMessage<ResolveCommentResponse> = 
   messageDesc(file_prova_v1_comment, 7);
 
 /**
+ * Request of CommentService.EditComment.
+ *
+ * @generated from message prova.v1.EditCommentRequest
+ */
+export type EditCommentRequest = Message<"prova.v1.EditCommentRequest"> & {
+  /**
+   * The comment or reply.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The new text: Markdown, at most 10,000 characters.
+   *
+   * @generated from field: string body = 2;
+   */
+  body: string;
+};
+
+/**
+ * Describes the message prova.v1.EditCommentRequest.
+ * Use `create(EditCommentRequestSchema)` to create a new message.
+ */
+export const EditCommentRequestSchema: GenMessage<EditCommentRequest> = /*@__PURE__*/
+  messageDesc(file_prova_v1_comment, 8);
+
+/**
+ * Response of CommentService.EditComment.
+ *
+ * @generated from message prova.v1.EditCommentResponse
+ */
+export type EditCommentResponse = Message<"prova.v1.EditCommentResponse"> & {
+  /**
+   * @generated from field: prova.v1.Comment comment = 1;
+   */
+  comment?: Comment | undefined;
+};
+
+/**
+ * Describes the message prova.v1.EditCommentResponse.
+ * Use `create(EditCommentResponseSchema)` to create a new message.
+ */
+export const EditCommentResponseSchema: GenMessage<EditCommentResponse> = /*@__PURE__*/
+  messageDesc(file_prova_v1_comment, 9);
+
+/**
  * Request of CommentService.DeleteComment.
  *
  * @generated from message prova.v1.DeleteCommentRequest
@@ -336,7 +397,7 @@ export type DeleteCommentRequest = Message<"prova.v1.DeleteCommentRequest"> & {
  * Use `create(DeleteCommentRequestSchema)` to create a new message.
  */
 export const DeleteCommentRequestSchema: GenMessage<DeleteCommentRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 8);
+  messageDesc(file_prova_v1_comment, 10);
 
 /**
  * Response of CommentService.DeleteComment.
@@ -351,7 +412,7 @@ export type DeleteCommentResponse = Message<"prova.v1.DeleteCommentResponse"> & 
  * Use `create(DeleteCommentResponseSchema)` to create a new message.
  */
 export const DeleteCommentResponseSchema: GenMessage<DeleteCommentResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 9);
+  messageDesc(file_prova_v1_comment, 11);
 
 /**
  * Reads and writes review comments on proofs (ADR 0023). Anyone who can read a proof can
@@ -391,8 +452,18 @@ export const CommentService: GenService<{
     output: typeof ResolveCommentResponseSchema;
   },
   /**
-   * Deletes a comment (with its replies when it starts a thread). Allowed for its author,
-   * the person whose agent wrote it, and team admins.
+   * Changes the text of a comment or reply. Only its author may (ADR 0037).
+   *
+   * @generated from rpc prova.v1.CommentService.EditComment
+   */
+  editComment: {
+    methodKind: "unary";
+    input: typeof EditCommentRequestSchema;
+    output: typeof EditCommentResponseSchema;
+  },
+  /**
+   * Deletes a comment (with its replies when it starts a thread). Any person who can
+   * comment may; agents and API tokens delete only their own comments (ADR 0037).
    *
    * @generated from rpc prova.v1.CommentService.DeleteComment
    */

@@ -46,14 +46,16 @@ export function CopyPromptButton({ proofId, prompt, className = "button small", 
 }
 
 /** A comment box with Save and Cancel. Enter with Cmd or Ctrl saves; Escape cancels. */
-export function Composer({ placeholder, submit, onCancel, autoFocus, label = "Comment" }: {
+export function Composer({ placeholder, submit, onCancel, autoFocus, label = "Comment", initial = "" }: {
   placeholder: string;
   submit: (body: string) => Promise<unknown>;
   onCancel?: () => void;
   autoFocus?: boolean;
   label?: string;
+  /** Text to start from, when editing. */
+  initial?: string;
 }) {
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const save = async () => {
@@ -75,8 +77,9 @@ export function Composer({ placeholder, submit, onCancel, autoFocus, label = "Co
         value={body}
         placeholder={placeholder}
         aria-label={placeholder}
-        rows={2}
+        rows={initial ? Math.min(8, Math.max(2, initial.split("\n").length + 1)) : 2}
         autoFocus={autoFocus}
+        onFocus={(e) => initial && e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={(e) => {
           e.stopPropagation();
@@ -97,7 +100,7 @@ export function Composer({ placeholder, submit, onCancel, autoFocus, label = "Co
             Cancel
           </button>
         )}
-        <button type="button" className="button small primary" onClick={save} disabled={busy || !body.trim()}>
+        <button type="button" className="button small primary" onClick={save} disabled={busy || !body.trim() || (!!initial && body.trim() === initial.trim())}>
           {label}
         </button>
       </div>
@@ -112,6 +115,11 @@ function Who({ c }: { c: Comment }) {
       <span className="strong">{c.author?.displayName || "Someone"}</span>
       {agent && <span className="pill tiny">agent</span>}
       <span className="muted">{ago(date(c.createTime))}</span>
+      {c.editTime && (
+        <span className="muted" title={`Edited ${date(c.editTime)?.toLocaleString() ?? ""}`}>
+          · edited
+        </span>
+      )}
     </div>
   );
 }
@@ -126,6 +134,8 @@ export function Thread({ t, onChange, active, onSelect, image }: {
   image?: ReactNode;
 }) {
   const [replying, setReplying] = useState(false);
+  /** The comment or reply being edited. */
+  const [editing, setEditing] = useState("");
   const [busy, setBusy] = useState(false);
   const act = async (f: () => Promise<unknown>) => {
     setBusy(true);
@@ -141,6 +151,30 @@ export function Thread({ t, onChange, active, onSelect, image }: {
   const del = (c: Comment) => {
     if (confirm(c.parentId ? "Delete this reply?" : "Delete this comment and its replies?")) act(() => api.deleteComment({ id: c.id }));
   };
+  /** The text of a comment, or a box to change it while its author edits it. */
+  const body = (c: Comment) =>
+    editing === c.id ? (
+      <Composer
+        placeholder="Comment…"
+        label="Save"
+        initial={c.body}
+        autoFocus
+        onCancel={() => setEditing("")}
+        submit={async (text) => {
+          await api.editComment({ id: c.id, body: text });
+          setEditing("");
+          onChange();
+        }}
+      />
+    ) : (
+      <p className="comment-body">{c.body}</p>
+    );
+  const edit = (c: Comment) =>
+    c.canEdit && (
+      <button type="button" className="link small" onClick={() => { setReplying(false); setEditing(c.id); }} disabled={busy}>
+        Edit
+      </button>
+    );
   return (
     <article
       className={`thread ${t.resolved ? "resolved" : ""} ${active ? "active" : ""}`}
@@ -155,15 +189,20 @@ export function Thread({ t, onChange, active, onSelect, image }: {
         {t.resolved && <span className="pill tiny good">Resolved</span>}
       </div>
       {image}
-      <p className="comment-body">{t.body}</p>
+      {body(t)}
       {t.replies.map((r) => (
         <div key={r.id} className="reply">
           <Who c={r} />
-          <p className="comment-body">{r.body}</p>
-          {r.canDelete && (
-            <button type="button" className="link small muted-link" onClick={() => del(r)} disabled={busy}>
-              Delete
-            </button>
+          {body(r)}
+          {editing !== r.id && (r.canEdit || r.canDelete) && (
+            <div className="thread-actions">
+              {edit(r)}
+              {r.canDelete && (
+                <button type="button" className="link small muted-link" onClick={() => del(r)} disabled={busy}>
+                  Delete
+                </button>
+              )}
+            </div>
           )}
         </div>
       ))}
@@ -180,14 +219,15 @@ export function Thread({ t, onChange, active, onSelect, image }: {
             onChange();
           }}
         />
-      ) : (
+      ) : editing === t.id ? null : (
         <div className="thread-actions">
-          <button type="button" className="link small" onClick={() => setReplying(true)}>
+          <button type="button" className="link small" onClick={() => { setEditing(""); setReplying(true); }}>
             Reply
           </button>
           <button type="button" className="link small" disabled={busy} onClick={() => act(() => api.resolveComment({ id: t.id, resolved: !t.resolved }))}>
             {t.resolved ? "Reopen" : "Resolve"}
           </button>
+          {edit(t)}
           {t.canDelete && (
             <button type="button" className="link small muted-link" disabled={busy} onClick={() => del(t)}>
               Delete

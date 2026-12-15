@@ -103,7 +103,11 @@ type Comment struct {
 	// Threads only: 1-based position of the thread among the proof's threads, shown on its pin.
 	Number int32 `protobuf:"varint,13,opt,name=number,proto3" json:"number,omitempty"`
 	// Whether the caller may delete the comment.
-	CanDelete     bool `protobuf:"varint,14,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	CanDelete bool `protobuf:"varint,14,opt,name=can_delete,json=canDelete,proto3" json:"can_delete,omitempty"`
+	// When its author last changed the text; unset if never edited.
+	EditTime *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=edit_time,json=editTime,proto3" json:"edit_time,omitempty"`
+	// Whether the caller may edit the comment: only its author.
+	CanEdit       bool `protobuf:"varint,16,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -232,6 +236,20 @@ func (x *Comment) GetNumber() int32 {
 func (x *Comment) GetCanDelete() bool {
 	if x != nil {
 		return x.CanDelete
+	}
+	return false
+}
+
+func (x *Comment) GetEditTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EditTime
+	}
+	return nil
+}
+
+func (x *Comment) GetCanEdit() bool {
+	if x != nil {
+		return x.CanEdit
 	}
 	return false
 }
@@ -581,6 +599,106 @@ func (x *ResolveCommentResponse) GetComment() *Comment {
 	return nil
 }
 
+// Request of CommentService.EditComment.
+type EditCommentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The comment or reply.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The new text: Markdown, at most 10,000 characters.
+	Body          string `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EditCommentRequest) Reset() {
+	*x = EditCommentRequest{}
+	mi := &file_prova_v1_comment_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EditCommentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EditCommentRequest) ProtoMessage() {}
+
+func (x *EditCommentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_comment_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EditCommentRequest.ProtoReflect.Descriptor instead.
+func (*EditCommentRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_comment_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *EditCommentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *EditCommentRequest) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+// Response of CommentService.EditComment.
+type EditCommentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Comment       *Comment               `protobuf:"bytes,1,opt,name=comment,proto3" json:"comment,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EditCommentResponse) Reset() {
+	*x = EditCommentResponse{}
+	mi := &file_prova_v1_comment_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EditCommentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EditCommentResponse) ProtoMessage() {}
+
+func (x *EditCommentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_comment_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EditCommentResponse.ProtoReflect.Descriptor instead.
+func (*EditCommentResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_comment_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *EditCommentResponse) GetComment() *Comment {
+	if x != nil {
+		return x.Comment
+	}
+	return nil
+}
+
 // Request of CommentService.DeleteComment.
 type DeleteCommentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -591,7 +709,7 @@ type DeleteCommentRequest struct {
 
 func (x *DeleteCommentRequest) Reset() {
 	*x = DeleteCommentRequest{}
-	mi := &file_prova_v1_comment_proto_msgTypes[8]
+	mi := &file_prova_v1_comment_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -603,7 +721,7 @@ func (x *DeleteCommentRequest) String() string {
 func (*DeleteCommentRequest) ProtoMessage() {}
 
 func (x *DeleteCommentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_comment_proto_msgTypes[8]
+	mi := &file_prova_v1_comment_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -616,7 +734,7 @@ func (x *DeleteCommentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCommentRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCommentRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_comment_proto_rawDescGZIP(), []int{8}
+	return file_prova_v1_comment_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteCommentRequest) GetId() string {
@@ -635,7 +753,7 @@ type DeleteCommentResponse struct {
 
 func (x *DeleteCommentResponse) Reset() {
 	*x = DeleteCommentResponse{}
-	mi := &file_prova_v1_comment_proto_msgTypes[9]
+	mi := &file_prova_v1_comment_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -647,7 +765,7 @@ func (x *DeleteCommentResponse) String() string {
 func (*DeleteCommentResponse) ProtoMessage() {}
 
 func (x *DeleteCommentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_comment_proto_msgTypes[9]
+	mi := &file_prova_v1_comment_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -660,7 +778,7 @@ func (x *DeleteCommentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCommentResponse.ProtoReflect.Descriptor instead.
 func (*DeleteCommentResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_comment_proto_rawDescGZIP(), []int{9}
+	return file_prova_v1_comment_proto_rawDescGZIP(), []int{11}
 }
 
 var File_prova_v1_comment_proto protoreflect.FileDescriptor
@@ -670,7 +788,7 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\x16prova/v1/comment.proto\x12\bprova.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x14prova/v1/proof.proto\"!\n" +
 	"\x03Pin\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x01R\x01x\x12\f\n" +
-	"\x01y\x18\x02 \x01(\x01R\x01y\"\x80\x04\n" +
+	"\x01y\x18\x02 \x01(\x01R\x01y\"\xd4\x04\n" +
 	"\aComment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bproof_id\x18\x02 \x01(\tR\aproofId\x12\x1b\n" +
@@ -690,7 +808,9 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\areplies\x18\f \x03(\v2\x11.prova.v1.CommentR\areplies\x12\x16\n" +
 	"\x06number\x18\r \x01(\x05R\x06number\x12\x1d\n" +
 	"\n" +
-	"can_delete\x18\x0e \x01(\bR\tcanDelete\"M\n" +
+	"can_delete\x18\x0e \x01(\bR\tcanDelete\x127\n" +
+	"\tedit_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\beditTime\x12\x19\n" +
+	"\bcan_edit\x18\x10 \x01(\bR\acanEdit\"M\n" +
 	"\x13ListCommentsRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x1b\n" +
 	"\topen_only\x18\x02 \x01(\bR\bopenOnly\"d\n" +
@@ -712,15 +832,21 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bresolved\x18\x02 \x01(\bR\bresolved\"E\n" +
 	"\x16ResolveCommentResponse\x12+\n" +
+	"\acomment\x18\x01 \x01(\v2\x11.prova.v1.CommentR\acomment\"8\n" +
+	"\x12EditCommentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04body\x18\x02 \x01(\tR\x04body\"B\n" +
+	"\x13EditCommentResponse\x12+\n" +
 	"\acomment\x18\x01 \x01(\v2\x11.prova.v1.CommentR\acomment\"&\n" +
 	"\x14DeleteCommentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15DeleteCommentResponse2\xd7\x02\n" +
+	"\x15DeleteCommentResponse2\xa5\x03\n" +
 	"\x0eCommentService\x12O\n" +
 	"\fListComments\x12\x1d.prova.v1.ListCommentsRequest\x1a\x1e.prova.v1.ListCommentsResponse\"\x00\x12I\n" +
 	"\n" +
 	"AddComment\x12\x1b.prova.v1.AddCommentRequest\x1a\x1c.prova.v1.AddCommentResponse\"\x00\x12U\n" +
-	"\x0eResolveComment\x12\x1f.prova.v1.ResolveCommentRequest\x1a .prova.v1.ResolveCommentResponse\"\x00\x12R\n" +
+	"\x0eResolveComment\x12\x1f.prova.v1.ResolveCommentRequest\x1a .prova.v1.ResolveCommentResponse\"\x00\x12L\n" +
+	"\vEditComment\x12\x1c.prova.v1.EditCommentRequest\x1a\x1d.prova.v1.EditCommentResponse\"\x00\x12R\n" +
 	"\rDeleteComment\x12\x1e.prova.v1.DeleteCommentRequest\x1a\x1f.prova.v1.DeleteCommentResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
@@ -735,7 +861,7 @@ func file_prova_v1_comment_proto_rawDescGZIP() []byte {
 	return file_prova_v1_comment_proto_rawDescData
 }
 
-var file_prova_v1_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_prova_v1_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_prova_v1_comment_proto_goTypes = []any{
 	(*Pin)(nil),                    // 0: prova.v1.Pin
 	(*Comment)(nil),                // 1: prova.v1.Comment
@@ -745,35 +871,41 @@ var file_prova_v1_comment_proto_goTypes = []any{
 	(*AddCommentResponse)(nil),     // 5: prova.v1.AddCommentResponse
 	(*ResolveCommentRequest)(nil),  // 6: prova.v1.ResolveCommentRequest
 	(*ResolveCommentResponse)(nil), // 7: prova.v1.ResolveCommentResponse
-	(*DeleteCommentRequest)(nil),   // 8: prova.v1.DeleteCommentRequest
-	(*DeleteCommentResponse)(nil),  // 9: prova.v1.DeleteCommentResponse
-	(*Author)(nil),                 // 10: prova.v1.Author
-	(*timestamppb.Timestamp)(nil),  // 11: google.protobuf.Timestamp
+	(*EditCommentRequest)(nil),     // 8: prova.v1.EditCommentRequest
+	(*EditCommentResponse)(nil),    // 9: prova.v1.EditCommentResponse
+	(*DeleteCommentRequest)(nil),   // 10: prova.v1.DeleteCommentRequest
+	(*DeleteCommentResponse)(nil),  // 11: prova.v1.DeleteCommentResponse
+	(*Author)(nil),                 // 12: prova.v1.Author
+	(*timestamppb.Timestamp)(nil),  // 13: google.protobuf.Timestamp
 }
 var file_prova_v1_comment_proto_depIdxs = []int32{
 	0,  // 0: prova.v1.Comment.pin:type_name -> prova.v1.Pin
-	10, // 1: prova.v1.Comment.author:type_name -> prova.v1.Author
-	10, // 2: prova.v1.Comment.resolved_by:type_name -> prova.v1.Author
-	11, // 3: prova.v1.Comment.resolve_time:type_name -> google.protobuf.Timestamp
-	11, // 4: prova.v1.Comment.create_time:type_name -> google.protobuf.Timestamp
+	12, // 1: prova.v1.Comment.author:type_name -> prova.v1.Author
+	12, // 2: prova.v1.Comment.resolved_by:type_name -> prova.v1.Author
+	13, // 3: prova.v1.Comment.resolve_time:type_name -> google.protobuf.Timestamp
+	13, // 4: prova.v1.Comment.create_time:type_name -> google.protobuf.Timestamp
 	1,  // 5: prova.v1.Comment.replies:type_name -> prova.v1.Comment
-	1,  // 6: prova.v1.ListCommentsResponse.comments:type_name -> prova.v1.Comment
-	0,  // 7: prova.v1.AddCommentRequest.pin:type_name -> prova.v1.Pin
-	1,  // 8: prova.v1.AddCommentResponse.comment:type_name -> prova.v1.Comment
-	1,  // 9: prova.v1.ResolveCommentResponse.comment:type_name -> prova.v1.Comment
-	2,  // 10: prova.v1.CommentService.ListComments:input_type -> prova.v1.ListCommentsRequest
-	4,  // 11: prova.v1.CommentService.AddComment:input_type -> prova.v1.AddCommentRequest
-	6,  // 12: prova.v1.CommentService.ResolveComment:input_type -> prova.v1.ResolveCommentRequest
-	8,  // 13: prova.v1.CommentService.DeleteComment:input_type -> prova.v1.DeleteCommentRequest
-	3,  // 14: prova.v1.CommentService.ListComments:output_type -> prova.v1.ListCommentsResponse
-	5,  // 15: prova.v1.CommentService.AddComment:output_type -> prova.v1.AddCommentResponse
-	7,  // 16: prova.v1.CommentService.ResolveComment:output_type -> prova.v1.ResolveCommentResponse
-	9,  // 17: prova.v1.CommentService.DeleteComment:output_type -> prova.v1.DeleteCommentResponse
-	14, // [14:18] is the sub-list for method output_type
-	10, // [10:14] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	13, // 6: prova.v1.Comment.edit_time:type_name -> google.protobuf.Timestamp
+	1,  // 7: prova.v1.ListCommentsResponse.comments:type_name -> prova.v1.Comment
+	0,  // 8: prova.v1.AddCommentRequest.pin:type_name -> prova.v1.Pin
+	1,  // 9: prova.v1.AddCommentResponse.comment:type_name -> prova.v1.Comment
+	1,  // 10: prova.v1.ResolveCommentResponse.comment:type_name -> prova.v1.Comment
+	1,  // 11: prova.v1.EditCommentResponse.comment:type_name -> prova.v1.Comment
+	2,  // 12: prova.v1.CommentService.ListComments:input_type -> prova.v1.ListCommentsRequest
+	4,  // 13: prova.v1.CommentService.AddComment:input_type -> prova.v1.AddCommentRequest
+	6,  // 14: prova.v1.CommentService.ResolveComment:input_type -> prova.v1.ResolveCommentRequest
+	8,  // 15: prova.v1.CommentService.EditComment:input_type -> prova.v1.EditCommentRequest
+	10, // 16: prova.v1.CommentService.DeleteComment:input_type -> prova.v1.DeleteCommentRequest
+	3,  // 17: prova.v1.CommentService.ListComments:output_type -> prova.v1.ListCommentsResponse
+	5,  // 18: prova.v1.CommentService.AddComment:output_type -> prova.v1.AddCommentResponse
+	7,  // 19: prova.v1.CommentService.ResolveComment:output_type -> prova.v1.ResolveCommentResponse
+	9,  // 20: prova.v1.CommentService.EditComment:output_type -> prova.v1.EditCommentResponse
+	11, // 21: prova.v1.CommentService.DeleteComment:output_type -> prova.v1.DeleteCommentResponse
+	17, // [17:22] is the sub-list for method output_type
+	12, // [12:17] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_comment_proto_init() }
@@ -788,7 +920,7 @@ func file_prova_v1_comment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_comment_proto_rawDesc), len(file_prova_v1_comment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

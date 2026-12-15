@@ -14,8 +14,8 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
-// Review comments (ADR 0023). Whoever can read a proof can comment on it, reply and
-// resolve, so a viewer of a restricted app takes part in review; agents act with their
+// Review comments (ADR 0023, 0037). Whoever can read a proof can comment on it, reply and
+// resolve; authors edit their own comments, and people delete any, so a viewer of a restricted app takes part in review; agents act with their
 // sponsor's access (ADR 0018). Repository-limited credentials comment only on proofs of
 // their repositories, as for every other change.
 
@@ -150,6 +150,39 @@ func (s *Server) ResolveComment(ctx context.Context, req *connect.Request[provav
 	return nil, storeErr(store.ErrNotFound, "comment")
 }
 
+// EditComment implements CommentService. Only the comment's author changes its text: not
+// the person whose agent wrote it, nor team admins (ADR 0037).
+func (s *Server) EditComment(ctx context.Context, req *connect.Request[provav1.EditCommentRequest]) (*connect.Response[provav1.EditCommentResponse], error) {
+	p := principal(ctx)
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	body := strings.TrimSpace(req.Msg.GetBody())
+	if body == "" {
+		return nil, invalid("body is required; delete the comment to remove it")
+	}
+	if err := validateText("body", body, maxCommentBytes); err != nil {
+		return nil, err
+	}
+	c, err := s.st.GetComment(ctx, p.OrgID, id)
+	if err != nil {
+		return nil, storeErr(err, "comment")
+	}
+	if _, err := s.loadWritable(ctx, c.ProofID.String()); err != nil {
+		return nil, err
+	}
+	if !mayEdit(p, c.AuthorKind, c.AuthorID) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the comment's author can edit it"))
+	}
+	saved, err := s.st.EditComment(ctx, p.OrgID, id, body)
+	if err != nil {
+		return nil, storeErr(err, "comment")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "comment.edit", id.String(), nil)
+	return connect.NewResponse(&provav1.EditCommentResponse{Comment: s.toComment(p, saved)}), nil
+}
+
 // DeleteComment implements CommentService.
 func (s *Server) DeleteComment(ctx context.Context, req *connect.Request[provav1.DeleteCommentRequest]) (*connect.Response[provav1.DeleteCommentResponse], error) {
 	p := principal(ctx)
@@ -164,8 +197,8 @@ func (s *Server) DeleteComment(ctx context.Context, req *connect.Request[provav1
 	if _, err := s.loadWritable(ctx, c.ProofID.String()); err != nil {
 		return nil, err
 	}
-	if !mayDelete(p, c.AuthorKind, c.AuthorID, c.AuthorSponsorID) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the comment's author, the person whose agent wrote it, or a team admin can delete it"))
+	if !mayDelete(p, c.AuthorKind, c.AuthorID) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("agents and API tokens delete only their own comments; resolve the thread instead"))
 	}
 	if err := s.st.DeleteComment(ctx, p.OrgID, id); err != nil {
 		return nil, storeErr(err, "comment")
@@ -203,26 +236,30 @@ func (s *Server) commentThread(ctx context.Context, idStr, field string) (store.
 
 func unit(v float64) bool { return !math.IsNaN(v) && v >= 0 && v <= 1 }
 
-// mayDelete: team admins and the operator delete anything; otherwise the author, or the
-// person who sponsors the authoring agent.
-func mayDelete(p *auth.Principal, kind, id string, sponsor uuid.UUID) bool {
+// mayDelete: any person who can comment (and the operator) deletes any comment, so a
+// review can be tidied by whoever runs it; agents and API tokens delete only their own, so
+// they resolve a reviewer's comment instead of removing it (ADR 0037).
+func mayDelete(p *auth.Principal, kind, id string) bool {
 	if p == nil || !p.Can(auth.ScopeProofsWrite) {
 		return false
 	}
-	if p.Kind == auth.KindOperator || (p.Kind == auth.KindUser && p.Role == store.RoleOwner) {
+	if p.Kind == auth.KindOperator || p.Kind == auth.KindUser {
 		return true
 	}
-	if kind == p.AuthorKind() && id == p.ID {
-		return true
-	}
-	return p.Kind == auth.KindUser && p.UserID != uuid.Nil && kind == "agent" && sponsor == p.UserID
+	return mayEdit(p, kind, id)
+}
+
+// mayEdit: only the comment's author.
+func mayEdit(p *auth.Principal, kind, id string) bool {
+	return p != nil && p.Can(auth.ScopeProofsWrite) && kind == p.AuthorKind() && id == p.ID
 }
 
 func (s *Server) toComment(p *auth.Principal, c store.Comment) *provav1.Comment {
 	out := &provav1.Comment{
 		Id: c.ID.String(), ProofId: c.ProofID.String(), Body: c.Body,
 		Author:     &provav1.Author{Kind: reverse(authorNames, c.AuthorKind), Id: c.AuthorID, DisplayName: c.AuthorName},
-		CreateTime: ts(c.CreatedAt), CanDelete: mayDelete(p, c.AuthorKind, c.AuthorID, c.AuthorSponsorID),
+		CreateTime: ts(c.CreatedAt), EditTime: tsp(c.EditedAt),
+		CanDelete: mayDelete(p, c.AuthorKind, c.AuthorID), CanEdit: mayEdit(p, c.AuthorKind, c.AuthorID),
 	}
 	if c.ParentID != uuid.Nil {
 		out.ParentId = c.ParentID.String()
