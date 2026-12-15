@@ -559,6 +559,16 @@ td .pr-state { margin-left: 0; }
 .repo-workflow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
 .repo-workflow code { font-size: 0.95em; background: none; padding: 0; }
 .pr-workflow + h3 { margin-top: 1.5rem; }
+.pr-workflow ~ h3 { margin-top: 1.5rem; }
+.flow { list-style: none; max-width: 40rem; margin: 0.5rem 0 0.75rem; padding: 0; counter-reset: flow; }
+.flow li { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.35rem 0 0.35rem 2.1rem; counter-increment: flow; }
+.flow li::before { content: counter(flow); position: absolute; left: 0; top: 0.4rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; z-index: 1; }
+.flow li:not(:last-child)::after { content: ""; position: absolute; left: 0.7rem; top: 1.6rem; bottom: -0.45rem; border-left: 1px solid var(--border); }
+.flow li.loop::before { border-style: dashed; }
+.flow-who { min-width: 3.6rem; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.flow-who.who-you { color: var(--accent-ink); }
+.flow-what { flex: 0 1 auto; }
+.pill.warn { background: var(--warn-bg); border-color: transparent; color: var(--warn); }
 .switch { appearance: none; flex: none; width: 2.4rem; height: 1.35rem; border-radius: 999px; background: var(--border); position: relative; cursor: pointer; padding: 0; border: none; transition: background 0.15s; }
 .switch::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--surface); transition: transform 0.15s; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
 .switch:checked { background: var(--accent); }

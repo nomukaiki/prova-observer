@@ -20,6 +20,10 @@ machine and push each feedback round to the draft.
 Applications → the app → **PR workflow**: one mode for all its repositories, and optionally
 another for a single repository. Editors of the application change it.
 
+Under the settings, **How a change flows** draws the steps for each mode in use: who acts
+(agent, Prova, you, GitHub), from the change and its proof to the merge, and which steps run
+GitHub Actions. With overrides, one tab per mode lists the repositories it covers.
+
 ## How agents follow it
 
 Agents can't read GitHub repository variables (cloud sessions can't reach the Actions API),

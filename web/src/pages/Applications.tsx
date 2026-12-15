@@ -1134,6 +1134,125 @@ const workflowModes = [
 const modeLabel = (m: string) =>
   workflowModes.find((x) => x.value === m)?.label ?? m;
 
+type FlowStep = {
+  who: "Agent" | "Prova" | "You" | "GitHub";
+  what: string;
+  ci?: "run" | "skip";
+  loop?: boolean;
+};
+
+/** The steps a change goes through under a PR workflow mode. */
+function flowSteps(mode: string): FlowStep[] {
+  const draft = mode !== "ready";
+  const steps: FlowStep[] = [
+    { who: "Agent", what: "Changes the code and checks it locally" },
+    { who: "Prova", what: "Receives the agent's proof" },
+    { who: "Agent", what: "Commits and pushes the branch" },
+    draft
+      ? { who: "Agent", what: "Opens the pull request as a draft", ci: "skip" }
+      : {
+          who: "Agent",
+          what: "Opens the pull request, ready for review",
+          ci: "run",
+        },
+    { who: "You", what: "Review the proof in Prova" },
+    {
+      who: "Agent",
+      what: draft
+        ? "Pushes fixes and a new proof to the draft, until you approve"
+        : "Pushes fixes and a new proof, until you approve",
+      ci: draft ? "skip" : "run",
+      loop: true,
+    },
+  ];
+  if (draft)
+    steps.push({
+      who: "You",
+      what: "Mark the pull request ready for review",
+      ci: "run",
+    });
+  steps.push(
+    mode === "draft-automerge"
+      ? { who: "GitHub", what: "Merges it once every check has passed" }
+      : { who: "You", what: "Merge the pull request" },
+  );
+  return steps;
+}
+
+/** A diagram of how a change flows under each mode in use. */
+function WorkflowFlow({
+  mode,
+  repos,
+}: {
+  mode: string;
+  repos: { fullName: string; mode: string }[];
+}) {
+  const groups = new Map<string, string[]>();
+  for (const r of repos)
+    groups.set(r.mode, [...(groups.get(r.mode) ?? []), r.fullName]);
+  if (groups.size === 0) groups.set(mode, []);
+  const modes = workflowModes.map((m) => m.value).filter((m) => groups.has(m));
+  const [picked, setPicked] = useState(mode);
+  const shown = groups.has(picked)
+    ? picked
+    : groups.has(mode)
+      ? mode
+      : modes[0];
+  const steps = flowSteps(shown);
+  return (
+    <>
+      <h3>How a change flows</h3>
+      {modes.length > 1 && (
+        <div className="chips" role="tablist">
+          {modes.map((m) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={m === shown}
+              className={m === shown ? "chip on" : "chip"}
+              onClick={() => setPicked(m)}
+            >
+              {modeLabel(m)} · {groups.get(m)!.length}{" "}
+              {groups.get(m)!.length === 1 ? "repository" : "repositories"}
+            </button>
+          ))}
+        </div>
+      )}
+      <ol className="flow" aria-label={`Steps under ${modeLabel(shown)}`}>
+        {steps.map((s, i) => (
+          <li key={i} className={s.loop ? "loop" : undefined}>
+            <span className={`flow-who who-${s.who.toLowerCase()}`}>
+              {s.who}
+            </span>
+            <span className="flow-what">
+              {s.loop && <span aria-label="repeats">↻ </span>}
+              {s.what}
+            </span>
+            {s.ci && (
+              <span
+                className={s.ci === "run" ? "pill tiny warn" : "pill tiny good"}
+              >
+                {s.ci === "run" ? "Actions run" : "No Actions"}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      {modes.length > 1 && (
+        <p className="muted small">
+          {modeLabel(shown)}: {groups.get(shown)!.join(", ")}
+        </p>
+      )}
+      {shown !== "ready" && (
+        <p className="muted small">
+          Drafts skip Actions once your workflows follow{" "}
+          <code>PR_WORKFLOW</code>.
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Where PR_WORKFLOW stands on a repository: written, or why not. */
 function VariableStatus({
   r,
@@ -1352,6 +1471,13 @@ function PRWorkflow({
           </div>
         )}
       </div>
+      <WorkflowFlow
+        mode={mode}
+        repos={repos.map((r) => ({
+          fullName: r.fullName,
+          mode: own[r.fullName] || mode,
+        }))}
+      />
       <h3>Make CI follow it</h3>
       <p className="muted small">
         Drafts skip every job; auto-merge merges once all checks pass.{" "}
