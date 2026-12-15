@@ -50,6 +50,13 @@ the team built. Its step choices:
    - logs and short explanations with `add_evidence` kind `log` or `note`;
    - videos and large files with `start_upload`, then run the command it returns (the
      `prova upload` CLI or curl). It resumes if interrupted; check with `get_upload_status`.
+   - **Videos get step markers.** While recording a flow, note the time each step starts,
+     in seconds from the start of the recording (for example, with Playwright's
+     `recordVideo`, take `Date.now()` when the page is created and before each step). Send
+     them as `markers` (`at_seconds`, `title`, and the proof `step` it shows) with
+     `add_evidence` or `start_upload`, or later with `set_video_markers`. Reviewers see the
+     markers on the video's timeline, jump between steps, slow playback down and pause at
+     each step.
 4. **Flag the data.** Set `data_source: synthetic` on every item that only uses test,
    seeded or fake data. Anything not flagged makes the whole proof "possibly sensitive".
    Use `production` if real customer data is visible, and prefer re-recording with
@@ -67,12 +74,15 @@ the team built. Its step choices:
 
 ## Review comments
 
-Reviewers comment on proofs in Prova, often pinned to a point on a screenshot. When asked to
+Reviewers comment on proofs in Prova, often pinned to a point on a screenshot or on a stretch
+of a video. When asked to
 address the comments on a proof ("Use Prova to read the review comments on proof <id>…"):
 
 1. `list_comments` with the proof id returns the open threads. A thread with `image` and
    `pin` points at a spot on that screenshot (`pin.description` says where; open
-   `image.url` to look).
+   `image.url` to look). A thread with `video` is about the stretch of that video from
+   `video.from` to `video.to` (`video.markers` names the steps it overlaps); with a `pin`,
+   it points at that spot on the frame during the stretch.
 2. Make the changes they ask for.
 3. `resolve_comment` on every thread you addressed. Reply with `reply_to_comment` only when
    needed: you disagree, cannot do what it asks, or need to ask something. Re-run the scenario and update the proof's evidence

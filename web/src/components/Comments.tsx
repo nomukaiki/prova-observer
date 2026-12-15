@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { comments as api, date, errorMessage } from "../api";
-import { ago } from "../format";
+import { ago, rangeLabel } from "../format";
 import type { Comment } from "../gen/prova/v1/comment_pb";
-import type { Evidence } from "../gen/prova/v1/evidence_pb";
+import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
 import { AuthorKind } from "../gen/prova/v1/proof_pb";
 
 /** The prompt a person pastes into their coding agent to address a proof's comments. */
@@ -302,13 +302,23 @@ export function CommentsSection({ proofId, threads, evidence, stepOf, onChange, 
       </div>
       {shown.length === 0 && (
         <p className="muted">
-          {threads.length === 0 ? "No comments yet. Open a screenshot and click a spot on it to comment there, or comment on the whole proof below." : "Every comment is resolved."}
+          {threads.length === 0 ? "No comments yet. Open a screenshot or video and click a spot on it to comment there, or comment on the whole proof below." : "Every comment is resolved."}
         </p>
       )}
       <div className="thread-list">
         {shown.map((t) => {
           const e = t.evidenceId ? byId.get(t.evidenceId) : undefined;
-          const where = e ? (
+          const where = e?.kind === EvidenceKind.VIDEO ? (
+            <button type="button" className="thread-where" onClick={() => onOpenPin(t)}>
+              <span className="thread-thumb thread-video" aria-hidden>
+                ▶
+              </span>
+              <span>
+                {stepOf(e) ? `Step ${stepOf(e)} · ` : ""}
+                {e.title || "Video"} · {rangeLabel(t)}
+              </span>
+            </button>
+          ) : e ? (
             <button type="button" className="thread-where" onClick={() => onOpenPin(t)}>
               <span className="thread-thumb">
                 <img src={e.url} alt="" loading="lazy" />

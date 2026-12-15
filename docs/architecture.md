@@ -36,6 +36,8 @@ jobs, audit_log, sessions, oauth_clients, oauth_codes, oauth_tokens
 - **Evidence** belongs to a proof and optionally a step: screenshot, video, HTTP exchange,
   log, note or file. Binary evidence lives in the object store under
   `<team>/<proof>/<evidence>`; notes, logs sent as text and HTTP exchanges live in Postgres.
+  Videos carry step markers (where each step starts) that the video viewer shows on its
+  timeline; comments on a video cover a stretch of it (ADR 0040).
 - `data_source` is `synthetic`, `production` or unspecified. A proof is
   **non-production** only when it has evidence and all of it is synthetic; otherwise it
   is **possibly sensitive**. This is computed on read, never stored.

@@ -41,6 +41,15 @@ type evidenceView struct {
 	// EmbedURL is a long-lived link for pull request descriptions (synthetic screenshots
 	// and videos only).
 	EmbedURL string `json:"embed_url,omitempty"`
+	// Markers are where each step starts in a video.
+	Markers []markerView `json:"markers,omitempty"`
+}
+
+type markerView struct {
+	At        string  `json:"at"`
+	AtSeconds float64 `json:"at_seconds"`
+	Title     string  `json:"title"`
+	Step      int     `json:"step,omitempty"`
 }
 
 type proofView struct {
@@ -114,12 +123,28 @@ func viewEvidence(e *provav1.Evidence) evidenceView {
 	if ds == "" {
 		ds = "unknown"
 	}
-	return evidenceView{
+	v := evidenceView{
 		ID: e.GetId(), Kind: enumName(e.GetKind().String(), "EVIDENCE_KIND_"), Step: int(e.GetStep()), Title: e.GetTitle(),
 		DataSource: ds, State: enumName(e.GetState().String(), "EVIDENCE_STATE_"), ContentType: e.GetContentType(),
 		SizeBytes: e.GetSizeBytes(), URL: e.GetUrl(), EmbedURL: e.GetEmbedUrl(),
 	}
+	for _, m := range e.GetMarkers() {
+		v.Markers = append(v.Markers, markerView{At: clock(m.GetStartMs()), AtSeconds: seconds(m.GetStartMs()), Title: m.GetTitle(), Step: int(m.GetStep())})
+	}
+	return v
 }
+
+// clock writes a video time as m:ss.s (h:mm:ss.s past an hour), as players show it.
+func clock(ms int64) string {
+	t := (ms + 50) / 100 // tenths
+	h, m, sec, d := t/36000, t/600%60, t/10%60, t%10
+	if h > 0 {
+		return fmt.Sprintf("%d:%02d:%02d.%d", h, m, sec, d)
+	}
+	return fmt.Sprintf("%d:%02d.%d", m, sec, d)
+}
+
+func seconds(ms int64) float64 { return float64(ms) / 1000 }
 
 func viewProof(p *provav1.Proof) proofView {
 	v := proofView{

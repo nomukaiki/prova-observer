@@ -52,9 +52,10 @@ var procedureScopes = map[string]string{
 	"EditComment":    auth.ScopeProofsWrite,
 	"DeleteComment":  auth.ScopeProofsWrite,
 
-	"AddEvidence":    auth.ScopeEvidenceWrite,
-	"CreateUpload":   auth.ScopeEvidenceWrite,
-	"DeleteEvidence": auth.ScopeEvidenceWrite,
+	"AddEvidence":     auth.ScopeEvidenceWrite,
+	"CreateUpload":    auth.ScopeEvidenceWrite,
+	"SetVideoMarkers": auth.ScopeEvidenceWrite,
+	"DeleteEvidence":  auth.ScopeEvidenceWrite,
 
 	// Applications are set up by people (ADR 0017); agents create apps only by naming one
 	// on a proof.

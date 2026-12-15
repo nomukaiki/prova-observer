@@ -2,7 +2,8 @@
 // @generated from file prova/v1/comment.proto (package prova.v1, syntax proto3)
 /* eslint-disable */
 
-// Review comments on proofs, optionally pinned to a point on a screenshot.
+// Review comments on proofs, optionally pinned to a point on a screenshot or on a stretch
+// of a video.
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -16,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/comment.proto.
  */
 export const file_prova_v1_comment: GenFile = /*@__PURE__*/
-  fileDesc("ChZwcm92YS92MS9jb21tZW50LnByb3RvEghwcm92YS52MSIbCgNQaW4SCQoBeBgBIAEoARIJCgF5GAIgASgBIsADCgdDb21tZW50EgoKAmlkGAEgASgJEhAKCHByb29mX2lkGAIgASgJEhEKCXBhcmVudF9pZBgDIAEoCRITCgtldmlkZW5jZV9pZBgEIAEoCRIaCgNwaW4YBSABKAsyDS5wcm92YS52MS5QaW4SDAoEYm9keRgGIAEoCRIgCgZhdXRob3IYByABKAsyEC5wcm92YS52MS5BdXRob3ISEAoIcmVzb2x2ZWQYCCABKAgSJQoLcmVzb2x2ZWRfYnkYCSABKAsyEC5wcm92YS52MS5BdXRob3ISMAoMcmVzb2x2ZV90aW1lGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjcmVhdGVfdGltZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoHcmVwbGllcxgMIAMoCzIRLnByb3ZhLnYxLkNvbW1lbnQSDgoGbnVtYmVyGA0gASgFEhIKCmNhbl9kZWxldGUYDiABKAgSLQoJZWRpdF90aW1lGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghjYW5fZWRpdBgQIAEoCCI6ChNMaXN0Q29tbWVudHNSZXF1ZXN0EhAKCHByb29mX2lkGAEgASgJEhEKCW9wZW5fb25seRgCIAEoCCJPChRMaXN0Q29tbWVudHNSZXNwb25zZRIjCghjb21tZW50cxgBIAMoCzIRLnByb3ZhLnYxLkNvbW1lbnQSEgoKb3Blbl9jb3VudBgCIAEoBSKIAQoRQWRkQ29tbWVudFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSEQoJcGFyZW50X2lkGAIgASgJEhMKC2V2aWRlbmNlX2lkGAMgASgJEhoKA3BpbhgEIAEoCzINLnByb3ZhLnYxLlBpbhIMCgRib2R5GAUgASgJEg8KB3Jlc29sdmUYBiABKAgiOAoSQWRkQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50IjUKFVJlc29sdmVDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXNvbHZlZBgCIAEoCCI8ChZSZXNvbHZlQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50Ii4KEkVkaXRDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJIjkKE0VkaXRDb21tZW50UmVzcG9uc2USIgoHY29tbWVudBgBIAEoCzIRLnByb3ZhLnYxLkNvbW1lbnQiIgoURGVsZXRlQ29tbWVudFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ29tbWVudFJlc3BvbnNlMqUDCg5Db21tZW50U2VydmljZRJPCgxMaXN0Q29tbWVudHMSHS5wcm92YS52MS5MaXN0Q29tbWVudHNSZXF1ZXN0Gh4ucHJvdmEudjEuTGlzdENvbW1lbnRzUmVzcG9uc2UiABJJCgpBZGRDb21tZW50EhsucHJvdmEudjEuQWRkQ29tbWVudFJlcXVlc3QaHC5wcm92YS52MS5BZGRDb21tZW50UmVzcG9uc2UiABJVCg5SZXNvbHZlQ29tbWVudBIfLnByb3ZhLnYxLlJlc29sdmVDb21tZW50UmVxdWVzdBogLnByb3ZhLnYxLlJlc29sdmVDb21tZW50UmVzcG9uc2UiABJMCgtFZGl0Q29tbWVudBIcLnByb3ZhLnYxLkVkaXRDb21tZW50UmVxdWVzdBodLnByb3ZhLnYxLkVkaXRDb21tZW50UmVzcG9uc2UiABJSCg1EZWxldGVDb21tZW50Eh4ucHJvdmEudjEuRGVsZXRlQ29tbWVudFJlcXVlc3QaHy5wcm92YS52MS5EZWxldGVDb21tZW50UmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_prova_v1_proof]);
+  fileDesc("ChZwcm92YS92MS9jb21tZW50LnByb3RvEghwcm92YS52MSIbCgNQaW4SCQoBeBgBIAEoARIJCgF5GAIgASgBIi0KCVRpbWVSYW5nZRIQCghzdGFydF9tcxgBIAEoAxIOCgZlbmRfbXMYAiABKAMi6QMKB0NvbW1lbnQSCgoCaWQYASABKAkSEAoIcHJvb2ZfaWQYAiABKAkSEQoJcGFyZW50X2lkGAMgASgJEhMKC2V2aWRlbmNlX2lkGAQgASgJEhoKA3BpbhgFIAEoCzINLnByb3ZhLnYxLlBpbhIMCgRib2R5GAYgASgJEiAKBmF1dGhvchgHIAEoCzIQLnByb3ZhLnYxLkF1dGhvchIQCghyZXNvbHZlZBgIIAEoCBIlCgtyZXNvbHZlZF9ieRgJIAEoCzIQLnByb3ZhLnYxLkF1dGhvchIwCgxyZXNvbHZlX3RpbWUYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2NyZWF0ZV90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIiCgdyZXBsaWVzGAwgAygLMhEucHJvdmEudjEuQ29tbWVudBIOCgZudW1iZXIYDSABKAUSEgoKY2FuX2RlbGV0ZRgOIAEoCBItCgllZGl0X3RpbWUYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGNhbl9lZGl0GBAgASgIEicKCnRpbWVfcmFuZ2UYESABKAsyEy5wcm92YS52MS5UaW1lUmFuZ2UiOgoTTGlzdENvbW1lbnRzUmVxdWVzdBIQCghwcm9vZl9pZBgBIAEoCRIRCglvcGVuX29ubHkYAiABKAgiTwoUTGlzdENvbW1lbnRzUmVzcG9uc2USIwoIY29tbWVudHMYASADKAsyES5wcm92YS52MS5Db21tZW50EhIKCm9wZW5fY291bnQYAiABKAUisQEKEUFkZENvbW1lbnRSZXF1ZXN0EhAKCHByb29mX2lkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRITCgtldmlkZW5jZV9pZBgDIAEoCRIaCgNwaW4YBCABKAsyDS5wcm92YS52MS5QaW4SDAoEYm9keRgFIAEoCRIPCgdyZXNvbHZlGAYgASgIEicKCnRpbWVfcmFuZ2UYByABKAsyEy5wcm92YS52MS5UaW1lUmFuZ2UiOAoSQWRkQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50IjUKFVJlc29sdmVDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXNvbHZlZBgCIAEoCCI8ChZSZXNvbHZlQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50Ii4KEkVkaXRDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJIjkKE0VkaXRDb21tZW50UmVzcG9uc2USIgoHY29tbWVudBgBIAEoCzIRLnByb3ZhLnYxLkNvbW1lbnQiIgoURGVsZXRlQ29tbWVudFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ29tbWVudFJlc3BvbnNlMqUDCg5Db21tZW50U2VydmljZRJPCgxMaXN0Q29tbWVudHMSHS5wcm92YS52MS5MaXN0Q29tbWVudHNSZXF1ZXN0Gh4ucHJvdmEudjEuTGlzdENvbW1lbnRzUmVzcG9uc2UiABJJCgpBZGRDb21tZW50EhsucHJvdmEudjEuQWRkQ29tbWVudFJlcXVlc3QaHC5wcm92YS52MS5BZGRDb21tZW50UmVzcG9uc2UiABJVCg5SZXNvbHZlQ29tbWVudBIfLnByb3ZhLnYxLlJlc29sdmVDb21tZW50UmVxdWVzdBogLnByb3ZhLnYxLlJlc29sdmVDb21tZW50UmVzcG9uc2UiABJMCgtFZGl0Q29tbWVudBIcLnByb3ZhLnYxLkVkaXRDb21tZW50UmVxdWVzdBodLnByb3ZhLnYxLkVkaXRDb21tZW50UmVzcG9uc2UiABJSCg1EZWxldGVDb21tZW50Eh4ucHJvdmEudjEuRGVsZXRlQ29tbWVudFJlcXVlc3QaHy5wcm92YS52MS5EZWxldGVDb21tZW50UmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_prova_v1_proof]);
 
 /**
  * A point on an image, relative to its size: (0, 0) is the top left corner and (1, 1) the
@@ -42,6 +43,34 @@ export type Pin = Message<"prova.v1.Pin"> & {
  */
 export const PinSchema: GenMessage<Pin> = /*@__PURE__*/
   messageDesc(file_prova_v1_comment, 0);
+
+/**
+ * A stretch of a video, in milliseconds from its start. A comment on a video covers one,
+ * so its bubble shows on the frame for as long as that part of the screen stays the same
+ * (ADR 0040).
+ *
+ * @generated from message prova.v1.TimeRange
+ */
+export type TimeRange = Message<"prova.v1.TimeRange"> & {
+  /**
+   * @generated from field: int64 start_ms = 1;
+   */
+  startMs: bigint;
+
+  /**
+   * Not before start_ms.
+   *
+   * @generated from field: int64 end_ms = 2;
+   */
+  endMs: bigint;
+};
+
+/**
+ * Describes the message prova.v1.TimeRange.
+ * Use `create(TimeRangeSchema)` to create a new message.
+ */
+export const TimeRangeSchema: GenMessage<TimeRange> = /*@__PURE__*/
+  messageDesc(file_prova_v1_comment, 1);
 
 /**
  * A comment. A thread is a comment without parent_id; its replies are in replies.
@@ -149,6 +178,13 @@ export type Comment = Message<"prova.v1.Comment"> & {
    * @generated from field: bool can_edit = 16;
    */
   canEdit: boolean;
+
+  /**
+   * Threads on a video: the stretch of it they are about; unset for the whole video.
+   *
+   * @generated from field: prova.v1.TimeRange time_range = 17;
+   */
+  timeRange?: TimeRange | undefined;
 };
 
 /**
@@ -156,7 +192,7 @@ export type Comment = Message<"prova.v1.Comment"> & {
  * Use `create(CommentSchema)` to create a new message.
  */
 export const CommentSchema: GenMessage<Comment> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 1);
+  messageDesc(file_prova_v1_comment, 2);
 
 /**
  * Request of CommentService.ListComments.
@@ -182,7 +218,7 @@ export type ListCommentsRequest = Message<"prova.v1.ListCommentsRequest"> & {
  * Use `create(ListCommentsRequestSchema)` to create a new message.
  */
 export const ListCommentsRequestSchema: GenMessage<ListCommentsRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 2);
+  messageDesc(file_prova_v1_comment, 3);
 
 /**
  * Response of CommentService.ListComments.
@@ -208,7 +244,7 @@ export type ListCommentsResponse = Message<"prova.v1.ListCommentsResponse"> & {
  * Use `create(ListCommentsResponseSchema)` to create a new message.
  */
 export const ListCommentsResponseSchema: GenMessage<ListCommentsResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 3);
+  messageDesc(file_prova_v1_comment, 4);
 
 /**
  * Request of CommentService.AddComment.
@@ -230,14 +266,15 @@ export type AddCommentRequest = Message<"prova.v1.AddCommentRequest"> & {
   parentId: string;
 
   /**
-   * A screenshot of the proof the new thread is about.
+   * A screenshot or video of the proof the new thread is about.
    *
    * @generated from field: string evidence_id = 3;
    */
   evidenceId: string;
 
   /**
-   * Where on that screenshot, 0..1 on each axis (needs evidence_id).
+   * Where on that screenshot or video frame, 0..1 on each axis (needs evidence_id; on a
+   * video it also needs time_range).
    *
    * @generated from field: prova.v1.Pin pin = 4;
    */
@@ -256,6 +293,13 @@ export type AddCommentRequest = Message<"prova.v1.AddCommentRequest"> & {
    * @generated from field: bool resolve = 6;
    */
   resolve: boolean;
+
+  /**
+   * With a video in evidence_id: the stretch of the video the thread is about.
+   *
+   * @generated from field: prova.v1.TimeRange time_range = 7;
+   */
+  timeRange?: TimeRange | undefined;
 };
 
 /**
@@ -263,7 +307,7 @@ export type AddCommentRequest = Message<"prova.v1.AddCommentRequest"> & {
  * Use `create(AddCommentRequestSchema)` to create a new message.
  */
 export const AddCommentRequestSchema: GenMessage<AddCommentRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 4);
+  messageDesc(file_prova_v1_comment, 5);
 
 /**
  * Response of CommentService.AddComment.
@@ -282,7 +326,7 @@ export type AddCommentResponse = Message<"prova.v1.AddCommentResponse"> & {
  * Use `create(AddCommentResponseSchema)` to create a new message.
  */
 export const AddCommentResponseSchema: GenMessage<AddCommentResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 5);
+  messageDesc(file_prova_v1_comment, 6);
 
 /**
  * Request of CommentService.ResolveComment.
@@ -310,7 +354,7 @@ export type ResolveCommentRequest = Message<"prova.v1.ResolveCommentRequest"> & 
  * Use `create(ResolveCommentRequestSchema)` to create a new message.
  */
 export const ResolveCommentRequestSchema: GenMessage<ResolveCommentRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 6);
+  messageDesc(file_prova_v1_comment, 7);
 
 /**
  * Response of CommentService.ResolveComment.
@@ -331,7 +375,7 @@ export type ResolveCommentResponse = Message<"prova.v1.ResolveCommentResponse"> 
  * Use `create(ResolveCommentResponseSchema)` to create a new message.
  */
 export const ResolveCommentResponseSchema: GenMessage<ResolveCommentResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 7);
+  messageDesc(file_prova_v1_comment, 8);
 
 /**
  * Request of CommentService.EditComment.
@@ -359,7 +403,7 @@ export type EditCommentRequest = Message<"prova.v1.EditCommentRequest"> & {
  * Use `create(EditCommentRequestSchema)` to create a new message.
  */
 export const EditCommentRequestSchema: GenMessage<EditCommentRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 8);
+  messageDesc(file_prova_v1_comment, 9);
 
 /**
  * Response of CommentService.EditComment.
@@ -378,7 +422,7 @@ export type EditCommentResponse = Message<"prova.v1.EditCommentResponse"> & {
  * Use `create(EditCommentResponseSchema)` to create a new message.
  */
 export const EditCommentResponseSchema: GenMessage<EditCommentResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 9);
+  messageDesc(file_prova_v1_comment, 10);
 
 /**
  * Request of CommentService.DeleteComment.
@@ -397,7 +441,7 @@ export type DeleteCommentRequest = Message<"prova.v1.DeleteCommentRequest"> & {
  * Use `create(DeleteCommentRequestSchema)` to create a new message.
  */
 export const DeleteCommentRequestSchema: GenMessage<DeleteCommentRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 10);
+  messageDesc(file_prova_v1_comment, 11);
 
 /**
  * Response of CommentService.DeleteComment.
@@ -412,7 +456,7 @@ export type DeleteCommentResponse = Message<"prova.v1.DeleteCommentResponse"> & 
  * Use `create(DeleteCommentResponseSchema)` to create a new message.
  */
 export const DeleteCommentResponseSchema: GenMessage<DeleteCommentResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_comment, 11);
+  messageDesc(file_prova_v1_comment, 12);
 
 /**
  * Reads and writes review comments on proofs (ADR 0023). Anyone who can read a proof can

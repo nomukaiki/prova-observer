@@ -1,0 +1,101 @@
+/** Finding how long part of a video stays the same, so a comment pinned to a frame stays on
+ *  screen while what it points at is visible (ADR 0040). It runs in the browser on a hidden
+ *  copy of the video: frames are drawn small onto a canvas and compared with the first. */
+
+const WIDTH = 160; // frames are compared at this width: enough to see a screen change
+const MAX_SAMPLES = 150; // seeks per search; each is a few milliseconds on a local video
+const MIN_STEP = 0.2; // seconds between samples on short stretches
+const REGION = 0.24; // around a pin, this share of the frame's width and height is watched
+const PIXEL_DELTA = 12; // a pixel changed when its brightness moves by more than this (0..255): above compression noise, below pale UI colours on white
+const CHANGED_SHARE = 0.03; // the region changed when this share of its pixels did
+
+type Pin = { x: number; y: number };
+
+function seek(v: HTMLVideoElement, t: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("aborted", "AbortError"));
+    const done = () => (v.removeEventListener("seeked", done), v.removeEventListener("error", fail), resolve());
+    const fail = () => (v.removeEventListener("seeked", done), v.removeEventListener("error", fail), reject(new Error("video error")));
+    v.addEventListener("seeked", done);
+    v.addEventListener("error", fail);
+    v.currentTime = t;
+  });
+}
+
+function loaded(v: HTMLVideoElement): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (v.readyState >= 2) return resolve();
+    v.addEventListener("loadeddata", () => resolve(), { once: true });
+    v.addEventListener("error", () => reject(new Error("video error")), { once: true });
+  });
+}
+
+/** Brightness of each pixel of the watched region of the current frame. */
+function sample(v: HTMLVideoElement, ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin | null): Uint8ClampedArray {
+  ctx.drawImage(v, 0, 0, w, h);
+  let x0 = 0;
+  let y0 = 0;
+  let rw = w;
+  let rh = h;
+  if (pin) {
+    rw = Math.max(8, Math.round(w * REGION));
+    rh = Math.max(8, Math.round(h * REGION));
+    x0 = Math.min(w - rw, Math.max(0, Math.round(pin.x * w - rw / 2)));
+    y0 = Math.min(h - rh, Math.max(0, Math.round(pin.y * h - rh / 2)));
+  }
+  const px = ctx.getImageData(x0, y0, rw, rh).data; // throws if the video is from another origin
+  const out = new Uint8ClampedArray(rw * rh);
+  for (let i = 0, j = 0; i < px.length; i += 4, j++) out[j] = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
+  return out;
+}
+
+function changed(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
+  let n = 0;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > PIXEL_DELTA) n++;
+  return n > a.length * CHANGED_SHARE;
+}
+
+/** The stretch of the video around at, in seconds, during which the part of the frame
+ *  around pin (or the whole frame without one) looks as it does at at: searched backwards and
+ *  forwards, at most span seconds each way. Rejects when the frames cannot be read; callers
+ *  then fall back to the step markers. */
+export async function sceneRange(url: string, at: number, pin: Pin | null, span = 120, signal?: AbortSignal): Promise<{ start: number; end: number }> {
+  const v = document.createElement("video");
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = "auto";
+  v.src = url;
+  try {
+    await loaded(v);
+    if (!isFinite(v.duration)) await seek(v, 1e101, signal); // WebM recordings without a duration
+    const duration = isFinite(v.duration) ? v.duration : at + span;
+    const w = WIDTH;
+    const h = Math.max(1, Math.round((WIDTH * (v.videoHeight || 9)) / (v.videoWidth || 16)));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("no canvas");
+    await seek(v, at, signal);
+    const ref = sample(v, ctx, w, h, pin);
+    // Walks from at towards limit and returns the last time that still looks the same.
+    const walk = async (limit: number): Promise<number> => {
+      const dir = Math.sign(limit - at);
+      if (dir === 0) return at;
+      const step = Math.max(MIN_STEP, Math.abs(limit - at) / MAX_SAMPLES);
+      let last = at;
+      for (let t = at + dir * step; dir > 0 ? t < limit : t > limit; t += dir * step) {
+        await seek(v, t, signal);
+        if (changed(ref, sample(v, ctx, w, h, pin))) return last;
+        last = t;
+      }
+      return limit;
+    };
+    const end = await walk(Math.min(duration, at + span));
+    const start = await walk(Math.max(0, at - span));
+    return { start, end };
+  } finally {
+    v.removeAttribute("src");
+    v.load();
+  }
+}

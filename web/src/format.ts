@@ -1,3 +1,4 @@
+import type { Comment } from "./gen/prova/v1/comment_pb";
 import { ProofStatus, Sensitivity, EnvironmentKind } from "./gen/prova/v1/proof_pb";
 import { DataSource, EvidenceKind } from "./gen/prova/v1/evidence_pb";
 
@@ -60,3 +61,21 @@ export function bytes(n: bigint | number): string {
 }
 
 export const shortSha = (s: string) => s.slice(0, 7);
+
+/** m:ss.s, as the timeline shows it. */
+export function clock(s: number): string {
+  if (!isFinite(s) || s < 0) s = 0;
+  const t = Math.round(s * 10);
+  const m = Math.floor(t / 600);
+  const r = (t % 600) / 10;
+  return `${m}:${r < 10 ? "0" : ""}${r.toFixed(1)}`;
+}
+
+/** The stretch of video a comment covers, in words. */
+export function rangeLabel(t: Pick<Comment, "timeRange">): string {
+  const r = t.timeRange;
+  if (!r) return "Whole video";
+  const a = Number(r.startMs) / 1000;
+  const b = Number(r.endMs) / 1000;
+  return b - a < 0.05 ? clock(a) : `${clock(a)} – ${clock(b)}`;
+}

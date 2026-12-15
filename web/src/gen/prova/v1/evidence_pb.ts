@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/evidence.proto.
  */
 export const file_prova_v1_evidence: GenFile = /*@__PURE__*/
-  fileDesc("Chdwcm92YS92MS9ldmlkZW5jZS5wcm90bxIIcHJvdmEudjEiKQoKSHR0cEhlYWRlchIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJItwBCgxIdHRwRXhjaGFuZ2USDgoGbWV0aG9kGAEgASgJEgsKA3VybBgCIAEoCRItCg9yZXF1ZXN0X2hlYWRlcnMYAyADKAsyFC5wcm92YS52MS5IdHRwSGVhZGVyEhQKDHJlcXVlc3RfYm9keRgEIAEoCRIOCgZzdGF0dXMYBSABKAUSLgoQcmVzcG9uc2VfaGVhZGVycxgGIAMoCzIULnByb3ZhLnYxLkh0dHBIZWFkZXISFQoNcmVzcG9uc2VfYm9keRgHIAEoCRITCgtkdXJhdGlvbl9tcxgIIAEoAyKbAwoIRXZpZGVuY2USCgoCaWQYASABKAkSEAoIcHJvb2ZfaWQYAiABKAkSDAoEc3RlcBgDIAEoBRIkCgRraW5kGAQgASgOMhYucHJvdmEudjEuRXZpZGVuY2VLaW5kEg0KBXRpdGxlGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEikKC2RhdGFfc291cmNlGAcgASgOMhQucHJvdmEudjEuRGF0YVNvdXJjZRIUCgxjb250ZW50X3R5cGUYCCABKAkSEgoKc2l6ZV9ieXRlcxgJIAEoAxIOCgZzaGEyNTYYCiABKAkSJgoFc3RhdGUYCyABKA4yFy5wcm92YS52MS5FdmlkZW5jZVN0YXRlEgwKBHRleHQYDCABKAkSLQoNaHR0cF9leGNoYW5nZRgNIAEoCzIWLnByb3ZhLnYxLkh0dHBFeGNoYW5nZRILCgN1cmwYDiABKAkSLwoLY3JlYXRlX3RpbWUYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWVtYmVkX3VybBgQIAEoCSKNAgoSQWRkRXZpZGVuY2VSZXF1ZXN0EhAKCHByb29mX2lkGAEgASgJEgwKBHN0ZXAYAiABKAUSJAoEa2luZBgDIAEoDjIWLnByb3ZhLnYxLkV2aWRlbmNlS2luZBINCgV0aXRsZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIpCgtkYXRhX3NvdXJjZRgGIAEoDjIULnByb3ZhLnYxLkRhdGFTb3VyY2USDAoEdGV4dBgHIAEoCRItCg1odHRwX2V4Y2hhbmdlGAggASgLMhYucHJvdmEudjEuSHR0cEV4Y2hhbmdlEg8KB2NvbnRlbnQYCSABKAwSFAoMY29udGVudF90eXBlGAogASgJIjsKE0FkZEV2aWRlbmNlUmVzcG9uc2USJAoIZXZpZGVuY2UYASABKAsyEi5wcm92YS52MS5FdmlkZW5jZSLmAQoTQ3JlYXRlVXBsb2FkUmVxdWVzdBIQCghwcm9vZl9pZBgBIAEoCRIMCgRzdGVwGAIgASgFEiQKBGtpbmQYAyABKA4yFi5wcm92YS52MS5FdmlkZW5jZUtpbmQSDQoFdGl0bGUYBCABKAkSEwoLZGVzY3JpcHRpb24YBSABKAkSKQoLZGF0YV9zb3VyY2UYBiABKA4yFC5wcm92YS52MS5EYXRhU291cmNlEhQKDGNvbnRlbnRfdHlwZRgHIAEoCRISCgpzaXplX2J5dGVzGAggASgDEhAKCGZpbGVuYW1lGAkgASgJIqoBChRDcmVhdGVVcGxvYWRSZXNwb25zZRIkCghldmlkZW5jZRgBIAEoCzISLnByb3ZhLnYxLkV2aWRlbmNlEhEKCXVwbG9hZF9pZBgCIAEoCRISCgp1cGxvYWRfdXJsGAMgASgJEhQKDHVwbG9hZF90b2tlbhgEIAEoCRIvCgtleHBpcmVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiJQoQR2V0VXBsb2FkUmVxdWVzdBIRCgl1cGxvYWRfaWQYASABKAkihwEKEUdldFVwbG9hZFJlc3BvbnNlEhEKCXVwbG9hZF9pZBgBIAEoCRITCgtldmlkZW5jZV9pZBgCIAEoCRIOCgZvZmZzZXQYAyABKAMSEgoKc2l6ZV9ieXRlcxgEIAEoAxImCgVzdGF0ZRgFIAEoDjIXLnByb3ZhLnYxLkV2aWRlbmNlU3RhdGUiIAoSR2V0RXZpZGVuY2VSZXF1ZXN0EgoKAmlkGAEgASgJIjsKE0dldEV2aWRlbmNlUmVzcG9uc2USJAoIZXZpZGVuY2UYASABKAsyEi5wcm92YS52MS5FdmlkZW5jZSIjChVEZWxldGVFdmlkZW5jZVJlcXVlc3QSCgoCaWQYASABKAkiGAoWRGVsZXRlRXZpZGVuY2VSZXNwb25zZSrMAQoMRXZpZGVuY2VLaW5kEh0KGUVWSURFTkNFX0tJTkRfVU5TUEVDSUZJRUQQABIcChhFVklERU5DRV9LSU5EX1NDUkVFTlNIT1QQARIXChNFVklERU5DRV9LSU5EX1ZJREVPEAISHwobRVZJREVOQ0VfS0lORF9IVFRQX0VYQ0hBTkdFEAMSFQoRRVZJREVOQ0VfS0lORF9MT0cQBBIWChJFVklERU5DRV9LSU5EX05PVEUQBRIWChJFVklERU5DRV9LSU5EX0ZJTEUQBipgCgpEYXRhU291cmNlEhsKF0RBVEFfU09VUkNFX1VOU1BFQ0lGSUVEEAASGQoVREFUQV9TT1VSQ0VfU1lOVEhFVElDEAESGgoWREFUQV9TT1VSQ0VfUFJPRFVDVElPThACKmcKDUV2aWRlbmNlU3RhdGUSHgoaRVZJREVOQ0VfU1RBVEVfVU5TUEVDSUZJRUQQABIcChhFVklERU5DRV9TVEFURV9VUExPQURJTkcQARIYChRFVklERU5DRV9TVEFURV9SRUFEWRACMp0DCg9FdmlkZW5jZVNlcnZpY2USTAoLQWRkRXZpZGVuY2USHC5wcm92YS52MS5BZGRFdmlkZW5jZVJlcXVlc3QaHS5wcm92YS52MS5BZGRFdmlkZW5jZVJlc3BvbnNlIgASTwoMQ3JlYXRlVXBsb2FkEh0ucHJvdmEudjEuQ3JlYXRlVXBsb2FkUmVxdWVzdBoeLnByb3ZhLnYxLkNyZWF0ZVVwbG9hZFJlc3BvbnNlIgASRgoJR2V0VXBsb2FkEhoucHJvdmEudjEuR2V0VXBsb2FkUmVxdWVzdBobLnByb3ZhLnYxLkdldFVwbG9hZFJlc3BvbnNlIgASTAoLR2V0RXZpZGVuY2USHC5wcm92YS52MS5HZXRFdmlkZW5jZVJlcXVlc3QaHS5wcm92YS52MS5HZXRFdmlkZW5jZVJlc3BvbnNlIgASVQoORGVsZXRlRXZpZGVuY2USHy5wcm92YS52MS5EZWxldGVFdmlkZW5jZVJlcXVlc3QaIC5wcm92YS52MS5EZWxldGVFdmlkZW5jZVJlc3BvbnNlIgBCPVo7Z2l0aHViLmNvbS9ub211a2Fpa2kvcHJvdmEtb2JzZXJ2ZXIvZ2VuL2dvL3Byb3ZhL3YxO3Byb3ZhdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chdwcm92YS92MS9ldmlkZW5jZS5wcm90bxIIcHJvdmEudjEiKQoKSHR0cEhlYWRlchIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJItwBCgxIdHRwRXhjaGFuZ2USDgoGbWV0aG9kGAEgASgJEgsKA3VybBgCIAEoCRItCg9yZXF1ZXN0X2hlYWRlcnMYAyADKAsyFC5wcm92YS52MS5IdHRwSGVhZGVyEhQKDHJlcXVlc3RfYm9keRgEIAEoCRIOCgZzdGF0dXMYBSABKAUSLgoQcmVzcG9uc2VfaGVhZGVycxgGIAMoCzIULnByb3ZhLnYxLkh0dHBIZWFkZXISFQoNcmVzcG9uc2VfYm9keRgHIAEoCRITCgtkdXJhdGlvbl9tcxgIIAEoAyI8CgtWaWRlb01hcmtlchIQCghzdGFydF9tcxgBIAEoAxINCgV0aXRsZRgCIAEoCRIMCgRzdGVwGAMgASgFIsMDCghFdmlkZW5jZRIKCgJpZBgBIAEoCRIQCghwcm9vZl9pZBgCIAEoCRIMCgRzdGVwGAMgASgFEiQKBGtpbmQYBCABKA4yFi5wcm92YS52MS5FdmlkZW5jZUtpbmQSDQoFdGl0bGUYBSABKAkSEwoLZGVzY3JpcHRpb24YBiABKAkSKQoLZGF0YV9zb3VyY2UYByABKA4yFC5wcm92YS52MS5EYXRhU291cmNlEhQKDGNvbnRlbnRfdHlwZRgIIAEoCRISCgpzaXplX2J5dGVzGAkgASgDEg4KBnNoYTI1NhgKIAEoCRImCgVzdGF0ZRgLIAEoDjIXLnByb3ZhLnYxLkV2aWRlbmNlU3RhdGUSDAoEdGV4dBgMIAEoCRItCg1odHRwX2V4Y2hhbmdlGA0gASgLMhYucHJvdmEudjEuSHR0cEV4Y2hhbmdlEgsKA3VybBgOIAEoCRIvCgtjcmVhdGVfdGltZRgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJZW1iZWRfdXJsGBAgASgJEiYKB21hcmtlcnMYESADKAsyFS5wcm92YS52MS5WaWRlb01hcmtlciK1AgoSQWRkRXZpZGVuY2VSZXF1ZXN0EhAKCHByb29mX2lkGAEgASgJEgwKBHN0ZXAYAiABKAUSJAoEa2luZBgDIAEoDjIWLnByb3ZhLnYxLkV2aWRlbmNlS2luZBINCgV0aXRsZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIpCgtkYXRhX3NvdXJjZRgGIAEoDjIULnByb3ZhLnYxLkRhdGFTb3VyY2USDAoEdGV4dBgHIAEoCRItCg1odHRwX2V4Y2hhbmdlGAggASgLMhYucHJvdmEudjEuSHR0cEV4Y2hhbmdlEg8KB2NvbnRlbnQYCSABKAwSFAoMY29udGVudF90eXBlGAogASgJEiYKB21hcmtlcnMYCyADKAsyFS5wcm92YS52MS5WaWRlb01hcmtlciI7ChNBZGRFdmlkZW5jZVJlc3BvbnNlEiQKCGV2aWRlbmNlGAEgASgLMhIucHJvdmEudjEuRXZpZGVuY2UijgIKE0NyZWF0ZVVwbG9hZFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSDAoEc3RlcBgCIAEoBRIkCgRraW5kGAMgASgOMhYucHJvdmEudjEuRXZpZGVuY2VLaW5kEg0KBXRpdGxlGAQgASgJEhMKC2Rlc2NyaXB0aW9uGAUgASgJEikKC2RhdGFfc291cmNlGAYgASgOMhQucHJvdmEudjEuRGF0YVNvdXJjZRIUCgxjb250ZW50X3R5cGUYByABKAkSEgoKc2l6ZV9ieXRlcxgIIAEoAxIQCghmaWxlbmFtZRgJIAEoCRImCgdtYXJrZXJzGAogAygLMhUucHJvdmEudjEuVmlkZW9NYXJrZXIiqgEKFENyZWF0ZVVwbG9hZFJlc3BvbnNlEiQKCGV2aWRlbmNlGAEgASgLMhIucHJvdmEudjEuRXZpZGVuY2USEQoJdXBsb2FkX2lkGAIgASgJEhIKCnVwbG9hZF91cmwYAyABKAkSFAoMdXBsb2FkX3Rva2VuGAQgASgJEi8KC2V4cGlyZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIlChBHZXRVcGxvYWRSZXF1ZXN0EhEKCXVwbG9hZF9pZBgBIAEoCSKHAQoRR2V0VXBsb2FkUmVzcG9uc2USEQoJdXBsb2FkX2lkGAEgASgJEhMKC2V2aWRlbmNlX2lkGAIgASgJEg4KBm9mZnNldBgDIAEoAxISCgpzaXplX2J5dGVzGAQgASgDEiYKBXN0YXRlGAUgASgOMhcucHJvdmEudjEuRXZpZGVuY2VTdGF0ZSIgChJHZXRFdmlkZW5jZVJlcXVlc3QSCgoCaWQYASABKAkiOwoTR2V0RXZpZGVuY2VSZXNwb25zZRIkCghldmlkZW5jZRgBIAEoCzISLnByb3ZhLnYxLkV2aWRlbmNlIkwKFlNldFZpZGVvTWFya2Vyc1JlcXVlc3QSCgoCaWQYASABKAkSJgoHbWFya2VycxgCIAMoCzIVLnByb3ZhLnYxLlZpZGVvTWFya2VyIj8KF1NldFZpZGVvTWFya2Vyc1Jlc3BvbnNlEiQKCGV2aWRlbmNlGAEgASgLMhIucHJvdmEudjEuRXZpZGVuY2UiIwoVRGVsZXRlRXZpZGVuY2VSZXF1ZXN0EgoKAmlkGAEgASgJIhgKFkRlbGV0ZUV2aWRlbmNlUmVzcG9uc2UqzAEKDEV2aWRlbmNlS2luZBIdChlFVklERU5DRV9LSU5EX1VOU1BFQ0lGSUVEEAASHAoYRVZJREVOQ0VfS0lORF9TQ1JFRU5TSE9UEAESFwoTRVZJREVOQ0VfS0lORF9WSURFTxACEh8KG0VWSURFTkNFX0tJTkRfSFRUUF9FWENIQU5HRRADEhUKEUVWSURFTkNFX0tJTkRfTE9HEAQSFgoSRVZJREVOQ0VfS0lORF9OT1RFEAUSFgoSRVZJREVOQ0VfS0lORF9GSUxFEAYqYAoKRGF0YVNvdXJjZRIbChdEQVRBX1NPVVJDRV9VTlNQRUNJRklFRBAAEhkKFURBVEFfU09VUkNFX1NZTlRIRVRJQxABEhoKFkRBVEFfU09VUkNFX1BST0RVQ1RJT04QAipnCg1FdmlkZW5jZVN0YXRlEh4KGkVWSURFTkNFX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYRVZJREVOQ0VfU1RBVEVfVVBMT0FESU5HEAESGAoURVZJREVOQ0VfU1RBVEVfUkVBRFkQAjL3AwoPRXZpZGVuY2VTZXJ2aWNlEkwKC0FkZEV2aWRlbmNlEhwucHJvdmEudjEuQWRkRXZpZGVuY2VSZXF1ZXN0Gh0ucHJvdmEudjEuQWRkRXZpZGVuY2VSZXNwb25zZSIAEk8KDENyZWF0ZVVwbG9hZBIdLnByb3ZhLnYxLkNyZWF0ZVVwbG9hZFJlcXVlc3QaHi5wcm92YS52MS5DcmVhdGVVcGxvYWRSZXNwb25zZSIAEkYKCUdldFVwbG9hZBIaLnByb3ZhLnYxLkdldFVwbG9hZFJlcXVlc3QaGy5wcm92YS52MS5HZXRVcGxvYWRSZXNwb25zZSIAEkwKC0dldEV2aWRlbmNlEhwucHJvdmEudjEuR2V0RXZpZGVuY2VSZXF1ZXN0Gh0ucHJvdmEudjEuR2V0RXZpZGVuY2VSZXNwb25zZSIAElgKD1NldFZpZGVvTWFya2VycxIgLnByb3ZhLnYxLlNldFZpZGVvTWFya2Vyc1JlcXVlc3QaIS5wcm92YS52MS5TZXRWaWRlb01hcmtlcnNSZXNwb25zZSIAElUKDkRlbGV0ZUV2aWRlbmNlEh8ucHJvdmEudjEuRGVsZXRlRXZpZGVuY2VSZXF1ZXN0GiAucHJvdmEudjEuRGVsZXRlRXZpZGVuY2VSZXNwb25zZSIAQj1aO2dpdGh1Yi5jb20vbm9tdWthaWtpL3Byb3ZhLW9ic2VydmVyL2dlbi9nby9wcm92YS92MTtwcm92YXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * Key/value pair of an HTTP header.
@@ -94,6 +94,42 @@ export type HttpExchange = Message<"prova.v1.HttpExchange"> & {
  */
 export const HttpExchangeSchema: GenMessage<HttpExchange> = /*@__PURE__*/
   messageDesc(file_prova_v1_evidence, 1);
+
+/**
+ * A moment in a video where one of the steps it shows starts (a chapter). The viewer lists
+ * a video's markers on its timeline, so reviewers jump between steps (ADR 0040).
+ *
+ * @generated from message prova.v1.VideoMarker
+ */
+export type VideoMarker = Message<"prova.v1.VideoMarker"> & {
+  /**
+   * Offset from the start of the video, in milliseconds.
+   *
+   * @generated from field: int64 start_ms = 1;
+   */
+  startMs: bigint;
+
+  /**
+   * What happens from here, e.g. "Click Save". At most 200 characters.
+   *
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * The proof step (1-based) this part of the video shows; 0 when none.
+   *
+   * @generated from field: int32 step = 3;
+   */
+  step: number;
+};
+
+/**
+ * Describes the message prova.v1.VideoMarker.
+ * Use `create(VideoMarkerSchema)` to create a new message.
+ */
+export const VideoMarkerSchema: GenMessage<VideoMarker> = /*@__PURE__*/
+  messageDesc(file_prova_v1_evidence, 2);
 
 /**
  * A piece of evidence.
@@ -190,6 +226,13 @@ export type Evidence = Message<"prova.v1.Evidence"> & {
    * @generated from field: string embed_url = 16;
    */
   embedUrl: string;
+
+  /**
+   * Videos only: where each step starts, ordered by start_ms.
+   *
+   * @generated from field: repeated prova.v1.VideoMarker markers = 17;
+   */
+  markers: VideoMarker[];
 };
 
 /**
@@ -197,7 +240,7 @@ export type Evidence = Message<"prova.v1.Evidence"> & {
  * Use `create(EvidenceSchema)` to create a new message.
  */
 export const EvidenceSchema: GenMessage<Evidence> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 2);
+  messageDesc(file_prova_v1_evidence, 3);
 
 /**
  * Request of EvidenceService.AddEvidence.
@@ -258,6 +301,13 @@ export type AddEvidenceRequest = Message<"prova.v1.AddEvidenceRequest"> & {
    * @generated from field: string content_type = 10;
    */
   contentType: string;
+
+  /**
+   * Videos only: where each step starts (at most 100).
+   *
+   * @generated from field: repeated prova.v1.VideoMarker markers = 11;
+   */
+  markers: VideoMarker[];
 };
 
 /**
@@ -265,7 +315,7 @@ export type AddEvidenceRequest = Message<"prova.v1.AddEvidenceRequest"> & {
  * Use `create(AddEvidenceRequestSchema)` to create a new message.
  */
 export const AddEvidenceRequestSchema: GenMessage<AddEvidenceRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 3);
+  messageDesc(file_prova_v1_evidence, 4);
 
 /**
  * Response of EvidenceService.AddEvidence.
@@ -284,7 +334,7 @@ export type AddEvidenceResponse = Message<"prova.v1.AddEvidenceResponse"> & {
  * Use `create(AddEvidenceResponseSchema)` to create a new message.
  */
 export const AddEvidenceResponseSchema: GenMessage<AddEvidenceResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 4);
+  messageDesc(file_prova_v1_evidence, 5);
 
 /**
  * Request of EvidenceService.CreateUpload.
@@ -336,6 +386,13 @@ export type CreateUploadRequest = Message<"prova.v1.CreateUploadRequest"> & {
    * @generated from field: string filename = 9;
    */
   filename: string;
+
+  /**
+   * Videos only: where each step starts (at most 100).
+   *
+   * @generated from field: repeated prova.v1.VideoMarker markers = 10;
+   */
+  markers: VideoMarker[];
 };
 
 /**
@@ -343,7 +400,7 @@ export type CreateUploadRequest = Message<"prova.v1.CreateUploadRequest"> & {
  * Use `create(CreateUploadRequestSchema)` to create a new message.
  */
 export const CreateUploadRequestSchema: GenMessage<CreateUploadRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 5);
+  messageDesc(file_prova_v1_evidence, 6);
 
 /**
  * Response of EvidenceService.CreateUpload.
@@ -386,7 +443,7 @@ export type CreateUploadResponse = Message<"prova.v1.CreateUploadResponse"> & {
  * Use `create(CreateUploadResponseSchema)` to create a new message.
  */
 export const CreateUploadResponseSchema: GenMessage<CreateUploadResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 6);
+  messageDesc(file_prova_v1_evidence, 7);
 
 /**
  * Request of EvidenceService.GetUpload.
@@ -405,7 +462,7 @@ export type GetUploadRequest = Message<"prova.v1.GetUploadRequest"> & {
  * Use `create(GetUploadRequestSchema)` to create a new message.
  */
 export const GetUploadRequestSchema: GenMessage<GetUploadRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 7);
+  messageDesc(file_prova_v1_evidence, 8);
 
 /**
  * Response of EvidenceService.GetUpload.
@@ -444,7 +501,7 @@ export type GetUploadResponse = Message<"prova.v1.GetUploadResponse"> & {
  * Use `create(GetUploadResponseSchema)` to create a new message.
  */
 export const GetUploadResponseSchema: GenMessage<GetUploadResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 8);
+  messageDesc(file_prova_v1_evidence, 9);
 
 /**
  * Request of EvidenceService.GetEvidence.
@@ -463,7 +520,7 @@ export type GetEvidenceRequest = Message<"prova.v1.GetEvidenceRequest"> & {
  * Use `create(GetEvidenceRequestSchema)` to create a new message.
  */
 export const GetEvidenceRequestSchema: GenMessage<GetEvidenceRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 9);
+  messageDesc(file_prova_v1_evidence, 10);
 
 /**
  * Response of EvidenceService.GetEvidence.
@@ -482,7 +539,54 @@ export type GetEvidenceResponse = Message<"prova.v1.GetEvidenceResponse"> & {
  * Use `create(GetEvidenceResponseSchema)` to create a new message.
  */
 export const GetEvidenceResponseSchema: GenMessage<GetEvidenceResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 10);
+  messageDesc(file_prova_v1_evidence, 11);
+
+/**
+ * Request of EvidenceService.SetVideoMarkers.
+ *
+ * @generated from message prova.v1.SetVideoMarkersRequest
+ */
+export type SetVideoMarkersRequest = Message<"prova.v1.SetVideoMarkersRequest"> & {
+  /**
+   * The video.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The new markers (at most 100); empty removes them.
+   *
+   * @generated from field: repeated prova.v1.VideoMarker markers = 2;
+   */
+  markers: VideoMarker[];
+};
+
+/**
+ * Describes the message prova.v1.SetVideoMarkersRequest.
+ * Use `create(SetVideoMarkersRequestSchema)` to create a new message.
+ */
+export const SetVideoMarkersRequestSchema: GenMessage<SetVideoMarkersRequest> = /*@__PURE__*/
+  messageDesc(file_prova_v1_evidence, 12);
+
+/**
+ * Response of EvidenceService.SetVideoMarkers.
+ *
+ * @generated from message prova.v1.SetVideoMarkersResponse
+ */
+export type SetVideoMarkersResponse = Message<"prova.v1.SetVideoMarkersResponse"> & {
+  /**
+   * @generated from field: prova.v1.Evidence evidence = 1;
+   */
+  evidence?: Evidence | undefined;
+};
+
+/**
+ * Describes the message prova.v1.SetVideoMarkersResponse.
+ * Use `create(SetVideoMarkersResponseSchema)` to create a new message.
+ */
+export const SetVideoMarkersResponseSchema: GenMessage<SetVideoMarkersResponse> = /*@__PURE__*/
+  messageDesc(file_prova_v1_evidence, 13);
 
 /**
  * Request of EvidenceService.DeleteEvidence.
@@ -501,7 +605,7 @@ export type DeleteEvidenceRequest = Message<"prova.v1.DeleteEvidenceRequest"> & 
  * Use `create(DeleteEvidenceRequestSchema)` to create a new message.
  */
 export const DeleteEvidenceRequestSchema: GenMessage<DeleteEvidenceRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 11);
+  messageDesc(file_prova_v1_evidence, 14);
 
 /**
  * Response of EvidenceService.DeleteEvidence.
@@ -516,7 +620,7 @@ export type DeleteEvidenceResponse = Message<"prova.v1.DeleteEvidenceResponse"> 
  * Use `create(DeleteEvidenceResponseSchema)` to create a new message.
  */
 export const DeleteEvidenceResponseSchema: GenMessage<DeleteEvidenceResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_evidence, 12);
+  messageDesc(file_prova_v1_evidence, 15);
 
 /**
  * What an evidence item holds.
@@ -678,6 +782,17 @@ export const EvidenceService: GenService<{
     methodKind: "unary";
     input: typeof GetEvidenceRequestSchema;
     output: typeof GetEvidenceResponseSchema;
+  },
+  /**
+   * Replaces the step markers of a video (ADR 0040), for example once the agent knows
+   * where each step starts. Not allowed once the proof is reviewed.
+   *
+   * @generated from rpc prova.v1.EvidenceService.SetVideoMarkers
+   */
+  setVideoMarkers: {
+    methodKind: "unary";
+    input: typeof SetVideoMarkersRequestSchema;
+    output: typeof SetVideoMarkersResponseSchema;
   },
   /**
    * Deletes an evidence item and its bytes.

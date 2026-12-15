@@ -5,6 +5,7 @@ import { ago, envLabel, isSensitive, shortSha } from "../format";
 import { Link, Loading, MoveIcon, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon } from "../components/ui";
 import { EvidenceGroup, isMedia } from "../components/Evidence";
 import { ImageViewer } from "../components/ImageViewer";
+import { VideoViewer } from "../components/VideoViewer";
 import { CommentsSection } from "../components/Comments";
 import { AgentBox, CloseButton, ReviewBanner, ReviewButtons, ReviewDialog, SupersedeLinks } from "../components/ProofReview";
 import type { Comment } from "../gen/prova/v1/comment_pb";
@@ -23,6 +24,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const [action, setAction] = useState<"" | "move" | "delete" | "purge">("");
   const [asking, setAsking] = useState<ReviewVerdict>(ReviewVerdict.UNSPECIFIED);
   const [shot, setShot] = useState(-1);
+  // The video open in the video viewer, and where it starts (seconds).
+  const [clip, setClip] = useState<{ i: number; at?: number }>({ i: -1 });
   const [focus, setFocus] = useState<string | undefined>();
   // A proof in the trash opened from a link (a pull request, a new tab) shows the box first;
   // opened from a list in the app, it shows the proof.
@@ -59,6 +62,12 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
       setShot(i);
       return;
     }
+    const vi = t.evidenceId ? videosOf(loaded).findIndex((s) => s.id === t.evidenceId) : -1;
+    if (vi >= 0) {
+      setFocus(t.id);
+      setClip({ i: vi });
+      return;
+    }
     requestAnimationFrame(() => {
       const el = document.getElementById(`comment-${linked}`) ?? document.getElementById(`comment-${t.id}`);
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -82,13 +91,21 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const env = p.environment;
   const stepOf = (e: Evidence) => stepOfIn(p, e);
   const shots = shotsOf(p);
-  const open = (e: Evidence) => (setFocus(undefined), setShot(shots.findIndex((s) => s.id === e.id)));
-  // Opens the viewer on a comment's screenshot, zoomed to its pin.
+  const videos = videosOf(p);
+  const open = (e: Evidence, at?: number) => {
+    setFocus(undefined);
+    if (e.kind === EvidenceKind.VIDEO) setClip({ i: videos.findIndex((v) => v.id === e.id), at });
+    else setShot(shots.findIndex((s) => s.id === e.id));
+  };
+  // Opens the viewer on a comment's screenshot, zoomed to its pin, or on its video at the
+  // moment it is about.
   const openPin = (t: Comment) => {
     const i = shots.findIndex((s) => s.id === t.evidenceId);
-    if (i < 0) return;
+    const vi = videos.findIndex((v) => v.id === t.evidenceId);
+    if (i < 0 && vi < 0) return;
     setFocus(t.id);
-    setShot(i);
+    if (i >= 0) setShot(i);
+    else setClip({ i: vi });
   };
   const openCount = thread.data?.openCount ?? p.openCommentCount;
   const bar = (where: "top" | "bottom") => (
@@ -279,6 +296,21 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
           steps={p.steps}
         />
       )}
+      {clip.i >= 0 && (
+        <VideoViewer
+          videos={videos}
+          index={clip.i}
+          onIndex={(i) => (setFocus(undefined), setClip({ i }))}
+          onClose={() => setClip({ i: -1 })}
+          label={(e) => (stepOf(e) ? `Step ${stepOf(e)}` : "Evidence")}
+          proofId={p.id}
+          threads={threads}
+          onChange={thread.reload}
+          focus={focus}
+          start={clip.at}
+          steps={p.steps}
+        />
+      )}
     </article>
   );
 }
@@ -341,6 +373,13 @@ function purgeDate(t?: Parameters<typeof date>[0]): string {
 }
 
 const stepOfIn = (p: Proof, e: Evidence) => (e.step >= 1 && e.step <= p.steps.length ? e.step : 0);
+
+/** Every video in page order, for the video viewer's previous / next. */
+function videosOf(p: Proof) {
+  return [...p.evidence]
+    .filter((e) => e.kind === EvidenceKind.VIDEO && isMedia(e))
+    .sort((a, b) => (stepOfIn(p, a) || Infinity) - (stepOfIn(p, b) || Infinity));
+}
 
 /** Every screenshot in page order, for the lightbox's previous / next. */
 function shotsOf(p: Proof) {
