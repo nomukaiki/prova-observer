@@ -156,7 +156,7 @@ message ProofStep {
 message Author {
   AuthorKind kind = 1;
   string id = 2;
-  // For example "Claude (for joao@example.com)".
+  // For example "Claude (for Ana Lima)": agents are named for their sponsor by display name, never by e-mail address.
   string display_name = 3;
 }
 

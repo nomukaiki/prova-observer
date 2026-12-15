@@ -134,11 +134,19 @@ func (a *Authenticator) agent(ctx context.Context, org, id uuid.UUID, scopes []s
 	if ag.OrgID != org {
 		return nil, nil
 	}
+	return &Principal{Kind: KindAgent, ID: ag.ID.String(), AgentID: ag.ID, UserID: ag.SponsorUserID, OrgID: ag.OrgID, Name: AgentName(ag), Scopes: scopes}, nil
+}
+
+// AgentName is how an agent is named on what it does: "Claude (for Ana Lima)". The name is
+// stored with proofs, comments and reviews and reaches GitHub, so it names the sponsor by
+// display name and never by e-mail address (ADR 0039); without a display name it is the
+// client's name alone.
+func AgentName(ag store.Agent) string {
 	name := ag.Name
-	if ag.SponsorEmail != "" {
-		name += " (for " + ag.SponsorEmail + ")"
+	if sponsor := strings.TrimSpace(ag.SponsorName); sponsor != "" && !strings.Contains(sponsor, "@") {
+		name += " (for " + sponsor + ")"
 	}
-	return &Principal{Kind: KindAgent, ID: ag.ID.String(), AgentID: ag.ID, UserID: ag.SponsorUserID, OrgID: ag.OrgID, Name: name, Scopes: scopes}, nil
+	return name
 }
 
 // Middleware stores the principal in the request context. Requests without one get 401

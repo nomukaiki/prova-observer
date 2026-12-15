@@ -564,7 +564,7 @@ type Author struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  AuthorKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=prova.v1.AuthorKind" json:"kind,omitempty"`
 	Id    string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	// For example "Claude (for joao@example.com)".
+	// For example "Claude (for Ana Lima)": agents are named for their sponsor by display name, never by e-mail address.
 	DisplayName   string `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
