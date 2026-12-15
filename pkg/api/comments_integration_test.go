@@ -20,8 +20,8 @@ func (e *env) agentComments(host, token string) provav1connect.CommentServiceCli
 }
 
 // TestComments: people pin comments to points on screenshots; agents read every thread
-// with its pin and screenshot, reply and resolve; open counts reach the proof; authors,
-// sponsors and admins delete; other teams get not_found.
+// with its pin and screenshot, reply and resolve; open counts reach the proof; only authors
+// edit; people delete any comment, agents only their own; other teams get not_found.
 func TestComments(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
@@ -59,8 +59,8 @@ func TestComments(t *testing.T) {
 	if len(c) != 2 || list.Msg.GetOpenCount() != 2 || c[0].GetNumber() != 1 || c[0].GetEvidenceId() != shot.GetId() || c[0].GetPin().GetX() != 0.25 || c[0].GetPin().GetY() != 0.75 || c[1].GetPin() != nil {
 		t.Fatalf("threads: %v", c)
 	}
-	if c[0].GetCanDelete() {
-		t.Fatal("agent may delete bob's comment")
+	if c[0].GetCanDelete() || c[0].GetCanEdit() {
+		t.Fatal("agent may delete or edit bob's comment")
 	}
 	reply, err := agent.AddComment(ctx, connect.NewRequest(&provav1.AddCommentRequest{ParentId: pinned.Msg.GetComment().GetId(), Body: "Moved the button", Resolve: true}))
 	if err != nil {
@@ -86,12 +86,54 @@ func TestComments(t *testing.T) {
 		t.Fatalf("reopen: %v %v", r, err)
 	}
 
-	// Alice deletes her agent's reply; bob may not.
-	if _, err := people.DeleteComment(ctx, connect.NewRequest(&provav1.DeleteCommentRequest{Id: reply.Msg.GetComment().GetId()})); code(err) != connect.CodePermissionDenied {
-		t.Fatalf("bob deleting the agent's reply: %v", err)
+	// Only the author edits: bob his thread, the agent its reply; not alice, who sponsors
+	// the agent, nor the agent on bob's thread.
+	alices := e.personComments("a.test", alice)
+	threadID, replyID := pinned.Msg.GetComment().GetId(), reply.Msg.GetComment().GetId()
+	if !pinned.Msg.GetComment().GetCanEdit() || pinned.Msg.GetComment().GetEditTime() != nil {
+		t.Fatalf("new comment: %v", pinned.Msg.GetComment())
 	}
-	if _, err := e.personComments("a.test", alice).DeleteComment(ctx, connect.NewRequest(&provav1.DeleteCommentRequest{Id: reply.Msg.GetComment().GetId()})); err != nil {
-		t.Fatalf("sponsor deleting: %v", err)
+	edited, err := people.EditComment(ctx, connect.NewRequest(&provav1.EditCommentRequest{Id: threadID, Body: " The button overlaps the title "}))
+	if err != nil || edited.Msg.GetComment().GetBody() != "The button overlaps the title" || edited.Msg.GetComment().GetEditTime() == nil {
+		t.Fatalf("author editing: %v %v", edited, err)
+	}
+	if _, err := agent.EditComment(ctx, connect.NewRequest(&provav1.EditCommentRequest{Id: replyID, Body: "Moved the button left"})); err != nil {
+		t.Fatalf("agent editing its reply: %v", err)
+	}
+	for name, try := range map[string]func() error{
+		"alice editing bob's thread": func() error {
+			_, err := alices.EditComment(ctx, connect.NewRequest(&provav1.EditCommentRequest{Id: threadID, Body: "x"}))
+			return err
+		},
+		"alice editing her agent's reply": func() error {
+			_, err := alices.EditComment(ctx, connect.NewRequest(&provav1.EditCommentRequest{Id: replyID, Body: "x"}))
+			return err
+		},
+		"agent editing bob's thread": func() error {
+			_, err := agent.EditComment(ctx, connect.NewRequest(&provav1.EditCommentRequest{Id: threadID, Body: "x"}))
+			return err
+		},
+		"agent deleting bob's thread": func() error {
+			_, err := agent.DeleteComment(ctx, connect.NewRequest(&provav1.DeleteCommentRequest{Id: threadID}))
+			return err
+		},
+	} {
+		if err := try(); code(err) != connect.CodePermissionDenied {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := people.EditComment(ctx, connect.NewRequest(&provav1.EditCommentRequest{Id: threadID, Body: "  "})); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("editing to empty: %v", err)
+	}
+	list, _ = alices.ListComments(ctx, connect.NewRequest(&provav1.ListCommentsRequest{ProofId: proof.GetId()}))
+	if th := list.Msg.GetComments()[0]; th.GetBody() != "The button overlaps the title" || th.GetEditTime() == nil || th.GetCanEdit() || !th.GetCanDelete() ||
+		th.GetReplies()[0].GetBody() != "Moved the button left" || th.GetReplies()[0].GetEditTime() == nil || th.GetReplies()[0].GetCanEdit() {
+		t.Fatalf("edited thread as alice sees it: %v", th)
+	}
+
+	// Any person deletes any comment: bob deletes alice's agent's reply.
+	if _, err := people.DeleteComment(ctx, connect.NewRequest(&provav1.DeleteCommentRequest{Id: replyID})); err != nil {
+		t.Fatalf("bob deleting the agent's reply: %v", err)
 	}
 
 	// Deleting the screenshot keeps the thread as a comment on the whole proof.
@@ -114,6 +156,12 @@ func TestComments(t *testing.T) {
 	}
 	if _, err := oc.ResolveComment(ctx, connect.NewRequest(&provav1.ResolveCommentRequest{Id: first.GetId(), Resolved: true})); code(err) != connect.CodeNotFound {
 		t.Fatalf("other team resolving: %v", err)
+	}
+	if _, err := oc.EditComment(ctx, connect.NewRequest(&provav1.EditCommentRequest{Id: first.GetId(), Body: "x"})); code(err) != connect.CodeNotFound {
+		t.Fatalf("other team editing: %v", err)
+	}
+	if _, err := oc.DeleteComment(ctx, connect.NewRequest(&provav1.DeleteCommentRequest{Id: first.GetId()})); code(err) != connect.CodeNotFound {
+		t.Fatalf("other team deleting: %v", err)
 	}
 }
 

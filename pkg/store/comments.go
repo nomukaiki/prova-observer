@@ -16,32 +16,31 @@ type Comment struct {
 	ParentID   uuid.UUID // uuid.Nil for a thread
 	EvidenceID uuid.UUID // uuid.Nil when not about a screenshot
 	// Pinned reports whether PinX and PinY (0..1 of the image size) are set.
-	Pinned     bool
-	PinX, PinY float64
-	Body       string
-	AuthorKind string
-	AuthorID   string
-	AuthorName string
-	// AuthorSponsorID is the person who sponsors the authoring agent (agents only).
-	AuthorSponsorID uuid.UUID
-	ResolvedAt      *time.Time
-	ResolvedByKind  string
-	ResolvedByID    string
-	ResolvedByName  string
-	CreatedAt       time.Time
+	Pinned         bool
+	PinX, PinY     float64
+	Body           string
+	AuthorKind     string
+	AuthorID       string
+	AuthorName     string
+	ResolvedAt     *time.Time
+	ResolvedByKind string
+	ResolvedByID   string
+	ResolvedByName string
+	CreatedAt      time.Time
+	// EditedAt is when the author last changed Body; nil if never.
+	EditedAt *time.Time
 }
 
 const commentCols = `c.id, c.org_id, c.proof_id, COALESCE(c.parent_id, '00000000-0000-0000-0000-000000000000'::uuid),
 	COALESCE(c.evidence_id, '00000000-0000-0000-0000-000000000000'::uuid), c.pin_x IS NOT NULL, COALESCE(c.pin_x, 0), COALESCE(c.pin_y, 0),
 	c.body, c.author_kind, c.author_id, c.author_name,
-	COALESCE((SELECT a.sponsor_user_id FROM agents a WHERE c.author_kind = 'agent' AND a.org_id = c.org_id AND a.id::text = c.author_id), '00000000-0000-0000-0000-000000000000'::uuid),
-	c.resolved_at, c.resolved_by_kind, c.resolved_by_id, c.resolved_by_name, c.created_at`
+	c.resolved_at, c.resolved_by_kind, c.resolved_by_id, c.resolved_by_name, c.created_at, c.edited_at`
 
 func scanComment(row pgx.Row) (Comment, error) {
 	var c Comment
 	err := row.Scan(&c.ID, &c.OrgID, &c.ProofID, &c.ParentID, &c.EvidenceID, &c.Pinned, &c.PinX, &c.PinY,
-		&c.Body, &c.AuthorKind, &c.AuthorID, &c.AuthorName, &c.AuthorSponsorID,
-		&c.ResolvedAt, &c.ResolvedByKind, &c.ResolvedByID, &c.ResolvedByName, &c.CreatedAt)
+		&c.Body, &c.AuthorKind, &c.AuthorID, &c.AuthorName,
+		&c.ResolvedAt, &c.ResolvedByKind, &c.ResolvedByID, &c.ResolvedByName, &c.CreatedAt, &c.EditedAt)
 	return c, notFound(err)
 }
 
@@ -117,6 +116,15 @@ func (s *Store) ResolveComment(ctx context.Context, org, thread uuid.UUID, resol
 		return ErrNotFound
 	}
 	return nil
+}
+
+// EditComment replaces a comment's text and records when; the same text changes nothing.
+func (s *Store) EditComment(ctx context.Context, org, id uuid.UUID, body string) (Comment, error) {
+	if _, err := s.PG.Exec(ctx, `UPDATE proof_comments SET body = $3, edited_at = now()
+		WHERE org_id = $1 AND id = $2 AND body IS DISTINCT FROM $3`, org, id, body); err != nil {
+		return Comment{}, err
+	}
+	return s.GetComment(ctx, org, id)
 }
 
 // DeleteComment deletes a comment and, for a thread, its replies.

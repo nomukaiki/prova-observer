@@ -47,6 +47,7 @@ var procedureScopes = map[string]string{
 	// Review comments (ADR 0023): anyone who can read the proof, agents included.
 	"AddComment":     auth.ScopeProofsWrite,
 	"ResolveComment": auth.ScopeProofsWrite,
+	"EditComment":    auth.ScopeProofsWrite,
 	"DeleteComment":  auth.ScopeProofsWrite,
 
 	"AddEvidence":    auth.ScopeEvidenceWrite,

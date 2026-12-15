@@ -43,6 +43,9 @@ const (
 	// CommentServiceResolveCommentProcedure is the fully-qualified name of the CommentService's
 	// ResolveComment RPC.
 	CommentServiceResolveCommentProcedure = "/prova.v1.CommentService/ResolveComment"
+	// CommentServiceEditCommentProcedure is the fully-qualified name of the CommentService's
+	// EditComment RPC.
+	CommentServiceEditCommentProcedure = "/prova.v1.CommentService/EditComment"
 	// CommentServiceDeleteCommentProcedure is the fully-qualified name of the CommentService's
 	// DeleteComment RPC.
 	CommentServiceDeleteCommentProcedure = "/prova.v1.CommentService/DeleteComment"
@@ -56,8 +59,10 @@ type CommentServiceClient interface {
 	AddComment(context.Context, *connect.Request[v1.AddCommentRequest]) (*connect.Response[v1.AddCommentResponse], error)
 	// Resolves or reopens a thread.
 	ResolveComment(context.Context, *connect.Request[v1.ResolveCommentRequest]) (*connect.Response[v1.ResolveCommentResponse], error)
-	// Deletes a comment (with its replies when it starts a thread). Allowed for its author,
-	// the person whose agent wrote it, and team admins.
+	// Changes the text of a comment or reply. Only its author may (ADR 0037).
+	EditComment(context.Context, *connect.Request[v1.EditCommentRequest]) (*connect.Response[v1.EditCommentResponse], error)
+	// Deletes a comment (with its replies when it starts a thread). Any person who can
+	// comment may; agents and API tokens delete only their own comments (ADR 0037).
 	DeleteComment(context.Context, *connect.Request[v1.DeleteCommentRequest]) (*connect.Response[v1.DeleteCommentResponse], error)
 }
 
@@ -90,6 +95,12 @@ func NewCommentServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(commentServiceMethods.ByName("ResolveComment")),
 			connect.WithClientOptions(opts...),
 		),
+		editComment: connect.NewClient[v1.EditCommentRequest, v1.EditCommentResponse](
+			httpClient,
+			baseURL+CommentServiceEditCommentProcedure,
+			connect.WithSchema(commentServiceMethods.ByName("EditComment")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteComment: connect.NewClient[v1.DeleteCommentRequest, v1.DeleteCommentResponse](
 			httpClient,
 			baseURL+CommentServiceDeleteCommentProcedure,
@@ -104,6 +115,7 @@ type commentServiceClient struct {
 	listComments   *connect.Client[v1.ListCommentsRequest, v1.ListCommentsResponse]
 	addComment     *connect.Client[v1.AddCommentRequest, v1.AddCommentResponse]
 	resolveComment *connect.Client[v1.ResolveCommentRequest, v1.ResolveCommentResponse]
+	editComment    *connect.Client[v1.EditCommentRequest, v1.EditCommentResponse]
 	deleteComment  *connect.Client[v1.DeleteCommentRequest, v1.DeleteCommentResponse]
 }
 
@@ -122,6 +134,11 @@ func (c *commentServiceClient) ResolveComment(ctx context.Context, req *connect.
 	return c.resolveComment.CallUnary(ctx, req)
 }
 
+// EditComment calls prova.v1.CommentService.EditComment.
+func (c *commentServiceClient) EditComment(ctx context.Context, req *connect.Request[v1.EditCommentRequest]) (*connect.Response[v1.EditCommentResponse], error) {
+	return c.editComment.CallUnary(ctx, req)
+}
+
 // DeleteComment calls prova.v1.CommentService.DeleteComment.
 func (c *commentServiceClient) DeleteComment(ctx context.Context, req *connect.Request[v1.DeleteCommentRequest]) (*connect.Response[v1.DeleteCommentResponse], error) {
 	return c.deleteComment.CallUnary(ctx, req)
@@ -135,8 +152,10 @@ type CommentServiceHandler interface {
 	AddComment(context.Context, *connect.Request[v1.AddCommentRequest]) (*connect.Response[v1.AddCommentResponse], error)
 	// Resolves or reopens a thread.
 	ResolveComment(context.Context, *connect.Request[v1.ResolveCommentRequest]) (*connect.Response[v1.ResolveCommentResponse], error)
-	// Deletes a comment (with its replies when it starts a thread). Allowed for its author,
-	// the person whose agent wrote it, and team admins.
+	// Changes the text of a comment or reply. Only its author may (ADR 0037).
+	EditComment(context.Context, *connect.Request[v1.EditCommentRequest]) (*connect.Response[v1.EditCommentResponse], error)
+	// Deletes a comment (with its replies when it starts a thread). Any person who can
+	// comment may; agents and API tokens delete only their own comments (ADR 0037).
 	DeleteComment(context.Context, *connect.Request[v1.DeleteCommentRequest]) (*connect.Response[v1.DeleteCommentResponse], error)
 }
 
@@ -165,6 +184,12 @@ func NewCommentServiceHandler(svc CommentServiceHandler, opts ...connect.Handler
 		connect.WithSchema(commentServiceMethods.ByName("ResolveComment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	commentServiceEditCommentHandler := connect.NewUnaryHandler(
+		CommentServiceEditCommentProcedure,
+		svc.EditComment,
+		connect.WithSchema(commentServiceMethods.ByName("EditComment")),
+		connect.WithHandlerOptions(opts...),
+	)
 	commentServiceDeleteCommentHandler := connect.NewUnaryHandler(
 		CommentServiceDeleteCommentProcedure,
 		svc.DeleteComment,
@@ -179,6 +204,8 @@ func NewCommentServiceHandler(svc CommentServiceHandler, opts ...connect.Handler
 			commentServiceAddCommentHandler.ServeHTTP(w, r)
 		case CommentServiceResolveCommentProcedure:
 			commentServiceResolveCommentHandler.ServeHTTP(w, r)
+		case CommentServiceEditCommentProcedure:
+			commentServiceEditCommentHandler.ServeHTTP(w, r)
 		case CommentServiceDeleteCommentProcedure:
 			commentServiceDeleteCommentHandler.ServeHTTP(w, r)
 		default:
@@ -200,6 +227,10 @@ func (UnimplementedCommentServiceHandler) AddComment(context.Context, *connect.R
 
 func (UnimplementedCommentServiceHandler) ResolveComment(context.Context, *connect.Request[v1.ResolveCommentRequest]) (*connect.Response[v1.ResolveCommentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.CommentService.ResolveComment is not implemented"))
+}
+
+func (UnimplementedCommentServiceHandler) EditComment(context.Context, *connect.Request[v1.EditCommentRequest]) (*connect.Response[v1.EditCommentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.CommentService.EditComment is not implemented"))
 }
 
 func (UnimplementedCommentServiceHandler) DeleteComment(context.Context, *connect.Request[v1.DeleteCommentRequest]) (*connect.Response[v1.DeleteCommentResponse], error) {
