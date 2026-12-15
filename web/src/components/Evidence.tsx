@@ -2,8 +2,9 @@ import { useState, type CSSProperties } from "react";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { PinMarkers } from "./Comments";
 import { EvidenceKind, EvidenceState, DataSource, type Evidence, type HttpExchange } from "../gen/prova/v1/evidence_pb";
-import { bytes, kindLabel, sourceLabel } from "../format";
+import { bytes, clock, kindLabel, sourceLabel } from "../format";
 import { Markdown } from "./Markdown";
+
 
 function prettyBody(body: string): string {
   try {
@@ -100,15 +101,24 @@ function SourceBadge({ e }: { e: Evidence }) {
  *  so a row's items share one height and fill the width (a justified layout): wide desktop
  *  shots get the whole row, tall phone shots sit side by side, and none is taller than the
  *  screen. */
-function Media({ e, onOpen, threads, onOpenPin }: { e: Evidence; onOpen?: (e: Evidence) => void; threads?: Comment[]; onOpenPin?: (t: Comment) => void }) {
+function Media({ e, onOpen, threads, onOpenPin }: { e: Evidence; onOpen?: (e: Evidence, at?: number) => void; threads?: Comment[]; onOpenPin?: (t: Comment) => void }) {
   const [ratio, setRatio] = useState(16 / 10);
   const fit = (w: number, h: number) => w > 0 && h > 0 && setRatio(w / h);
   const style = { "--ar": ratio.toFixed(4) } as CSSProperties;
   const video = e.kind === EvidenceKind.VIDEO;
+  const open = threads?.filter((t) => t.evidenceId === e.id && !t.resolved).length ?? 0;
   return (
     <figure className={`media ${video ? "is-video" : ""}`} style={style}>
       {video ? (
-        <video src={e.url} controls preload="metadata" onLoadedMetadata={(v) => fit(v.currentTarget.videoWidth, v.currentTarget.videoHeight)} />
+        <div className="media-frame media-video">
+          <button type="button" className="media-open" onClick={() => onOpen?.(e)} aria-label={`Open in the video viewer: ${e.title || "video"}`}>
+            {/* The first frame as a poster; the viewer plays it with its steps and comments. */}
+            <video src={`${e.url}#t=0.1`} preload="metadata" muted playsInline onLoadedMetadata={(v) => fit(v.currentTarget.videoWidth, v.currentTarget.videoHeight)} />
+            <span className="media-play" aria-hidden>
+              ▶
+            </span>
+          </button>
+        </div>
       ) : (
         <div className="media-frame">
           <button type="button" className="media-open" onClick={() => onOpen?.(e)} aria-label={`Open in the viewer: ${e.title || "screenshot"}`}>
@@ -120,7 +130,22 @@ function Media({ e, onOpen, threads, onOpenPin }: { e: Evidence; onOpen?: (e: Ev
       <figcaption>
         <span className="media-title">{e.title || (video ? "Video" : "Screenshot")}</span>
         <SourceBadge e={e} />
+        {video && open > 0 && (
+          <span className="pill tiny comments-pill">
+            {open} open comment{open === 1 ? "" : "s"}
+          </span>
+        )}
         {e.description && <span className="media-desc">{e.description}</span>}
+        {video && e.markers.length > 0 && (
+          <span className="media-chips" aria-label="Steps in this video">
+            {e.markers.map((m, i) => (
+              <button key={i} type="button" onClick={() => onOpen?.(e, Number(m.startMs) / 1000)} title="Open the video at this step">
+                <span className="marker-time">{clock(Number(m.startMs) / 1000)}</span>
+                {m.title}
+              </button>
+            ))}
+          </span>
+        )}
       </figcaption>
     </figure>
   );
@@ -130,7 +155,8 @@ function Media({ e, onOpen, threads, onOpenPin }: { e: Evidence; onOpen?: (e: Ev
  *  (requests, logs, notes, files) as cards. */
 export function EvidenceGroup({ items, onOpen, threads, onOpenPin }: {
   items: Evidence[];
-  onOpen?: (e: Evidence) => void;
+  /** Opens a screenshot or video in its viewer; at is where a video starts, in seconds. */
+  onOpen?: (e: Evidence, at?: number) => void;
   /** The proof's comment threads; open pins show on their screenshots. */
   threads?: Comment[];
   onOpenPin?: (t: Comment) => void;

@@ -33,11 +33,13 @@ type ResolveIn struct {
 }
 
 type AddCommentIn struct {
-	ProofID    string   `json:"proof_id"`
-	Body       string   `json:"body" jsonschema:"Markdown"`
-	EvidenceID string   `json:"evidence_id,omitempty" jsonschema:"a screenshot of the proof the comment is about (from get_proof)"`
-	X          *float64 `json:"x,omitempty" jsonschema:"with evidence_id: point on the screenshot, as a fraction of its width from the left (0 to 1)"`
-	Y          *float64 `json:"y,omitempty" jsonschema:"with evidence_id: point on the screenshot, as a fraction of its height from the top (0 to 1)"`
+	ProofID     string   `json:"proof_id"`
+	Body        string   `json:"body" jsonschema:"Markdown"`
+	EvidenceID  string   `json:"evidence_id,omitempty" jsonschema:"a screenshot of the proof the comment is about (from get_proof)"`
+	X           *float64 `json:"x,omitempty" jsonschema:"with evidence_id: point on the screenshot or video frame, as a fraction of its width from the left (0 to 1)"`
+	Y           *float64 `json:"y,omitempty" jsonschema:"with evidence_id: point on the screenshot or video frame, as a fraction of its height from the top (0 to 1)"`
+	FromSeconds *float64 `json:"from_seconds,omitempty" jsonschema:"with a video in evidence_id: where the stretch of video the comment is about starts, in seconds"`
+	ToSeconds   *float64 `json:"to_seconds,omitempty" jsonschema:"with from_seconds: where it ends, in seconds (default: from_seconds)"`
 }
 
 type pinView struct {
@@ -54,6 +56,22 @@ type imageView struct {
 	StepAction string `json:"step_action,omitempty"`
 	// URL downloads the screenshot for 15 minutes.
 	URL string `json:"url,omitempty"`
+}
+
+// videoView is the stretch of a video a comment is about.
+type videoView struct {
+	EvidenceID string `json:"evidence_id"`
+	Title      string `json:"title,omitempty"`
+	Step       int    `json:"step,omitempty"`
+	StepAction string `json:"step_action,omitempty"`
+	// URL downloads the video for 15 minutes.
+	URL         string  `json:"url,omitempty"`
+	From        string  `json:"from,omitempty"`
+	To          string  `json:"to,omitempty"`
+	FromSeconds float64 `json:"from_seconds"`
+	ToSeconds   float64 `json:"to_seconds"`
+	// Markers are the video's step markers that the stretch overlaps, e.g. "0:12.0 Click Save".
+	Markers []string `json:"markers,omitempty"`
 }
 
 type replyView struct {
@@ -73,6 +91,7 @@ type commentView struct {
 	Resolved   bool        `json:"resolved"`
 	ResolvedBy string      `json:"resolved_by,omitempty"`
 	Image      *imageView  `json:"image,omitempty"`
+	Video      *videoView  `json:"video,omitempty"`
 	Pin        *pinView    `json:"pin,omitempty"`
 	Replies    []replyView `json:"replies,omitempty"`
 	CreatedAt  string      `json:"created_at,omitempty"`
@@ -99,7 +118,7 @@ type CommentOut struct {
 	NextStep string      `json:"next_step,omitempty"`
 }
 
-const commentsHowTo = "Each comment is a reviewer's request. A comment with image and pin points at a spot on that screenshot (open image.url to see it); with image but no pin it is about the whole screenshot; without image, about the whole proof. Read the replies too: other reviewers may add to or change the request. edited_at means the author changed the text after writing it: follow the text as it is now. Make the changes, then resolve each thread you addressed with resolve_comment. Reply with reply_to_comment only when you disagree, cannot do what it asks, or need to ask something. Update the proof's evidence if the screenshots changed."
+const commentsHowTo = "Each comment is a reviewer's request. A comment with image and pin points at a spot on that screenshot (open image.url to see it); with image but no pin it is about the whole screenshot. A comment with video is about the stretch of that video from video.from to video.to (video.markers name the steps it overlaps); with a pin it points at a spot on the frame during that stretch. Without image or video, it is about the whole proof. Read the replies too: other reviewers may add to or change the request. edited_at means the author changed the text after writing it: follow the text as it is now. Make the changes, then resolve each thread you addressed with resolve_comment. Reply with reply_to_comment only when you disagree, cannot do what it asks, or need to ask something. Update the proof's evidence if the screenshots changed."
 
 func pinWords(x, y float64) string {
 	horiz := "center"
@@ -140,14 +159,25 @@ func viewComment(c *provav1.Comment, p *provav1.Proof) commentView {
 	v := commentView{ID: c.GetId(), Number: int(c.GetNumber()), Author: c.GetAuthor().GetDisplayName(), Body: c.GetBody(),
 		Resolved: c.GetResolved(), ResolvedBy: c.GetResolvedBy().GetDisplayName(), CreatedAt: stamp(c), EditedAt: edited(c)}
 	if id := c.GetEvidenceId(); id != "" {
-		v.Image = &imageView{EvidenceID: id}
+		var ev *provav1.Evidence
 		for _, e := range p.GetEvidence() {
 			if e.GetId() == id {
-				v.Image.Title, v.Image.Step, v.Image.URL = e.GetTitle(), int(e.GetStep()), e.GetUrl()
-				if s := int(e.GetStep()); s >= 1 && s <= len(p.GetSteps()) {
-					v.Image.StepAction = p.GetSteps()[s-1].GetAction()
-				}
+				ev = e
 			}
+		}
+		action := ""
+		if s := int(ev.GetStep()); s >= 1 && s <= len(p.GetSteps()) {
+			action = p.GetSteps()[s-1].GetAction()
+		}
+		if r := c.GetTimeRange(); r != nil || ev.GetKind() == provav1.EvidenceKind_EVIDENCE_KIND_VIDEO {
+			v.Video = &videoView{EvidenceID: id, Title: ev.GetTitle(), Step: int(ev.GetStep()), StepAction: action, URL: ev.GetUrl()}
+			if r != nil {
+				v.Video.From, v.Video.To = clock(r.GetStartMs()), clock(r.GetEndMs())
+				v.Video.FromSeconds, v.Video.ToSeconds = seconds(r.GetStartMs()), seconds(r.GetEndMs())
+				v.Video.Markers = markersDuring(ev.GetMarkers(), r.GetStartMs(), r.GetEndMs())
+			}
+		} else {
+			v.Image = &imageView{EvidenceID: id, Title: ev.GetTitle(), Step: int(ev.GetStep()), StepAction: action, URL: ev.GetUrl()}
 		}
 	}
 	if pin := c.GetPin(); pin != nil {
@@ -157,6 +187,22 @@ func viewComment(c *provav1.Comment, p *provav1.Proof) commentView {
 		v.Replies = append(v.Replies, replyView{ID: r.GetId(), Author: r.GetAuthor().GetDisplayName(), Body: r.GetBody(), CreatedAt: stamp(r), EditedAt: edited(r)})
 	}
 	return v
+}
+
+// markersDuring names the markers whose part of the video overlaps [from, to]: the one
+// playing at from, and every one that starts before to.
+func markersDuring(ms []*provav1.VideoMarker, from, to int64) []string {
+	var out []string
+	for i, m := range ms {
+		end := int64(math.MaxInt64)
+		if i+1 < len(ms) {
+			end = ms[i+1].GetStartMs()
+		}
+		if m.GetStartMs() <= to && end > from {
+			out = append(out, clock(m.GetStartMs())+" "+m.GetTitle())
+		}
+	}
+	return out
 }
 
 // proofOf reads the proof for its evidence; a failure leaves images without titles.
@@ -170,7 +216,7 @@ func proofOf(ctx context.Context, c *apiClient, id string) *provav1.Proof {
 
 func addCommentTools(srv *mcp.Server, c *apiClient) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_comments", Title: "List review comments",
-		Description: "Read the review comments on a proof: each thread with its author, text, replies, and, for comments pinned to a screenshot, the screenshot (title, step, download url) and the point on it. Use it when the user asks you to address the comments on a proof, then resolve each one you addressed with resolve_comment.",
+		Description: "Read the review comments on a proof: each thread with its author, text, replies, and, for comments pinned to a screenshot, the screenshot (title, step, download url) and the point on it; for comments on a video, the stretch of it (from, to, the step markers it overlaps) and the point on the frame. Use it when the user asks you to address the comments on a proof, then resolve each one you addressed with resolve_comment.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ListCommentsIn) (*mcp.CallToolResult, CommentsOut, error) {
 		res, err := c.comments.ListComments(ctx, connect.NewRequest(&provav1.ListCommentsRequest{ProofId: in.ProofID, OpenOnly: !in.IncludeResolved}))
@@ -212,7 +258,7 @@ func addCommentTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "add_comment", Title: "Add review comment",
-		Description: "Start a comment thread on a proof, optionally pinned to a point on one of its screenshots (evidence_id with x and y as fractions of the image size), for example to point the reviewer at something you could not change.",
+		Description: "Start a comment thread on a proof, optionally pinned to a point on one of its screenshots (evidence_id with x and y as fractions of the image size) or on a stretch of one of its videos (evidence_id with from_seconds and to_seconds, and x and y on the frame), for example to point the reviewer at something you could not change.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in AddCommentIn) (*mcp.CallToolResult, CommentOut, error) {
 		req := &provav1.AddCommentRequest{ProofId: in.ProofID, Body: in.Body, EvidenceId: in.EvidenceID}
@@ -221,6 +267,15 @@ func addCommentTools(srv *mcp.Server, c *apiClient) {
 			req.Pin = &provav1.Pin{X: *in.X, Y: *in.Y}
 		case in.X != nil || in.Y != nil:
 			return nil, CommentOut{}, errors.New("give both x and y, or neither")
+		}
+		if in.FromSeconds != nil {
+			to := *in.FromSeconds
+			if in.ToSeconds != nil {
+				to = *in.ToSeconds
+			}
+			req.TimeRange = &provav1.TimeRange{StartMs: int64(*in.FromSeconds*1000 + 0.5), EndMs: int64(to*1000 + 0.5)}
+		} else if in.ToSeconds != nil {
+			return nil, CommentOut{}, errors.New("to_seconds needs from_seconds")
 		}
 		res, err := c.comments.AddComment(ctx, connect.NewRequest(req))
 		if err != nil {
@@ -233,13 +288,14 @@ func addCommentTools(srv *mcp.Server, c *apiClient) {
 const addressComments = `Use Prova to read the review comments on proof %s (list_comments), make the changes they ask for, and resolve each comment you addressed (resolve_comment).
 
 - A comment with an image and a pin points at a spot on that screenshot: open the image url to see what the reviewer means.
+- A comment with a video is about the stretch of it from video.from to video.to (the step markers it overlaps are listed); a pin points at a spot on the frame during that stretch.
 - Reply (reply_to_comment) only when needed: you disagree, cannot do what it asks, or need to ask something.
 - When the change affects what the proof shows, run the scenario again and update the proof's evidence.`
 
 const addressRejection = `Proof %s was reviewed in Prova and sent back (changes requested or rejected). Use Prova to read why, fix it, and prove it again.
 
 1. get_proof: read review.verdict and review.note (what the reviewer wants), the steps and the evidence. changes_requested means the code needs work; rejected means the proof does not show the change works (wrong scenario, missing or unconvincing evidence).
-2. list_comments: read the open review comments; a comment with an image and a pin points at a spot on that screenshot.
+2. list_comments: read the open review comments; a comment with an image and a pin points at a spot on that screenshot, one with a video at a stretch of that video (from, to).
 3. Make the changes the review asks for.
 4. A reviewed proof never changes. Create a new proof with create_proof and supersedes set to %[1]q (it keeps the app and the pull requests), run the scenario again, attach fresh evidence and set its status.
 5. Resolve each comment you addressed on the reviewed proof (resolve_comment). Reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something.

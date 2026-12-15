@@ -986,6 +986,65 @@ h3.sub { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
 
 .team-logo { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); display: block; }
 
+/* Video viewer (ADR 0041): step markers on a timeline, speed, comments over a stretch. */
+.show-sm { display: none; }
+.video-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.video-stage { background: #0d0e14; }
+.video-frame { position: absolute; display: block; background: #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); pointer-events: none; }
+.video-bubble { display: flex; align-items: center; width: max-content; max-width: 18rem; min-width: 1.9rem; padding: 0 0.7rem 0 0.15rem; gap: 0.35rem; border-radius: 1rem 1rem 1rem 0.2rem; animation: bubble-in 0.15s ease-out; }
+.video-bubble:hover, .video-bubble.selected { transform: none; }
+.video-bubble-n { flex: none; display: grid; place-items: center; min-width: 1.4rem; font-weight: 700; }
+.video-bubble-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 0.8rem; }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .video-bubble { animation: none; } }
+.video-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; padding: 0.5rem 1rem 0.2rem; background: var(--surface); border-top: 1px solid var(--border); }
+.video-buttons { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.video-play { min-width: 3rem; justify-content: center; }
+.video-time { margin-left: 0.5rem; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.video-rates { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.video-rates button { font: inherit; font-size: 0.85rem; font-variant-numeric: tabular-nums; border: none; background: none; color: var(--text); cursor: pointer; padding: 0 0.55rem; min-height: 2rem; }
+.video-rates button + button { border-left: 1px solid var(--border); }
+.video-rates button:hover { background: var(--surface-2); }
+.video-rates button.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.timeline { padding: 0.35rem 1rem 0.8rem; background: var(--surface); }
+.timeline-comments { position: relative; height: calc(var(--lanes) * 1.5rem); margin-bottom: 0.25rem; }
+.timeline-comment { position: absolute; height: 1.25rem; padding: 0 0.35rem; border: none; border-radius: 0.6rem; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 0.72rem; font-weight: 700; text-align: left; cursor: pointer; overflow: hidden; }
+.timeline-comment.resolved { background: var(--muted); }
+.timeline-comment.selected { outline: 3px solid var(--accent-soft); }
+.timeline-draft { position: absolute; top: 0; height: 1.25rem; border-radius: 0.6rem; background: var(--good); opacity: 0.55; }
+.timeline-track { position: relative; height: 2.4rem; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; touch-action: none; }
+.timeline-track:focus-visible { outline: 2px solid var(--focus); }
+.timeline-step { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--accent); overflow: hidden; }
+.timeline-step.odd { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.timeline-step.on { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.timeline-step-label { position: absolute; left: 0.35rem; right: 0.2rem; top: 50%; transform: translateY(-50%); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); pointer-events: none; }
+.timeline-step.on .timeline-step-label { color: var(--accent-ink); font-weight: 600; }
+.timeline-played { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); border-radius: 0 2px 2px 0; pointer-events: none; }
+.timeline-head { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; }
+.timeline-hover { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 0.15rem 0.5rem; border-radius: 6px; font-size: 0.78rem; white-space: nowrap; pointer-events: none; z-index: 3; }
+.marker-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.marker-list button { width: 100%; display: flex; align-items: baseline; gap: 0.55rem; padding: 0.35rem 0.5rem; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 0.88rem; text-align: left; cursor: pointer; }
+.marker-list button:hover { background: var(--surface-2); }
+.marker-list button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.marker-time { font-variant-numeric: tabular-nums; color: var(--muted); flex: none; }
+.marker-title { flex: 1; min-width: 0; }
+.draft-range { display: flex; flex-direction: column; gap: 0.15rem; margin-bottom: 0.45rem; font-size: 0.88rem; }
+.draft-range-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+.thread-scope { display: inline-block; margin-top: 0.3rem; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.media-video { position: relative; }
+.media-video .media-open video { aspect-ratio: var(--ar); object-fit: contain; background: #000; border-radius: 0; }
+.media-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 3.6rem; height: 3.6rem; border-radius: 50%; background: rgba(10, 11, 18, 0.7); color: #fff; display: grid; place-items: center; font-size: 1.4rem; padding-left: 0.2rem; pointer-events: none; }
+.media-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; flex-basis: 100%; }
+.media-chips button { font: inherit; font-size: 0.78rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); padding: 0.05rem 0.55rem; cursor: pointer; }
+.media-chips button:hover { border-color: var(--accent); color: var(--accent-ink); }
+.media-chips .marker-time { margin-right: 0.3rem; }
+@media (max-width: 720px) {
+  .hide-sm + .show-sm { display: inline; }
+  .video-controls { padding: 0.4rem 0.6rem 0.2rem; }
+  .timeline { padding: 0.3rem 0.6rem 0.6rem; }
+  .video-bubble { max-width: 10rem; }
+}
+.thread-video { display: grid; place-items: center; height: 3rem; background: #0d0e14; color: #fff; font-size: 1rem; }
 /* Claude auto-connect (Settings > MCP clients, ADR 0040) */
 .auto-connect { margin-top: 1rem; }
 .auto-connect-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }

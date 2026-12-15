@@ -47,3 +47,23 @@ func TestViewCommentEdited(t *testing.T) {
 		t.Fatalf("edited: %+v", v)
 	}
 }
+
+func TestVideoCommentView(t *testing.T) {
+	p := &provav1.Proof{Steps: []*provav1.ProofStep{{Action: "Sign in"}}, Evidence: []*provav1.Evidence{{
+		Id: "v1", Kind: provav1.EvidenceKind_EVIDENCE_KIND_VIDEO, Title: "Flow", Step: 1, Url: "https://x/blobs/v1",
+		Markers: []*provav1.VideoMarker{{StartMs: 0, Title: "Open"}, {StartMs: 3000, Title: "Type"}, {StartMs: 6500, Title: "Click Sign in"}, {StartMs: 9000, Title: "Done"}},
+	}}}
+	v := viewComment(&provav1.Comment{Id: "c", EvidenceId: "v1", Pin: &provav1.Pin{X: 0.4, Y: 0.6}, TimeRange: &provav1.TimeRange{StartMs: 3200, EndMs: 6600}}, p)
+	if v.Image != nil || v.Video == nil {
+		t.Fatalf("a video comment should carry video, not image: %+v", v)
+	}
+	if v.Video.From != "0:03.2" || v.Video.To != "0:06.6" || v.Video.FromSeconds != 3.2 || v.Video.StepAction != "Sign in" {
+		t.Fatalf("video view: %+v", v.Video)
+	}
+	if got := v.Video.Markers; len(got) != 2 || got[0] != "0:03.0 Type" || got[1] != "0:06.5 Click Sign in" {
+		t.Fatalf("markers during: %v", got)
+	}
+	if clock(3723400) != "1:02:03.4" {
+		t.Fatal(clock(3723400))
+	}
+}

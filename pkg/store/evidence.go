@@ -38,18 +38,32 @@ type Evidence struct {
 	Text        string
 	HTTP        *HTTPExchange
 	State       string
-	CreatedAt   time.Time
+	// Markers are where each step starts in a video, ordered by StartMS (ADR 0041).
+	Markers   []VideoMarker
+	CreatedAt time.Time
 }
 
-const evidenceCols = `id, org_id, proof_id, step, kind, title, description, data_source, content_type, size_bytes, sha256, storage_key, body_text, body_json, state, created_at`
+// VideoMarker is a moment in a video where one of the steps it shows starts.
+type VideoMarker struct {
+	StartMS int64  `json:"start_ms"`
+	Title   string `json:"title"`
+	Step    int    `json:"step,omitempty"`
+}
+
+const evidenceCols = `id, org_id, proof_id, step, kind, title, description, data_source, content_type, size_bytes, sha256, storage_key, body_text, body_json, state, markers, created_at`
 
 func scanEvidence(row pgx.Row) (Evidence, error) {
 	var e Evidence
-	var body []byte
+	var body, markers []byte
 	err := row.Scan(&e.ID, &e.OrgID, &e.ProofID, &e.Step, &e.Kind, &e.Title, &e.Description, &e.DataSource, &e.ContentType, &e.SizeBytes, &e.SHA256,
-		&e.StorageKey, &e.Text, &body, &e.State, &e.CreatedAt)
+		&e.StorageKey, &e.Text, &body, &e.State, &markers, &e.CreatedAt)
 	if err != nil {
 		return e, notFound(err)
+	}
+	if len(markers) > 0 {
+		if err := json.Unmarshal(markers, &e.Markers); err != nil {
+			return e, err
+		}
 	}
 	if len(body) > 0 {
 		e.HTTP = &HTTPExchange{}
@@ -82,6 +96,10 @@ func (s *Store) CreateEvidence(ctx context.Context, e Evidence) (Evidence, error
 			return e, err
 		}
 	}
+	markers, err := markersJSON(e.Markers)
+	if err != nil {
+		return e, err
+	}
 	tx, err := s.PG.Begin(ctx)
 	if err != nil {
 		return e, err
@@ -94,14 +112,37 @@ func (s *Store) CreateEvidence(ctx context.Context, e Evidence) (Evidence, error
 	if tag.RowsAffected() == 0 {
 		return e, ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO evidence (`+evidenceCols+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, now())`,
-		e.ID, e.OrgID, e.ProofID, e.Step, e.Kind, e.Title, e.Description, e.DataSource, e.ContentType, e.SizeBytes, e.SHA256, e.StorageKey, e.Text, body, e.State); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO evidence (`+evidenceCols+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, now())`,
+		e.ID, e.OrgID, e.ProofID, e.Step, e.Kind, e.Title, e.Description, e.DataSource, e.ContentType, e.SizeBytes, e.SHA256, e.StorageKey, e.Text, body, e.State, markers); err != nil {
 		return e, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return e, err
 	}
 	return s.GetEvidence(ctx, e.OrgID, e.ID)
+}
+
+func markersJSON(m []VideoMarker) ([]byte, error) {
+	if len(m) == 0 {
+		return nil, nil
+	}
+	return json.Marshal(m)
+}
+
+// SetVideoMarkers replaces the markers of a video of the team (none clears them).
+func (s *Store) SetVideoMarkers(ctx context.Context, org, id uuid.UUID, m []VideoMarker) (Evidence, error) {
+	b, err := markersJSON(m)
+	if err != nil {
+		return Evidence{}, err
+	}
+	var proof uuid.UUID
+	if err := s.PG.QueryRow(ctx, `UPDATE evidence SET markers = $3 WHERE org_id = $1 AND id = $2 AND kind = 'video' RETURNING proof_id`, org, id, b).Scan(&proof); err != nil {
+		return Evidence{}, notFound(err)
+	}
+	if _, err := s.PG.Exec(ctx, `UPDATE proofs SET updated_at = now() WHERE org_id = $1 AND id = $2`, org, proof); err != nil {
+		return Evidence{}, err
+	}
+	return s.GetEvidence(ctx, org, id)
 }
 
 // GetEvidence returns an evidence item of the team.

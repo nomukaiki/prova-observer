@@ -2,7 +2,8 @@
 //
 // Source: prova/v1/comment.proto
 
-// Review comments on proofs, optionally pinned to a point on a screenshot.
+// Review comments on proofs, optionally pinned to a point on a screenshot or on a stretch
+// of a video.
 package provav1connect
 
 import (

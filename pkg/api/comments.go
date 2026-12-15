@@ -69,8 +69,8 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 		if err != nil {
 			return nil, err
 		}
-		if m.GetEvidenceId() != "" || m.GetPin() != nil {
-			return nil, invalid("a reply takes no evidence_id or pin; they belong to the thread")
+		if m.GetEvidenceId() != "" || m.GetPin() != nil || m.GetTimeRange() != nil {
+			return nil, invalid("a reply takes no evidence_id, pin or time_range; they belong to the thread")
 		}
 		if m.GetProofId() != "" && m.GetProofId() != parent.ProofID.String() {
 			return nil, invalid("parent_id is a comment on another proof")
@@ -92,12 +92,21 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 		}
 		if pin := m.GetPin(); pin != nil {
 			if c.EvidenceID == uuid.Nil {
-				return nil, invalid("a pin needs evidence_id: the screenshot it points at")
+				return nil, invalid("a pin needs evidence_id: the screenshot or video it points at")
 			}
 			if !unit(pin.GetX()) || !unit(pin.GetY()) {
 				return nil, invalid("pin.x and pin.y are fractions of the image size, from 0 to 1")
 			}
 			c.Pinned, c.PinX, c.PinY = true, pin.GetX(), pin.GetY()
+		}
+		if r := m.GetTimeRange(); r != nil {
+			if c.EvidenceID == uuid.Nil {
+				return nil, invalid("a time_range needs evidence_id: the video it is about")
+			}
+			if r.GetStartMs() < 0 || r.GetEndMs() < r.GetStartMs() || r.GetEndMs() > maxVideoMS {
+				return nil, invalid("time_range is milliseconds from the start of the video, with end_ms not before start_ms")
+			}
+			c.Timed, c.StartMS, c.EndMS = true, r.GetStartMs(), r.GetEndMs()
 		}
 	}
 	if _, err := s.loadWritable(ctx, c.ProofID.String()); err != nil {
@@ -108,8 +117,13 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 		if err != nil || e.ProofID != c.ProofID {
 			return nil, storeErr(store.ErrNotFound, "evidence")
 		}
-		if c.Pinned && e.Kind != "screenshot" {
-			return nil, invalid("pins go on screenshots; leave out pin to comment on a %s", e.Kind)
+		switch {
+		case c.Timed && e.Kind != "video":
+			return nil, invalid("time_range is for videos; leave it out to comment on a %s", e.Kind)
+		case c.Pinned && e.Kind == "video" && !c.Timed:
+			return nil, invalid("a pin on a video needs time_range: the stretch of the video it points at")
+		case c.Pinned && e.Kind != "screenshot" && e.Kind != "video":
+			return nil, invalid("pins go on screenshots and videos; leave out pin to comment on a %s", e.Kind)
 		}
 	}
 	saved, err := s.st.CreateComment(ctx, c)
@@ -269,6 +283,9 @@ func (s *Server) toComment(p *auth.Principal, c store.Comment) *provav1.Comment 
 		out.EvidenceId = c.EvidenceID.String()
 		if c.Pinned {
 			out.Pin = &provav1.Pin{X: c.PinX, Y: c.PinY}
+		}
+		if c.Timed {
+			out.TimeRange = &provav1.TimeRange{StartMs: c.StartMS, EndMs: c.EndMS}
 		}
 	}
 	if c.ResolvedAt != nil {

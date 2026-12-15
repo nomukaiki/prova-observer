@@ -18,6 +18,9 @@ service EvidenceService {
   rpc GetUpload(GetUploadRequest) returns (GetUploadResponse) {}
   // One evidence item with a fresh playback URL.
   rpc GetEvidence(GetEvidenceRequest) returns (GetEvidenceResponse) {}
+  // Replaces the step markers of a video (ADR 0041), for example once the agent knows
+  // where each step starts. Not allowed once the proof is reviewed.
+  rpc SetVideoMarkers(SetVideoMarkersRequest) returns (SetVideoMarkersResponse) {}
   // Deletes an evidence item and its bytes.
   rpc DeleteEvidence(DeleteEvidenceRequest) returns (DeleteEvidenceResponse) {}
 }
@@ -71,6 +74,17 @@ message HttpExchange {
   int64 duration_ms = 8;
 }
 
+// A moment in a video where one of the steps it shows starts (a chapter). The viewer lists
+// a video's markers on its timeline, so reviewers jump between steps (ADR 0041).
+message VideoMarker {
+  // Offset from the start of the video, in milliseconds.
+  int64 start_ms = 1;
+  // What happens from here, e.g. "Click Save". At most 200 characters.
+  string title = 2;
+  // The proof step (1-based) this part of the video shows; 0 when none.
+  int32 step = 3;
+}
+
 // A piece of evidence.
 message Evidence {
   string id = 1;
@@ -95,6 +109,8 @@ message Evidence {
   // Set only for ready images and videos flagged synthetic, when the deployment allows
   // embeds. Anyone with the URL can fetch the bytes until the evidence is deleted.
   string embed_url = 16;
+  // Videos only: where each step starts, ordered by start_ms.
+  repeated VideoMarker markers = 17;
 }
 
 // Request of EvidenceService.AddEvidence.
@@ -111,6 +127,8 @@ message AddEvidenceRequest {
   // For screenshots and small files, at most 8 MiB.
   bytes content = 9;
   string content_type = 10;
+  // Videos only: where each step starts (at most 100).
+  repeated VideoMarker markers = 11;
 }
 
 // Response of EvidenceService.AddEvidence.
@@ -129,6 +147,8 @@ message CreateUploadRequest {
   string content_type = 7;
   int64 size_bytes = 8;
   string filename = 9;
+  // Videos only: where each step starts (at most 100).
+  repeated VideoMarker markers = 10;
 }
 
 // Response of EvidenceService.CreateUpload.
@@ -163,6 +183,19 @@ message GetEvidenceRequest {
 
 // Response of EvidenceService.GetEvidence.
 message GetEvidenceResponse {
+  Evidence evidence = 1;
+}
+
+// Request of EvidenceService.SetVideoMarkers.
+message SetVideoMarkersRequest {
+  // The video.
+  string id = 1;
+  // The new markers (at most 100); empty removes them.
+  repeated VideoMarker markers = 2;
+}
+
+// Response of EvidenceService.SetVideoMarkers.
+message SetVideoMarkersResponse {
   Evidence evidence = 1;
 }
 

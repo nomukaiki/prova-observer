@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"mime"
 	"net/http"
+	"sort"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -54,6 +56,40 @@ type evidenceMeta struct {
 	kind        provav1.EvidenceKind
 	title, desc string
 	source      provav1.DataSource
+	markers     []*provav1.VideoMarker
+}
+
+const (
+	maxMarkers     = 100
+	maxMarkerTitle = 200
+	// maxVideoMS bounds marker and comment times: no proof video runs for a day.
+	maxVideoMS = 24 * 3600 * 1000
+)
+
+// videoMarkers validates a video's step markers and returns them ordered by start time.
+func videoMarkers(in []*provav1.VideoMarker, steps int) ([]store.VideoMarker, error) {
+	if len(in) > maxMarkers {
+		return nil, invalid("a video takes at most %d markers", maxMarkers)
+	}
+	out := make([]store.VideoMarker, 0, len(in))
+	for i, m := range in {
+		title := strings.TrimSpace(m.GetTitle())
+		if title == "" {
+			return nil, invalid("markers[%d].title is required: say what happens from that moment", i)
+		}
+		if err := validateText(fmt.Sprintf("markers[%d].title", i), title, maxMarkerTitle); err != nil {
+			return nil, err
+		}
+		if m.GetStartMs() < 0 || m.GetStartMs() > maxVideoMS {
+			return nil, invalid("markers[%d].start_ms must be between 0 and %d (milliseconds from the start of the video)", i, maxVideoMS)
+		}
+		if m.GetStep() < 0 || int(m.GetStep()) > steps {
+			return nil, invalid("markers[%d].step must be 0 (none) or 1..%d", i, steps)
+		}
+		out = append(out, store.VideoMarker{StartMS: m.GetStartMs(), Title: title, Step: int(m.GetStep())})
+	}
+	sort.SliceStable(out, func(a, b int) bool { return out[a].StartMS < out[b].StartMS })
+	return out, nil
 }
 
 // prepare validates the common evidence fields and returns the writable proof.
@@ -75,16 +111,23 @@ func (s *Server) prepare(ctx context.Context, m evidenceMeta) (store.Proof, stor
 	if m.step < 0 || int(m.step) > len(pr.Steps) {
 		return pr, store.Evidence{}, invalid("step must be 0 (the whole proof) or 1..%d", len(pr.Steps))
 	}
+	if len(m.markers) > 0 && kind != "video" {
+		return pr, store.Evidence{}, invalid("markers are for videos; leave them out of a %s", kind)
+	}
+	markers, err := videoMarkers(m.markers, len(pr.Steps))
+	if err != nil {
+		return pr, store.Evidence{}, err
+	}
 	return pr, store.Evidence{
 		ID: store.NewEvidenceID(), OrgID: pr.OrgID, ProofID: pr.ID, Step: int(m.step), Kind: kind,
-		Title: m.title, Description: m.desc, DataSource: sourceNames[m.source],
+		Title: m.title, Description: m.desc, DataSource: sourceNames[m.source], Markers: markers,
 	}, nil
 }
 
 // AddEvidence implements EvidenceService: inline evidence up to Limits.MaxInlineBytes.
 func (s *Server) AddEvidence(ctx context.Context, req *connect.Request[provav1.AddEvidenceRequest]) (*connect.Response[provav1.AddEvidenceResponse], error) {
 	m := req.Msg
-	pr, e, err := s.prepare(ctx, evidenceMeta{m.GetProofId(), m.GetStep(), m.GetKind(), m.GetTitle(), m.GetDescription(), m.GetDataSource()})
+	pr, e, err := s.prepare(ctx, evidenceMeta{m.GetProofId(), m.GetStep(), m.GetKind(), m.GetTitle(), m.GetDescription(), m.GetDataSource(), m.GetMarkers()})
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +202,7 @@ func (s *Server) AddEvidence(ctx context.Context, req *connect.Request[provav1.A
 // uploading and a tus upload to send its bytes to.
 func (s *Server) CreateUpload(ctx context.Context, req *connect.Request[provav1.CreateUploadRequest]) (*connect.Response[provav1.CreateUploadResponse], error) {
 	m := req.Msg
-	pr, e, err := s.prepare(ctx, evidenceMeta{m.GetProofId(), m.GetStep(), m.GetKind(), m.GetTitle(), m.GetDescription(), m.GetDataSource()})
+	pr, e, err := s.prepare(ctx, evidenceMeta{m.GetProofId(), m.GetStep(), m.GetKind(), m.GetTitle(), m.GetDescription(), m.GetDataSource(), m.GetMarkers()})
 	if err != nil {
 		return nil, err
 	}
@@ -237,6 +280,36 @@ func (s *Server) GetEvidence(ctx context.Context, req *connect.Request[provav1.G
 		return nil, storeErr(store.ErrNotFound, "evidence")
 	}
 	return connect.NewResponse(&provav1.GetEvidenceResponse{Evidence: s.toEvidence(s.publicURL(ctx), e)}), nil
+}
+
+// SetVideoMarkers implements EvidenceService: it replaces a video's step markers.
+func (s *Server) SetVideoMarkers(ctx context.Context, req *connect.Request[provav1.SetVideoMarkersRequest]) (*connect.Response[provav1.SetVideoMarkersResponse], error) {
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	p := principal(ctx)
+	e, err := s.st.GetEvidence(ctx, p.OrgID, id)
+	if err != nil {
+		return nil, storeErr(err, "evidence")
+	}
+	pr, err := s.loadUnreviewed(ctx, e.ProofID.String())
+	if err != nil {
+		return nil, err
+	}
+	if e.Kind != "video" {
+		return nil, invalid("markers are for videos; this evidence is a %s", e.Kind)
+	}
+	markers, err := videoMarkers(req.Msg.GetMarkers(), len(pr.Steps))
+	if err != nil {
+		return nil, err
+	}
+	saved, err := s.st.SetVideoMarkers(ctx, p.OrgID, id, markers)
+	if err != nil {
+		return nil, storeErr(err, "evidence")
+	}
+	s.touch(ctx, e.ProofID)
+	return connect.NewResponse(&provav1.SetVideoMarkersResponse{Evidence: s.toEvidence(s.publicURL(ctx), saved)}), nil
 }
 
 // DeleteEvidence implements EvidenceService.
