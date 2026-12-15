@@ -34,6 +34,7 @@ import {
 import { SlackSettings } from "../components/Slack";
 import {
   GitHubConnectedBanner,
+  GitHubMark,
   GitHubSettingsLink,
 } from "../components/GitHubApp";
 
@@ -1134,8 +1135,9 @@ const workflowModes = [
 const modeLabel = (m: string) =>
   workflowModes.find((x) => x.value === m)?.label ?? m;
 
+type Actor = "User" | "Agent" | "Prova" | "GitHub";
 type FlowStep = {
-  who: "Agent" | "Prova" | "You" | "GitHub";
+  who: Actor[];
   what: string;
   ci?: "run" | "skip";
   loop?: boolean;
@@ -1145,38 +1147,75 @@ type FlowStep = {
 function flowSteps(mode: string): FlowStep[] {
   const draft = mode !== "ready";
   const steps: FlowStep[] = [
-    { who: "Agent", what: "Changes the code and checks it locally" },
-    { who: "Prova", what: "Receives the agent's proof" },
-    { who: "Agent", what: "Commits and pushes the branch" },
+    { who: ["User", "Agent"], what: "Change the code and check it locally" },
+    { who: ["Prova"], what: "Receives the agent's proof" },
+    { who: ["Agent"], what: "Commits and pushes the branch" },
     draft
-      ? { who: "Agent", what: "Opens the pull request as a draft", ci: "skip" }
+      ? {
+          who: ["Agent"],
+          what: "Opens the pull request as a draft",
+          ci: "skip",
+        }
       : {
-          who: "Agent",
+          who: ["Agent"],
           what: "Opens the pull request, ready for review",
           ci: "run",
         },
-    { who: "You", what: "Review the proof in Prova" },
+    { who: ["User"], what: "Reviews the proof in Prova" },
     {
-      who: "Agent",
-      what: draft
-        ? "Pushes fixes and a new proof to the draft, until you approve"
-        : "Pushes fixes and a new proof, until you approve",
+      who: ["Agent"],
+      what: "Pushes fixes and a new proof until it is approved",
       ci: draft ? "skip" : "run",
       loop: true,
     },
   ];
   if (draft)
     steps.push({
-      who: "You",
-      what: "Mark the pull request ready for review",
+      who: ["User"],
+      what: "Marks the pull request ready for review",
       ci: "run",
     });
   steps.push(
     mode === "draft-automerge"
-      ? { who: "GitHub", what: "Merges it once every check has passed" }
-      : { who: "You", what: "Merge the pull request" },
+      ? { who: ["GitHub"], what: "Merges it once every check has passed" }
+      : { who: ["User"], what: "Merges the pull request" },
   );
   return steps;
+}
+
+/** The icon for who acts in a flow step. */
+function ActorIcon({ who }: { who: Actor }) {
+  const svg = {
+    width: 16,
+    height: 16,
+    viewBox: "0 0 16 16",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  switch (who) {
+    case "GitHub":
+      return <GitHubMark size={15} />;
+    case "Prova":
+      return <img src="/logo.svg" alt="" width={16} height={16} />;
+    case "Agent":
+      return (
+        <svg {...svg}>
+          <rect x="2.5" y="5" width="11" height="8.5" rx="2" />
+          <path d="M8 5V2.5M6 9h.01M10 9h.01M6.5 11.5h3" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...svg}>
+          <circle cx="8" cy="5.2" r="2.7" />
+          <path d="M2.8 14c.6-2.7 2.7-4.3 5.2-4.3s4.6 1.6 5.2 4.3" />
+        </svg>
+      );
+  }
 }
 
 /** A diagram of how a change flows under each mode in use. */
@@ -1221,8 +1260,17 @@ function WorkflowFlow({
       <ol className="flow" aria-label={`Steps under ${modeLabel(shown)}`}>
         {steps.map((s, i) => (
           <li key={i} className={s.loop ? "loop" : undefined}>
-            <span className={`flow-who who-${s.who.toLowerCase()}`}>
-              {s.who}
+            <span className="flow-who">
+              {s.who.map((w) => (
+                <span
+                  key={w}
+                  className={`flow-actor who-${w.toLowerCase()}`}
+                  title={w}
+                >
+                  <ActorIcon who={w} />
+                  {w}
+                </span>
+              ))}
             </span>
             <span className="flow-what">
               {s.loop && <span aria-label="repeats">↻ </span>}

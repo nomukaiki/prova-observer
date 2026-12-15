@@ -18,13 +18,13 @@ function isTeamAdmin(me: GetMeResponse) {
  * (/github/install), GitHub sends the person back to Settings > GitHub.
  */
 /** GitHub's mark (Octicon mark-github), for the install button. */
-function GitHubMark() {
+export function GitHubMark({ size = 18 }: { size?: number }) {
   return (
     <svg
       className="github-mark"
       viewBox="0 0 16 16"
-      width="18"
-      height="18"
+      width={size}
+      height={size}
       aria-hidden="true"
     >
       <path

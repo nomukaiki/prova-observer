@@ -560,13 +560,15 @@ td .pr-state { margin-left: 0; }
 .repo-workflow code { font-size: 0.95em; background: none; padding: 0; }
 .pr-workflow + h3 { margin-top: 1.5rem; }
 .pr-workflow ~ h3 { margin-top: 1.5rem; }
-.flow { list-style: none; max-width: 40rem; margin: 0.5rem 0 0.75rem; padding: 0; counter-reset: flow; }
+.flow { list-style: none; max-width: 46rem; margin: 0.5rem 0 0.75rem; padding: 0; counter-reset: flow; }
 .flow li { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.35rem 0 0.35rem 2.1rem; counter-increment: flow; }
 .flow li::before { content: counter(flow); position: absolute; left: 0; top: 0.4rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; z-index: 1; }
 .flow li:not(:last-child)::after { content: ""; position: absolute; left: 0.7rem; top: 1.6rem; bottom: -0.45rem; border-left: 1px solid var(--border); }
 .flow li.loop::before { border-style: dashed; }
-.flow-who { min-width: 3.6rem; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-.flow-who.who-you { color: var(--accent-ink); }
+.flow-who { display: inline-flex; gap: 0.3rem; min-width: 9.4rem; }
+.flow-actor { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; font-weight: 600; color: var(--text-2); background: var(--surface-2); border-radius: 999px; padding: 0.1rem 0.5rem 0.1rem 0.35rem; }
+.flow-actor svg, .flow-actor img { flex: none; }
+.flow-actor.who-user { color: var(--accent-ink); background: var(--accent-soft); }
 .flow-what { flex: 0 1 auto; }
 .pill.warn { background: var(--warn-bg); border-color: transparent; color: var(--warn); }
 .switch { appearance: none; flex: none; width: 2.4rem; height: 1.35rem; border-radius: 999px; background: var(--border); position: relative; cursor: pointer; padding: 0; border: none; transition: background 0.15s; }

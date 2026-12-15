@@ -21,7 +21,7 @@ Applications → the app → **PR workflow**: one mode for all its repositories,
 another for a single repository. Editors of the application change it.
 
 Under the settings, **How a change flows** draws the steps for each mode in use: who acts
-(agent, Prova, you, GitHub), from the change and its proof to the merge, and which steps run
+(user, agent, Prova, GitHub, each with an icon), from the change and its proof to the merge, and which steps run
 GitHub Actions. With overrides, one tab per mode lists the repositories it covers.
 
 ## How agents follow it
