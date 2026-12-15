@@ -10,7 +10,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
-// TestVideoMarkersAndTimedComments (ADR 0040): agents mark where each step starts in a
+// TestVideoMarkersAndTimedComments (ADR 0041): agents mark where each step starts in a
 // video (ordered by time, checked); reviewers pin comments to a stretch of the video; agents
 // read the stretch back; replies and screenshots take no time range.
 func TestVideoMarkersAndTimedComments(t *testing.T) {

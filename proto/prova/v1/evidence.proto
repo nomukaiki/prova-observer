@@ -18,7 +18,7 @@ service EvidenceService {
   rpc GetUpload(GetUploadRequest) returns (GetUploadResponse) {}
   // One evidence item with a fresh playback URL.
   rpc GetEvidence(GetEvidenceRequest) returns (GetEvidenceResponse) {}
-  // Replaces the step markers of a video (ADR 0040), for example once the agent knows
+  // Replaces the step markers of a video (ADR 0041), for example once the agent knows
   // where each step starts. Not allowed once the proof is reviewed.
   rpc SetVideoMarkers(SetVideoMarkersRequest) returns (SetVideoMarkersResponse) {}
   // Deletes an evidence item and its bytes.
@@ -75,7 +75,7 @@ message HttpExchange {
 }
 
 // A moment in a video where one of the steps it shows starts (a chapter). The viewer lists
-// a video's markers on its timeline, so reviewers jump between steps (ADR 0040).
+// a video's markers on its timeline, so reviewers jump between steps (ADR 0041).
 message VideoMarker {
   // Offset from the start of the video, in milliseconds.
   int64 start_ms = 1;

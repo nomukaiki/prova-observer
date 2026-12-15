@@ -30,7 +30,7 @@ type Comment struct {
 	// EditedAt is when the author last changed Body; nil if never.
 	EditedAt *time.Time
 	// Timed reports whether StartMS and EndMS (milliseconds into a video) are set: the
-	// stretch of the video the thread is about (ADR 0040).
+	// stretch of the video the thread is about (ADR 0041).
 	Timed          bool
 	StartMS, EndMS int64
 }

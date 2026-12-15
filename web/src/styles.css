@@ -986,7 +986,7 @@ h3.sub { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
 
 .team-logo { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); display: block; }
 
-/* Video viewer (ADR 0040): step markers on a timeline, speed, comments over a stretch. */
+/* Video viewer (ADR 0041): step markers on a timeline, speed, comments over a stretch. */
 .show-sm { display: none; }
 .video-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .video-stage { background: #0d0e14; }

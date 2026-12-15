@@ -38,7 +38,7 @@ type Evidence struct {
 	Text        string
 	HTTP        *HTTPExchange
 	State       string
-	// Markers are where each step starts in a video, ordered by StartMS (ADR 0040).
+	// Markers are where each step starts in a video, ordered by StartMS (ADR 0041).
 	Markers   []VideoMarker
 	CreatedAt time.Time
 }

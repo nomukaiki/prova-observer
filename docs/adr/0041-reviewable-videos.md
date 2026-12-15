@@ -1,4 +1,4 @@
-# 0040. Reviewable videos: step markers and comments over a stretch of video
+# 0041. Reviewable videos: step markers and comments over a stretch of video
 
 Status: Accepted (2026-12-15)
 
@@ -13,7 +13,7 @@ timeline: its bubble should stay visible for as long as the image it refers to d
 
 ## Decision
 - **Step markers.** `Evidence.markers` (`VideoMarker`: `start_ms`, `title`, optional proof
-  `step`), stored as JSON in `evidence.markers` (migration 0019), ordered by time, at most 100
+  `step`), stored as JSON in `evidence.markers` (migration 0020), ordered by time, at most 100
   per video, titles up to 200 characters. Agents send them with `AddEvidence` and
   `CreateUpload` (MCP `add_evidence` and `start_upload` take `markers` with `at_seconds`), or
   later with the new `EvidenceService.SetVideoMarkers` (MCP `set_video_markers`,
@@ -21,7 +21,7 @@ timeline: its bubble should stay visible for as long as the image it refers to d
   The skill, MCP instructions and `prove_change` prompt tell agents to note the time each step
   starts while recording and send it.
 - **Comments over a stretch of video.** `Comment.time_range` (`TimeRange`: `start_ms`,
-  `end_ms`), in `proof_comments.time_start_ms` / `time_end_ms` (migration 0019). A thread on a
+  `end_ms`), in `proof_comments.time_start_ms` / `time_end_ms` (migration 0020). A thread on a
   video may have a time range; a pin on a video needs one. Replies, screenshots and comments
   without a video take none. A comment on a video without a range is about the whole video.
 - **How long a comment shows** is decided in the browser when the comment is placed: a hidden

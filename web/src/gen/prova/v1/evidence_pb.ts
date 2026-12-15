@@ -97,7 +97,7 @@ export const HttpExchangeSchema: GenMessage<HttpExchange> = /*@__PURE__*/
 
 /**
  * A moment in a video where one of the steps it shows starts (a chapter). The viewer lists
- * a video's markers on its timeline, so reviewers jump between steps (ADR 0040).
+ * a video's markers on its timeline, so reviewers jump between steps (ADR 0041).
  *
  * @generated from message prova.v1.VideoMarker
  */
@@ -784,7 +784,7 @@ export const EvidenceService: GenService<{
     output: typeof GetEvidenceResponseSchema;
   },
   /**
-   * Replaces the step markers of a video (ADR 0040), for example once the agent knows
+   * Replaces the step markers of a video (ADR 0041), for example once the agent knows
    * where each step starts. Not allowed once the proof is reviewed.
    *
    * @generated from rpc prova.v1.EvidenceService.SetVideoMarkers

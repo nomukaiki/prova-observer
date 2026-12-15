@@ -34,7 +34,7 @@ message Pin {
 
 // A stretch of a video, in milliseconds from its start. A comment on a video covers one,
 // so its bubble shows on the frame for as long as that part of the screen stays the same
-// (ADR 0040).
+// (ADR 0041).
 message TimeRange {
   int64 start_ms = 1;
   // Not before start_ms.

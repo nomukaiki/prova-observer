@@ -1,4 +1,4 @@
--- Reviewable videos (ADR 0040). An agent marks where each step starts in a video it
+-- Reviewable videos (ADR 0041). An agent marks where each step starts in a video it
 -- records; the viewer lists those markers on a timeline. Stored as a JSON array of
 -- {"start_ms", "title", "step"}, ordered by start_ms; NULL for evidence without markers.
 ALTER TABLE evidence ADD COLUMN markers jsonb;

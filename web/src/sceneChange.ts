@@ -1,5 +1,5 @@
 /** Finding how long part of a video stays the same, so a comment pinned to a frame stays on
- *  screen while what it points at is visible (ADR 0040). It runs in the browser on a hidden
+ *  screen while what it points at is visible (ADR 0041). It runs in the browser on a hidden
  *  copy of the video: frames are drawn small onto a canvas and compared with the first. */
 
 const WIDTH = 160; // frames are compared at this width: enough to see a screen change

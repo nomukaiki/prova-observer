@@ -81,7 +81,7 @@ func (x *Pin) GetY() float64 {
 
 // A stretch of a video, in milliseconds from its start. A comment on a video covers one,
 // so its bubble shows on the frame for as long as that part of the screen stays the same
-// (ADR 0040).
+// (ADR 0041).
 type TimeRange struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	StartMs int64                  `protobuf:"varint,1,opt,name=start_ms,json=startMs,proto3" json:"start_ms,omitempty"`

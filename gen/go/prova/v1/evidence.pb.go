@@ -347,7 +347,7 @@ func (x *HttpExchange) GetDurationMs() int64 {
 }
 
 // A moment in a video where one of the steps it shows starts (a chapter). The viewer lists
-// a video's markers on its timeline, so reviewers jump between steps (ADR 0040).
+// a video's markers on its timeline, so reviewers jump between steps (ADR 0041).
 type VideoMarker struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Offset from the start of the video, in milliseconds.

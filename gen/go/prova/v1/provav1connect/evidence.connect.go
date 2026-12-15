@@ -64,7 +64,7 @@ type EvidenceServiceClient interface {
 	GetUpload(context.Context, *connect.Request[v1.GetUploadRequest]) (*connect.Response[v1.GetUploadResponse], error)
 	// One evidence item with a fresh playback URL.
 	GetEvidence(context.Context, *connect.Request[v1.GetEvidenceRequest]) (*connect.Response[v1.GetEvidenceResponse], error)
-	// Replaces the step markers of a video (ADR 0040), for example once the agent knows
+	// Replaces the step markers of a video (ADR 0041), for example once the agent knows
 	// where each step starts. Not allowed once the proof is reviewed.
 	SetVideoMarkers(context.Context, *connect.Request[v1.SetVideoMarkersRequest]) (*connect.Response[v1.SetVideoMarkersResponse], error)
 	// Deletes an evidence item and its bytes.
@@ -171,7 +171,7 @@ type EvidenceServiceHandler interface {
 	GetUpload(context.Context, *connect.Request[v1.GetUploadRequest]) (*connect.Response[v1.GetUploadResponse], error)
 	// One evidence item with a fresh playback URL.
 	GetEvidence(context.Context, *connect.Request[v1.GetEvidenceRequest]) (*connect.Response[v1.GetEvidenceResponse], error)
-	// Replaces the step markers of a video (ADR 0040), for example once the agent knows
+	// Replaces the step markers of a video (ADR 0041), for example once the agent knows
 	// where each step starts. Not allowed once the proof is reviewed.
 	SetVideoMarkers(context.Context, *connect.Request[v1.SetVideoMarkersRequest]) (*connect.Response[v1.SetVideoMarkersResponse], error)
 	// Deletes an evidence item and its bytes.
