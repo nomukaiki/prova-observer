@@ -36,7 +36,7 @@ Prova is source-available under the [Functional Source License](LICENSE.md) (FSL
 You need Docker with Compose.
 
 ```bash
-git clone https://github.com/nomukaiki/prova-observer && cd prova-observer
+git clone --branch v0.1.0 https://github.com/nomukaiki/prova-observer && cd prova-observer
 make up                       # creates .env with fresh secrets, builds, starts on :8080
 make seed AGENT=Claude        # demo proofs + an agent token and setup prompt
 ```
@@ -78,6 +78,7 @@ UI paths default to common framework layouts; override them in `.prova.yml` at t
 repository root (`proof_check: remind | block | off`, `ui_paths`, `extra_ui_paths`). See
 [ADR 0014](docs/adr/0014-automatic-proofs.md).
 
+Pin a [release tag](https://github.com/nomukaiki/prova-observer/releases) rather than `main`.
 For a real deployment, set `PROVA_PUBLIC_URL`, Google sign-in (`PROVA_OIDC_*`) and,
 optionally, the GitHub App; see [.env.example](.env.example) and
 [docs/deployment.md](docs/deployment.md). The first person to sign in becomes the team's
