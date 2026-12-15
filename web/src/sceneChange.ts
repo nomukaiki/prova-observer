@@ -14,6 +14,8 @@ type Pin = { x: number; y: number };
 function seek(v: HTMLVideoElement, t: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new DOMException("aborted", "AbortError"));
+    // Already there: browsers may not seek (nor say so) to the time a video is at.
+    if (!v.seeking && Math.abs(v.currentTime - t) < 1e-6) return resolve();
     const done = () => (v.removeEventListener("seeked", done), v.removeEventListener("error", fail), resolve());
     const fail = () => (v.removeEventListener("seeked", done), v.removeEventListener("error", fail), reject(new Error("video error")));
     v.addEventListener("seeked", done);
@@ -49,6 +51,22 @@ function sample(v: HTMLVideoElement, ctx: CanvasRenderingContext2D, w: number, h
   return out;
 }
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** "seeked" can fire before the new frame is ready to draw (Chrome then draws the frame shown
+ *  before, such as the last one after the duration probe), so a frame counts only once two
+ *  draws a moment apart agree. */
+async function settled(v: HTMLVideoElement, ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin | null): Promise<Uint8ClampedArray> {
+  let a = sample(v, ctx, w, h, pin);
+  for (let i = 0; i < 5; i++) {
+    await wait(40);
+    const b = sample(v, ctx, w, h, pin);
+    if (!changed(a, b)) return b;
+    a = b;
+  }
+  return a;
+}
+
 function changed(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
   let n = 0;
   for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > PIXEL_DELTA) n++;
@@ -76,8 +94,9 @@ export async function sceneRange(url: string, at: number, pin: Pin | null, span 
     canvas.height = h;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("no canvas");
+    await seek(v, 0, signal);
     await seek(v, at, signal);
-    const ref = sample(v, ctx, w, h, pin);
+    const ref = await settled(v, ctx, w, h, pin);
     // Walks from at towards limit and returns the last time that still looks the same.
     const walk = async (limit: number): Promise<number> => {
       const dir = Math.sign(limit - at);
@@ -86,7 +105,8 @@ export async function sceneRange(url: string, at: number, pin: Pin | null, span 
       let last = at;
       for (let t = at + dir * step; dir > 0 ? t < limit : t > limit; t += dir * step) {
         await seek(v, t, signal);
-        if (changed(ref, sample(v, ctx, w, h, pin))) return last;
+        // A change is confirmed on a settled frame, so a late frame neither ends nor hides it.
+        if (changed(ref, sample(v, ctx, w, h, pin)) && changed(ref, await settled(v, ctx, w, h, pin))) return last;
         last = t;
       }
       return limit;

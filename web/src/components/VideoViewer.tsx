@@ -21,7 +21,9 @@ const NEAR = 0.05; // seconds: a time this close to a marker counts as at it
 /** A comment without a detectable change still needs a stretch long enough to notice. */
 const MIN_SPAN = 1;
 
-const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.closest("textarea, input, select") !== null || t.isContentEditable);
+// Keys go to text fields; on a checkbox or a button, Space still plays and pauses.
+const typing = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.closest('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="button"])') !== null || t.isContentEditable);
 const sec = (ms: bigint | number) => Number(ms) / 1000;
 const ms = (s: number) => BigInt(Math.max(0, Math.round(s * 1000)));
 
