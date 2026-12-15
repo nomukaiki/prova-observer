@@ -84,6 +84,11 @@ var procedureScopes = map[string]string{
 	"UpdateTeam":  auth.ScopeAdmin,
 	"GetJoinLink": auth.ScopeAdmin,
 	"SetJoinLink": auth.ScopeAdmin,
+	// Claude auto-connect (ADR 0040): people only; changes need the owner role
+	// (trusted_issuers.go).
+	"ListTrustedIssuers":  auth.ScopeAdmin,
+	"AddTrustedIssuer":    auth.ScopeAdmin,
+	"RemoveTrustedIssuer": auth.ScopeAdmin,
 
 	// Slack (ADR 0026): people only; slack.go checks who may change what.
 	"GetSlackSettings":        auth.ScopeAdmin,

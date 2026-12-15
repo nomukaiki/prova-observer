@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -106,9 +107,15 @@ type Options struct {
 	// DisableDynamicRegistration turns off RFC 7591 registration (deprecated by MCP
 	// 2026-07-28 in favour of client metadata documents).
 	DisableDynamicRegistration bool
-	// MetadataClient fetches client metadata documents. Nil means a client that only
-	// connects to public IP addresses.
+	// MetadataClient fetches client metadata documents and identity assertion issuers'
+	// keys. Nil means a client that only connects to public IP addresses.
 	MetadataClient *http.Client
+
+	// Organization returns the team this authorization server signs people in to (from the
+	// request's host on a distribution serving many teams). It turns on Claude auto-connect:
+	// the JWT bearer grant with identity assertions from the issuers the team trusts
+	// (ADR 0040). Nil leaves the grant off.
+	Organization func(*http.Request) (uuid.UUID, error)
 
 	Logger *slog.Logger
 }
@@ -120,6 +127,7 @@ type Server struct {
 	resource    string
 	apiResource string
 	log         *slog.Logger
+	keys        sync.Map // identity assertion issuer -> *issuerKeys
 }
 
 // NewServer validates o and returns a Server.
@@ -245,7 +253,7 @@ func (s *Server) authorizationServerMetadata(w http.ResponseWriter, r *http.Requ
 		"scopes_supported":                               s.scopeNames(),
 		"response_types_supported":                       []string{"code"},
 		"response_modes_supported":                       []string{"query"},
-		"grant_types_supported":                          []string{"authorization_code", "refresh_token", grantTokenExchange},
+		"grant_types_supported":                          s.grantTypes(),
 		"code_challenge_methods_supported":               []string{"S256"},
 		"token_endpoint_auth_methods_supported":          []string{"none", "client_secret_basic"},
 		"revocation_endpoint_auth_methods_supported":     []string{"none"},
@@ -256,6 +264,14 @@ func (s *Server) authorizationServerMetadata(w http.ResponseWriter, r *http.Requ
 		md["registration_endpoint"] = s.Issuer() + "/oauth/register"
 	}
 	writeJSON(w, http.StatusOK, md)
+}
+
+func (s *Server) grantTypes() []string {
+	g := []string{"authorization_code", "refresh_token", grantTokenExchange}
+	if s.o.Organization != nil {
+		g = append(g, grantJWTBearer)
+	}
+	return g
 }
 
 // cors allows cross-origin, credential-less calls (browser-based MCP clients).

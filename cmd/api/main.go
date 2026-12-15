@@ -119,7 +119,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	oa, err := oauth.NewServer(oauth.Options{
 		Issuer: publicURL, ResourcePath: "/mcp", ResourceName: "Prova", Scopes: oauth.AgentScopes,
 		Store: oauth.NewStore(pg), Data: st, SignIn: signIn, APIResourcePath: "/api",
-		ExchangeClientSecret: mcpSecret, Logger: log,
+		ExchangeClientSecret: mcpSecret, Organization: orgID, Logger: log,
 	})
 	if err != nil {
 		return err

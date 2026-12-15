@@ -213,6 +213,7 @@ func (st *Store) revoke(ctx context.Context, token, clientID string) error {
 func (st *Store) Cleanup(ctx context.Context) error {
 	for _, q := range []string{
 		`DELETE FROM oauth_codes WHERE expires_at < now()`,
+		`DELETE FROM oauth_assertion_jtis WHERE expires_at < now()`,
 		`DELETE FROM oauth_tokens WHERE expires_at < now() - interval '1 day'`,
 		`DELETE FROM oauth_clients WHERE kind = 'dcr' AND (
 			(last_used_at IS NULL AND created_at < now() - interval '1 day') OR last_used_at < now() - interval '90 days')`,
@@ -222,4 +223,17 @@ func (st *Store) Cleanup(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// consumeAssertionID records an identity assertion's jti until expires and reports whether
+// it was new: each assertion is accepted once (ADR 0040).
+func (st *Store) consumeAssertionID(ctx context.Context, issuer, jti string, expires time.Time) (bool, error) {
+	if len(jti) > 200 {
+		return false, nil
+	}
+	tag, err := st.pg.Exec(ctx, `INSERT INTO oauth_assertion_jtis (issuer, jti, expires_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, issuer, jti, expires)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
 }
