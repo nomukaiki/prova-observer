@@ -36,6 +36,8 @@ type fakeGitHub struct {
 	config   string
 	comments []map[string]any
 	checks   []map[string]any
+	// deleted: the summary comment was deleted on GitHub, so editing it is a 404.
+	deleted bool
 }
 
 func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -70,6 +72,9 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"number":7,"title":"Add search","state":"open","html_url":"https://github.com/acme/shop/pull/7","user":{"login":"dev"},"head":{"ref":"feat/search","sha":"abc1234def"},"base":{"ref":"main"}}`))
 	case strings.Contains(r.URL.Path, "/comments") && r.Method == http.MethodGet:
 		_ = json.NewEncoder(w).Encode(f.comments)
+	case strings.Contains(r.URL.Path, "/comments/") && r.Method == http.MethodPatch && f.deleted:
+		w.WriteHeader(404)
+		_, _ = io.WriteString(w, `{"message":"Not Found"}`)
 	case strings.Contains(r.URL.Path, "/comments"):
 		var in struct{ Body string }
 		_ = json.NewDecoder(r.Body).Decode(&in)
@@ -187,6 +192,94 @@ func TestPRComment(t *testing.T) {
 	if gh.count("PATCH /repos/acme/"+repoName+"/issues/comments/99") != 1 || !strings.Contains(gh.body, "1 passed, 1 failed") {
 		t.Fatalf("edit: %v\n%s", gh.requests, gh.body)
 	}
+}
+
+// TestPRCommentHidesEmails: a comment posted when agents were named with their sponsor's
+// e-mail address is posted again without it after migration 0018 (ADR 0039), also when it
+// was deleted on GitHub.
+func TestPRCommentHidesEmails(t *testing.T) {
+	url := os.Getenv("PROVA_TEST_POSTGRES_URL")
+	if url == "" {
+		t.Skip("PROVA_TEST_POSTGRES_URL not set")
+	}
+	ctx := context.Background()
+	pg, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pg.Close()
+	if err := migrations.Postgres(ctx, pg, t.Logf); err != nil {
+		t.Fatal(err)
+	}
+	st := store.New(pg)
+	org := uuid.New()
+	if _, err := pg.Exec(ctx, `INSERT INTO organizations (id, name, slug) VALUES ($1, 'W', $2)`, org, "w"+strings.ReplaceAll(org.String()[:13], "-", "")); err != nil {
+		t.Fatal(err)
+	}
+	email := "ana" + org.String()[:8] + "@example.com"
+	if _, err := pg.Exec(ctx, `INSERT INTO users (id, oidc_issuer, oidc_subject, email, name) VALUES ($1, 'test', $2, $3, 'Ana Lima')`, uuid.New(), email, email); err != nil {
+		t.Fatal(err)
+	}
+	repoName := "shop" + org.String()[:6]
+	if err := st.SetRepositoryInstallation(ctx, org, "acme", repoName, 1, 4242, "main"); err != nil {
+		t.Fatal(err)
+	}
+	repo, _ := st.FindRepository(ctx, org, "acme", repoName)
+	prID, err := st.EnsurePullRequest(ctx, org, repo, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Written before the change: the agent's name carries its sponsor's address.
+	id, err := st.CreateProof(ctx, store.Proof{OrgID: org, Title: "Search finds mugs", Status: "passed", AuthorKind: "agent", AuthorID: "a", AuthorName: "Claude (for " + email + ")"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Link(ctx, id, repo.ID, &prID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SavePRComment(ctx, prID, 99, "old"); err != nil {
+		t.Fatal(err)
+	}
+
+	sql, err := os.ReadFile("../migrations/postgres/0018_hide_sponsor_emails.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pg.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = conn.Exec(ctx, string(sql))
+	conn.Release()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload []byte
+	if err := pg.QueryRow(ctx, `SELECT payload FROM jobs WHERE kind = 'pr_comment' AND key = $1`, prID.String()).Scan(&payload); err != nil {
+		t.Fatalf("no comment refresh scheduled: %v", err)
+	}
+
+	gh := &fakeGitHub{deleted: true}
+	srv := httptest.NewServer(gh)
+	defer srv.Close()
+	key, _ := rsa.GenerateKey(rand.Reader, 2048)
+	app, err := github.NewApp(1, string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})), "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.APIURL = srv.URL
+	blobs, _ := blob.NewLocal(t.TempDir())
+	w := worker.New(worker.Options{Store: st, Blob: blobs, GitHub: app, PublicURL: "https://prova.example.com"})
+	if err := w.Handle(ctx, store.Job{Kind: store.JobPRComment, Payload: payload}); err != nil {
+		t.Fatal(err)
+	}
+	if gh.count("POST /repos/acme/"+repoName+"/issues/7/comments") != 1 {
+		t.Fatalf("deleted comment was not posted again: %v", gh.requests)
+	}
+	if strings.Contains(gh.body, "@") || !strings.Contains(gh.body, "<sub>Claude (for Ana Lima)</sub>") {
+		t.Fatalf("comment:\n%s", gh.body)
+	}
+	t.Logf("comment posted on GitHub:\n%s", gh.body)
 }
 
 // TestPRCheck: a pull request that changes UI paths without a proof gets a neutral check
