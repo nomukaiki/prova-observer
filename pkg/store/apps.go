@@ -23,7 +23,12 @@ type App struct {
 	Automation  Automation
 	// Restricted apps are visible only to team admins and their members (ADR 0018).
 	Restricted bool
-	CreatedAt  time.Time
+	// PRWorkflow is how agents open the app's pull requests (ADR 0038): "ready", "draft"
+	// or "draft-automerge".
+	PRWorkflow string
+	// SetWorkflowVariable lets Prova write PR_WORKFLOW on the app's repositories.
+	SetWorkflowVariable bool
+	CreatedAt           time.Time
 	// Set by ListApps / GetApp.
 	ProofCount, InboxCount, InboxUnviewed int
 	LastProofAt                           *time.Time
@@ -47,12 +52,12 @@ type Automation struct {
 // DefaultAutomation is a new app's automation: today's behaviour.
 var DefaultAutomation = Automation{ArchiveOnMerge: true, ArchiveOnClose: true, PRComment: true}
 
-const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff`
+const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff, a.pr_workflow, a.pr_workflow_variable`
 
 func scanApp(row pgx.Row, extra ...any) (App, error) {
 	var a App
 	dest := append([]any{&a.ID, &a.OrgID, &a.Name, &a.Description, &a.Automation.ArchiveOnMerge, &a.Automation.ArchiveOnClose,
-		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff}, extra...)
+		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff, &a.PRWorkflow, &a.SetWorkflowVariable}, extra...)
 	return a, notFound(row.Scan(dest...))
 }
 

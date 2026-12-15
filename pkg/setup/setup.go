@@ -13,6 +13,20 @@ import (
 //go:embed SKILL.md
 var skill string
 
+//go:embed pr-workflow.md
+var prWorkflowGuide string
+
+// PRWorkflowGuide is how to make a repository's GitHub Actions follow the PR_WORKFLOW
+// variable Prova writes (ADR 0038), served at /setup/pr-workflow.md.
+func PRWorkflowGuide() string { return prWorkflowGuide }
+
+// CIPrompt is a prompt for a coding agent that makes the repository's CI follow the PR
+// workflow, shown next to the setting.
+func CIPrompt(publicURL string) string {
+	return "Make this repository's GitHub Actions follow the Prova PR workflow (the PR_WORKFLOW repository variable): follow " +
+		strings.TrimSuffix(publicURL, "/") + "/setup/pr-workflow.md. Open the change as a pull request; it changes .github/workflows, so a person merges it."
+}
+
 //go:embed prompt.md.tmpl
 var promptSrc string
 
@@ -119,10 +133,39 @@ func Prompt(publicURL, mcpURL, token string) string {
 // the repository to the application, adds the rule block and AppHint's line to CLAUDE.md /
 // AGENTS.md, and learns how to publish proofs on pull requests (ADR 0020).
 func AgentPrompt(publicURL, app, appID string) string {
+	return AgentPromptWorkflow(publicURL, app, appID, "")
+}
+
+// WorkflowInstructions tells agents what a pull request workflow's step choices mean for
+// them (ADR 0038): openAs "ready" or "draft", readyBy "user" or "agent" (drafts), mergeBy
+// "user" or "auto". Unknown choices read as the default, ready for review.
+func WorkflowInstructions(openAs, readyBy, mergeBy string) string {
+	var b strings.Builder
+	if openAs == "draft" {
+		b.WriteString("Open the pull request as a draft. Drafts run no CI, so run the checks and the build locally, publish proofs from your machine, and push each feedback round to the draft. ")
+		if readyBy == "agent" {
+			b.WriteString("Mark it ready for review yourself once its proof is approved in Prova (get_proof shows the review), never before; that runs full CI. ")
+		} else {
+			b.WriteString("Never mark it ready for review yourself: a person does, which runs full CI. ")
+		}
+	} else {
+		b.WriteString("Open the pull request ready for review, as usual. CI runs on every push. ")
+	}
+	if mergeBy == "auto" {
+		b.WriteString("Never merge it yourself: it merges by itself once every check on its latest commit has passed.")
+	} else {
+		b.WriteString("Never merge it yourself: a person merges it.")
+	}
+	return b.String()
+}
+
+// AgentPromptWorkflow is AgentPrompt that also names the application's PR workflow and
+// what it means (workflow: its name and WorkflowInstructions; "" leaves it out) (ADR 0038).
+func AgentPromptWorkflow(publicURL, app, appID, workflow string) string {
 	var b strings.Builder
 	_ = agentPromptTmpl.Execute(&b, struct {
-		PublicURL, App, AppID, AppHint, RuleBlock string
-	}{strings.TrimSuffix(publicURL, "/"), app, appID, AppHint(app, appID), strings.TrimSuffix(RuleBlock(), "\n")})
+		PublicURL, App, AppID, AppHint, RuleBlock, Workflow string
+	}{strings.TrimSuffix(publicURL, "/"), app, appID, AppHint(app, appID), strings.TrimSuffix(RuleBlock(), "\n"), workflow})
 	return b.String()
 }
 

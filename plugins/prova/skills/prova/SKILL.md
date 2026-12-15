@@ -18,6 +18,21 @@ before you open the pull request or report it as ready, not when someone asks fo
 Publish one proof per scenario; a pull request usually has 1–5. Skip pure refactors with
 no observable change and say so in the pull request.
 
+## Pull request workflow
+
+Before opening a pull request, call `get_workflow` with the repository (`owner/name`) and
+follow the `instructions` it returns. The team chooses the workflow in Prova, per
+application or repository: a built-in one (`ready`, `draft`, `draft-automerge`) or one
+the team built. Its step choices:
+
+- `open_as`: `ready` (ready for review, as usual; CI runs on every push) or `draft`. Drafts
+  run no CI, so run the checks and the build locally, publish proofs from your machine and
+  push each feedback round to the draft.
+- `ready_by` (drafts): `user` (never mark it ready yourself) or `agent` (mark it ready
+  yourself once its proof is approved in Prova, never before).
+- `merge_by`: `user` (a person merges) or `auto` (it merges itself once every check on its
+  latest commit has passed). Never merge it yourself.
+
 ## How
 
 1. **Create the scenario** with `create_proof`: a title that names the behaviour, the

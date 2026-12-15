@@ -14,11 +14,13 @@ const (
 	RuleStart = "<!-- prova:rule -->"
 	RuleEnd   = "<!-- /prova:rule -->"
 	Rule      = "Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR, with a Proof section in the PR description (proof links, screenshots and video)."
+	// WorkflowRule makes agents follow the team's pull request workflow (ADR 0038).
+	WorkflowRule = "Before opening a pull request, ask Prova for the PR workflow (get_workflow) and follow its instructions. Under draft workflows, open a draft, push feedback rounds to the draft, and never mark it ready or merge it yourself unless the instructions say so."
 )
 
 // RuleBlock is the text between and including the markers.
 func RuleBlock() string {
-	return RuleStart + "\n## Proofs\n\n" + Rule + " Use the prova skill.\n" + RuleEnd + "\n"
+	return RuleStart + "\n## Proofs\n\n" + Rule + " Use the prova skill.\n\n" + WorkflowRule + "\n" + RuleEnd + "\n"
 }
 
 // AddRule returns content with the rule block: unchanged when the current block is already

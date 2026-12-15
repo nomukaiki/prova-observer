@@ -11,7 +11,8 @@ In GitHub → Settings → Developer settings → GitHub Apps → New GitHub App
 - **Webhook URL**: `<PROVA_PUBLIC_URL>/github/webhook`, with a random **webhook secret**.
 - **Repository permissions**: Pull requests: *Read and write* (comments on pull requests);
   Checks: *Read and write* (the *Prova proofs* check); Contents: *Read-only* (reads
-  `.prova.yml`); Metadata: *Read*.
+  `.prova.yml`); Variables: *Read and write* (sets `PR_WORKFLOW`, see
+  [pr-workflow.md](pr-workflow.md)); Metadata: *Read*.
 - **Subscribe to events**: Pull request. Installation events are sent automatically.
 
 Generate a private key, then set:
@@ -118,3 +119,14 @@ Globs are relative to the repository root: `*` stays within a folder, `**` cross
 ([pkg/proofcheck/default-ui-paths.txt](../pkg/proofcheck/default-ui-paths.txt)) cover
 components, pages, routes, screens, styles and templates of common web, server-rendered and
 mobile frameworks, and leave out tests, stories and generated code.
+
+## PR workflow variable
+
+When an application has *Set PR_WORKFLOW on GitHub* on (Applications → the app → PR
+workflow; off by default), Prova writes the Actions repository variable `PR_WORKFLOW` on each
+of its repositories when the setting changes, when a repository joins the application and
+when the App is installed on it, never over a value someone else set (ADR 0038).
+That needs the **Variables: Read and write** repository permission. An existing App needs it
+added (GitHub → the App → Permissions & events); each installation's owner then accepts it,
+which sends Prova an `installation` event that writes the variable again. Until then the PR
+workflow page shows *Needs Variables permission* on each repository.

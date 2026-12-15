@@ -198,6 +198,10 @@ func NewHandler(o Options) (http.Handler, error) {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		_, _ = w.Write([]byte(setup.Skill()))
 	})
+	mux.HandleFunc("GET /setup/pr-workflow.md", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		_, _ = w.Write([]byte(setup.PRWorkflowGuide()))
+	})
 	mux.HandleFunc("GET /setup/prompt.md", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		origin := s.publicURL(r.Context())

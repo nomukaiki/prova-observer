@@ -12,7 +12,10 @@ import type {
   ApplicationMember,
   ApplicationSetup,
 } from "../gen/prova/v1/application_pb";
-import type { Repository } from "../gen/prova/v1/repository_pb";
+import type {
+  PullRequestWorkflow as Workflow,
+  Repository,
+} from "../gen/prova/v1/repository_pb";
 import {
   CopyField,
   Dialog,
@@ -34,6 +37,7 @@ import {
 import { SlackSettings } from "../components/Slack";
 import {
   GitHubConnectedBanner,
+  GitHubMark,
   GitHubSettingsLink,
 } from "../components/GitHubApp";
 
@@ -461,6 +465,7 @@ function CreateDialog({
 const sections = [
   { key: "repositories", label: "Repositories" },
   { key: "automation", label: "Automation" },
+  { key: "workflow", label: "PR workflow" },
   { key: "access", label: "Access" },
   { key: "slack", label: "Slack" },
   { key: "setup", label: "Agent setup" },
@@ -561,6 +566,16 @@ function AppPage({
     );
   else if (current?.key === "automation")
     main = <Automation a={a} manage={manage} onChange={reload} />;
+  else if (current?.key === "workflow")
+    main = (
+      <PRWorkflow
+        a={a}
+        me={me}
+        setup={setup}
+        manage={manage}
+        onChange={reload}
+      />
+    );
   else if (current?.key === "access")
     main = <Access a={a} me={me} manage={manage} onChange={reload} />;
   else if (current?.key === "slack")
@@ -1116,6 +1131,782 @@ function Automation({
         )}
       </div>
     </section>
+  );
+}
+
+/** The built-in workflows, until the team's list loads. */
+const builtinWorkflows: Workflow[] = [
+  {
+    id: "ready",
+    name: "Ready for review",
+    builtin: true,
+    openAs: "ready",
+    readyBy: "",
+    mergeBy: "user",
+    variable: "ready",
+  },
+  {
+    id: "draft",
+    name: "Draft",
+    builtin: true,
+    openAs: "draft",
+    readyBy: "user",
+    mergeBy: "user",
+    variable: "draft",
+  },
+  {
+    id: "draft-automerge",
+    name: "Draft + auto-merge",
+    builtin: true,
+    openAs: "draft",
+    readyBy: "user",
+    mergeBy: "auto",
+    variable: "draft-automerge",
+  },
+] as Workflow[];
+const builtinHints: Record<string, string> = {
+  ready: "CI on every push",
+  draft: "CI once marked ready",
+  "draft-automerge": "merges when green",
+};
+
+type Choices = Pick<Workflow, "openAs" | "readyBy" | "mergeBy">;
+
+/** A workflow's step choices in a few words. */
+function describeWorkflow(w: Choices) {
+  return [
+    w.openAs === "draft" ? "draft" : "ready for review",
+    w.openAs === "draft" &&
+      (w.readyBy === "agent" ? "agent marks ready" : "user marks ready"),
+    w.mergeBy === "auto" ? "auto-merge" : "user merges",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function workflowOption(w: Workflow) {
+  return `${w.name}: ${w.builtin ? builtinHints[w.id] : describeWorkflow(w)}`;
+}
+
+function workflowVariable(w: Choices) {
+  return w.openAs + (w.mergeBy === "auto" ? "-automerge" : "");
+}
+
+type Actor = "User" | "Agent" | "Prova" | "GitHub";
+type FlowStep = {
+  who: Actor[];
+  what: string;
+  ci?: "run" | "skip";
+  loop?: boolean;
+  // A step the workflow builder lets people choose.
+  choice?: "open" | "ready" | "merge";
+};
+
+/** The steps a change goes through under a workflow's choices. */
+function flowSteps(w: Choices): FlowStep[] {
+  const draft = w.openAs === "draft";
+  const steps: FlowStep[] = [
+    { who: ["User", "Agent"], what: "Change the code and check it locally" },
+    { who: ["Prova"], what: "Receives the agent's proof" },
+    { who: ["Agent"], what: "Commits and pushes the branch" },
+    draft
+      ? {
+          who: ["Agent"],
+          what: "Opens the pull request as a draft",
+          ci: "skip",
+          choice: "open",
+        }
+      : {
+          who: ["Agent"],
+          what: "Opens the pull request, ready for review",
+          ci: "run",
+          choice: "open",
+        },
+    { who: ["User"], what: "Reviews the proof in Prova" },
+    {
+      who: ["Agent"],
+      what: "Pushes fixes and a new proof until it is approved",
+      ci: draft ? "skip" : "run",
+      loop: true,
+    },
+  ];
+  if (draft)
+    steps.push(
+      w.readyBy === "agent"
+        ? {
+            who: ["Agent"],
+            what: "Marks the pull request ready once the proof is approved",
+            ci: "run",
+            choice: "ready",
+          }
+        : {
+            who: ["User"],
+            what: "Marks the pull request ready for review",
+            ci: "run",
+            choice: "ready",
+          },
+    );
+  steps.push(
+    w.mergeBy === "auto"
+      ? {
+          who: ["GitHub"],
+          what: "Merges it once every check has passed",
+          choice: "merge",
+        }
+      : { who: ["User"], what: "Merges the pull request", choice: "merge" },
+  );
+  return steps;
+}
+
+/** What people can choose at the builder's steps. */
+const stepChoices: Record<
+  NonNullable<FlowStep["choice"]>,
+  { field: keyof Choices; options: { value: string; label: string }[] }
+> = {
+  open: {
+    field: "openAs",
+    options: [
+      { value: "draft", label: "Opens the pull request as a draft" },
+      { value: "ready", label: "Opens the pull request, ready for review" },
+    ],
+  },
+  ready: {
+    field: "readyBy",
+    options: [
+      { value: "user", label: "User marks it ready for review" },
+      {
+        value: "agent",
+        label: "Agent marks it ready once the proof is approved",
+      },
+    ],
+  },
+  merge: {
+    field: "mergeBy",
+    options: [
+      { value: "user", label: "User merges the pull request" },
+      { value: "auto", label: "GitHub merges it once every check has passed" },
+    ],
+  },
+};
+
+/** The icon for who acts in a flow step. */
+function ActorIcon({ who }: { who: Actor }) {
+  const svg = {
+    width: 16,
+    height: 16,
+    viewBox: "0 0 16 16",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  switch (who) {
+    case "GitHub":
+      return <GitHubMark size={15} />;
+    case "Prova":
+      return <img src="/logo.svg" alt="" width={16} height={16} />;
+    case "Agent":
+      return (
+        <svg {...svg}>
+          <rect x="2.5" y="5" width="11" height="8.5" rx="2" />
+          <path d="M8 5V2.5M6 9h.01M10 9h.01M6.5 11.5h3" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...svg}>
+          <circle cx="8" cy="5.2" r="2.7" />
+          <path d="M2.8 14c.6-2.7 2.7-4.3 5.2-4.3s4.6 1.6 5.2 4.3" />
+        </svg>
+      );
+  }
+}
+
+/** The steps of a workflow; with onChoose, its choosable steps become selects. */
+function FlowSteps({
+  w,
+  onChoose,
+  label,
+}: {
+  w: Choices;
+  onChoose?: (c: Partial<Choices>) => void;
+  label: string;
+}) {
+  return (
+    <ol className="flow" aria-label={label}>
+      {flowSteps(w).map((s, i) => {
+        const choice = onChoose && s.choice ? stepChoices[s.choice] : undefined;
+        return (
+          <li key={i} className={s.loop ? "loop" : undefined}>
+            <span className="flow-who">
+              {s.who.map((a) => (
+                <span
+                  key={a}
+                  className={`flow-actor who-${a.toLowerCase()}`}
+                  title={a}
+                >
+                  <ActorIcon who={a} />
+                  {a}
+                </span>
+              ))}
+            </span>
+            {choice ? (
+              <select
+                className="flow-choice"
+                value={w[choice.field]}
+                aria-label={`Step ${i + 1}`}
+                onChange={(e) => {
+                  const c: Partial<Choices> = {
+                    [choice.field]: e.target.value,
+                  };
+                  if (choice.field === "openAs")
+                    c.readyBy =
+                      e.target.value === "draft" ? w.readyBy || "user" : "";
+                  onChoose!(c);
+                }}
+              >
+                {choice.options.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="flow-what">
+                {s.loop && <span aria-label="repeats">↻ </span>}
+                {s.what}
+              </span>
+            )}
+            {s.ci && (
+              <span
+                className={s.ci === "run" ? "pill tiny warn" : "pill tiny good"}
+              >
+                {s.ci === "run" ? "Actions run" : "No Actions"}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** A diagram of how a change flows under each workflow in use. */
+function WorkflowFlow({
+  mode,
+  repos,
+  workflows,
+}: {
+  mode: string;
+  repos: { fullName: string; mode: string }[];
+  workflows: Workflow[];
+}) {
+  const byId = (id: string) =>
+    workflows.find((w) => w.id === id) ?? workflows[0];
+  const groups = new Map<string, string[]>();
+  for (const r of repos)
+    groups.set(r.mode, [...(groups.get(r.mode) ?? []), r.fullName]);
+  if (groups.size === 0) groups.set(mode, []);
+  const modes = workflows.map((w) => w.id).filter((m) => groups.has(m));
+  const [picked, setPicked] = useState(mode);
+  const shown = groups.has(picked)
+    ? picked
+    : groups.has(mode)
+      ? mode
+      : modes[0];
+  const w = byId(shown);
+  return (
+    <>
+      <h3>How a change flows</h3>
+      {modes.length > 1 && (
+        <div className="chips" role="tablist">
+          {modes.map((m) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={m === shown}
+              className={m === shown ? "chip on" : "chip"}
+              onClick={() => setPicked(m)}
+            >
+              {byId(m).name} · {groups.get(m)!.length}{" "}
+              {groups.get(m)!.length === 1 ? "repository" : "repositories"}
+            </button>
+          ))}
+        </div>
+      )}
+      <FlowSteps w={w} label={`Steps under ${w.name}`} />
+      {modes.length > 1 && (
+        <p className="muted small">
+          {w.name}: {groups.get(shown)!.join(", ")}
+        </p>
+      )}
+      {w.openAs === "draft" && (
+        <p className="muted small">
+          Drafts skip Actions once your workflows follow{" "}
+          <code>PR_WORKFLOW</code>.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Builds or edits one of the team's own workflows, on its flow. */
+function WorkflowBuilder({
+  initial,
+  onSaved,
+  onClose,
+}: {
+  initial?: Workflow;
+  onSaved: (w: Workflow) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [c, setC] = useState<Choices>(
+    initial ?? { openAs: "draft", readyBy: "user", mergeBy: "user" },
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await applications.savePullRequestWorkflow({
+        workflow: {
+          id: initial?.id ?? "",
+          name: name.trim(),
+          openAs: c.openAs,
+          readyBy: c.readyBy,
+          mergeBy: c.mergeBy,
+        },
+      });
+      onSaved(res.workflow!);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title={initial ? `Edit ${initial.name}` : "New workflow"}
+      onClose={onClose}
+      wide
+    >
+      <form onSubmit={save} className="workflow-builder">
+        <label className="field">
+          <span>Name</span>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Ready + auto-merge"
+            maxLength={60}
+            required
+            autoFocus
+          />
+        </label>
+        <p className="muted small">
+          Choose what happens at the highlighted steps.
+        </p>
+        <FlowSteps
+          w={c}
+          onChoose={(x) => setC({ ...c, ...x })}
+          label="Workflow steps"
+        />
+        {c.openAs === "ready" && c.mergeBy === "auto" && (
+          <p className="warn-text small" role="note">
+            Merges with no person in the loop: only the checks gate it.
+          </p>
+        )}
+        <p className="muted small">
+          <code>PR_WORKFLOW={workflowVariable(c)}</code>
+        </p>
+        {error && <p className="error-text">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={busy || !name.trim()}>
+            {busy ? "Saving…" : "Save workflow"}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** Where PR_WORKFLOW stands on a repository: written, or why not. */
+function VariableStatus({
+  r,
+  want,
+  onReplace,
+}: {
+  r: Repository;
+  // The PR_WORKFLOW value of the repository's workflow.
+  want: string;
+  onReplace?: () => void;
+}) {
+  if (r.prWorkflowError === "kept")
+    return (
+      <>
+        <span
+          className="conn conn-public"
+          title="Someone else set PR_WORKFLOW on this repository. Prova leaves it as it is."
+        >
+          <code>PR_WORKFLOW={r.prWorkflowFound}</code> set on GitHub, kept
+        </span>
+        {onReplace && (
+          <button type="button" className="link small" onClick={onReplace}>
+            Replace
+          </button>
+        )}
+      </>
+    );
+  if (r.prWorkflowError === "no_app")
+    return (
+      <span
+        className="conn conn-unknown"
+        title="Prova's GitHub App is not installed on this repository, so it can't set PR_WORKFLOW."
+      >
+        No GitHub App
+      </span>
+    );
+  if (r.prWorkflowError === "no_permission")
+    return (
+      <span
+        className="conn conn-off"
+        title="Prova's GitHub App needs the Variables: Read and write permission. Accept it on GitHub (Settings > GitHub Apps > Prova > Review request), then save again."
+      >
+        <span className="conn-dot" aria-hidden />
+        Needs Variables permission
+      </span>
+    );
+  if (r.prWorkflowError)
+    return (
+      <span className="conn conn-off" title={r.prWorkflowError}>
+        <span className="conn-dot" aria-hidden />
+        Not written
+      </span>
+    );
+  if (!r.prWorkflowVariable) return null;
+  const stale = r.prWorkflowVariable !== want;
+  return (
+    <span
+      className={`conn ${stale ? "conn-unknown" : "conn-ok"}`}
+      title={`The repository's Actions variable PR_WORKFLOW is ${r.prWorkflowVariable}.`}
+    >
+      <span className="conn-dot" aria-hidden />
+      <code>PR_WORKFLOW={r.prWorkflowVariable}</code>
+    </span>
+  );
+}
+
+function PRWorkflow({
+  a,
+  me,
+  setup,
+  manage,
+  onChange,
+}: {
+  a: Application;
+  me: GetMeResponse;
+  setup: ApplicationSetup;
+  manage: boolean;
+  onChange: () => void;
+}) {
+  const admin = me.kind === "operator" || me.role === "owner";
+  const [workflows, setWorkflows] = useState<Workflow[]>(builtinWorkflows);
+  const [builder, setBuilder] = useState<{
+    initial?: Workflow;
+    target?: string;
+  } | null>(null);
+  const [listError, setListError] = useState("");
+  useEffect(() => {
+    applications
+      .listPullRequestWorkflows({})
+      .then((res) => setWorkflows(res.workflows))
+      .catch((err) => setListError(errorMessage(err)));
+  }, []);
+  const byId = (id: string) => workflows.find((w) => w.id === id);
+  const nameOf = (id: string) => byId(id)?.name ?? id;
+  const variableOf = (id: string) => byId(id)?.variable ?? id;
+  const NEW = "__new";
+  const initialOwn = Object.fromEntries(
+    a.repositories.map((r) => [r.fullName, r.prWorkflowOverride]),
+  );
+  const [mode, setMode] = useState(a.prWorkflow || "ready");
+  const [setVariable, setSetVariable] = useState(a.setPrWorkflowVariable);
+  const [own, setOwn] = useState<Record<string, string>>(initialOwn);
+  const [repos, setRepos] = useState(a.repositories);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const dirty =
+    mode !== (a.prWorkflow || "ready") ||
+    setVariable !== a.setPrWorkflowVariable ||
+    a.repositories.some(
+      (r) => (own[r.fullName] ?? "") !== r.prWorkflowOverride,
+    );
+  const save = async (replace: string[] = []) => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await applications.setPullRequestWorkflow({
+        applicationId: a.id,
+        mode,
+        setVariable,
+        replaceVariable: replace,
+        repositories: a.repositories
+          .filter((r) => (own[r.fullName] ?? "") !== r.prWorkflowOverride)
+          .map((r) => ({
+            repository: r.fullName,
+            mode: own[r.fullName] ?? "",
+          })),
+      });
+      setRepos(res.application?.repositories ?? repos);
+      setSaved(true);
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const failed = repos.filter((r) => r.prWorkflowError === "no_permission");
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>PR workflow</h2>
+          <p className="muted">
+            How agents open pull requests, and when CI runs.
+          </p>
+        </div>
+      </div>
+      <div className="card automation pr-workflow">
+        <div className="toggle-row">
+          <div className="strong">All repositories</div>
+          <select
+            value={mode}
+            disabled={!manage}
+            onChange={(e) => {
+              if (e.target.value === NEW) return setBuilder({ target: "" });
+              setSaved(false);
+              setMode(e.target.value);
+            }}
+            aria-label="PR workflow for all repositories"
+          >
+            {workflows.map((w) => (
+              <option key={w.id} value={w.id}>
+                {workflowOption(w)}
+              </option>
+            ))}
+            {admin && <option value={NEW}>New workflow…</option>}
+          </select>
+        </div>
+        {repos.map((r) => (
+          <div className="toggle-row" key={r.id}>
+            <div className="repo-workflow">
+              <span className="mono-name">{r.fullName}</span>
+              {(setVariable || r.prWorkflowError) && (
+                <VariableStatus
+                  r={r}
+                  want={variableOf(r.prWorkflow)}
+                  onReplace={
+                    manage && !dirty && !busy
+                      ? () => {
+                          if (
+                            confirm(
+                              `Replace PR_WORKFLOW=${r.prWorkflowFound} on ${r.fullName} with ${variableOf(r.prWorkflow)}?`,
+                            )
+                          )
+                            save([r.fullName]);
+                        }
+                      : undefined
+                  }
+                />
+              )}
+            </div>
+            <select
+              value={own[r.fullName] ?? ""}
+              disabled={!manage}
+              onChange={(e) => {
+                if (e.target.value === NEW)
+                  return setBuilder({ target: r.fullName });
+                setSaved(false);
+                setOwn({ ...own, [r.fullName]: e.target.value });
+              }}
+              aria-label={`PR workflow for ${r.fullName}`}
+            >
+              <option value="">Same as all ({nameOf(mode)})</option>
+              {workflows.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {workflowOption(w)}
+                </option>
+              ))}
+              {admin && <option value={NEW}>New workflow…</option>}
+            </select>
+          </div>
+        ))}
+        {repos.length === 0 && (
+          <p className="muted small">No repositories yet.</p>
+        )}
+        <Toggle
+          checked={setVariable}
+          disabled={!manage}
+          onChange={(c) => (setSaved(false), setSetVariable(c))}
+          title="Set PR_WORKFLOW on GitHub"
+          hint="Prova writes the mode to each repository's Actions variable, so CI can follow it. It never replaces a value someone else set, and never changes workflow files. Needs the GitHub App."
+        />
+        {failed.length > 0 && (
+          <p className="error-text small" role="alert">
+            Prova's GitHub App can't write <code>PR_WORKFLOW</code> on{" "}
+            {failed.map((r) => r.fullName).join(", ")}: it needs the{" "}
+            <strong>Variables: Read and write</strong> permission. Accept it on
+            GitHub, then save again.
+          </p>
+        )}
+        {error && <p className="error-text">{error}</p>}
+        {manage && (
+          <div className="dialog-actions">
+            {saved && !dirty && (
+              <span className="muted small saved">Saved</span>
+            )}
+            <button
+              className="button primary"
+              disabled={
+                busy || (!dirty && (!setVariable || repos.length === 0))
+              }
+              onClick={() => save()}
+            >
+              {busy ? "Saving…" : dirty || !setVariable ? "Save" : "Save again"}
+            </button>
+          </div>
+        )}
+      </div>
+      <WorkflowFlow
+        mode={mode}
+        workflows={workflows}
+        repos={repos.map((r) => ({
+          fullName: r.fullName,
+          mode: own[r.fullName] || mode,
+        }))}
+      />
+      <TeamWorkflows
+        workflows={workflows.filter((w) => !w.builtin)}
+        admin={admin}
+        error={listError}
+        onNew={() => setBuilder({})}
+        onEdit={(w) => setBuilder({ initial: w })}
+        onDeleted={(id) => setWorkflows(workflows.filter((w) => w.id !== id))}
+      />
+      {builder && (
+        <WorkflowBuilder
+          initial={builder.initial}
+          onClose={() => setBuilder(null)}
+          onSaved={(w) => {
+            setWorkflows(
+              builder.initial
+                ? workflows.map((x) => (x.id === w.id ? w : x))
+                : [...workflows, w],
+            );
+            if (builder.target === "") (setSaved(false), setMode(w.id));
+            else if (builder.target) {
+              setSaved(false);
+              setOwn({ ...own, [builder.target]: w.id });
+            }
+            if (builder.initial) onChange();
+            setBuilder(null);
+          }}
+        />
+      )}
+      <h3>Make CI follow it</h3>
+      <p className="muted small">
+        Drafts skip every job; auto-merge merges once all checks pass.{" "}
+        <a href={setup.prWorkflowGuideUrl} target="_blank" rel="noreferrer">
+          Template
+        </a>
+      </p>
+      <CopyField
+        label="Prompt for your coding agent"
+        value={setup.ciPrompt}
+        multiline
+        primary="Copy prompt"
+      />
+    </section>
+  );
+}
+
+/** The team's own workflows, for team admins to edit or delete. */
+function TeamWorkflows({
+  workflows,
+  admin,
+  error,
+  onNew,
+  onEdit,
+  onDeleted,
+}: {
+  workflows: Workflow[];
+  admin: boolean;
+  error: string;
+  onNew: () => void;
+  onEdit: (w: Workflow) => void;
+  onDeleted: (id: string) => void;
+}) {
+  const [deleteError, setDeleteError] = useState("");
+  if (!admin && workflows.length === 0 && !error) return null;
+  const remove = async (w: Workflow) => {
+    if (!confirm(`Delete the workflow ${w.name}?`)) return;
+    setDeleteError("");
+    try {
+      await applications.deletePullRequestWorkflow({ id: w.id });
+      onDeleted(w.id);
+    } catch (err) {
+      setDeleteError(errorMessage(err));
+    }
+  };
+  return (
+    <>
+      <h3>Team workflows</h3>
+      {workflows.length > 0 && (
+        <ul className="team-workflows">
+          {workflows.map((w) => (
+            <li key={w.id}>
+              <span className="strong">{w.name}</span>
+              <span className="muted small">{describeWorkflow(w)}</span>
+              {admin && (
+                <span className="row-actions">
+                  <button
+                    type="button"
+                    className="link small"
+                    onClick={() => onEdit(w)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="link small"
+                    onClick={() => remove(w)}
+                  >
+                    Delete
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {(error || deleteError) && (
+        <p className="error-text small">{error || deleteError}</p>
+      )}
+      {admin && (
+        <button type="button" className="button" onClick={onNew}>
+          New workflow
+        </button>
+      )}
+    </>
   );
 }
 
