@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/nomukaiki/prova-observer/pkg/github"
 	"github.com/nomukaiki/prova-observer/pkg/setup"
 )
 
@@ -20,9 +21,10 @@ const sectionHowTo = "Put pull_request_section in the pull request description, 
 
 var statusIcons = map[string]string{"passed": "✅", "failed": "❌", "blocked": "⛔", "draft": "📝"}
 
-// mdText makes s safe inside link text or image alt text on one line.
+// mdText makes s safe inside link text or image alt text on one line. The section goes in
+// pull request descriptions, so it carries no e-mail addresses (ADR 0039).
 func mdText(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
+	s = strings.Join(strings.Fields(github.HideEmails(s)), " ")
 	return strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`, `<`, `&lt;`, `>`, `&gt;`).Replace(s)
 }
 

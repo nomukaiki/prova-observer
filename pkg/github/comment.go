@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -25,6 +26,7 @@ type ProofRow struct {
 var statusIcon = map[string]string{"passed": "✅ passed", "failed": "❌ failed", "blocked": "⛔ blocked", "draft": "📝 draft"}
 
 func cell(s string) string {
+	s = HideEmails(s)
 	return strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 
@@ -109,4 +111,20 @@ func plural(n int) string {
 func Hash(body string) string {
 	h := sha256.Sum256([]byte(body))
 	return hex.EncodeToString(h[:8])
+}
+
+var (
+	sponsorEmail = regexp.MustCompile(`\s*\(for [^()\s]+@[^()\s]+\)`)
+	emailAddress = regexp.MustCompile(`[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+`)
+)
+
+// HideEmails removes e-mail addresses from text Prova posts on GitHub, where comments on
+// public repositories are public (ADR 0039): an agent's " (for ana@example.com)" is dropped
+// and any other address becomes "someone". Names Prova stores no longer carry addresses;
+// this also covers names stored before that.
+func HideEmails(s string) string {
+	if !strings.Contains(s, "@") {
+		return s
+	}
+	return emailAddress.ReplaceAllString(sponsorEmail.ReplaceAllString(s, ""), "someone")
 }

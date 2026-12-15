@@ -15,6 +15,7 @@ type Agent struct {
 	OrgID         uuid.UUID
 	SponsorUserID uuid.UUID
 	SponsorEmail  string
+	SponsorName   string // the sponsor's display name, "" when unknown
 	Name          string
 	Source        string // token or oauth
 	ClientID      string
@@ -23,11 +24,11 @@ type Agent struct {
 	RevokedAt     *time.Time
 }
 
-const agentCols = `a.id, a.org_id, COALESCE(a.sponsor_user_id, '00000000-0000-0000-0000-000000000000'), COALESCE(u.email, ''), a.name, a.source, a.client_id, a.created_at, a.last_seen_at, a.revoked_at`
+const agentCols = `a.id, a.org_id, COALESCE(a.sponsor_user_id, '00000000-0000-0000-0000-000000000000'), COALESCE(u.email, ''), COALESCE(u.name, ''), a.name, a.source, a.client_id, a.created_at, a.last_seen_at, a.revoked_at`
 
 func scanAgent(row pgx.Row) (Agent, error) {
 	var a Agent
-	err := row.Scan(&a.ID, &a.OrgID, &a.SponsorUserID, &a.SponsorEmail, &a.Name, &a.Source, &a.ClientID, &a.CreatedAt, &a.LastSeenAt, &a.RevokedAt)
+	err := row.Scan(&a.ID, &a.OrgID, &a.SponsorUserID, &a.SponsorEmail, &a.SponsorName, &a.Name, &a.Source, &a.ClientID, &a.CreatedAt, &a.LastSeenAt, &a.RevokedAt)
 	return a, notFound(err)
 }
 

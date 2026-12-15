@@ -104,7 +104,7 @@ export type Author = Message<"prova.v1.Author"> & {
   id: string;
 
   /**
-   * For example "Claude (for joao@example.com)".
+   * For example "Claude (for Ana Lima)": agents are named for their sponsor by display name, never by e-mail address.
    *
    * @generated from field: string display_name = 3;
    */

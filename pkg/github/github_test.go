@@ -22,8 +22,29 @@ func TestRenderComment(t *testing.T) {
 			t.Errorf("comment lacks %q:\n%s", want, body)
 		}
 	}
+	if strings.Contains(body, "@") || !strings.Contains(body, "<sub>Claude</sub>") {
+		t.Errorf("comment must name the agent without its sponsor's e-mail address:\n%s", body)
+	}
 	if !strings.Contains(RenderComment("", nil), "No proofs") {
 		t.Error("empty comment")
+	}
+}
+
+func TestHideEmails(t *testing.T) {
+	for in, want := range map[string]string{
+		"Claude (for ana.lima+x@example.co.uk)":                "Claude",
+		"Claude Code (for ana@example.com) · approved by Joao": "Claude Code · approved by Joao",
+		"Claude (for Ana Lima)":                                "Claude (for Ana Lima)",
+		"approved by ana@example.com":                          "approved by someone",
+		"no address here, just @mentions":                      "no address here, just @mentions",
+	} {
+		if got := HideEmails(in); got != want {
+			t.Errorf("HideEmails(%q) = %q, want %q", in, got, want)
+		}
+	}
+	body := RenderHandoff(Handoff{ProofID: "p1", Title: "t", URL: "u", Verdict: "approved", Reviewer: "ana@example.com"})
+	if strings.Contains(body, "@example") {
+		t.Errorf("hand-off shows an e-mail address:\n%s", body)
 	}
 }
 
