@@ -55,7 +55,7 @@ check-generated: generate ## Fail if generated code is out of date
 	@echo "Created .env with fresh secrets"
 
 up: .env ## Start the stack with Docker Compose (http://localhost:8080)
-	docker compose up -d --build
+	PROVA_VERSION=$${PROVA_VERSION:-$(VERSION)} docker compose up -d --build
 
 down: ## Stop the stack (data volumes are kept)
 	docker compose down

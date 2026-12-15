@@ -47,14 +47,14 @@ services:
     restart: unless-stopped
 
   migrate:
-    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: migrate }
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: migrate, args: { VERSION: "${PROVA_VERSION:-dev}" } }
     environment: *env
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
 
   api:
-    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: api }
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: api, args: { VERSION: "${PROVA_VERSION:-dev}" } }
     environment:
       <<: *env
       PROVA_MCP_UPSTREAM: http://mcp:8081
@@ -73,7 +73,7 @@ services:
     restart: unless-stopped
 
   mcp:
-    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: mcp }
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: mcp, args: { VERSION: "${PROVA_VERSION:-dev}" } }
     environment:
       <<: *env
       PROVA_API_URL: http://api:8080
@@ -85,7 +85,7 @@ services:
     restart: unless-stopped
 
   worker:
-    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: worker }
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: worker, args: { VERSION: "${PROVA_VERSION:-dev}" } }
     environment: *env
     volumes:
       - blob-data:/data
@@ -95,7 +95,7 @@ services:
 
   # docker compose run --rm seed -agent Claude
   seed:
-    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: seed }
+    build: { context: ., dockerfile: deploy/docker/Dockerfile, target: seed, args: { VERSION: "${PROVA_VERSION:-dev}" } }
     environment: *env
     volumes:
       - blob-data:/data
