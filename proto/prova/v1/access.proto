@@ -54,6 +54,13 @@ service AccessService {
   rpc GetJoinLink(GetJoinLinkRequest) returns (GetJoinLinkResponse) {}
   // Turns the join link on (a new address each time) or off. Team owners only.
   rpc SetJoinLink(SetJoinLinkRequest) returns (SetJoinLinkResponse) {}
+  // Claude auto-connect (ADR 0040): the Claude organizations whose members Claude signs in
+  // to the team without the consent screen. People only; changes need a team owner.
+  rpc ListTrustedIssuers(ListTrustedIssuersRequest) returns (ListTrustedIssuersResponse) {}
+  // Trusts a Claude organization's issuer URL. Team owners only.
+  rpc AddTrustedIssuer(AddTrustedIssuerRequest) returns (AddTrustedIssuerResponse) {}
+  // Stops trusting an issuer. Team owners only.
+  rpc RemoveTrustedIssuer(RemoveTrustedIssuerRequest) returns (RemoveTrustedIssuerResponse) {}
 }
 
 // Request of AccessService.GetMe.
@@ -434,3 +441,40 @@ message SetJoinLinkResponse {
   // Unset when turned off.
   JoinLink join_link = 1;
 }
+
+// A Claude organization the team trusts for auto-connect.
+message TrustedIssuer {
+  // https://identity.anthropic.com/issuers/<issuer-id>, from Claude's auto-connect setup.
+  string issuer = 1;
+  google.protobuf.Timestamp create_time = 2;
+  // Display name (or e-mail address) of the admin who added it.
+  string created_by = 3;
+}
+
+// Request of AccessService.ListTrustedIssuers.
+message ListTrustedIssuersRequest {}
+
+// Response of AccessService.ListTrustedIssuers.
+message ListTrustedIssuersResponse {
+  repeated TrustedIssuer issuers = 1;
+  // The authorization server Claude signs in to (the audience of the assertions).
+  string authorization_server = 2;
+}
+
+// Request of AccessService.AddTrustedIssuer.
+message AddTrustedIssuerRequest {
+  string issuer = 1;
+}
+
+// Response of AccessService.AddTrustedIssuer.
+message AddTrustedIssuerResponse {
+  TrustedIssuer issuer = 1;
+}
+
+// Request of AccessService.RemoveTrustedIssuer.
+message RemoveTrustedIssuerRequest {
+  string issuer = 1;
+}
+
+// Response of AccessService.RemoveTrustedIssuer.
+message RemoveTrustedIssuerResponse {}

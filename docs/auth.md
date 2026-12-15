@@ -70,6 +70,18 @@ document as `client_id` and never register. Dynamic registration stays on
   loopback redirect URIs, which any program on the computer could receive, it adds a
   warning. Dynamically registered clients are marked "Name not verified".
 
+## Claude auto-connect
+
+Claude Team and Enterprise organizations can connect all their members at once (ADR 0040).
+A team admin copies the issuer URL from Claude's auto-connect setup
+(`https://identity.anthropic.com/issuers/<id>`) into Settings → MCP clients → *Claude
+auto-connect* and leaves Claude's Tenant ID empty. Claude then exchanges a signed identity
+assertion for each member at `/oauth/token` with the JWT bearer grant; Prova checks it
+against that issuer's published keys, finds the member by their verified e-mail address and
+issues an hour-long access token to the member's Claude agent (no refresh token, no consent
+screen). Assertions from issuers the team does not trust, for other teams' addresses, used
+twice or for people outside the team are refused.
+
 ## Token formats
 
 `prova_<kind>_<public id>_<secret>` where kind is `agt` (agent), `tok` (API token) or `upl`

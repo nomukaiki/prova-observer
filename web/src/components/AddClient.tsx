@@ -293,6 +293,9 @@ function AddApp({ c, mcpUrl }: { c: Client; mcpUrl: string }) {
         <p className="muted small">Adding a custom connector by hand? Paste this server URL and leave the OAuth client ID and secret empty: Claude identifies itself to Prova.</p>
         <CopyField label="MCP server" value={mcpUrl} />
         {local && <p className="muted small">Claude connects from the internet, so this needs Prova on a public HTTPS address.</p>}
+        <p className="muted small">
+          On Claude Team or Enterprise? A Claude owner can connect everyone at once, with no sign-in for each person: <a href="/settings/mcp#claude-auto-connect">Claude auto-connect</a>.
+        </p>
       </>
     );
   }

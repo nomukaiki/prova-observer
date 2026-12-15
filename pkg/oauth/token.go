@@ -52,6 +52,10 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "only public clients are supported (token_endpoint_auth_method none)")
 		return
 	}
+	if f.Get("grant_type") == grantJWTBearer {
+		s.assertionGrant(w, r)
+		return
+	}
 	if res := f.Get("resource"); res != "" && res != s.resource {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_target", "unknown resource")
 		return
@@ -62,7 +66,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	case "refresh_token":
 		s.refresh(w, r)
 	default:
-		writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "use authorization_code or refresh_token")
+		writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "use authorization_code, refresh_token or "+grantJWTBearer)
 	}
 }
 

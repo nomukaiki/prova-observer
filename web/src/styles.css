@@ -985,3 +985,15 @@ h3.sub { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
 .join-link .actions-row { display: flex; gap: 1rem; align-items: center; margin-top: 0.5rem; }
 
 .team-logo { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border); display: block; }
+
+/* Claude auto-connect (Settings > MCP clients, ADR 0040) */
+.auto-connect { margin-top: 1rem; }
+.auto-connect-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+.auto-connect-head h3 { margin: 0; font-size: 1rem; }
+.badge.on { background: var(--good-bg); color: var(--good); }
+.auto-connect-steps { margin: 0.25rem 0 1rem; padding-left: 1.25rem; display: grid; gap: 0.35rem; }
+.issuer-list { list-style: none; margin: 0 0 0.75rem; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+.issuer-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.8rem; }
+.issuer-list li + li { border-top: 1px solid var(--border); }
+.issuer-list li > div { display: grid; gap: 0.15rem; min-width: 0; }
+.issuer-list code { overflow-wrap: anywhere; background: none; padding: 0; }
