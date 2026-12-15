@@ -199,7 +199,12 @@ type Application struct {
 	// The members of a restricted application (GetApplication only).
 	Members []*ApplicationMember `protobuf:"bytes,12,rep,name=members,proto3" json:"members,omitempty"`
 	// The caller's role: "editor" or "viewer".
-	MyRole        string `protobuf:"bytes,13,opt,name=my_role,json=myRole,proto3" json:"my_role,omitempty"`
+	MyRole string `protobuf:"bytes,13,opt,name=my_role,json=myRole,proto3" json:"my_role,omitempty"`
+	// How coding agents open the application's pull requests and when CI runs (ADR 0038):
+	// "ready" (ready for review, CI on every push), "draft" (drafts that run no CI until a
+	// person marks them ready) or "draft-automerge" (as draft, and the pull request merges
+	// itself once every check passed). A repository may override it.
+	PrWorkflow    string `protobuf:"bytes,14,opt,name=pr_workflow,json=prWorkflow,proto3" json:"pr_workflow,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -325,6 +330,13 @@ func (x *Application) GetMyRole() string {
 	return ""
 }
 
+func (x *Application) GetPrWorkflow() string {
+	if x != nil {
+		return x.PrWorkflow
+	}
+	return ""
+}
+
 // How to set up agents to publish proofs for an application.
 type ApplicationSetup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -340,9 +352,14 @@ type ApplicationSetup struct {
 	McpUrl string `protobuf:"bytes,5,opt,name=mcp_url,json=mcpUrl,proto3" json:"mcp_url,omitempty"`
 	// A prompt to paste into a coding agent that already has Prova's MCP server: it adds the
 	// rule block to CLAUDE.md / AGENTS.md and says how to publish proofs on pull requests.
-	AgentPrompt   string `protobuf:"bytes,6,opt,name=agent_prompt,json=agentPrompt,proto3" json:"agent_prompt,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AgentPrompt string `protobuf:"bytes,6,opt,name=agent_prompt,json=agentPrompt,proto3" json:"agent_prompt,omitempty"`
+	// A prompt that makes a repository's GitHub Actions follow the PR workflow (ADR 0038),
+	// pointing at the template served at /setup/pr-workflow.md.
+	CiPrompt string `protobuf:"bytes,7,opt,name=ci_prompt,json=ciPrompt,proto3" json:"ci_prompt,omitempty"`
+	// Where the template is served.
+	PrWorkflowGuideUrl string `protobuf:"bytes,8,opt,name=pr_workflow_guide_url,json=prWorkflowGuideUrl,proto3" json:"pr_workflow_guide_url,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ApplicationSetup) Reset() {
@@ -413,6 +430,20 @@ func (x *ApplicationSetup) GetMcpUrl() string {
 func (x *ApplicationSetup) GetAgentPrompt() string {
 	if x != nil {
 		return x.AgentPrompt
+	}
+	return ""
+}
+
+func (x *ApplicationSetup) GetCiPrompt() string {
+	if x != nil {
+		return x.CiPrompt
+	}
+	return ""
+}
+
+func (x *ApplicationSetup) GetPrWorkflowGuideUrl() string {
+	if x != nil {
+		return x.PrWorkflowGuideUrl
 	}
 	return ""
 }
@@ -1356,6 +1387,170 @@ func (x *ConnectRepositoryResponse) GetOtherApplication() string {
 	return ""
 }
 
+// A repository's own pull request workflow.
+type RepositoryWorkflow struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "owner/name"; must belong to the application.
+	Repository string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	// "ready", "draft" or "draft-automerge"; empty follows the application.
+	Mode          string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RepositoryWorkflow) Reset() {
+	*x = RepositoryWorkflow{}
+	mi := &file_prova_v1_application_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RepositoryWorkflow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RepositoryWorkflow) ProtoMessage() {}
+
+func (x *RepositoryWorkflow) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_application_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RepositoryWorkflow.ProtoReflect.Descriptor instead.
+func (*RepositoryWorkflow) Descriptor() ([]byte, []int) {
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *RepositoryWorkflow) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *RepositoryWorkflow) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+// Request of ApplicationService.SetPullRequestWorkflow.
+type SetPullRequestWorkflowRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ApplicationId string                 `protobuf:"bytes,1,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
+	// The application's mode: "ready", "draft" or "draft-automerge".
+	Mode string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Repositories whose own mode changes; the others keep theirs.
+	Repositories  []*RepositoryWorkflow `protobuf:"bytes,3,rep,name=repositories,proto3" json:"repositories,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPullRequestWorkflowRequest) Reset() {
+	*x = SetPullRequestWorkflowRequest{}
+	mi := &file_prova_v1_application_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPullRequestWorkflowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPullRequestWorkflowRequest) ProtoMessage() {}
+
+func (x *SetPullRequestWorkflowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_application_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPullRequestWorkflowRequest.ProtoReflect.Descriptor instead.
+func (*SetPullRequestWorkflowRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *SetPullRequestWorkflowRequest) GetApplicationId() string {
+	if x != nil {
+		return x.ApplicationId
+	}
+	return ""
+}
+
+func (x *SetPullRequestWorkflowRequest) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *SetPullRequestWorkflowRequest) GetRepositories() []*RepositoryWorkflow {
+	if x != nil {
+		return x.Repositories
+	}
+	return nil
+}
+
+// Response of ApplicationService.SetPullRequestWorkflow.
+type SetPullRequestWorkflowResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The application, its repositories carrying the outcome of writing PR_WORKFLOW.
+	Application   *Application `protobuf:"bytes,1,opt,name=application,proto3" json:"application,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPullRequestWorkflowResponse) Reset() {
+	*x = SetPullRequestWorkflowResponse{}
+	mi := &file_prova_v1_application_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPullRequestWorkflowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPullRequestWorkflowResponse) ProtoMessage() {}
+
+func (x *SetPullRequestWorkflowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_application_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPullRequestWorkflowResponse.ProtoReflect.Descriptor instead.
+func (*SetPullRequestWorkflowResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_application_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SetPullRequestWorkflowResponse) GetApplication() *Application {
+	if x != nil {
+		return x.Application
+	}
+	return nil
+}
+
 var File_prova_v1_application_proto protoreflect.FileDescriptor
 
 const file_prova_v1_application_proto_rawDesc = "" +
@@ -1374,7 +1569,7 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\vproof_check\x18\x04 \x01(\tR\n" +
 	"proofCheck\x12\x1d\n" +
 	"\n" +
-	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\xb3\x04\n" +
+	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\xd4\x04\n" +
 	"\vApplication\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1396,7 +1591,9 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"restricted\x18\v \x01(\bR\n" +
 	"restricted\x125\n" +
 	"\amembers\x18\f \x03(\v2\x1b.prova.v1.ApplicationMemberR\amembers\x12\x17\n" +
-	"\amy_role\x18\r \x01(\tR\x06myRole\"\xe7\x01\n" +
+	"\amy_role\x18\r \x01(\tR\x06myRole\x12\x1f\n" +
+	"\vpr_workflow\x18\x0e \x01(\tR\n" +
+	"prWorkflow\"\xb7\x02\n" +
 	"\x10ApplicationSetup\x12\x1d\n" +
 	"\n" +
 	"agent_rule\x18\x01 \x01(\tR\tagentRule\x12(\n" +
@@ -1404,7 +1601,9 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\bapp_hint\x18\x03 \x01(\tR\aappHint\x123\n" +
 	"\x16github_app_install_url\x18\x04 \x01(\tR\x13githubAppInstallUrl\x12\x17\n" +
 	"\amcp_url\x18\x05 \x01(\tR\x06mcpUrl\x12!\n" +
-	"\fagent_prompt\x18\x06 \x01(\tR\vagentPrompt\"\x19\n" +
+	"\fagent_prompt\x18\x06 \x01(\tR\vagentPrompt\x12\x1b\n" +
+	"\tci_prompt\x18\a \x01(\tR\bciPrompt\x121\n" +
+	"\x15pr_workflow_guide_url\x18\b \x01(\tR\x12prWorkflowGuideUrl\"\x19\n" +
 	"\x17ListApplicationsRequest\"\xd9\x01\n" +
 	"\x18ListApplicationsResponse\x129\n" +
 	"\fapplications\x18\x01 \x03(\v2\x15.prova.v1.ApplicationR\fapplications\x12M\n" +
@@ -1468,7 +1667,18 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"repository\x127\n" +
 	"\vapplication\x18\x02 \x01(\v2\x15.prova.v1.ApplicationR\vapplication\x12\x1c\n" +
 	"\tconnected\x18\x03 \x01(\bR\tconnected\x12+\n" +
-	"\x11other_application\x18\x04 \x01(\tR\x10otherApplication2\x83\a\n" +
+	"\x11other_application\x18\x04 \x01(\tR\x10otherApplication\"H\n" +
+	"\x12RepositoryWorkflow\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12\x12\n" +
+	"\x04mode\x18\x02 \x01(\tR\x04mode\"\x9c\x01\n" +
+	"\x1dSetPullRequestWorkflowRequest\x12%\n" +
+	"\x0eapplication_id\x18\x01 \x01(\tR\rapplicationId\x12\x12\n" +
+	"\x04mode\x18\x02 \x01(\tR\x04mode\x12@\n" +
+	"\frepositories\x18\x03 \x03(\v2\x1c.prova.v1.RepositoryWorkflowR\frepositories\"Y\n" +
+	"\x1eSetPullRequestWorkflowResponse\x127\n" +
+	"\vapplication\x18\x01 \x01(\v2\x15.prova.v1.ApplicationR\vapplication2\xf2\a\n" +
 	"\x12ApplicationService\x12[\n" +
 	"\x10ListApplications\x12!.prova.v1.ListApplicationsRequest\x1a\".prova.v1.ListApplicationsResponse\"\x00\x12U\n" +
 	"\x0eGetApplication\x12\x1f.prova.v1.GetApplicationRequest\x1a .prova.v1.GetApplicationResponse\"\x00\x12^\n" +
@@ -1478,7 +1688,8 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\x10MergeApplication\x12!.prova.v1.MergeApplicationRequest\x1a\".prova.v1.MergeApplicationResponse\"\x00\x12s\n" +
 	"\x18SetRepositoryApplication\x12).prova.v1.SetRepositoryApplicationRequest\x1a*.prova.v1.SetRepositoryApplicationResponse\"\x00\x12g\n" +
 	"\x14SetApplicationAccess\x12%.prova.v1.SetApplicationAccessRequest\x1a&.prova.v1.SetApplicationAccessResponse\"\x00\x12^\n" +
-	"\x11ConnectRepository\x12\".prova.v1.ConnectRepositoryRequest\x1a#.prova.v1.ConnectRepositoryResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
+	"\x11ConnectRepository\x12\".prova.v1.ConnectRepositoryRequest\x1a#.prova.v1.ConnectRepositoryResponse\"\x00\x12m\n" +
+	"\x16SetPullRequestWorkflow\x12'.prova.v1.SetPullRequestWorkflowRequest\x1a(.prova.v1.SetPullRequestWorkflowResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
 	file_prova_v1_application_proto_rawDescOnce sync.Once
@@ -1492,7 +1703,7 @@ func file_prova_v1_application_proto_rawDescGZIP() []byte {
 	return file_prova_v1_application_proto_rawDescData
 }
 
-var file_prova_v1_application_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_prova_v1_application_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_prova_v1_application_proto_goTypes = []any{
 	(*ApplicationMember)(nil),                // 0: prova.v1.ApplicationMember
 	(*ApplicationAutomation)(nil),            // 1: prova.v1.ApplicationAutomation
@@ -1516,17 +1727,20 @@ var file_prova_v1_application_proto_goTypes = []any{
 	(*SetRepositoryApplicationResponse)(nil), // 19: prova.v1.SetRepositoryApplicationResponse
 	(*ConnectRepositoryRequest)(nil),         // 20: prova.v1.ConnectRepositoryRequest
 	(*ConnectRepositoryResponse)(nil),        // 21: prova.v1.ConnectRepositoryResponse
-	(*Repository)(nil),                       // 22: prova.v1.Repository
-	(*timestamppb.Timestamp)(nil),            // 23: google.protobuf.Timestamp
+	(*RepositoryWorkflow)(nil),               // 22: prova.v1.RepositoryWorkflow
+	(*SetPullRequestWorkflowRequest)(nil),    // 23: prova.v1.SetPullRequestWorkflowRequest
+	(*SetPullRequestWorkflowResponse)(nil),   // 24: prova.v1.SetPullRequestWorkflowResponse
+	(*Repository)(nil),                       // 25: prova.v1.Repository
+	(*timestamppb.Timestamp)(nil),            // 26: google.protobuf.Timestamp
 }
 var file_prova_v1_application_proto_depIdxs = []int32{
 	1,  // 0: prova.v1.Application.automation:type_name -> prova.v1.ApplicationAutomation
-	22, // 1: prova.v1.Application.repositories:type_name -> prova.v1.Repository
-	23, // 2: prova.v1.Application.create_time:type_name -> google.protobuf.Timestamp
-	23, // 3: prova.v1.Application.last_proof_time:type_name -> google.protobuf.Timestamp
+	25, // 1: prova.v1.Application.repositories:type_name -> prova.v1.Repository
+	26, // 2: prova.v1.Application.create_time:type_name -> google.protobuf.Timestamp
+	26, // 3: prova.v1.Application.last_proof_time:type_name -> google.protobuf.Timestamp
 	0,  // 4: prova.v1.Application.members:type_name -> prova.v1.ApplicationMember
 	2,  // 5: prova.v1.ListApplicationsResponse.applications:type_name -> prova.v1.Application
-	22, // 6: prova.v1.ListApplicationsResponse.unassigned_repositories:type_name -> prova.v1.Repository
+	25, // 6: prova.v1.ListApplicationsResponse.unassigned_repositories:type_name -> prova.v1.Repository
 	2,  // 7: prova.v1.GetApplicationResponse.application:type_name -> prova.v1.Application
 	3,  // 8: prova.v1.GetApplicationResponse.setup:type_name -> prova.v1.ApplicationSetup
 	2,  // 9: prova.v1.CreateApplicationResponse.application:type_name -> prova.v1.Application
@@ -1535,32 +1749,36 @@ var file_prova_v1_application_proto_depIdxs = []int32{
 	2,  // 12: prova.v1.MergeApplicationResponse.application:type_name -> prova.v1.Application
 	0,  // 13: prova.v1.SetApplicationAccessRequest.members:type_name -> prova.v1.ApplicationMember
 	2,  // 14: prova.v1.SetApplicationAccessResponse.application:type_name -> prova.v1.Application
-	22, // 15: prova.v1.SetRepositoryApplicationResponse.repository:type_name -> prova.v1.Repository
-	22, // 16: prova.v1.ConnectRepositoryResponse.repository:type_name -> prova.v1.Repository
+	25, // 15: prova.v1.SetRepositoryApplicationResponse.repository:type_name -> prova.v1.Repository
+	25, // 16: prova.v1.ConnectRepositoryResponse.repository:type_name -> prova.v1.Repository
 	2,  // 17: prova.v1.ConnectRepositoryResponse.application:type_name -> prova.v1.Application
-	4,  // 18: prova.v1.ApplicationService.ListApplications:input_type -> prova.v1.ListApplicationsRequest
-	6,  // 19: prova.v1.ApplicationService.GetApplication:input_type -> prova.v1.GetApplicationRequest
-	8,  // 20: prova.v1.ApplicationService.CreateApplication:input_type -> prova.v1.CreateApplicationRequest
-	10, // 21: prova.v1.ApplicationService.UpdateApplication:input_type -> prova.v1.UpdateApplicationRequest
-	12, // 22: prova.v1.ApplicationService.DeleteApplication:input_type -> prova.v1.DeleteApplicationRequest
-	14, // 23: prova.v1.ApplicationService.MergeApplication:input_type -> prova.v1.MergeApplicationRequest
-	16, // 24: prova.v1.ApplicationService.SetRepositoryApplication:input_type -> prova.v1.SetRepositoryApplicationRequest
-	17, // 25: prova.v1.ApplicationService.SetApplicationAccess:input_type -> prova.v1.SetApplicationAccessRequest
-	20, // 26: prova.v1.ApplicationService.ConnectRepository:input_type -> prova.v1.ConnectRepositoryRequest
-	5,  // 27: prova.v1.ApplicationService.ListApplications:output_type -> prova.v1.ListApplicationsResponse
-	7,  // 28: prova.v1.ApplicationService.GetApplication:output_type -> prova.v1.GetApplicationResponse
-	9,  // 29: prova.v1.ApplicationService.CreateApplication:output_type -> prova.v1.CreateApplicationResponse
-	11, // 30: prova.v1.ApplicationService.UpdateApplication:output_type -> prova.v1.UpdateApplicationResponse
-	13, // 31: prova.v1.ApplicationService.DeleteApplication:output_type -> prova.v1.DeleteApplicationResponse
-	15, // 32: prova.v1.ApplicationService.MergeApplication:output_type -> prova.v1.MergeApplicationResponse
-	19, // 33: prova.v1.ApplicationService.SetRepositoryApplication:output_type -> prova.v1.SetRepositoryApplicationResponse
-	18, // 34: prova.v1.ApplicationService.SetApplicationAccess:output_type -> prova.v1.SetApplicationAccessResponse
-	21, // 35: prova.v1.ApplicationService.ConnectRepository:output_type -> prova.v1.ConnectRepositoryResponse
-	27, // [27:36] is the sub-list for method output_type
-	18, // [18:27] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	22, // 18: prova.v1.SetPullRequestWorkflowRequest.repositories:type_name -> prova.v1.RepositoryWorkflow
+	2,  // 19: prova.v1.SetPullRequestWorkflowResponse.application:type_name -> prova.v1.Application
+	4,  // 20: prova.v1.ApplicationService.ListApplications:input_type -> prova.v1.ListApplicationsRequest
+	6,  // 21: prova.v1.ApplicationService.GetApplication:input_type -> prova.v1.GetApplicationRequest
+	8,  // 22: prova.v1.ApplicationService.CreateApplication:input_type -> prova.v1.CreateApplicationRequest
+	10, // 23: prova.v1.ApplicationService.UpdateApplication:input_type -> prova.v1.UpdateApplicationRequest
+	12, // 24: prova.v1.ApplicationService.DeleteApplication:input_type -> prova.v1.DeleteApplicationRequest
+	14, // 25: prova.v1.ApplicationService.MergeApplication:input_type -> prova.v1.MergeApplicationRequest
+	16, // 26: prova.v1.ApplicationService.SetRepositoryApplication:input_type -> prova.v1.SetRepositoryApplicationRequest
+	17, // 27: prova.v1.ApplicationService.SetApplicationAccess:input_type -> prova.v1.SetApplicationAccessRequest
+	20, // 28: prova.v1.ApplicationService.ConnectRepository:input_type -> prova.v1.ConnectRepositoryRequest
+	23, // 29: prova.v1.ApplicationService.SetPullRequestWorkflow:input_type -> prova.v1.SetPullRequestWorkflowRequest
+	5,  // 30: prova.v1.ApplicationService.ListApplications:output_type -> prova.v1.ListApplicationsResponse
+	7,  // 31: prova.v1.ApplicationService.GetApplication:output_type -> prova.v1.GetApplicationResponse
+	9,  // 32: prova.v1.ApplicationService.CreateApplication:output_type -> prova.v1.CreateApplicationResponse
+	11, // 33: prova.v1.ApplicationService.UpdateApplication:output_type -> prova.v1.UpdateApplicationResponse
+	13, // 34: prova.v1.ApplicationService.DeleteApplication:output_type -> prova.v1.DeleteApplicationResponse
+	15, // 35: prova.v1.ApplicationService.MergeApplication:output_type -> prova.v1.MergeApplicationResponse
+	19, // 36: prova.v1.ApplicationService.SetRepositoryApplication:output_type -> prova.v1.SetRepositoryApplicationResponse
+	18, // 37: prova.v1.ApplicationService.SetApplicationAccess:output_type -> prova.v1.SetApplicationAccessResponse
+	21, // 38: prova.v1.ApplicationService.ConnectRepository:output_type -> prova.v1.ConnectRepositoryResponse
+	24, // 39: prova.v1.ApplicationService.SetPullRequestWorkflow:output_type -> prova.v1.SetPullRequestWorkflowResponse
+	30, // [30:40] is the sub-list for method output_type
+	20, // [20:30] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_application_proto_init() }
@@ -1576,7 +1794,7 @@ func file_prova_v1_application_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_application_proto_rawDesc), len(file_prova_v1_application_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

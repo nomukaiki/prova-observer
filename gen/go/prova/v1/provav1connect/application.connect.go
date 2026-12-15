@@ -61,6 +61,9 @@ const (
 	// ApplicationServiceConnectRepositoryProcedure is the fully-qualified name of the
 	// ApplicationService's ConnectRepository RPC.
 	ApplicationServiceConnectRepositoryProcedure = "/prova.v1.ApplicationService/ConnectRepository"
+	// ApplicationServiceSetPullRequestWorkflowProcedure is the fully-qualified name of the
+	// ApplicationService's SetPullRequestWorkflow RPC.
+	ApplicationServiceSetPullRequestWorkflowProcedure = "/prova.v1.ApplicationService/SetPullRequestWorkflow"
 )
 
 // ApplicationServiceClient is a client for the prova.v1.ApplicationService service.
@@ -86,6 +89,11 @@ type ApplicationServiceClient interface {
 	// without an application joins it; one that already belongs to another application stays
 	// there, and the response names that application. Needs an editor of the application.
 	ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error)
+	// Sets an application's pull request workflow and its repositories' own modes (ADR 0038),
+	// then writes the effective mode to each repository's Actions variable PR_WORKFLOW through
+	// the GitHub App. The response's repositories carry the outcome of each write. Needs an
+	// editor of the application.
+	SetPullRequestWorkflow(context.Context, *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error)
 }
 
 // NewApplicationServiceClient constructs a client for the prova.v1.ApplicationService service. By
@@ -153,6 +161,12 @@ func NewApplicationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(applicationServiceMethods.ByName("ConnectRepository")),
 			connect.WithClientOptions(opts...),
 		),
+		setPullRequestWorkflow: connect.NewClient[v1.SetPullRequestWorkflowRequest, v1.SetPullRequestWorkflowResponse](
+			httpClient,
+			baseURL+ApplicationServiceSetPullRequestWorkflowProcedure,
+			connect.WithSchema(applicationServiceMethods.ByName("SetPullRequestWorkflow")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -167,6 +181,7 @@ type applicationServiceClient struct {
 	setRepositoryApplication *connect.Client[v1.SetRepositoryApplicationRequest, v1.SetRepositoryApplicationResponse]
 	setApplicationAccess     *connect.Client[v1.SetApplicationAccessRequest, v1.SetApplicationAccessResponse]
 	connectRepository        *connect.Client[v1.ConnectRepositoryRequest, v1.ConnectRepositoryResponse]
+	setPullRequestWorkflow   *connect.Client[v1.SetPullRequestWorkflowRequest, v1.SetPullRequestWorkflowResponse]
 }
 
 // ListApplications calls prova.v1.ApplicationService.ListApplications.
@@ -214,6 +229,11 @@ func (c *applicationServiceClient) ConnectRepository(ctx context.Context, req *c
 	return c.connectRepository.CallUnary(ctx, req)
 }
 
+// SetPullRequestWorkflow calls prova.v1.ApplicationService.SetPullRequestWorkflow.
+func (c *applicationServiceClient) SetPullRequestWorkflow(ctx context.Context, req *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error) {
+	return c.setPullRequestWorkflow.CallUnary(ctx, req)
+}
+
 // ApplicationServiceHandler is an implementation of the prova.v1.ApplicationService service.
 type ApplicationServiceHandler interface {
 	// Lists the team's applications, sorted by name.
@@ -237,6 +257,11 @@ type ApplicationServiceHandler interface {
 	// without an application joins it; one that already belongs to another application stays
 	// there, and the response names that application. Needs an editor of the application.
 	ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error)
+	// Sets an application's pull request workflow and its repositories' own modes (ADR 0038),
+	// then writes the effective mode to each repository's Actions variable PR_WORKFLOW through
+	// the GitHub App. The response's repositories carry the outcome of each write. Needs an
+	// editor of the application.
+	SetPullRequestWorkflow(context.Context, *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error)
 }
 
 // NewApplicationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -300,6 +325,12 @@ func NewApplicationServiceHandler(svc ApplicationServiceHandler, opts ...connect
 		connect.WithSchema(applicationServiceMethods.ByName("ConnectRepository")),
 		connect.WithHandlerOptions(opts...),
 	)
+	applicationServiceSetPullRequestWorkflowHandler := connect.NewUnaryHandler(
+		ApplicationServiceSetPullRequestWorkflowProcedure,
+		svc.SetPullRequestWorkflow,
+		connect.WithSchema(applicationServiceMethods.ByName("SetPullRequestWorkflow")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ApplicationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ApplicationServiceListApplicationsProcedure:
@@ -320,6 +351,8 @@ func NewApplicationServiceHandler(svc ApplicationServiceHandler, opts ...connect
 			applicationServiceSetApplicationAccessHandler.ServeHTTP(w, r)
 		case ApplicationServiceConnectRepositoryProcedure:
 			applicationServiceConnectRepositoryHandler.ServeHTTP(w, r)
+		case ApplicationServiceSetPullRequestWorkflowProcedure:
+			applicationServiceSetPullRequestWorkflowHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -363,4 +396,8 @@ func (UnimplementedApplicationServiceHandler) SetApplicationAccess(context.Conte
 
 func (UnimplementedApplicationServiceHandler) ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.ConnectRepository is not implemented"))
+}
+
+func (UnimplementedApplicationServiceHandler) SetPullRequestWorkflow(context.Context, *connect.Request[v1.SetPullRequestWorkflowRequest]) (*connect.Response[v1.SetPullRequestWorkflowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.SetPullRequestWorkflow is not implemented"))
 }

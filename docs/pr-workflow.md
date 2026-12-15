@@ -1,0 +1,48 @@
+# PR workflow
+
+Every round of Prova feedback pushes commits, and every push reruns CI. The PR workflow
+lets agents iterate on draft pull requests that run no GitHub Actions, and runs full CI only
+once a person marks the pull request ready (ADR 0038).
+
+## Modes
+
+| Mode | Agents open | CI | Merge |
+| --- | --- | --- | --- |
+| `ready` (default) | ready for review | on every push | a person |
+| `draft` | drafts, and never mark them ready | none on drafts; all of it once a person marks the pull request ready | a person |
+| `draft-automerge` | as `draft` | as `draft` | by itself once every check on its latest commit passed |
+
+Under the draft modes agents run the checks and the build locally, publish proofs from their
+machine and push each feedback round to the draft.
+
+## Setting it
+
+Applications → the app → **PR workflow**: one mode for all its repositories, and optionally
+another for a single repository. Editors of the application change it.
+
+## How agents follow it
+
+Agents can't read GitHub repository variables (cloud sessions can't reach the Actions API),
+so Prova tells them: the MCP tool `get_workflow(repository)` returns the mode, where it comes
+from (`repository`, `application` or `default`) and what to do; `list_repositories` shows
+each repository's `pr_workflow`. The prova skill, the setup prompt and the rule block in
+`CLAUDE.md` / `AGENTS.md` say: before opening a pull request, ask Prova for the PR workflow;
+under draft modes, open a draft, never mark it ready or merge it yourself, and push feedback
+rounds to the draft.
+
+## How CI follows it
+
+Prova's GitHub App writes the Actions repository variable `PR_WORKFLOW` (`ready`, `draft` or
+`draft-automerge`) on each repository when the setting changes, when a repository joins or
+leaves the application, and when the App is installed on a repository or its permissions are
+accepted. Repositories of teams that never chose a workflow are left alone. The App needs
+the **Variables: Read and write** permission ([github-app.md](github-app.md)); without it the
+PR workflow page shows *Needs Variables permission* on each repository. A repository without
+the App shows *No GitHub App*: set `PR_WORKFLOW` by hand in its Settings → Secrets and
+variables → Actions → Variables.
+
+The repository's workflows then need to follow the variable: gate each pull request job on
+it and add an auto-merge job. The template is
+[`pkg/setup/pr-workflow.md`](../pkg/setup/pr-workflow.md), served at
+`<PROVA_PUBLIC_URL>/setup/pr-workflow.md`; the PR workflow page has a prompt that asks a
+coding agent to apply it.

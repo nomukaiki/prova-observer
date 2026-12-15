@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -113,7 +114,12 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		if err != nil {
 			return err
 		}
-		return s.saveRepos(r, org, ev.Installation.ID, ev.Repositories)
+		if err := s.saveRepos(r, org, ev.Installation.ID, ev.Repositories); err != nil {
+			return err
+		}
+		// New installation, or new permissions accepted (Variables, ADR 0038): write the
+		// pull request workflow wherever it is chosen or failed before.
+		return s.writeInstallationWorkflows(ctx, ev.Installation.ID)
 	case "installation_repositories":
 		org, err := s.installationOrg(r, ev, true)
 		if errors.Is(err, store.ErrNotFound) {
@@ -122,7 +128,10 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		if err != nil {
 			return err
 		}
-		return s.saveRepos(r, org, ev.Installation.ID, ev.RepositoriesAdded)
+		if err := s.saveRepos(r, org, ev.Installation.ID, ev.RepositoriesAdded); err != nil {
+			return err
+		}
+		return s.writeInstallationWorkflows(ctx, ev.Installation.ID)
 	case "pull_request":
 		org, err := s.installationOrg(r, ev, false)
 		if errors.Is(err, store.ErrNotFound) {
@@ -174,6 +183,23 @@ func (s *Server) saveRepos(r *http.Request, org uuid.UUID, installationID int64,
 		if err := s.st.SetRepositoryInstallation(r.Context(), org, owner, name, repo.ID, installationID, repo.DefaultBranch); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// writeInstallationWorkflows writes PR_WORKFLOW on the repositories an installation covers
+// (ADR 0038), skipping those on the default that never had it.
+func (s *Server) writeInstallationWorkflows(ctx context.Context, installationID int64) error {
+	orgs, ids, err := s.st.InstallationRepositoryIDs(ctx, installationID)
+	if err != nil {
+		return err
+	}
+	byOrg := map[uuid.UUID][]uuid.UUID{}
+	for i, o := range orgs {
+		byOrg[o] = append(byOrg[o], ids[i])
+	}
+	for o, list := range byOrg {
+		s.writeWorkflows(ctx, o, uuid.Nil, list, false)
 	}
 	return nil
 }

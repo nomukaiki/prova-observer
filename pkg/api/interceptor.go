@@ -25,9 +25,11 @@ var procedureScopes = map[string]string{
 	"GetPullRequest":   auth.ScopeProofsRead,
 	"ListPullRequests": auth.ScopeProofsRead,
 	"GetGitHubApp":     auth.ScopeProofsRead,
-	"ListApplications": auth.ScopeProofsRead,
-	"GetApplication":   auth.ScopeProofsRead,
-	"GetUsage":         auth.ScopeProofsRead,
+	// Agents ask before opening a pull request how to open it (ADR 0038).
+	"GetPullRequestWorkflow": auth.ScopeProofsRead,
+	"ListApplications":       auth.ScopeProofsRead,
+	"GetApplication":         auth.ScopeProofsRead,
+	"GetUsage":               auth.ScopeProofsRead,
 	// Personal state of the caller; needs only read access to the proofs.
 	"SetProofsViewed": auth.ScopeProofsRead,
 	"ListComments":    auth.ScopeProofsRead,
@@ -61,6 +63,7 @@ var procedureScopes = map[string]string{
 	"MergeApplication":         auth.ScopeAdmin,
 	"SetRepositoryApplication": auth.ScopeAdmin,
 	"SetApplicationAccess":     auth.ScopeAdmin,
+	"SetPullRequestWorkflow":   auth.ScopeAdmin,
 	// Agents connect the repository they work in to an app at setup; it never moves a
 	// repository from another app (ADR 0020) and needs an editor of the app.
 	"ConnectRepository": auth.ScopeProofsWrite,

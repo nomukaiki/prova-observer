@@ -21,6 +21,9 @@ service RepositoryService {
   rpc ListPullRequests(ListPullRequestsRequest) returns (ListPullRequestsResponse) {}
   // The team's GitHub App connection: the GitHub accounts installed and where to install.
   rpc GetGitHubApp(GetGitHubAppRequest) returns (GetGitHubAppResponse) {}
+  // The pull request workflow in effect for a repository (ADR 0038): how coding agents open
+  // its pull requests. A repository Prova does not know gets "ready".
+  rpc GetPullRequestWorkflow(GetPullRequestWorkflowRequest) returns (GetPullRequestWorkflowResponse) {}
 }
 
 // A pull request, named by repository and number or by URL.
@@ -51,6 +54,17 @@ message Repository {
   // The application the repository belongs to; empty when none.
   string application_id = 8;
   string application_name = 9;
+  // The pull request workflow in effect (ADR 0038): "ready", "draft" or "draft-automerge".
+  string pr_workflow = 10;
+  // The repository's own mode; empty follows its application ("ready" without one).
+  string pr_workflow_override = 11;
+  // The value Prova last wrote to the repository's Actions variable PR_WORKFLOW; empty
+  // when it never wrote one.
+  string pr_workflow_variable = 12;
+  // Why the last write of PR_WORKFLOW failed: "no_app" (the GitHub App does not cover the
+  // repository), "no_permission" (the App lacks Variables: read and write) or GitHub's
+  // error. Empty when it worked or was never tried.
+  string pr_workflow_error = 13;
 }
 
 // A pull request with its proof counts.
@@ -140,4 +154,21 @@ message ListPullRequestsRequest {
 // Response of RepositoryService.ListPullRequests.
 message ListPullRequestsResponse {
   repeated PullRequest pull_requests = 1;
+}
+
+// Request of RepositoryService.GetPullRequestWorkflow.
+message GetPullRequestWorkflowRequest {
+  // "owner/name".
+  string repository = 1;
+}
+
+// Response of RepositoryService.GetPullRequestWorkflow.
+message GetPullRequestWorkflowResponse {
+  string repository = 1;
+  // "ready", "draft" or "draft-automerge".
+  string mode = 2;
+  // Where the mode comes from: "repository" (its own), "application" or "default".
+  string source = 3;
+  // The application the repository belongs to; empty when none.
+  string application = 4;
 }

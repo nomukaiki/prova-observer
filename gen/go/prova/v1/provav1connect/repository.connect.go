@@ -52,6 +52,9 @@ const (
 	// RepositoryServiceGetGitHubAppProcedure is the fully-qualified name of the RepositoryService's
 	// GetGitHubApp RPC.
 	RepositoryServiceGetGitHubAppProcedure = "/prova.v1.RepositoryService/GetGitHubApp"
+	// RepositoryServiceGetPullRequestWorkflowProcedure is the fully-qualified name of the
+	// RepositoryService's GetPullRequestWorkflow RPC.
+	RepositoryServiceGetPullRequestWorkflowProcedure = "/prova.v1.RepositoryService/GetPullRequestWorkflow"
 )
 
 // RepositoryServiceClient is a client for the prova.v1.RepositoryService service.
@@ -68,6 +71,9 @@ type RepositoryServiceClient interface {
 	ListPullRequests(context.Context, *connect.Request[v1.ListPullRequestsRequest]) (*connect.Response[v1.ListPullRequestsResponse], error)
 	// The team's GitHub App connection: the GitHub accounts installed and where to install.
 	GetGitHubApp(context.Context, *connect.Request[v1.GetGitHubAppRequest]) (*connect.Response[v1.GetGitHubAppResponse], error)
+	// The pull request workflow in effect for a repository (ADR 0038): how coding agents open
+	// its pull requests. A repository Prova does not know gets "ready".
+	GetPullRequestWorkflow(context.Context, *connect.Request[v1.GetPullRequestWorkflowRequest]) (*connect.Response[v1.GetPullRequestWorkflowResponse], error)
 }
 
 // NewRepositoryServiceClient constructs a client for the prova.v1.RepositoryService service. By
@@ -117,17 +123,24 @@ func NewRepositoryServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(repositoryServiceMethods.ByName("GetGitHubApp")),
 			connect.WithClientOptions(opts...),
 		),
+		getPullRequestWorkflow: connect.NewClient[v1.GetPullRequestWorkflowRequest, v1.GetPullRequestWorkflowResponse](
+			httpClient,
+			baseURL+RepositoryServiceGetPullRequestWorkflowProcedure,
+			connect.WithSchema(repositoryServiceMethods.ByName("GetPullRequestWorkflow")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // repositoryServiceClient implements RepositoryServiceClient.
 type repositoryServiceClient struct {
-	listRepositories  *connect.Client[v1.ListRepositoriesRequest, v1.ListRepositoriesResponse]
-	linkPullRequest   *connect.Client[v1.LinkPullRequestRequest, v1.LinkPullRequestResponse]
-	unlinkPullRequest *connect.Client[v1.UnlinkPullRequestRequest, v1.UnlinkPullRequestResponse]
-	getPullRequest    *connect.Client[v1.GetPullRequestRequest, v1.GetPullRequestResponse]
-	listPullRequests  *connect.Client[v1.ListPullRequestsRequest, v1.ListPullRequestsResponse]
-	getGitHubApp      *connect.Client[v1.GetGitHubAppRequest, v1.GetGitHubAppResponse]
+	listRepositories       *connect.Client[v1.ListRepositoriesRequest, v1.ListRepositoriesResponse]
+	linkPullRequest        *connect.Client[v1.LinkPullRequestRequest, v1.LinkPullRequestResponse]
+	unlinkPullRequest      *connect.Client[v1.UnlinkPullRequestRequest, v1.UnlinkPullRequestResponse]
+	getPullRequest         *connect.Client[v1.GetPullRequestRequest, v1.GetPullRequestResponse]
+	listPullRequests       *connect.Client[v1.ListPullRequestsRequest, v1.ListPullRequestsResponse]
+	getGitHubApp           *connect.Client[v1.GetGitHubAppRequest, v1.GetGitHubAppResponse]
+	getPullRequestWorkflow *connect.Client[v1.GetPullRequestWorkflowRequest, v1.GetPullRequestWorkflowResponse]
 }
 
 // ListRepositories calls prova.v1.RepositoryService.ListRepositories.
@@ -160,6 +173,11 @@ func (c *repositoryServiceClient) GetGitHubApp(ctx context.Context, req *connect
 	return c.getGitHubApp.CallUnary(ctx, req)
 }
 
+// GetPullRequestWorkflow calls prova.v1.RepositoryService.GetPullRequestWorkflow.
+func (c *repositoryServiceClient) GetPullRequestWorkflow(ctx context.Context, req *connect.Request[v1.GetPullRequestWorkflowRequest]) (*connect.Response[v1.GetPullRequestWorkflowResponse], error) {
+	return c.getPullRequestWorkflow.CallUnary(ctx, req)
+}
+
 // RepositoryServiceHandler is an implementation of the prova.v1.RepositoryService service.
 type RepositoryServiceHandler interface {
 	// Repositories the team tracks.
@@ -174,6 +192,9 @@ type RepositoryServiceHandler interface {
 	ListPullRequests(context.Context, *connect.Request[v1.ListPullRequestsRequest]) (*connect.Response[v1.ListPullRequestsResponse], error)
 	// The team's GitHub App connection: the GitHub accounts installed and where to install.
 	GetGitHubApp(context.Context, *connect.Request[v1.GetGitHubAppRequest]) (*connect.Response[v1.GetGitHubAppResponse], error)
+	// The pull request workflow in effect for a repository (ADR 0038): how coding agents open
+	// its pull requests. A repository Prova does not know gets "ready".
+	GetPullRequestWorkflow(context.Context, *connect.Request[v1.GetPullRequestWorkflowRequest]) (*connect.Response[v1.GetPullRequestWorkflowResponse], error)
 }
 
 // NewRepositoryServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -219,6 +240,12 @@ func NewRepositoryServiceHandler(svc RepositoryServiceHandler, opts ...connect.H
 		connect.WithSchema(repositoryServiceMethods.ByName("GetGitHubApp")),
 		connect.WithHandlerOptions(opts...),
 	)
+	repositoryServiceGetPullRequestWorkflowHandler := connect.NewUnaryHandler(
+		RepositoryServiceGetPullRequestWorkflowProcedure,
+		svc.GetPullRequestWorkflow,
+		connect.WithSchema(repositoryServiceMethods.ByName("GetPullRequestWorkflow")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.RepositoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case RepositoryServiceListRepositoriesProcedure:
@@ -233,6 +260,8 @@ func NewRepositoryServiceHandler(svc RepositoryServiceHandler, opts ...connect.H
 			repositoryServiceListPullRequestsHandler.ServeHTTP(w, r)
 		case RepositoryServiceGetGitHubAppProcedure:
 			repositoryServiceGetGitHubAppHandler.ServeHTTP(w, r)
+		case RepositoryServiceGetPullRequestWorkflowProcedure:
+			repositoryServiceGetPullRequestWorkflowHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -264,4 +293,8 @@ func (UnimplementedRepositoryServiceHandler) ListPullRequests(context.Context, *
 
 func (UnimplementedRepositoryServiceHandler) GetGitHubApp(context.Context, *connect.Request[v1.GetGitHubAppRequest]) (*connect.Response[v1.GetGitHubAppResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.RepositoryService.GetGitHubApp is not implemented"))
+}
+
+func (UnimplementedRepositoryServiceHandler) GetPullRequestWorkflow(context.Context, *connect.Request[v1.GetPullRequestWorkflowRequest]) (*connect.Response[v1.GetPullRequestWorkflowResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.RepositoryService.GetPullRequestWorkflow is not implemented"))
 }

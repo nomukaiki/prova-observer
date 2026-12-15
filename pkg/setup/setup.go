@@ -13,6 +13,20 @@ import (
 //go:embed SKILL.md
 var skill string
 
+//go:embed pr-workflow.md
+var prWorkflowGuide string
+
+// PRWorkflowGuide is how to make a repository's GitHub Actions follow the PR_WORKFLOW
+// variable Prova writes (ADR 0038), served at /setup/pr-workflow.md.
+func PRWorkflowGuide() string { return prWorkflowGuide }
+
+// CIPrompt is a prompt for a coding agent that makes the repository's CI follow the PR
+// workflow, shown next to the setting.
+func CIPrompt(publicURL string) string {
+	return "Make this repository's GitHub Actions follow the Prova PR workflow (the PR_WORKFLOW repository variable): follow " +
+		strings.TrimSuffix(publicURL, "/") + "/setup/pr-workflow.md. Open the change as a pull request; it changes .github/workflows, so a person merges it."
+}
+
 //go:embed prompt.md.tmpl
 var promptSrc string
 

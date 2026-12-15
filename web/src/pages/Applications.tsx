@@ -461,6 +461,7 @@ function CreateDialog({
 const sections = [
   { key: "repositories", label: "Repositories" },
   { key: "automation", label: "Automation" },
+  { key: "workflow", label: "PR workflow" },
   { key: "access", label: "Access" },
   { key: "slack", label: "Slack" },
   { key: "setup", label: "Agent setup" },
@@ -561,6 +562,8 @@ function AppPage({
     );
   else if (current?.key === "automation")
     main = <Automation a={a} manage={manage} onChange={reload} />;
+  else if (current?.key === "workflow")
+    main = <PRWorkflow a={a} setup={setup} manage={manage} onChange={reload} />;
   else if (current?.key === "access")
     main = <Access a={a} me={me} manage={manage} onChange={reload} />;
   else if (current?.key === "slack")
@@ -1115,6 +1118,203 @@ function Automation({
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+const workflowModes = [
+  { value: "ready", label: "Ready for review", hint: "CI on every push" },
+  { value: "draft", label: "Draft", hint: "CI once marked ready" },
+  {
+    value: "draft-automerge",
+    label: "Draft + auto-merge",
+    hint: "merges when green",
+  },
+];
+const modeLabel = (m: string) =>
+  workflowModes.find((x) => x.value === m)?.label ?? m;
+
+/** Where PR_WORKFLOW stands on a repository: written, or why not. */
+function VariableStatus({ r }: { r: Repository }) {
+  if (r.prWorkflowError === "no_app")
+    return (
+      <span
+        className="conn conn-unknown"
+        title="Prova's GitHub App is not installed on this repository, so it can't set PR_WORKFLOW."
+      >
+        No GitHub App
+      </span>
+    );
+  if (r.prWorkflowError === "no_permission")
+    return (
+      <span
+        className="conn conn-off"
+        title="Prova's GitHub App needs the Variables: Read and write permission. Accept it on GitHub (Settings > GitHub Apps > Prova > Review request), then save again."
+      >
+        <span className="conn-dot" aria-hidden />
+        Needs Variables permission
+      </span>
+    );
+  if (r.prWorkflowError)
+    return (
+      <span className="conn conn-off" title={r.prWorkflowError}>
+        <span className="conn-dot" aria-hidden />
+        Not written
+      </span>
+    );
+  if (!r.prWorkflowVariable) return null;
+  const stale = r.prWorkflowVariable !== r.prWorkflow;
+  return (
+    <span
+      className={`conn ${stale ? "conn-unknown" : "conn-ok"}`}
+      title={`The repository's Actions variable PR_WORKFLOW is ${r.prWorkflowVariable}.`}
+    >
+      <span className="conn-dot" aria-hidden />
+      <code>PR_WORKFLOW={r.prWorkflowVariable}</code>
+    </span>
+  );
+}
+
+function PRWorkflow({
+  a,
+  setup,
+  manage,
+  onChange,
+}: {
+  a: Application;
+  setup: ApplicationSetup;
+  manage: boolean;
+  onChange: () => void;
+}) {
+  const initialOwn = Object.fromEntries(
+    a.repositories.map((r) => [r.fullName, r.prWorkflowOverride]),
+  );
+  const [mode, setMode] = useState(a.prWorkflow || "ready");
+  const [own, setOwn] = useState<Record<string, string>>(initialOwn);
+  const [repos, setRepos] = useState(a.repositories);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const dirty =
+    mode !== (a.prWorkflow || "ready") ||
+    a.repositories.some(
+      (r) => (own[r.fullName] ?? "") !== r.prWorkflowOverride,
+    );
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await applications.setPullRequestWorkflow({
+        applicationId: a.id,
+        mode,
+        repositories: a.repositories
+          .filter((r) => (own[r.fullName] ?? "") !== r.prWorkflowOverride)
+          .map((r) => ({
+            repository: r.fullName,
+            mode: own[r.fullName] ?? "",
+          })),
+      });
+      setRepos(res.application?.repositories ?? repos);
+      setSaved(true);
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const failed = repos.filter((r) => r.prWorkflowError === "no_permission");
+  return (
+    <section>
+      <div className="section-head">
+        <div>
+          <h2>PR workflow</h2>
+          <p className="muted">
+            How agents open pull requests, and when CI runs. Prova sets{" "}
+            <code>PR_WORKFLOW</code> on each repository.
+          </p>
+        </div>
+      </div>
+      <div className="card automation pr-workflow">
+        <div className="toggle-row">
+          <div className="strong">All repositories</div>
+          <select
+            value={mode}
+            disabled={!manage}
+            onChange={(e) => (setSaved(false), setMode(e.target.value))}
+            aria-label="PR workflow for all repositories"
+          >
+            {workflowModes.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}: {m.hint}
+              </option>
+            ))}
+          </select>
+        </div>
+        {repos.map((r) => (
+          <div className="toggle-row" key={r.id}>
+            <div className="repo-workflow">
+              <span className="mono-name">{r.fullName}</span>
+              <VariableStatus r={r} />
+            </div>
+            <select
+              value={own[r.fullName] ?? ""}
+              disabled={!manage}
+              onChange={(e) => {
+                setSaved(false);
+                setOwn({ ...own, [r.fullName]: e.target.value });
+              }}
+              aria-label={`PR workflow for ${r.fullName}`}
+            >
+              <option value="">Same as all ({modeLabel(mode)})</option>
+              {workflowModes.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}: {m.hint}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+        {repos.length === 0 && (
+          <p className="muted small">No repositories yet.</p>
+        )}
+        {failed.length > 0 && (
+          <p className="error-text small" role="alert">
+            Prova's GitHub App can't write <code>PR_WORKFLOW</code> on{" "}
+            {failed.map((r) => r.fullName).join(", ")}: it needs the{" "}
+            <strong>Variables: Read and write</strong> permission. Accept it on
+            GitHub, then save again.
+          </p>
+        )}
+        {error && <p className="error-text">{error}</p>}
+        {manage && (
+          <div className="dialog-actions">
+            {saved && !dirty && (
+              <span className="muted small saved">Saved</span>
+            )}
+            <button
+              className="button primary"
+              disabled={busy || (!dirty && repos.length === 0)}
+              onClick={save}
+            >
+              {busy ? "Saving…" : dirty ? "Save" : "Save again"}
+            </button>
+          </div>
+        )}
+      </div>
+      <h3>Make CI follow it</h3>
+      <p className="muted small">
+        Drafts skip every job; auto-merge merges once all checks pass.{" "}
+        <a href={setup.prWorkflowGuideUrl} target="_blank" rel="noreferrer">
+          Template
+        </a>
+      </p>
+      <CopyField
+        label="Prompt for your coding agent"
+        value={setup.ciPrompt}
+        multiline
+        primary="Copy prompt"
+      />
     </section>
   );
 }

@@ -21,7 +21,8 @@ func toRepository(r store.Repository) *provav1.Repository {
 	out := &provav1.Repository{
 		Id: r.ID.String(), FullName: r.FullName(), Provider: r.Provider, DefaultBranch: r.DefaultBranch,
 		AppInstalled: r.InstallationID != 0, ProofCount: int32(r.ProofCount), Connection: r.Connection,
-		ApplicationName: r.AppName,
+		ApplicationName: r.AppName, PrWorkflow: r.PRWorkflow, PrWorkflowOverride: r.PRWorkflowOverride,
+		PrWorkflowVariable: r.PRWorkflowVariable, PrWorkflowError: r.PRWorkflowError,
 	}
 	if r.AppID != uuid.Nil {
 		out.ApplicationId = r.AppID.String()
@@ -38,6 +39,7 @@ func toApplication(a store.App, repos []store.Repository) *provav1.Application {
 		},
 		ProofCount: int32(a.ProofCount), InboxCount: int32(a.InboxCount), InboxUnviewedCount: int32(a.InboxUnviewed),
 		CreateTime: ts(a.CreatedAt), LastProofTime: tsp(a.LastProofAt), Restricted: a.Restricted,
+		PrWorkflow: a.PRWorkflow,
 	}
 	for _, r := range repos {
 		if r.AppID == a.ID {
@@ -164,6 +166,8 @@ func (s *Server) GetApplication(ctx context.Context, req *connect.Request[provav
 			GithubAppInstallUrl: s.installURL(ctx),
 			McpUrl:              origin + "/mcp",
 			AgentPrompt:         setup.AgentPrompt(origin, a.Name, a.ID.String()),
+			CiPrompt:            setup.CIPrompt(origin),
+			PrWorkflowGuideUrl:  origin + "/setup/pr-workflow.md",
 		},
 	}), nil
 }
@@ -192,6 +196,7 @@ func (s *Server) CreateApplication(ctx context.Context, req *connect.Request[pro
 	if err != nil {
 		return nil, appStoreErr(err)
 	}
+	var joined []uuid.UUID
 	for _, r := range refs {
 		repo, err := s.st.EnsureRepository(ctx, p.OrgID, r.owner, r.name)
 		if err != nil {
@@ -200,7 +205,9 @@ func (s *Server) CreateApplication(ctx context.Context, req *connect.Request[pro
 		if err := s.st.SetRepositoryApp(ctx, p.OrgID, repo.ID, a.ID); err != nil {
 			return nil, storeErr(err, "repository")
 		}
+		joined = append(joined, repo.ID)
 	}
+	s.writeWorkflows(ctx, p.OrgID, uuid.Nil, joined, false)
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.create", a.ID.String(), map[string]any{"name": name})
 	a, repos, err := s.loadApp(ctx, a.ID.String())
 	if err != nil {
@@ -259,12 +266,23 @@ func (s *Server) DeleteApplication(ctx context.Context, req *connect.Request[pro
 		return nil, err
 	}
 	p := principal(ctx)
+	_, repos, err := s.loadApp(ctx, id.String())
+	if err != nil {
+		return nil, err
+	}
 	if _, err := s.editableApp(ctx, id.String()); err != nil {
 		return nil, err
 	}
 	if err := s.st.DeleteApp(ctx, p.OrgID, id); err != nil {
 		return nil, storeErr(err, "application")
 	}
+	var released []uuid.UUID
+	for _, r := range repos {
+		if r.AppID == id {
+			released = append(released, r.ID)
+		}
+	}
+	s.writeWorkflows(ctx, p.OrgID, uuid.Nil, released, false)
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.delete", id.String(), nil)
 	return connect.NewResponse(&provav1.DeleteApplicationResponse{}), nil
 }
@@ -292,6 +310,7 @@ func (s *Server) MergeApplication(ctx context.Context, req *connect.Request[prov
 		return nil, storeErr(err, "application")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.merge", id.String(), map[string]any{"into": into.String()})
+	s.writeWorkflows(ctx, p.OrgID, into, nil, false)
 	a, repos, err := s.loadApp(ctx, into.String())
 	if err != nil {
 		return nil, err
@@ -336,6 +355,7 @@ func (s *Server) SetRepositoryApplication(ctx context.Context, req *connect.Requ
 		return nil, storeErr(err, "application")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.repository", repo.ID.String(), map[string]any{"repository": repo.FullName(), "app": m.GetApplicationId()})
+	s.writeWorkflows(ctx, p.OrgID, uuid.Nil, []uuid.UUID{repo.ID}, false)
 	repos, err := s.st.ListRepositories(ctx, p.OrgID)
 	if err != nil {
 		return nil, storeErr(err, "repositories")
@@ -379,6 +399,7 @@ func (s *Server) ConnectRepository(ctx context.Context, req *connect.Request[pro
 	out := &provav1.ConnectRepositoryResponse{Connected: got == a.ID}
 	if out.Connected {
 		s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.repository", repo.ID.String(), map[string]any{"repository": repo.FullName(), "app": a.ID.String()})
+		s.writeWorkflows(ctx, p.OrgID, uuid.Nil, []uuid.UUID{repo.ID}, false)
 	}
 	a, repos, err := s.loadApp(ctx, a.ID.String())
 	if err != nil {

@@ -23,6 +23,9 @@ type App struct {
 	Automation  Automation
 	// Restricted apps are visible only to team admins and their members (ADR 0018).
 	Restricted bool
+	// PRWorkflow is how agents open the app's pull requests (ADR 0038): "ready", "draft"
+	// or "draft-automerge".
+	PRWorkflow string
 	CreatedAt  time.Time
 	// Set by ListApps / GetApp.
 	ProofCount, InboxCount, InboxUnviewed int
@@ -47,12 +50,12 @@ type Automation struct {
 // DefaultAutomation is a new app's automation: today's behaviour.
 var DefaultAutomation = Automation{ArchiveOnMerge: true, ArchiveOnClose: true, PRComment: true}
 
-const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff`
+const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff, a.pr_workflow`
 
 func scanApp(row pgx.Row, extra ...any) (App, error) {
 	var a App
 	dest := append([]any{&a.ID, &a.OrgID, &a.Name, &a.Description, &a.Automation.ArchiveOnMerge, &a.Automation.ArchiveOnClose,
-		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff}, extra...)
+		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff, &a.PRWorkflow}, extra...)
 	return a, notFound(row.Scan(dest...))
 }
 

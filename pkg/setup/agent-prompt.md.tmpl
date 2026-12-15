@@ -10,6 +10,8 @@ Set up Prova in this repository. Its proofs go to the Prova application "{{.App}
 
 4. Commit it, so every agent session in this repository follows it.
 
+Before opening any pull request, call get_workflow with this repository. Under "draft" or "draft-automerge", open a draft, never mark it ready for review or merge it yourself, and push each feedback round to the draft: drafts run no CI, so run the checks and build locally and publish proofs from your machine. The owner marks it ready.
+
 From now on, on every pull request that changes UI or user-visible behaviour:
 - Run the change for real and publish a Prova proof with app set to "{{.AppID}}", screenshots, and a video when the flow has several steps. Follow the prova skill. Set the result to what you saw: passed, failed or blocked.
 - Add a "## Proof" section to the pull request description with the proof link, the screenshots embedded and the video linked. set_proof_status returns it as pull_request_section; refresh it with get_pull_request_section when proofs change. Always add it, even when Prova also comments on the pull request.

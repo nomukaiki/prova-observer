@@ -16,6 +16,7 @@ import (
 )
 
 const instructions = `Prova stores proofs that a change works: a test scenario (steps, expected and actual result, pass/fail) with evidence such as screenshots, videos, HTTP exchanges and logs, linked to the pull request it verifies.
+Before opening a pull request, call get_workflow for the repository: under "draft" or "draft-automerge", open a draft, never mark it ready for review or merge it yourself, and push feedback rounds to the draft.
 Typical flow: create_proof (with the pull request in pull_requests) -> add_evidence for each step (start_upload for files over 8 MiB) -> set_proof_status -> put the returned pull_request_section in the pull request description.
 Always add that "## Proof" section to the pull request description (proof links, screenshots embedded, video linked), replacing an earlier one; get_pull_request_section returns it again. Do not rely on Prova's pull request comment: it only appears where the Prova GitHub App is installed.
 Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.
@@ -250,6 +251,33 @@ type RepoOut struct {
 	FullName     string `json:"full_name"`
 	AppInstalled bool   `json:"github_app_installed"`
 	ProofCount   int    `json:"proof_count"`
+	// PRWorkflow is how to open its pull requests: see get_workflow.
+	PRWorkflow string `json:"pr_workflow,omitempty"`
+}
+
+type WorkflowIn struct {
+	Repository string `json:"repository" jsonschema:"OWNER/REPO of the repository you are about to open a pull request in (from git remote)"`
+}
+
+type WorkflowOut struct {
+	Repository string `json:"repository"`
+	// Mode is "ready", "draft" or "draft-automerge".
+	Mode string `json:"mode"`
+	// Source is "repository", "application" or "default".
+	Source       string `json:"source"`
+	Application  string `json:"application,omitempty"`
+	Instructions string `json:"instructions"`
+}
+
+// workflowInstructions tells agents what a pull request workflow means for them (ADR 0038).
+var workflowInstructions = map[string]string{
+	"ready": "Open the pull request ready for review, as usual. CI runs on every push.",
+	"draft": "Open the pull request as a draft and keep it a draft: never mark it ready for review and never merge it yourself. " +
+		"Drafts run no CI, so run the checks and build locally and publish proofs from your machine, then push each feedback round to the draft. " +
+		"The owner marks it ready for review, which runs full CI, and merges it.",
+	"draft-automerge": "Open the pull request as a draft and keep it a draft: never mark it ready for review and never merge it yourself. " +
+		"Drafts run no CI, so run the checks and build locally and publish proofs from your machine, then push each feedback round to the draft. " +
+		"The owner marks it ready for review, which runs full CI; it then merges by itself once every check on its latest commit passed.",
 }
 
 type ConnectRepoIn struct {
@@ -535,8 +563,21 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		return nil, out, nil
 	})
 
+	mcp.AddTool(srv, &mcp.Tool{Name: "get_workflow", Title: "Get pull request workflow",
+		Description: "Before opening a pull request, ask how to open it: \"ready\" (ready for review; CI runs on every push), \"draft\" (open a draft and keep it a draft: never mark it ready or merge it; drafts run no CI, so check, build and publish proofs locally and push feedback rounds to the draft; the owner marks it ready) or \"draft-automerge\" (as draft; it merges by itself once its checks pass after the owner marks it ready). The team sets it per application or repository in Prova.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in WorkflowIn) (*mcp.CallToolResult, WorkflowOut, error) {
+		res, err := c.repos.GetPullRequestWorkflow(ctx, connect.NewRequest(&provav1.GetPullRequestWorkflowRequest{Repository: in.Repository}))
+		if err != nil {
+			return nil, WorkflowOut{}, apiErr(err)
+		}
+		m := res.Msg
+		return nil, WorkflowOut{Repository: m.GetRepository(), Mode: m.GetMode(), Source: m.GetSource(), Application: m.GetApplication(),
+			Instructions: workflowInstructions[m.GetMode()]}, nil
+	})
+
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_repositories", Title: "List repositories",
-		Description: "List the repositories this team has proofs for, and whether the Prova GitHub App can comment on their pull requests.",
+		Description: "List the repositories this team has proofs for, whether the Prova GitHub App can comment on their pull requests, and their pull request workflow (see get_workflow).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ Empty) (*mcp.CallToolResult, RepoListOut, error) {
 		res, err := c.repos.ListRepositories(ctx, connect.NewRequest(&provav1.ListRepositoriesRequest{}))
@@ -545,7 +586,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		}
 		out := RepoListOut{Repositories: []RepoOut{}}
 		for _, r := range res.Msg.GetRepositories() {
-			out.Repositories = append(out.Repositories, RepoOut{FullName: r.GetFullName(), AppInstalled: r.GetAppInstalled(), ProofCount: int(r.GetProofCount())})
+			out.Repositories = append(out.Repositories, RepoOut{FullName: r.GetFullName(), AppInstalled: r.GetAppInstalled(), ProofCount: int(r.GetProofCount()), PRWorkflow: r.GetPrWorkflow()})
 		}
 		return nil, out, nil
 	})

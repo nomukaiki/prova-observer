@@ -32,6 +32,11 @@ service ApplicationService {
   // without an application joins it; one that already belongs to another application stays
   // there, and the response names that application. Needs an editor of the application.
   rpc ConnectRepository(ConnectRepositoryRequest) returns (ConnectRepositoryResponse) {}
+  // Sets an application's pull request workflow and its repositories' own modes (ADR 0038),
+  // then writes the effective mode to each repository's Actions variable PR_WORKFLOW through
+  // the GitHub App. The response's repositories carry the outcome of each write. Needs an
+  // editor of the application.
+  rpc SetPullRequestWorkflow(SetPullRequestWorkflowRequest) returns (SetPullRequestWorkflowResponse) {}
 }
 
 // A person with access to a restricted application.
@@ -80,6 +85,11 @@ message Application {
   repeated ApplicationMember members = 12;
   // The caller's role: "editor" or "viewer".
   string my_role = 13;
+  // How coding agents open the application's pull requests and when CI runs (ADR 0038):
+  // "ready" (ready for review, CI on every push), "draft" (drafts that run no CI until a
+  // person marks them ready) or "draft-automerge" (as draft, and the pull request merges
+  // itself once every check passed). A repository may override it.
+  string pr_workflow = 14;
 }
 
 // How to set up agents to publish proofs for an application.
@@ -97,6 +107,11 @@ message ApplicationSetup {
   // A prompt to paste into a coding agent that already has Prova's MCP server: it adds the
   // rule block to CLAUDE.md / AGENTS.md and says how to publish proofs on pull requests.
   string agent_prompt = 6;
+  // A prompt that makes a repository's GitHub Actions follow the PR workflow (ADR 0038),
+  // pointing at the template served at /setup/pr-workflow.md.
+  string ci_prompt = 7;
+  // Where the template is served.
+  string pr_workflow_guide_url = 8;
 }
 
 // Request of ApplicationService.ListApplications.
@@ -216,4 +231,27 @@ message ConnectRepositoryResponse {
   // When connected is false: the application the repository belongs to. Proofs that name
   // the application asked for still go to it; a person can move the repository in Prova.
   string other_application = 4;
+}
+
+// A repository's own pull request workflow.
+message RepositoryWorkflow {
+  // "owner/name"; must belong to the application.
+  string repository = 1;
+  // "ready", "draft" or "draft-automerge"; empty follows the application.
+  string mode = 2;
+}
+
+// Request of ApplicationService.SetPullRequestWorkflow.
+message SetPullRequestWorkflowRequest {
+  string application_id = 1;
+  // The application's mode: "ready", "draft" or "draft-automerge".
+  string mode = 2;
+  // Repositories whose own mode changes; the others keep theirs.
+  repeated RepositoryWorkflow repositories = 3;
+}
+
+// Response of ApplicationService.SetPullRequestWorkflow.
+message SetPullRequestWorkflowResponse {
+  // The application, its repositories carrying the outcome of writing PR_WORKFLOW.
+  Application application = 1;
 }

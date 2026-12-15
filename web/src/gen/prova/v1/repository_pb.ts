@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/repository.proto.
  */
 export const file_prova_v1_repository: GenFile = /*@__PURE__*/
-  fileDesc("Chlwcm92YS92MS9yZXBvc2l0b3J5LnByb3RvEghwcm92YS52MSJBCg5QdWxsUmVxdWVzdFJlZhISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoBRILCgN1cmwYAyABKAkixwEKClJlcG9zaXRvcnkSCgoCaWQYASABKAkSEQoJZnVsbF9uYW1lGAIgASgJEhAKCHByb3ZpZGVyGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWFwcF9pbnN0YWxsZWQYBSABKAgSEwoLcHJvb2ZfY291bnQYBiABKAUSEgoKY29ubmVjdGlvbhgHIAEoCRIWCg5hcHBsaWNhdGlvbl9pZBgIIAEoCRIYChBhcHBsaWNhdGlvbl9uYW1lGAkgASgJIpoCCgtQdWxsUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoBRINCgV0aXRsZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRIUCgxhdXRob3JfbG9naW4YBSABKAkSEAoIaGVhZF9yZWYYBiABKAkSEAoIaGVhZF9zaGEYByABKAkSEAoIYmFzZV9yZWYYCCABKAkSCwoDdXJsGAkgASgJEhMKC3Byb29mX2NvdW50GAogASgFEhQKDHBhc3NlZF9jb3VudBgLIAEoBRIUCgxmYWlsZWRfY291bnQYDCABKAUSLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhkKF0xpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0IkYKGExpc3RSZXBvc2l0b3JpZXNSZXNwb25zZRIqCgxyZXBvc2l0b3JpZXMYASADKAsyFC5wcm92YS52MS5SZXBvc2l0b3J5IhUKE0dldEdpdEh1YkFwcFJlcXVlc3QiYAoUR2V0R2l0SHViQXBwUmVzcG9uc2USEwoLaW5zdGFsbF91cmwYASABKAkSMwoNaW5zdGFsbGF0aW9ucxgCIAMoCzIcLnByb3ZhLnYxLkdpdEh1Ykluc3RhbGxhdGlvbiJFChJHaXRIdWJJbnN0YWxsYXRpb24SFQoNYWNjb3VudF9sb2dpbhgBIAEoCRIYChByZXBvc2l0b3J5X2NvdW50GAIgASgFIm4KFkxpbmtQdWxsUmVxdWVzdFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSLgoMcHVsbF9yZXF1ZXN0GAIgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYSEgoKY29tbWl0X3NoYRgDIAEoCSJGChdMaW5rUHVsbFJlcXVlc3RSZXNwb25zZRIrCgxwdWxsX3JlcXVlc3QYASABKAsyFS5wcm92YS52MS5QdWxsUmVxdWVzdCJcChhVbmxpbmtQdWxsUmVxdWVzdFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSLgoMcHVsbF9yZXF1ZXN0GAIgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYiGwoZVW5saW5rUHVsbFJlcXVlc3RSZXNwb25zZSJHChVHZXRQdWxsUmVxdWVzdFJlcXVlc3QSLgoMcHVsbF9yZXF1ZXN0GAEgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYiRQoWR2V0UHVsbFJlcXVlc3RSZXNwb25zZRIrCgxwdWxsX3JlcXVlc3QYASABKAsyFS5wcm92YS52MS5QdWxsUmVxdWVzdCJAChdMaXN0UHVsbFJlcXVlc3RzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBSJIChhMaXN0UHVsbFJlcXVlc3RzUmVzcG9uc2USLAoNcHVsbF9yZXF1ZXN0cxgBIAMoCzIVLnByb3ZhLnYxLlB1bGxSZXF1ZXN0Mq8EChFSZXBvc2l0b3J5U2VydmljZRJbChBMaXN0UmVwb3NpdG9yaWVzEiEucHJvdmEudjEuTGlzdFJlcG9zaXRvcmllc1JlcXVlc3QaIi5wcm92YS52MS5MaXN0UmVwb3NpdG9yaWVzUmVzcG9uc2UiABJYCg9MaW5rUHVsbFJlcXVlc3QSIC5wcm92YS52MS5MaW5rUHVsbFJlcXVlc3RSZXF1ZXN0GiEucHJvdmEudjEuTGlua1B1bGxSZXF1ZXN0UmVzcG9uc2UiABJeChFVbmxpbmtQdWxsUmVxdWVzdBIiLnByb3ZhLnYxLlVubGlua1B1bGxSZXF1ZXN0UmVxdWVzdBojLnByb3ZhLnYxLlVubGlua1B1bGxSZXF1ZXN0UmVzcG9uc2UiABJVCg5HZXRQdWxsUmVxdWVzdBIfLnByb3ZhLnYxLkdldFB1bGxSZXF1ZXN0UmVxdWVzdBogLnByb3ZhLnYxLkdldFB1bGxSZXF1ZXN0UmVzcG9uc2UiABJbChBMaXN0UHVsbFJlcXVlc3RzEiEucHJvdmEudjEuTGlzdFB1bGxSZXF1ZXN0c1JlcXVlc3QaIi5wcm92YS52MS5MaXN0UHVsbFJlcXVlc3RzUmVzcG9uc2UiABJPCgxHZXRHaXRIdWJBcHASHS5wcm92YS52MS5HZXRHaXRIdWJBcHBSZXF1ZXN0Gh4ucHJvdmEudjEuR2V0R2l0SHViQXBwUmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chlwcm92YS92MS9yZXBvc2l0b3J5LnByb3RvEghwcm92YS52MSJBCg5QdWxsUmVxdWVzdFJlZhISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoBRILCgN1cmwYAyABKAkiswIKClJlcG9zaXRvcnkSCgoCaWQYASABKAkSEQoJZnVsbF9uYW1lGAIgASgJEhAKCHByb3ZpZGVyGAMgASgJEhYKDmRlZmF1bHRfYnJhbmNoGAQgASgJEhUKDWFwcF9pbnN0YWxsZWQYBSABKAgSEwoLcHJvb2ZfY291bnQYBiABKAUSEgoKY29ubmVjdGlvbhgHIAEoCRIWCg5hcHBsaWNhdGlvbl9pZBgIIAEoCRIYChBhcHBsaWNhdGlvbl9uYW1lGAkgASgJEhMKC3ByX3dvcmtmbG93GAogASgJEhwKFHByX3dvcmtmbG93X292ZXJyaWRlGAsgASgJEhwKFHByX3dvcmtmbG93X3ZhcmlhYmxlGAwgASgJEhkKEXByX3dvcmtmbG93X2Vycm9yGA0gASgJIpoCCgtQdWxsUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEg4KBm51bWJlchgCIAEoBRINCgV0aXRsZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRIUCgxhdXRob3JfbG9naW4YBSABKAkSEAoIaGVhZF9yZWYYBiABKAkSEAoIaGVhZF9zaGEYByABKAkSEAoIYmFzZV9yZWYYCCABKAkSCwoDdXJsGAkgASgJEhMKC3Byb29mX2NvdW50GAogASgFEhQKDHBhc3NlZF9jb3VudBgLIAEoBRIUCgxmYWlsZWRfY291bnQYDCABKAUSLwoLdXBkYXRlX3RpbWUYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhkKF0xpc3RSZXBvc2l0b3JpZXNSZXF1ZXN0IkYKGExpc3RSZXBvc2l0b3JpZXNSZXNwb25zZRIqCgxyZXBvc2l0b3JpZXMYASADKAsyFC5wcm92YS52MS5SZXBvc2l0b3J5IhUKE0dldEdpdEh1YkFwcFJlcXVlc3QiYAoUR2V0R2l0SHViQXBwUmVzcG9uc2USEwoLaW5zdGFsbF91cmwYASABKAkSMwoNaW5zdGFsbGF0aW9ucxgCIAMoCzIcLnByb3ZhLnYxLkdpdEh1Ykluc3RhbGxhdGlvbiJFChJHaXRIdWJJbnN0YWxsYXRpb24SFQoNYWNjb3VudF9sb2dpbhgBIAEoCRIYChByZXBvc2l0b3J5X2NvdW50GAIgASgFIm4KFkxpbmtQdWxsUmVxdWVzdFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSLgoMcHVsbF9yZXF1ZXN0GAIgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYSEgoKY29tbWl0X3NoYRgDIAEoCSJGChdMaW5rUHVsbFJlcXVlc3RSZXNwb25zZRIrCgxwdWxsX3JlcXVlc3QYASABKAsyFS5wcm92YS52MS5QdWxsUmVxdWVzdCJcChhVbmxpbmtQdWxsUmVxdWVzdFJlcXVlc3QSEAoIcHJvb2ZfaWQYASABKAkSLgoMcHVsbF9yZXF1ZXN0GAIgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYiGwoZVW5saW5rUHVsbFJlcXVlc3RSZXNwb25zZSJHChVHZXRQdWxsUmVxdWVzdFJlcXVlc3QSLgoMcHVsbF9yZXF1ZXN0GAEgASgLMhgucHJvdmEudjEuUHVsbFJlcXVlc3RSZWYiRQoWR2V0UHVsbFJlcXVlc3RSZXNwb25zZRIrCgxwdWxsX3JlcXVlc3QYASABKAsyFS5wcm92YS52MS5QdWxsUmVxdWVzdCJAChdMaXN0UHVsbFJlcXVlc3RzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBSJIChhMaXN0UHVsbFJlcXVlc3RzUmVzcG9uc2USLAoNcHVsbF9yZXF1ZXN0cxgBIAMoCzIVLnByb3ZhLnYxLlB1bGxSZXF1ZXN0IjMKHUdldFB1bGxSZXF1ZXN0V29ya2Zsb3dSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkiZwoeR2V0UHVsbFJlcXVlc3RXb3JrZmxvd1Jlc3BvbnNlEhIKCnJlcG9zaXRvcnkYASABKAkSDAoEbW9kZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSEwoLYXBwbGljYXRpb24YBCABKAkyngUKEVJlcG9zaXRvcnlTZXJ2aWNlElsKEExpc3RSZXBvc2l0b3JpZXMSIS5wcm92YS52MS5MaXN0UmVwb3NpdG9yaWVzUmVxdWVzdBoiLnByb3ZhLnYxLkxpc3RSZXBvc2l0b3JpZXNSZXNwb25zZSIAElgKD0xpbmtQdWxsUmVxdWVzdBIgLnByb3ZhLnYxLkxpbmtQdWxsUmVxdWVzdFJlcXVlc3QaIS5wcm92YS52MS5MaW5rUHVsbFJlcXVlc3RSZXNwb25zZSIAEl4KEVVubGlua1B1bGxSZXF1ZXN0EiIucHJvdmEudjEuVW5saW5rUHVsbFJlcXVlc3RSZXF1ZXN0GiMucHJvdmEudjEuVW5saW5rUHVsbFJlcXVlc3RSZXNwb25zZSIAElUKDkdldFB1bGxSZXF1ZXN0Eh8ucHJvdmEudjEuR2V0UHVsbFJlcXVlc3RSZXF1ZXN0GiAucHJvdmEudjEuR2V0UHVsbFJlcXVlc3RSZXNwb25zZSIAElsKEExpc3RQdWxsUmVxdWVzdHMSIS5wcm92YS52MS5MaXN0UHVsbFJlcXVlc3RzUmVxdWVzdBoiLnByb3ZhLnYxLkxpc3RQdWxsUmVxdWVzdHNSZXNwb25zZSIAEk8KDEdldEdpdEh1YkFwcBIdLnByb3ZhLnYxLkdldEdpdEh1YkFwcFJlcXVlc3QaHi5wcm92YS52MS5HZXRHaXRIdWJBcHBSZXNwb25zZSIAEm0KFkdldFB1bGxSZXF1ZXN0V29ya2Zsb3cSJy5wcm92YS52MS5HZXRQdWxsUmVxdWVzdFdvcmtmbG93UmVxdWVzdBooLnByb3ZhLnYxLkdldFB1bGxSZXF1ZXN0V29ya2Zsb3dSZXNwb25zZSIAQj1aO2dpdGh1Yi5jb20vbm9tdWthaWtpL3Byb3ZhLW9ic2VydmVyL2dlbi9nby9wcm92YS92MTtwcm92YXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * A pull request, named by repository and number or by URL.
@@ -112,6 +112,37 @@ export type Repository = Message<"prova.v1.Repository"> & {
    * @generated from field: string application_name = 9;
    */
   applicationName: string;
+
+  /**
+   * The pull request workflow in effect (ADR 0038): "ready", "draft" or "draft-automerge".
+   *
+   * @generated from field: string pr_workflow = 10;
+   */
+  prWorkflow: string;
+
+  /**
+   * The repository's own mode; empty follows its application ("ready" without one).
+   *
+   * @generated from field: string pr_workflow_override = 11;
+   */
+  prWorkflowOverride: string;
+
+  /**
+   * The value Prova last wrote to the repository's Actions variable PR_WORKFLOW; empty
+   * when it never wrote one.
+   *
+   * @generated from field: string pr_workflow_variable = 12;
+   */
+  prWorkflowVariable: string;
+
+  /**
+   * Why the last write of PR_WORKFLOW failed: "no_app" (the GitHub App does not cover the
+   * repository), "no_permission" (the App lacks Variables: read and write) or GitHub's
+   * error. Empty when it worked or was never tried.
+   *
+   * @generated from field: string pr_workflow_error = 13;
+   */
+  prWorkflowError: string;
 };
 
 /**
@@ -480,6 +511,67 @@ export const ListPullRequestsResponseSchema: GenMessage<ListPullRequestsResponse
   messageDesc(file_prova_v1_repository, 15);
 
 /**
+ * Request of RepositoryService.GetPullRequestWorkflow.
+ *
+ * @generated from message prova.v1.GetPullRequestWorkflowRequest
+ */
+export type GetPullRequestWorkflowRequest = Message<"prova.v1.GetPullRequestWorkflowRequest"> & {
+  /**
+   * "owner/name".
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+};
+
+/**
+ * Describes the message prova.v1.GetPullRequestWorkflowRequest.
+ * Use `create(GetPullRequestWorkflowRequestSchema)` to create a new message.
+ */
+export const GetPullRequestWorkflowRequestSchema: GenMessage<GetPullRequestWorkflowRequest> = /*@__PURE__*/
+  messageDesc(file_prova_v1_repository, 16);
+
+/**
+ * Response of RepositoryService.GetPullRequestWorkflow.
+ *
+ * @generated from message prova.v1.GetPullRequestWorkflowResponse
+ */
+export type GetPullRequestWorkflowResponse = Message<"prova.v1.GetPullRequestWorkflowResponse"> & {
+  /**
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * "ready", "draft" or "draft-automerge".
+   *
+   * @generated from field: string mode = 2;
+   */
+  mode: string;
+
+  /**
+   * Where the mode comes from: "repository" (its own), "application" or "default".
+   *
+   * @generated from field: string source = 3;
+   */
+  source: string;
+
+  /**
+   * The application the repository belongs to; empty when none.
+   *
+   * @generated from field: string application = 4;
+   */
+  application: string;
+};
+
+/**
+ * Describes the message prova.v1.GetPullRequestWorkflowResponse.
+ * Use `create(GetPullRequestWorkflowResponseSchema)` to create a new message.
+ */
+export const GetPullRequestWorkflowResponseSchema: GenMessage<GetPullRequestWorkflowResponse> = /*@__PURE__*/
+  messageDesc(file_prova_v1_repository, 17);
+
+/**
  * Repositories, pull requests and links between proofs and pull requests.
  *
  * @generated from service prova.v1.RepositoryService
@@ -544,6 +636,17 @@ export const RepositoryService: GenService<{
     methodKind: "unary";
     input: typeof GetGitHubAppRequestSchema;
     output: typeof GetGitHubAppResponseSchema;
+  },
+  /**
+   * The pull request workflow in effect for a repository (ADR 0038): how coding agents open
+   * its pull requests. A repository Prova does not know gets "ready".
+   *
+   * @generated from rpc prova.v1.RepositoryService.GetPullRequestWorkflow
+   */
+  getPullRequestWorkflow: {
+    methodKind: "unary";
+    input: typeof GetPullRequestWorkflowRequestSchema;
+    output: typeof GetPullRequestWorkflowResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_prova_v1_repository, 0);

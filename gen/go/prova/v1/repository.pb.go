@@ -107,6 +107,17 @@ type Repository struct {
 	// The application the repository belongs to; empty when none.
 	ApplicationId   string `protobuf:"bytes,8,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
 	ApplicationName string `protobuf:"bytes,9,opt,name=application_name,json=applicationName,proto3" json:"application_name,omitempty"`
+	// The pull request workflow in effect (ADR 0038): "ready", "draft" or "draft-automerge".
+	PrWorkflow string `protobuf:"bytes,10,opt,name=pr_workflow,json=prWorkflow,proto3" json:"pr_workflow,omitempty"`
+	// The repository's own mode; empty follows its application ("ready" without one).
+	PrWorkflowOverride string `protobuf:"bytes,11,opt,name=pr_workflow_override,json=prWorkflowOverride,proto3" json:"pr_workflow_override,omitempty"`
+	// The value Prova last wrote to the repository's Actions variable PR_WORKFLOW; empty
+	// when it never wrote one.
+	PrWorkflowVariable string `protobuf:"bytes,12,opt,name=pr_workflow_variable,json=prWorkflowVariable,proto3" json:"pr_workflow_variable,omitempty"`
+	// Why the last write of PR_WORKFLOW failed: "no_app" (the GitHub App does not cover the
+	// repository), "no_permission" (the App lacks Variables: read and write) or GitHub's
+	// error. Empty when it worked or was never tried.
+	PrWorkflowError string `protobuf:"bytes,13,opt,name=pr_workflow_error,json=prWorkflowError,proto3" json:"pr_workflow_error,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -200,6 +211,34 @@ func (x *Repository) GetApplicationId() string {
 func (x *Repository) GetApplicationName() string {
 	if x != nil {
 		return x.ApplicationName
+	}
+	return ""
+}
+
+func (x *Repository) GetPrWorkflow() string {
+	if x != nil {
+		return x.PrWorkflow
+	}
+	return ""
+}
+
+func (x *Repository) GetPrWorkflowOverride() string {
+	if x != nil {
+		return x.PrWorkflowOverride
+	}
+	return ""
+}
+
+func (x *Repository) GetPrWorkflowVariable() string {
+	if x != nil {
+		return x.PrWorkflowVariable
+	}
+	return ""
+}
+
+func (x *Repository) GetPrWorkflowError() string {
+	if x != nil {
+		return x.PrWorkflowError
 	}
 	return ""
 }
@@ -961,6 +1000,124 @@ func (x *ListPullRequestsResponse) GetPullRequests() []*PullRequest {
 	return nil
 }
 
+// Request of RepositoryService.GetPullRequestWorkflow.
+type GetPullRequestWorkflowRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "owner/name".
+	Repository    string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPullRequestWorkflowRequest) Reset() {
+	*x = GetPullRequestWorkflowRequest{}
+	mi := &file_prova_v1_repository_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPullRequestWorkflowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPullRequestWorkflowRequest) ProtoMessage() {}
+
+func (x *GetPullRequestWorkflowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_repository_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPullRequestWorkflowRequest.ProtoReflect.Descriptor instead.
+func (*GetPullRequestWorkflowRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_repository_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetPullRequestWorkflowRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+// Response of RepositoryService.GetPullRequestWorkflow.
+type GetPullRequestWorkflowResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Repository string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	// "ready", "draft" or "draft-automerge".
+	Mode string `protobuf:"bytes,2,opt,name=mode,proto3" json:"mode,omitempty"`
+	// Where the mode comes from: "repository" (its own), "application" or "default".
+	Source string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	// The application the repository belongs to; empty when none.
+	Application   string `protobuf:"bytes,4,opt,name=application,proto3" json:"application,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPullRequestWorkflowResponse) Reset() {
+	*x = GetPullRequestWorkflowResponse{}
+	mi := &file_prova_v1_repository_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPullRequestWorkflowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPullRequestWorkflowResponse) ProtoMessage() {}
+
+func (x *GetPullRequestWorkflowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_repository_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPullRequestWorkflowResponse.ProtoReflect.Descriptor instead.
+func (*GetPullRequestWorkflowResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_repository_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetPullRequestWorkflowResponse) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *GetPullRequestWorkflowResponse) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *GetPullRequestWorkflowResponse) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *GetPullRequestWorkflowResponse) GetApplication() string {
+	if x != nil {
+		return x.Application
+	}
+	return ""
+}
+
 var File_prova_v1_repository_proto protoreflect.FileDescriptor
 
 const file_prova_v1_repository_proto_rawDesc = "" +
@@ -971,7 +1128,7 @@ const file_prova_v1_repository_proto_rawDesc = "" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x10\n" +
-	"\x03url\x18\x03 \x01(\tR\x03url\"\xb4\x02\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\"\xe5\x03\n" +
 	"\n" +
 	"Repository\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
@@ -985,7 +1142,13 @@ const file_prova_v1_repository_proto_rawDesc = "" +
 	"connection\x18\a \x01(\tR\n" +
 	"connection\x12%\n" +
 	"\x0eapplication_id\x18\b \x01(\tR\rapplicationId\x12)\n" +
-	"\x10application_name\x18\t \x01(\tR\x0fapplicationName\"\x9b\x03\n" +
+	"\x10application_name\x18\t \x01(\tR\x0fapplicationName\x12\x1f\n" +
+	"\vpr_workflow\x18\n" +
+	" \x01(\tR\n" +
+	"prWorkflow\x120\n" +
+	"\x14pr_workflow_override\x18\v \x01(\tR\x12prWorkflowOverride\x120\n" +
+	"\x14pr_workflow_variable\x18\f \x01(\tR\x12prWorkflowVariable\x12*\n" +
+	"\x11pr_workflow_error\x18\r \x01(\tR\x0fprWorkflowError\"\x9b\x03\n" +
 	"\vPullRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1037,14 +1200,26 @@ const file_prova_v1_repository_proto_rawDesc = "" +
 	"repository\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"V\n" +
 	"\x18ListPullRequestsResponse\x12:\n" +
-	"\rpull_requests\x18\x01 \x03(\v2\x15.prova.v1.PullRequestR\fpullRequests2\xaf\x04\n" +
+	"\rpull_requests\x18\x01 \x03(\v2\x15.prova.v1.PullRequestR\fpullRequests\"?\n" +
+	"\x1dGetPullRequestWorkflowRequest\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\"\x8e\x01\n" +
+	"\x1eGetPullRequestWorkflowResponse\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12\x12\n" +
+	"\x04mode\x18\x02 \x01(\tR\x04mode\x12\x16\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\x12 \n" +
+	"\vapplication\x18\x04 \x01(\tR\vapplication2\x9e\x05\n" +
 	"\x11RepositoryService\x12[\n" +
 	"\x10ListRepositories\x12!.prova.v1.ListRepositoriesRequest\x1a\".prova.v1.ListRepositoriesResponse\"\x00\x12X\n" +
 	"\x0fLinkPullRequest\x12 .prova.v1.LinkPullRequestRequest\x1a!.prova.v1.LinkPullRequestResponse\"\x00\x12^\n" +
 	"\x11UnlinkPullRequest\x12\".prova.v1.UnlinkPullRequestRequest\x1a#.prova.v1.UnlinkPullRequestResponse\"\x00\x12U\n" +
 	"\x0eGetPullRequest\x12\x1f.prova.v1.GetPullRequestRequest\x1a .prova.v1.GetPullRequestResponse\"\x00\x12[\n" +
 	"\x10ListPullRequests\x12!.prova.v1.ListPullRequestsRequest\x1a\".prova.v1.ListPullRequestsResponse\"\x00\x12O\n" +
-	"\fGetGitHubApp\x12\x1d.prova.v1.GetGitHubAppRequest\x1a\x1e.prova.v1.GetGitHubAppResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
+	"\fGetGitHubApp\x12\x1d.prova.v1.GetGitHubAppRequest\x1a\x1e.prova.v1.GetGitHubAppResponse\"\x00\x12m\n" +
+	"\x16GetPullRequestWorkflow\x12'.prova.v1.GetPullRequestWorkflowRequest\x1a(.prova.v1.GetPullRequestWorkflowResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
 	file_prova_v1_repository_proto_rawDescOnce sync.Once
@@ -1058,28 +1233,30 @@ func file_prova_v1_repository_proto_rawDescGZIP() []byte {
 	return file_prova_v1_repository_proto_rawDescData
 }
 
-var file_prova_v1_repository_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_prova_v1_repository_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_prova_v1_repository_proto_goTypes = []any{
-	(*PullRequestRef)(nil),            // 0: prova.v1.PullRequestRef
-	(*Repository)(nil),                // 1: prova.v1.Repository
-	(*PullRequest)(nil),               // 2: prova.v1.PullRequest
-	(*ListRepositoriesRequest)(nil),   // 3: prova.v1.ListRepositoriesRequest
-	(*ListRepositoriesResponse)(nil),  // 4: prova.v1.ListRepositoriesResponse
-	(*GetGitHubAppRequest)(nil),       // 5: prova.v1.GetGitHubAppRequest
-	(*GetGitHubAppResponse)(nil),      // 6: prova.v1.GetGitHubAppResponse
-	(*GitHubInstallation)(nil),        // 7: prova.v1.GitHubInstallation
-	(*LinkPullRequestRequest)(nil),    // 8: prova.v1.LinkPullRequestRequest
-	(*LinkPullRequestResponse)(nil),   // 9: prova.v1.LinkPullRequestResponse
-	(*UnlinkPullRequestRequest)(nil),  // 10: prova.v1.UnlinkPullRequestRequest
-	(*UnlinkPullRequestResponse)(nil), // 11: prova.v1.UnlinkPullRequestResponse
-	(*GetPullRequestRequest)(nil),     // 12: prova.v1.GetPullRequestRequest
-	(*GetPullRequestResponse)(nil),    // 13: prova.v1.GetPullRequestResponse
-	(*ListPullRequestsRequest)(nil),   // 14: prova.v1.ListPullRequestsRequest
-	(*ListPullRequestsResponse)(nil),  // 15: prova.v1.ListPullRequestsResponse
-	(*timestamppb.Timestamp)(nil),     // 16: google.protobuf.Timestamp
+	(*PullRequestRef)(nil),                 // 0: prova.v1.PullRequestRef
+	(*Repository)(nil),                     // 1: prova.v1.Repository
+	(*PullRequest)(nil),                    // 2: prova.v1.PullRequest
+	(*ListRepositoriesRequest)(nil),        // 3: prova.v1.ListRepositoriesRequest
+	(*ListRepositoriesResponse)(nil),       // 4: prova.v1.ListRepositoriesResponse
+	(*GetGitHubAppRequest)(nil),            // 5: prova.v1.GetGitHubAppRequest
+	(*GetGitHubAppResponse)(nil),           // 6: prova.v1.GetGitHubAppResponse
+	(*GitHubInstallation)(nil),             // 7: prova.v1.GitHubInstallation
+	(*LinkPullRequestRequest)(nil),         // 8: prova.v1.LinkPullRequestRequest
+	(*LinkPullRequestResponse)(nil),        // 9: prova.v1.LinkPullRequestResponse
+	(*UnlinkPullRequestRequest)(nil),       // 10: prova.v1.UnlinkPullRequestRequest
+	(*UnlinkPullRequestResponse)(nil),      // 11: prova.v1.UnlinkPullRequestResponse
+	(*GetPullRequestRequest)(nil),          // 12: prova.v1.GetPullRequestRequest
+	(*GetPullRequestResponse)(nil),         // 13: prova.v1.GetPullRequestResponse
+	(*ListPullRequestsRequest)(nil),        // 14: prova.v1.ListPullRequestsRequest
+	(*ListPullRequestsResponse)(nil),       // 15: prova.v1.ListPullRequestsResponse
+	(*GetPullRequestWorkflowRequest)(nil),  // 16: prova.v1.GetPullRequestWorkflowRequest
+	(*GetPullRequestWorkflowResponse)(nil), // 17: prova.v1.GetPullRequestWorkflowResponse
+	(*timestamppb.Timestamp)(nil),          // 18: google.protobuf.Timestamp
 }
 var file_prova_v1_repository_proto_depIdxs = []int32{
-	16, // 0: prova.v1.PullRequest.update_time:type_name -> google.protobuf.Timestamp
+	18, // 0: prova.v1.PullRequest.update_time:type_name -> google.protobuf.Timestamp
 	1,  // 1: prova.v1.ListRepositoriesResponse.repositories:type_name -> prova.v1.Repository
 	7,  // 2: prova.v1.GetGitHubAppResponse.installations:type_name -> prova.v1.GitHubInstallation
 	0,  // 3: prova.v1.LinkPullRequestRequest.pull_request:type_name -> prova.v1.PullRequestRef
@@ -1094,14 +1271,16 @@ var file_prova_v1_repository_proto_depIdxs = []int32{
 	12, // 12: prova.v1.RepositoryService.GetPullRequest:input_type -> prova.v1.GetPullRequestRequest
 	14, // 13: prova.v1.RepositoryService.ListPullRequests:input_type -> prova.v1.ListPullRequestsRequest
 	5,  // 14: prova.v1.RepositoryService.GetGitHubApp:input_type -> prova.v1.GetGitHubAppRequest
-	4,  // 15: prova.v1.RepositoryService.ListRepositories:output_type -> prova.v1.ListRepositoriesResponse
-	9,  // 16: prova.v1.RepositoryService.LinkPullRequest:output_type -> prova.v1.LinkPullRequestResponse
-	11, // 17: prova.v1.RepositoryService.UnlinkPullRequest:output_type -> prova.v1.UnlinkPullRequestResponse
-	13, // 18: prova.v1.RepositoryService.GetPullRequest:output_type -> prova.v1.GetPullRequestResponse
-	15, // 19: prova.v1.RepositoryService.ListPullRequests:output_type -> prova.v1.ListPullRequestsResponse
-	6,  // 20: prova.v1.RepositoryService.GetGitHubApp:output_type -> prova.v1.GetGitHubAppResponse
-	15, // [15:21] is the sub-list for method output_type
-	9,  // [9:15] is the sub-list for method input_type
+	16, // 15: prova.v1.RepositoryService.GetPullRequestWorkflow:input_type -> prova.v1.GetPullRequestWorkflowRequest
+	4,  // 16: prova.v1.RepositoryService.ListRepositories:output_type -> prova.v1.ListRepositoriesResponse
+	9,  // 17: prova.v1.RepositoryService.LinkPullRequest:output_type -> prova.v1.LinkPullRequestResponse
+	11, // 18: prova.v1.RepositoryService.UnlinkPullRequest:output_type -> prova.v1.UnlinkPullRequestResponse
+	13, // 19: prova.v1.RepositoryService.GetPullRequest:output_type -> prova.v1.GetPullRequestResponse
+	15, // 20: prova.v1.RepositoryService.ListPullRequests:output_type -> prova.v1.ListPullRequestsResponse
+	6,  // 21: prova.v1.RepositoryService.GetGitHubApp:output_type -> prova.v1.GetGitHubAppResponse
+	17, // 22: prova.v1.RepositoryService.GetPullRequestWorkflow:output_type -> prova.v1.GetPullRequestWorkflowResponse
+	16, // [16:23] is the sub-list for method output_type
+	9,  // [9:16] is the sub-list for method input_type
 	9,  // [9:9] is the sub-list for extension type_name
 	9,  // [9:9] is the sub-list for extension extendee
 	0,  // [0:9] is the sub-list for field type_name
@@ -1118,7 +1297,7 @@ func file_prova_v1_repository_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_repository_proto_rawDesc), len(file_prova_v1_repository_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
