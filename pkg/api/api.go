@@ -28,6 +28,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/blob"
 	"github.com/nomukaiki/prova-observer/pkg/github"
 	"github.com/nomukaiki/prova-observer/pkg/live"
+	"github.com/nomukaiki/prova-observer/pkg/monitoring"
 	"github.com/nomukaiki/prova-observer/pkg/oauth"
 	"github.com/nomukaiki/prova-observer/pkg/setup"
 	"github.com/nomukaiki/prova-observer/pkg/slack"
@@ -81,6 +82,8 @@ type Options struct {
 	Web fs.FS
 
 	Limits Limits
+	// Monitoring configures Sancho monitoring per team (ADR 0042).
+	Monitoring MonitoringOptions
 	// Interceptors run after authentication and scope checks, e.g. plan limits.
 	Interceptors []connect.Interceptor
 	// Middleware wraps the whole handler (outermost first).
@@ -207,6 +210,7 @@ func NewHandler(o Options) (http.Handler, error) {
 		origin := s.publicURL(r.Context())
 		_, _ = w.Write([]byte(setup.Prompt(origin, origin+"/mcp", "")))
 	})
+	mux.HandleFunc("GET "+monitoring.ConfigPath, s.monitoringConfig)
 	if o.OAuth != nil {
 		o.OAuth.RegisterRoutes(mux)
 	}

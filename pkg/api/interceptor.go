@@ -89,6 +89,10 @@ var procedureScopes = map[string]string{
 	"ListTrustedIssuers":  auth.ScopeAdmin,
 	"AddTrustedIssuer":    auth.ScopeAdmin,
 	"RemoveTrustedIssuer": auth.ScopeAdmin,
+	// Sancho monitoring (ADR 0042): people only; changes need the owner role (monitoring.go).
+	"GetMonitoring":        auth.ScopeAdmin,
+	"SetMonitoring":        auth.ScopeAdmin,
+	"DisconnectMonitoring": auth.ScopeAdmin,
 
 	// Slack (ADR 0026): people only; slack.go checks who may change what.
 	"GetSlackSettings":        auth.ScopeAdmin,

@@ -19,6 +19,10 @@
 //	PROVA_SLACK_CLIENT_ID, PROVA_SLACK_CLIENT_SECRET  Slack app for notifications (ADR 0026, docs/slack.md)
 //	PROVA_SLACK_REDIRECT_URL  its OAuth redirect URL (default PROVA_PUBLIC_URL/slack/oauth)
 //	PROVA_SLACK_URL           another Slack, e.g. https://slack-gov.com (default slack.com)
+//	PROVA_SANCHO_DEFAULT_ENDPOINT  Sancho collector offered in Settings > Sancho (default
+//	                          https://app.sancho.observer, ADR 0042)
+//	PROVA_SANCHO_ALLOW_PRIVATE_ENDPOINTS  local development only: let teams' Sancho
+//	                          endpoints be http:// or private addresses (default false)
 //	PROVA_GITHUB_API_URL, PROVA_GITHUB_WEB_URL  GitHub Enterprise Server (default github.com)
 //
 // Without sign-in and without an admin token the deployment is open (local development
@@ -162,6 +166,10 @@ func run(ctx context.Context, log *slog.Logger) error {
 		Limits: api.Limits{
 			MaxUploadBytes: int64(config.Int("PROVA_MAX_UPLOAD_MB", 5120)) << 20,
 			UploadTTL:      config.Duration("PROVA_UPLOAD_TTL", 0),
+		},
+		Monitoring: api.MonitoringOptions{
+			DefaultEndpoint:       os.Getenv("PROVA_SANCHO_DEFAULT_ENDPOINT"),
+			AllowPrivateEndpoints: config.Bool("PROVA_SANCHO_ALLOW_PRIVATE_ENDPOINTS", false),
 		},
 		Live:   hub,
 		Logger: log,

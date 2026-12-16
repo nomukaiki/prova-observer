@@ -1,6 +1,6 @@
 # 0008. MCP server usage monitoring with Sancho
 
-Status: Accepted (2026-12-05)
+Status: Accepted (2026-12-05); teams also connect their own Sancho server in Settings (ADR 0042)
 
 ## Context
 We want to know which tools agents use, which fail and which they misunderstand, without

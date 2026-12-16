@@ -1,3 +1,4 @@
+import { SanchoSettings } from "../components/Sancho";
 import { useState } from "react";
 import { access, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
@@ -590,6 +591,7 @@ const sections = [
   { key: "mcp", label: "MCP clients" },
   { key: "github", label: "GitHub" },
   { key: "slack", label: "Slack" },
+  { key: "sancho", label: "Sancho" },
 ] as const;
 
 /** Which section a plain /settings link opens: links from elsewhere (the Slack callback,
@@ -736,6 +738,7 @@ export function Settings({
   else if (current === "slack") main = <SlackSettings back="/settings" />;
   else if (current === "mcp") main = <Agents me={me} />;
   else if (current === "github") main = <GitHubAppSettings me={me} />;
+  else if (current === "sancho") main = <SanchoSettings me={me} />;
   else main = <Team me={me} onSaved={reloadMe} />;
   return (
     <>

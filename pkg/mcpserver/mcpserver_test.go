@@ -18,7 +18,7 @@ func TestCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := s.newServer("http://localhost:8080", nil)
+	srv := s.newServer(context.Background(), "http://localhost:8080", nil)
 	ct, st := mcp.NewInMemoryTransports()
 	ctx := context.Background()
 	if _, err := srv.Connect(ctx, st, nil); err != nil {

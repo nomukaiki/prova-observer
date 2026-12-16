@@ -103,6 +103,15 @@ const (
 	// AccessServiceRemoveTrustedIssuerProcedure is the fully-qualified name of the AccessService's
 	// RemoveTrustedIssuer RPC.
 	AccessServiceRemoveTrustedIssuerProcedure = "/prova.v1.AccessService/RemoveTrustedIssuer"
+	// AccessServiceGetMonitoringProcedure is the fully-qualified name of the AccessService's
+	// GetMonitoring RPC.
+	AccessServiceGetMonitoringProcedure = "/prova.v1.AccessService/GetMonitoring"
+	// AccessServiceSetMonitoringProcedure is the fully-qualified name of the AccessService's
+	// SetMonitoring RPC.
+	AccessServiceSetMonitoringProcedure = "/prova.v1.AccessService/SetMonitoring"
+	// AccessServiceDisconnectMonitoringProcedure is the fully-qualified name of the AccessService's
+	// DisconnectMonitoring RPC.
+	AccessServiceDisconnectMonitoringProcedure = "/prova.v1.AccessService/DisconnectMonitoring"
 )
 
 // AccessServiceClient is a client for the prova.v1.AccessService service.
@@ -158,6 +167,14 @@ type AccessServiceClient interface {
 	AddTrustedIssuer(context.Context, *connect.Request[v1.AddTrustedIssuerRequest]) (*connect.Response[v1.AddTrustedIssuerResponse], error)
 	// Stops trusting an issuer. Team owners only.
 	RemoveTrustedIssuer(context.Context, *connect.Request[v1.RemoveTrustedIssuerRequest]) (*connect.Response[v1.RemoveTrustedIssuerResponse], error)
+	// Sancho monitoring (ADR 0042): whether the team's MCP usage is sent to the team's own
+	// Sancho server. People only; changes need a team owner.
+	GetMonitoring(context.Context, *connect.Request[v1.GetMonitoringRequest]) (*connect.Response[v1.GetMonitoringResponse], error)
+	// Connects the team to a Sancho server (endpoint and ingest token, checked with the
+	// collector before saving) and turns monitoring on or off. Team owners only.
+	SetMonitoring(context.Context, *connect.Request[v1.SetMonitoringRequest]) (*connect.Response[v1.SetMonitoringResponse], error)
+	// Forgets the team's Sancho connection. Team owners only.
+	DisconnectMonitoring(context.Context, *connect.Request[v1.DisconnectMonitoringRequest]) (*connect.Response[v1.DisconnectMonitoringResponse], error)
 }
 
 // NewAccessServiceClient constructs a client for the prova.v1.AccessService service. By default, it
@@ -309,34 +326,55 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(accessServiceMethods.ByName("RemoveTrustedIssuer")),
 			connect.WithClientOptions(opts...),
 		),
+		getMonitoring: connect.NewClient[v1.GetMonitoringRequest, v1.GetMonitoringResponse](
+			httpClient,
+			baseURL+AccessServiceGetMonitoringProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("GetMonitoring")),
+			connect.WithClientOptions(opts...),
+		),
+		setMonitoring: connect.NewClient[v1.SetMonitoringRequest, v1.SetMonitoringResponse](
+			httpClient,
+			baseURL+AccessServiceSetMonitoringProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("SetMonitoring")),
+			connect.WithClientOptions(opts...),
+		),
+		disconnectMonitoring: connect.NewClient[v1.DisconnectMonitoringRequest, v1.DisconnectMonitoringResponse](
+			httpClient,
+			baseURL+AccessServiceDisconnectMonitoringProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("DisconnectMonitoring")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // accessServiceClient implements AccessServiceClient.
 type accessServiceClient struct {
-	getMe               *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
-	createAgent         *connect.Client[v1.CreateAgentRequest, v1.CreateAgentResponse]
-	listAgents          *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
-	rotateAgentToken    *connect.Client[v1.RotateAgentTokenRequest, v1.RotateAgentTokenResponse]
-	revokeAgent         *connect.Client[v1.RevokeAgentRequest, v1.RevokeAgentResponse]
-	getSetupPrompt      *connect.Client[v1.GetSetupPromptRequest, v1.GetSetupPromptResponse]
-	createApiToken      *connect.Client[v1.CreateApiTokenRequest, v1.CreateApiTokenResponse]
-	listApiTokens       *connect.Client[v1.ListApiTokensRequest, v1.ListApiTokensResponse]
-	revokeApiToken      *connect.Client[v1.RevokeApiTokenRequest, v1.RevokeApiTokenResponse]
-	createTrustPolicy   *connect.Client[v1.CreateTrustPolicyRequest, v1.CreateTrustPolicyResponse]
-	listTrustPolicies   *connect.Client[v1.ListTrustPoliciesRequest, v1.ListTrustPoliciesResponse]
-	deleteTrustPolicy   *connect.Client[v1.DeleteTrustPolicyRequest, v1.DeleteTrustPolicyResponse]
-	listMembers         *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
-	createInvitation    *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
-	revokeInvitation    *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
-	removeMember        *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
-	setMemberRole       *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
-	updateTeam          *connect.Client[v1.UpdateTeamRequest, v1.UpdateTeamResponse]
-	getJoinLink         *connect.Client[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse]
-	setJoinLink         *connect.Client[v1.SetJoinLinkRequest, v1.SetJoinLinkResponse]
-	listTrustedIssuers  *connect.Client[v1.ListTrustedIssuersRequest, v1.ListTrustedIssuersResponse]
-	addTrustedIssuer    *connect.Client[v1.AddTrustedIssuerRequest, v1.AddTrustedIssuerResponse]
-	removeTrustedIssuer *connect.Client[v1.RemoveTrustedIssuerRequest, v1.RemoveTrustedIssuerResponse]
+	getMe                *connect.Client[v1.GetMeRequest, v1.GetMeResponse]
+	createAgent          *connect.Client[v1.CreateAgentRequest, v1.CreateAgentResponse]
+	listAgents           *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
+	rotateAgentToken     *connect.Client[v1.RotateAgentTokenRequest, v1.RotateAgentTokenResponse]
+	revokeAgent          *connect.Client[v1.RevokeAgentRequest, v1.RevokeAgentResponse]
+	getSetupPrompt       *connect.Client[v1.GetSetupPromptRequest, v1.GetSetupPromptResponse]
+	createApiToken       *connect.Client[v1.CreateApiTokenRequest, v1.CreateApiTokenResponse]
+	listApiTokens        *connect.Client[v1.ListApiTokensRequest, v1.ListApiTokensResponse]
+	revokeApiToken       *connect.Client[v1.RevokeApiTokenRequest, v1.RevokeApiTokenResponse]
+	createTrustPolicy    *connect.Client[v1.CreateTrustPolicyRequest, v1.CreateTrustPolicyResponse]
+	listTrustPolicies    *connect.Client[v1.ListTrustPoliciesRequest, v1.ListTrustPoliciesResponse]
+	deleteTrustPolicy    *connect.Client[v1.DeleteTrustPolicyRequest, v1.DeleteTrustPolicyResponse]
+	listMembers          *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	createInvitation     *connect.Client[v1.CreateInvitationRequest, v1.CreateInvitationResponse]
+	revokeInvitation     *connect.Client[v1.RevokeInvitationRequest, v1.RevokeInvitationResponse]
+	removeMember         *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
+	setMemberRole        *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
+	updateTeam           *connect.Client[v1.UpdateTeamRequest, v1.UpdateTeamResponse]
+	getJoinLink          *connect.Client[v1.GetJoinLinkRequest, v1.GetJoinLinkResponse]
+	setJoinLink          *connect.Client[v1.SetJoinLinkRequest, v1.SetJoinLinkResponse]
+	listTrustedIssuers   *connect.Client[v1.ListTrustedIssuersRequest, v1.ListTrustedIssuersResponse]
+	addTrustedIssuer     *connect.Client[v1.AddTrustedIssuerRequest, v1.AddTrustedIssuerResponse]
+	removeTrustedIssuer  *connect.Client[v1.RemoveTrustedIssuerRequest, v1.RemoveTrustedIssuerResponse]
+	getMonitoring        *connect.Client[v1.GetMonitoringRequest, v1.GetMonitoringResponse]
+	setMonitoring        *connect.Client[v1.SetMonitoringRequest, v1.SetMonitoringResponse]
+	disconnectMonitoring *connect.Client[v1.DisconnectMonitoringRequest, v1.DisconnectMonitoringResponse]
 }
 
 // GetMe calls prova.v1.AccessService.GetMe.
@@ -454,6 +492,21 @@ func (c *accessServiceClient) RemoveTrustedIssuer(ctx context.Context, req *conn
 	return c.removeTrustedIssuer.CallUnary(ctx, req)
 }
 
+// GetMonitoring calls prova.v1.AccessService.GetMonitoring.
+func (c *accessServiceClient) GetMonitoring(ctx context.Context, req *connect.Request[v1.GetMonitoringRequest]) (*connect.Response[v1.GetMonitoringResponse], error) {
+	return c.getMonitoring.CallUnary(ctx, req)
+}
+
+// SetMonitoring calls prova.v1.AccessService.SetMonitoring.
+func (c *accessServiceClient) SetMonitoring(ctx context.Context, req *connect.Request[v1.SetMonitoringRequest]) (*connect.Response[v1.SetMonitoringResponse], error) {
+	return c.setMonitoring.CallUnary(ctx, req)
+}
+
+// DisconnectMonitoring calls prova.v1.AccessService.DisconnectMonitoring.
+func (c *accessServiceClient) DisconnectMonitoring(ctx context.Context, req *connect.Request[v1.DisconnectMonitoringRequest]) (*connect.Response[v1.DisconnectMonitoringResponse], error) {
+	return c.disconnectMonitoring.CallUnary(ctx, req)
+}
+
 // AccessServiceHandler is an implementation of the prova.v1.AccessService service.
 type AccessServiceHandler interface {
 	// The caller and their team.
@@ -507,6 +560,14 @@ type AccessServiceHandler interface {
 	AddTrustedIssuer(context.Context, *connect.Request[v1.AddTrustedIssuerRequest]) (*connect.Response[v1.AddTrustedIssuerResponse], error)
 	// Stops trusting an issuer. Team owners only.
 	RemoveTrustedIssuer(context.Context, *connect.Request[v1.RemoveTrustedIssuerRequest]) (*connect.Response[v1.RemoveTrustedIssuerResponse], error)
+	// Sancho monitoring (ADR 0042): whether the team's MCP usage is sent to the team's own
+	// Sancho server. People only; changes need a team owner.
+	GetMonitoring(context.Context, *connect.Request[v1.GetMonitoringRequest]) (*connect.Response[v1.GetMonitoringResponse], error)
+	// Connects the team to a Sancho server (endpoint and ingest token, checked with the
+	// collector before saving) and turns monitoring on or off. Team owners only.
+	SetMonitoring(context.Context, *connect.Request[v1.SetMonitoringRequest]) (*connect.Response[v1.SetMonitoringResponse], error)
+	// Forgets the team's Sancho connection. Team owners only.
+	DisconnectMonitoring(context.Context, *connect.Request[v1.DisconnectMonitoringRequest]) (*connect.Response[v1.DisconnectMonitoringResponse], error)
 }
 
 // NewAccessServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -654,6 +715,24 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(accessServiceMethods.ByName("RemoveTrustedIssuer")),
 		connect.WithHandlerOptions(opts...),
 	)
+	accessServiceGetMonitoringHandler := connect.NewUnaryHandler(
+		AccessServiceGetMonitoringProcedure,
+		svc.GetMonitoring,
+		connect.WithSchema(accessServiceMethods.ByName("GetMonitoring")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceSetMonitoringHandler := connect.NewUnaryHandler(
+		AccessServiceSetMonitoringProcedure,
+		svc.SetMonitoring,
+		connect.WithSchema(accessServiceMethods.ByName("SetMonitoring")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceDisconnectMonitoringHandler := connect.NewUnaryHandler(
+		AccessServiceDisconnectMonitoringProcedure,
+		svc.DisconnectMonitoring,
+		connect.WithSchema(accessServiceMethods.ByName("DisconnectMonitoring")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.AccessService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AccessServiceGetMeProcedure:
@@ -702,6 +781,12 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 			accessServiceAddTrustedIssuerHandler.ServeHTTP(w, r)
 		case AccessServiceRemoveTrustedIssuerProcedure:
 			accessServiceRemoveTrustedIssuerHandler.ServeHTTP(w, r)
+		case AccessServiceGetMonitoringProcedure:
+			accessServiceGetMonitoringHandler.ServeHTTP(w, r)
+		case AccessServiceSetMonitoringProcedure:
+			accessServiceSetMonitoringHandler.ServeHTTP(w, r)
+		case AccessServiceDisconnectMonitoringProcedure:
+			accessServiceDisconnectMonitoringHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -801,4 +886,16 @@ func (UnimplementedAccessServiceHandler) AddTrustedIssuer(context.Context, *conn
 
 func (UnimplementedAccessServiceHandler) RemoveTrustedIssuer(context.Context, *connect.Request[v1.RemoveTrustedIssuerRequest]) (*connect.Response[v1.RemoveTrustedIssuerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.RemoveTrustedIssuer is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) GetMonitoring(context.Context, *connect.Request[v1.GetMonitoringRequest]) (*connect.Response[v1.GetMonitoringResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.GetMonitoring is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) SetMonitoring(context.Context, *connect.Request[v1.SetMonitoringRequest]) (*connect.Response[v1.SetMonitoringResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.SetMonitoring is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) DisconnectMonitoring(context.Context, *connect.Request[v1.DisconnectMonitoringRequest]) (*connect.Response[v1.DisconnectMonitoringResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.DisconnectMonitoring is not implemented"))
 }

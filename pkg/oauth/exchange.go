@@ -125,3 +125,12 @@ func (s *Server) LookupAPIToken(ctx context.Context, token string) (*Grant, erro
 	}
 	return t.grant(), nil
 }
+
+// IsExchangeClient reports whether r authenticates (HTTP Basic) as the MCP server's token
+// exchange client. Routes only the MCP server may call, such as a team's Sancho
+// connection (ADR 0042), use it.
+func (s *Server) IsExchangeClient(r *http.Request) bool {
+	id, secret, ok := r.BasicAuth()
+	return s != nil && s.o.ExchangeClientSecret != "" && ok && id == s.o.ExchangeClientID &&
+		subtle.ConstantTimeCompare([]byte(secret), []byte(s.o.ExchangeClientSecret)) == 1
+}
