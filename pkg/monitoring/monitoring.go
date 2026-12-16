@@ -40,7 +40,7 @@ func ParseToken(s string) (hint string, err error) {
 	s = strings.TrimSpace(s)
 	pub, sec, ok := strings.Cut(strings.TrimPrefix(s, "sancho_"), "_")
 	if !strings.HasPrefix(s, "sancho_") || !ok || len(pub) != 16 || len(sec) != 52 || !base32ish(pub) || !base32ish(sec) {
-		return "", errors.New("that is not a Sancho ingest token: it starts with sancho_ and Sancho shows it once, when you create it")
+		return "", errors.New("that is not a Sancho ingest token: it starts with sancho_ and Sancho shows it once, when you create it in the server's Setup & tokens tab")
 	}
 	return "sancho_" + pub, nil
 }
