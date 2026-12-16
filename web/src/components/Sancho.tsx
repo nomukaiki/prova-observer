@@ -49,7 +49,14 @@ export function SanchoSettings({ me }: { me: GetMeResponse }) {
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    save(true, true);
+    save(m ? m.enabled : true, true);
+  };
+  const openForm = (edit: boolean) => {
+    setEndpoint(m?.endpoint || defaultEndpoint);
+    setToken("");
+    setError("");
+    if (edit) setReplacing(true);
+    else setConnecting(true);
   };
   const disconnect = async () => {
     if (
@@ -67,23 +74,24 @@ export function SanchoSettings({ me }: { me: GetMeResponse }) {
     }
   };
 
+  const sanchoURL = endpoint.trim() || m?.endpoint || defaultEndpoint;
   const tokenForm = (
     <form className="sancho-form" onSubmit={submit}>
-      <ol className="auto-connect-steps">
-        <li>
-          In{" "}
-          <a
-            href={m?.endpoint || endpoint.trim() || defaultEndpoint}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Sancho
-          </a>
-          , add a server for Prova (or open the one you have) and create an
-          ingest token.
-        </li>
-        <li>Paste the token here. Prova checks it with Sancho first.</li>
-      </ol>
+      <label className="field">
+        <span>Sancho URL</span>
+        <input
+          type="text"
+          inputMode="url"
+          spellCheck={false}
+          value={endpoint}
+          onChange={(e) => setEndpoint(e.target.value)}
+          placeholder={defaultEndpoint}
+        />
+        <span className="muted small">
+          Where your Sancho runs: {defaultEndpoint.replace(/^https?:\/\//, "")}{" "}
+          or your own, self-hosted address.
+        </span>
+      </label>
       <label className="field">
         <span>Ingest token</span>
         <input
@@ -92,28 +100,23 @@ export function SanchoSettings({ me }: { me: GetMeResponse }) {
           spellCheck={false}
           value={token}
           onChange={(e) => setToken(e.target.value)}
-          placeholder="sancho_…"
+          placeholder={m ? `${m.tokenHint}… (unchanged)` : "sancho_…"}
         />
+        <span className="muted small">
+          In{" "}
+          <a href={sanchoURL} target="_blank" rel="noreferrer">
+            Sancho
+          </a>
+          , add a server for Prova (or open the one you have) and create an
+          ingest token. Prova checks it with Sancho before saving.
+        </span>
       </label>
-      <details className="sancho-advanced" open={!!endpoint}>
-        <summary>Self-hosted Sancho</summary>
-        <label className="field">
-          <span>Sancho address</span>
-          <input
-            type="text"
-            inputMode="url"
-            value={endpoint}
-            onChange={(e) => setEndpoint(e.target.value)}
-            placeholder={m?.endpoint || defaultEndpoint}
-          />
-          <span className="muted small">
-            Leave empty for {m?.endpoint || defaultEndpoint}.
-          </span>
-        </label>
-      </details>
       <div className="actions-row">
-        <button className="button primary" disabled={busy || !token.trim()}>
-          {busy ? "Checking with Sancho…" : m ? "Save token" : "Turn on"}
+        <button
+          className="button primary"
+          disabled={busy || (!m && !token.trim()) || !endpoint.trim()}
+        >
+          {busy ? "Checking with Sancho…" : m ? "Save" : "Turn on"}
         </button>
         <button
           type="button"
@@ -165,22 +168,24 @@ export function SanchoSettings({ me }: { me: GetMeResponse }) {
             disabled={!isAdmin || busy}
             onChange={(e) => {
               setError("");
-              if (!m) setConnecting(e.target.checked);
-              else save(e.target.checked, false);
+              if (!m) {
+                if (e.target.checked) openForm(false);
+                else setConnecting(false);
+              } else save(e.target.checked, false);
             }}
           />
         </label>
         {m && !replacing && (
           <dl className="sancho-details">
-            <dt>Server token</dt>
-            <dd>
-              <code>{m.tokenHint}…</code>
-            </dd>
-            <dt>Sancho</dt>
+            <dt>Sancho URL</dt>
             <dd>
               <a href={m.endpoint} target="_blank" rel="noreferrer">
                 {m.endpoint.replace(/^https?:\/\//, "")}
               </a>
+            </dd>
+            <dt>Ingest token</dt>
+            <dd>
+              <code>{m.tokenHint}…</code>
             </dd>
             <dt>Changed</dt>
             <dd>
@@ -192,8 +197,8 @@ export function SanchoSettings({ me }: { me: GetMeResponse }) {
         {isAdmin && (connecting || replacing) && tokenForm}
         {isAdmin && m && !replacing && (
           <div className="actions-row">
-            <button className="button" onClick={() => setReplacing(true)}>
-              Replace token
+            <button className="button" onClick={() => openForm(true)}>
+              Change URL or token
             </button>
             <button className="link danger" onClick={disconnect}>
               Disconnect
