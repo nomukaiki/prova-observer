@@ -24,7 +24,9 @@ PROVA_GITHUB_WEBHOOK_SECRET=...
 ```
 
 Install the App on the repositories agents work in. Installations are attached to the
-deployment's team.
+deployment's team. On every installation event Prova asks GitHub for the installation's full
+list of repositories (webhook payloads for *All repositories* name only a few), and a pull
+request in a repository it has not seen yet records that repository too.
 
 ### Optional: Install on GitHub returns to Prova
 

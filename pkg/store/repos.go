@@ -88,6 +88,18 @@ func (s *Store) SetRepositoryInstallation(ctx context.Context, org uuid.UUID, ow
 	return err
 }
 
+// ReleaseRepositories stops the team's repositories that installationID covered, other
+// than those with the GitHub ids in keep, from using it: the installation no longer reaches
+// them. It returns how many it released.
+func (s *Store) ReleaseRepositories(ctx context.Context, org uuid.UUID, installationID int64, keep []int64) (int64, error) {
+	if keep == nil {
+		keep = []int64{}
+	}
+	tag, err := s.PG.Exec(ctx, `UPDATE repositories SET installation_id = NULL
+		WHERE org_id = $1 AND installation_id = $2 AND NOT (COALESCE(external_id, 0) = ANY($3))`, org, installationID, keep)
+	return tag.RowsAffected(), err
+}
+
 // ListRepositories lists the team's repositories with proof counts, app and connection.
 func (s *Store) ListRepositories(ctx context.Context, org uuid.UUID) ([]Repository, error) {
 	rows, err := s.PG.Query(ctx, `SELECT r.id, r.provider, r.owner, r.name, COALESCE(r.external_id, 0), COALESCE(r.installation_id, 0), r.default_branch,

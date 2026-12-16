@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,11 +18,7 @@ import (
 // checkDelay lets a burst of pushes settle before the proof check reads the pull request.
 const checkDelay = 15 * time.Second
 
-type ghRepo struct {
-	ID            int64  `json:"id"`
-	FullName      string `json:"full_name"`
-	DefaultBranch string `json:"default_branch"`
-}
+type ghRepo = github.Repository
 
 type ghEvent struct {
 	Action       string `json:"action"`
@@ -114,7 +109,7 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		if err != nil {
 			return err
 		}
-		if err := s.saveRepos(r, org, ev.Installation.ID, ev.Repositories); err != nil {
+		if err := s.syncInstallationRepos(ctx, org, ev.Installation.ID, ev.Repositories); err != nil {
 			return err
 		}
 		// New installation, or new permissions accepted (Variables, ADR 0038): write the
@@ -128,7 +123,9 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		if err != nil {
 			return err
 		}
-		if err := s.saveRepos(r, org, ev.Installation.ID, ev.RepositoriesAdded); err != nil {
+		// Switching to "All repositories" names few of them or none in repositories_added,
+		// and removals need the full list too: ask GitHub for it.
+		if err := s.syncInstallationRepos(ctx, org, ev.Installation.ID, ev.RepositoriesAdded); err != nil {
 			return err
 		}
 		return s.writeInstallationWorkflows(ctx, ev.Installation.ID)
@@ -143,6 +140,13 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		owner, name, err := store.SplitRepo(ev.Repository.FullName)
 		if err != nil {
 			return nil
+		}
+		// The installation reaches this repository even when no installation event named it
+		// (a repository created under "All repositories", an event missed): record it.
+		if repo, err := s.st.FindRepository(ctx, org, owner, name); ev.Repository.ID != 0 && (err != nil || repo.InstallationID != ev.Installation.ID) {
+			if err := s.st.SetRepositoryInstallation(ctx, org, owner, name, ev.Repository.ID, ev.Installation.ID, ev.Repository.DefaultBranch); err != nil {
+				return err
+			}
 		}
 		switch ev.Action {
 		case "opened", "reopened", "synchronize", "ready_for_review":
@@ -169,19 +173,6 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		}
 		if ev.Action == "synchronize" {
 			s.enqueueComment(ctx, pr.ID) // the comment shows which proofs ran on an older commit
-		}
-	}
-	return nil
-}
-
-func (s *Server) saveRepos(r *http.Request, org uuid.UUID, installationID int64, repos []ghRepo) error {
-	for _, repo := range repos {
-		owner, name, ok := strings.Cut(repo.FullName, "/")
-		if !ok {
-			continue
-		}
-		if err := s.st.SetRepositoryInstallation(r.Context(), org, owner, name, repo.ID, installationID, repo.DefaultBranch); err != nil {
-			return err
 		}
 	}
 	return nil
