@@ -1,0 +1,146 @@
+package api_test
+
+import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/nomukaiki/prova-observer/pkg/api"
+)
+
+// pagedGitHub answers installation inst's GET /installation/repositories with repos, 100 per
+// page like GitHub.
+type pagedGitHub struct {
+	mu    sync.Mutex
+	repos []map[string]any
+}
+
+func (g *pagedGitHub) set(repos []map[string]any) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.repos = repos
+}
+
+func (g *pagedGitHub) serve(t *testing.T, inst int64) *httptest.Server {
+	t.Helper()
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/app/installations/"+strconv.FormatInt(inst, 10)+"/access_tokens":
+			_ = json.NewEncoder(w).Encode(map[string]any{"token": "inst-tok", "expires_at": time.Now().Add(time.Hour)})
+		case r.Method == http.MethodGet && r.URL.Path == "/installation/repositories" && r.Header.Get("Authorization") == "Bearer inst-tok":
+			per, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
+			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			if per <= 0 || per > 100 {
+				per = 30
+			}
+			if page <= 0 {
+				page = 1
+			}
+			g.mu.Lock()
+			from, to := min((page-1)*per, len(g.repos)), min(page*per, len(g.repos))
+			out := map[string]any{"total_count": len(g.repos), "repository_selection": "all", "repositories": g.repos[from:to]}
+			g.mu.Unlock()
+			_ = json.NewEncoder(w).Encode(out)
+		default:
+			http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(gh.Close)
+	return gh
+}
+
+func ghRepos(owner string, from, to int) []map[string]any {
+	var out []map[string]any
+	for i := from; i < to; i++ {
+		out = append(out, map[string]any{"id": 700000 + i, "full_name": fmt.Sprintf("%s/repo-%03d", owner, i), "default_branch": "main"})
+	}
+	return out
+}
+
+// TestWebhookRecordsAllInstallationRepositories: an installation on "All repositories" whose
+// webhook names only a few repositories (as GitHub's do) still gets every repository GitHub
+// lists for it, across pages; repositories it stops reaching are released, and a pull request
+// in a repository no installation event named records it.
+func TestWebhookRecordsAllInstallationRepositories(t *testing.T) {
+	inst := time.Now().UnixNano()%1e9 + 1
+	owner := "acme" + uuid.NewString()[:8]
+	fake := &pagedGitHub{}
+	fake.set(ghRepos(owner, 0, 164))
+	gh := fake.serve(t, inst)
+	app := newTestApp(t, gh.URL)
+	app.ClientID, app.ClientSecret = "", "" // a self-hosted App: the webhook links installations
+	e := setup(t, func(o *api.Options) { o.GitHub = app })
+	ctx := context.Background()
+
+	send := func(event string, payload map[string]any) {
+		t.Helper()
+		payload["installation"] = map[string]any{"id": inst, "account": map[string]string{"login": owner}}
+		body, _ := json.Marshal(payload)
+		m := hmac.New(sha256.New, []byte("hook-secret"))
+		m.Write(body)
+		req, _ := http.NewRequest(http.MethodPost, e.srv.URL+"/github/webhook", bytes.NewReader(body))
+		req.Header.Set("X-GitHub-Event", event)
+		req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(m.Sum(nil)))
+		res, err := e.http("a.test", "").Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusNoContent {
+			t.Fatalf("%s webhook = %d", event, res.StatusCode)
+		}
+	}
+	count := func() int {
+		t.Helper()
+		list, err := e.st.ListInstallations(ctx, e.orgA) // what Settings > GitHub shows
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, in := range list {
+			if in.ID == inst {
+				return in.RepositoryCount
+			}
+		}
+		t.Fatalf("installation %d not listed: %+v", inst, list)
+		return 0
+	}
+
+	// The installation webhook names 2 of the 164 repositories.
+	send("installation", map[string]any{"action": "created", "repository_selection": "all", "repositories": ghRepos(owner, 0, 2)})
+	if n := count(); n != 164 {
+		t.Fatalf("repositories after install = %d, want 164", n)
+	}
+
+	// Switching selection: repositories_added names none; two repositories went away.
+	fake.set(ghRepos(owner, 2, 164))
+	send("installation_repositories", map[string]any{"action": "removed", "repository_selection": "selected",
+		"repositories_added": []any{}, "repositories_removed": ghRepos(owner, 0, 2)})
+	if n := count(); n != 162 {
+		t.Fatalf("repositories after removal = %d, want 162", n)
+	}
+	if r, err := e.st.FindRepository(ctx, e.orgA, owner, "repo-000"); err != nil || r.InstallationID != 0 {
+		t.Fatalf("removed repository = %+v, %v; want no installation", r, err)
+	}
+
+	// A repository created later, seen first through a pull request.
+	send("pull_request", map[string]any{"action": "closed", "number": 1,
+		"repository":   map[string]any{"id": 799999, "full_name": owner + "/brand-new", "default_branch": "main"},
+		"pull_request": map[string]any{"number": 1, "state": "closed", "head": map[string]string{"sha": strings.Repeat("a", 40)}}})
+	if n := count(); n != 163 {
+		t.Fatalf("repositories after pull request = %d, want 163", n)
+	}
+}

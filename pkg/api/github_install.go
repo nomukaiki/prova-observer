@@ -279,12 +279,48 @@ func (s *Server) linkInstallation(ctx context.Context, org, user uuid.UUID, in *
 	if err != nil {
 		return fmt.Errorf("repositories: %w", err)
 	}
+	return s.replaceInstallationRepos(ctx, org, in.ID, repos)
+}
+
+// syncInstallationRepos records every repository installationID reaches, as GitHub lists
+// them (GET /installation/repositories, all pages), and releases the team's repositories it
+// no longer reaches. Webhook payloads are not a complete list: an installation on "All
+// repositories", or one switched to it, can name only a few repositories or none. When
+// GitHub cannot be asked, it records the repositories the payload names.
+func (s *Server) syncInstallationRepos(ctx context.Context, org uuid.UUID, installationID int64, payload []github.Repository) error {
+	repos, err := s.o.GitHub.InstallationRepositories(ctx, installationID)
+	if err != nil {
+		s.log.Warn("github installation repositories: using the webhook payload", "installation", installationID, "err", err)
+		return s.saveInstallationRepos(ctx, org, installationID, payload)
+	}
+	return s.replaceInstallationRepos(ctx, org, installationID, repos)
+}
+
+// replaceInstallationRepos makes repos the complete list of the team's repositories that
+// installationID covers.
+func (s *Server) replaceInstallationRepos(ctx context.Context, org uuid.UUID, installationID int64, repos []github.Repository) error {
+	if err := s.saveInstallationRepos(ctx, org, installationID, repos); err != nil {
+		return err
+	}
+	keep := make([]int64, 0, len(repos))
+	for _, r := range repos {
+		keep = append(keep, r.ID)
+	}
+	n, err := s.st.ReleaseRepositories(ctx, org, installationID, keep)
+	if err != nil {
+		return err
+	}
+	s.log.Info("github installation repositories", "installation", installationID, "repositories", len(repos), "released", n)
+	return nil
+}
+
+func (s *Server) saveInstallationRepos(ctx context.Context, org uuid.UUID, installationID int64, repos []github.Repository) error {
 	for _, repo := range repos {
 		owner, name, err := store.SplitRepo(repo.FullName)
 		if err != nil {
 			continue
 		}
-		if err := s.st.SetRepositoryInstallation(ctx, org, owner, name, repo.ID, in.ID, repo.DefaultBranch); err != nil {
+		if err := s.st.SetRepositoryInstallation(ctx, org, owner, name, repo.ID, installationID, repo.DefaultBranch); err != nil {
 			return err
 		}
 	}
