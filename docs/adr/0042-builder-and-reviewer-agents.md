@@ -68,15 +68,19 @@ serves authors and reviewers and nobody approves their own pull request.
 - **Seeing the pixels.** MCP `view_evidence` returns a screenshot as images: whole when it
   fits, a tall page in up to four parts top to bottom, or a zoomed `region` (fractions of the
   image, like pins), each part no longer than 1568 px a side and saying which region it shows.
-  Video frames (one at `at_seconds`, or one just after each step marker, at most six) need
-  ffmpeg next to the MCP server (`PROVA_FFMPEG`, or on `PATH`); without it the tool returns
-  the download link and a ready ffmpeg command for agents that can run one. The engine's
-  images stay distroless for now.
+  Video frames (one at `at_seconds`, or one just after each step marker, at most six) come
+  from ffmpeg next to the MCP server (`PROVA_FFMPEG`, or on `PATH`). The `mcp` image carries
+  a static ffmpeg build (`mwader/static-ffmpeg`, pinned by digest) on the distroless base and
+  sets `PROVA_FFMPEG`; the image grows from about 20 MB to about 210 MB. ffmpeg reads the
+  video from the API's signed link (with a 30-second limit per frame), never from disk.
+  Without ffmpeg, as in a plain `make dev` on a machine without it, the tool returns the
+  download link and a ready ffmpeg command for agents that can run one.
 
 ## Consequences
 - A team can run builder and reviewer agents against each other with Prova as the gate, and
   let its PR workflow merge once a reviewer agent approves.
 - An agent's approval is only as good as the reviewer agent and its instructions; per-app
   review criteria (design rules, acceptance checklists) are the next step.
+- The MCP image is larger and ships ffmpeg, whose security updates come with new pins.
 - People still review with no severity or category; adding them to the web composer is
   separate work.
