@@ -61,6 +61,14 @@ service AccessService {
   rpc AddTrustedIssuer(AddTrustedIssuerRequest) returns (AddTrustedIssuerResponse) {}
   // Stops trusting an issuer. Team owners only.
   rpc RemoveTrustedIssuer(RemoveTrustedIssuerRequest) returns (RemoveTrustedIssuerResponse) {}
+  // Sancho monitoring (ADR 0042): whether the team's MCP usage is sent to the team's own
+  // Sancho server. People only; changes need a team owner.
+  rpc GetMonitoring(GetMonitoringRequest) returns (GetMonitoringResponse) {}
+  // Connects the team to a Sancho server (endpoint and ingest token, checked with the
+  // collector before saving) and turns monitoring on or off. Team owners only.
+  rpc SetMonitoring(SetMonitoringRequest) returns (SetMonitoringResponse) {}
+  // Forgets the team's Sancho connection. Team owners only.
+  rpc DisconnectMonitoring(DisconnectMonitoringRequest) returns (DisconnectMonitoringResponse) {}
 }
 
 // Request of AccessService.GetMe.
@@ -478,3 +486,47 @@ message RemoveTrustedIssuerRequest {
 
 // Response of AccessService.RemoveTrustedIssuer.
 message RemoveTrustedIssuerResponse {}
+
+// The team's connection to Sancho, which shows how agents use Prova's MCP server.
+message Monitoring {
+  // Whether the team's MCP usage is being sent.
+  bool enabled = 1;
+  // The Sancho collector, e.g. https://app.sancho.observer.
+  string endpoint = 2;
+  // The non-secret start of the ingest token (sancho_<id>).
+  string token_hint = 3;
+  // Display name (or e-mail address) of the admin who last changed it.
+  string updated_by = 4;
+  google.protobuf.Timestamp update_time = 5;
+}
+
+// Request of AccessService.GetMonitoring.
+message GetMonitoringRequest {}
+
+// Response of AccessService.GetMonitoring.
+message GetMonitoringResponse {
+  // Unset when the team never connected Sancho.
+  Monitoring monitoring = 1;
+  // The Sancho collector offered when connecting.
+  string default_endpoint = 2;
+}
+
+// Request of AccessService.SetMonitoring.
+message SetMonitoringRequest {
+  bool enabled = 1;
+  // Empty keeps the current endpoint, or uses the default one.
+  string endpoint = 2;
+  // A Sancho ingest token (sancho_...). Empty keeps the current token.
+  string token = 3;
+}
+
+// Response of AccessService.SetMonitoring.
+message SetMonitoringResponse {
+  Monitoring monitoring = 1;
+}
+
+// Request of AccessService.DisconnectMonitoring.
+message DisconnectMonitoringRequest {}
+
+// Response of AccessService.DisconnectMonitoring.
+message DisconnectMonitoringResponse {}

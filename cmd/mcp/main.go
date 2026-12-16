@@ -7,8 +7,12 @@
 //	PROVA_PUBLIC_URL          public origin (default http://localhost:8080)
 //	PROVA_API_URL             where the api is reachable from here (default http://localhost:8080)
 //	PROVA_MCP_CLIENT_SECRET   shared with the api for token exchange (required)
-//	SANCHO_TOKEN, SANCHO_ENDPOINT  optional usage monitoring with Sancho; payloads are
-//	                          never captured and agent/team ids are hashed
+//	SANCHO_TOKEN, SANCHO_ENDPOINT  optional usage monitoring of every team with the operator's
+//	                          Sancho server; payloads are never captured and agent/team ids
+//	                          are hashed. Teams can also connect their own Sancho server in
+//	                          Settings > Sancho (ADR 0042).
+//	PROVA_SANCHO_ALLOW_PRIVATE_ENDPOINTS  local development only: let teams' Sancho
+//	                          endpoints be private addresses (default false)
 package main
 
 import (
@@ -48,18 +52,28 @@ func main() {
 		log.Info("usage monitoring with Sancho enabled")
 	}
 
+	var teamHTTP *http.Client
+	if config.Bool("PROVA_SANCHO_ALLOW_PRIVATE_ENDPOINTS", false) {
+		teamHTTP = &http.Client{Timeout: 10 * time.Second}
+	}
 	srv, err := mcpserver.New(mcpserver.Options{
-		APIURL:       config.String("PROVA_API_URL", "http://localhost:8080"),
-		PublicURL:    config.String("PROVA_PUBLIC_URL", "http://localhost:8080"),
-		ClientSecret: os.Getenv("PROVA_MCP_CLIENT_SECRET"),
-		Sancho:       monitor,
-		Version:      buildinfo.Version,
-		Logger:       log,
+		APIURL:             config.String("PROVA_API_URL", "http://localhost:8080"),
+		PublicURL:          config.String("PROVA_PUBLIC_URL", "http://localhost:8080"),
+		ClientSecret:       os.Getenv("PROVA_MCP_CLIENT_SECRET"),
+		Sancho:             monitor,
+		TeamMonitoringHTTP: teamHTTP,
+		Version:            buildinfo.Version,
+		Logger:             log,
 	})
 	if err != nil {
 		log.Error("mcp", "err", err)
 		os.Exit(1)
 	}
+	defer func() {
+		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		srv.ShutdownTeamMonitoring(sctx)
+	}()
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", srv.Handler())
 	if err := httpserver.Run(ctx, config.String("PROVA_MCP_ADDR", ":8081"), mux, nil); err != nil {

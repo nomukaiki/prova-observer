@@ -3232,6 +3232,361 @@ func (*RemoveTrustedIssuerResponse) Descriptor() ([]byte, []int) {
 	return file_prova_v1_access_proto_rawDescGZIP(), []int{56}
 }
 
+// The team's connection to Sancho, which shows how agents use Prova's MCP server.
+type Monitoring struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whether the team's MCP usage is being sent.
+	Enabled bool `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// The Sancho collector, e.g. https://app.sancho.observer.
+	Endpoint string `protobuf:"bytes,2,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	// The non-secret start of the ingest token (sancho_<id>).
+	TokenHint string `protobuf:"bytes,3,opt,name=token_hint,json=tokenHint,proto3" json:"token_hint,omitempty"`
+	// Display name (or e-mail address) of the admin who last changed it.
+	UpdatedBy     string                 `protobuf:"bytes,4,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Monitoring) Reset() {
+	*x = Monitoring{}
+	mi := &file_prova_v1_access_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Monitoring) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Monitoring) ProtoMessage() {}
+
+func (x *Monitoring) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Monitoring.ProtoReflect.Descriptor instead.
+func (*Monitoring) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *Monitoring) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *Monitoring) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *Monitoring) GetTokenHint() string {
+	if x != nil {
+		return x.TokenHint
+	}
+	return ""
+}
+
+func (x *Monitoring) GetUpdatedBy() string {
+	if x != nil {
+		return x.UpdatedBy
+	}
+	return ""
+}
+
+func (x *Monitoring) GetUpdateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdateTime
+	}
+	return nil
+}
+
+// Request of AccessService.GetMonitoring.
+type GetMonitoringRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMonitoringRequest) Reset() {
+	*x = GetMonitoringRequest{}
+	mi := &file_prova_v1_access_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMonitoringRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMonitoringRequest) ProtoMessage() {}
+
+func (x *GetMonitoringRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMonitoringRequest.ProtoReflect.Descriptor instead.
+func (*GetMonitoringRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{58}
+}
+
+// Response of AccessService.GetMonitoring.
+type GetMonitoringResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when the team never connected Sancho.
+	Monitoring *Monitoring `protobuf:"bytes,1,opt,name=monitoring,proto3" json:"monitoring,omitempty"`
+	// The Sancho collector offered when connecting.
+	DefaultEndpoint string `protobuf:"bytes,2,opt,name=default_endpoint,json=defaultEndpoint,proto3" json:"default_endpoint,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetMonitoringResponse) Reset() {
+	*x = GetMonitoringResponse{}
+	mi := &file_prova_v1_access_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMonitoringResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMonitoringResponse) ProtoMessage() {}
+
+func (x *GetMonitoringResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMonitoringResponse.ProtoReflect.Descriptor instead.
+func (*GetMonitoringResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *GetMonitoringResponse) GetMonitoring() *Monitoring {
+	if x != nil {
+		return x.Monitoring
+	}
+	return nil
+}
+
+func (x *GetMonitoringResponse) GetDefaultEndpoint() string {
+	if x != nil {
+		return x.DefaultEndpoint
+	}
+	return ""
+}
+
+// Request of AccessService.SetMonitoring.
+type SetMonitoringRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Empty keeps the current endpoint, or uses the default one.
+	Endpoint string `protobuf:"bytes,2,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	// A Sancho ingest token (sancho_...). Empty keeps the current token.
+	Token         string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMonitoringRequest) Reset() {
+	*x = SetMonitoringRequest{}
+	mi := &file_prova_v1_access_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMonitoringRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMonitoringRequest) ProtoMessage() {}
+
+func (x *SetMonitoringRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMonitoringRequest.ProtoReflect.Descriptor instead.
+func (*SetMonitoringRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *SetMonitoringRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *SetMonitoringRequest) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *SetMonitoringRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+// Response of AccessService.SetMonitoring.
+type SetMonitoringResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Monitoring    *Monitoring            `protobuf:"bytes,1,opt,name=monitoring,proto3" json:"monitoring,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMonitoringResponse) Reset() {
+	*x = SetMonitoringResponse{}
+	mi := &file_prova_v1_access_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMonitoringResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMonitoringResponse) ProtoMessage() {}
+
+func (x *SetMonitoringResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMonitoringResponse.ProtoReflect.Descriptor instead.
+func (*SetMonitoringResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *SetMonitoringResponse) GetMonitoring() *Monitoring {
+	if x != nil {
+		return x.Monitoring
+	}
+	return nil
+}
+
+// Request of AccessService.DisconnectMonitoring.
+type DisconnectMonitoringRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectMonitoringRequest) Reset() {
+	*x = DisconnectMonitoringRequest{}
+	mi := &file_prova_v1_access_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectMonitoringRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectMonitoringRequest) ProtoMessage() {}
+
+func (x *DisconnectMonitoringRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectMonitoringRequest.ProtoReflect.Descriptor instead.
+func (*DisconnectMonitoringRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{62}
+}
+
+// Response of AccessService.DisconnectMonitoring.
+type DisconnectMonitoringResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectMonitoringResponse) Reset() {
+	*x = DisconnectMonitoringResponse{}
+	mi := &file_prova_v1_access_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectMonitoringResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectMonitoringResponse) ProtoMessage() {}
+
+func (x *DisconnectMonitoringResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectMonitoringResponse.ProtoReflect.Descriptor instead.
+func (*DisconnectMonitoringResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{63}
+}
+
 var File_prova_v1_access_proto protoreflect.FileDescriptor
 
 const file_prova_v1_access_proto_rawDesc = "" +
@@ -3445,7 +3800,33 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\x06issuer\x18\x01 \x01(\v2\x17.prova.v1.TrustedIssuerR\x06issuer\"4\n" +
 	"\x1aRemoveTrustedIssuerRequest\x12\x16\n" +
 	"\x06issuer\x18\x01 \x01(\tR\x06issuer\"\x1d\n" +
-	"\x1bRemoveTrustedIssuerResponse2\xc2\x0f\n" +
+	"\x1bRemoveTrustedIssuerResponse\"\xbd\x01\n" +
+	"\n" +
+	"Monitoring\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
+	"\bendpoint\x18\x02 \x01(\tR\bendpoint\x12\x1d\n" +
+	"\n" +
+	"token_hint\x18\x03 \x01(\tR\ttokenHint\x12\x1d\n" +
+	"\n" +
+	"updated_by\x18\x04 \x01(\tR\tupdatedBy\x12;\n" +
+	"\vupdate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"updateTime\"\x16\n" +
+	"\x14GetMonitoringRequest\"x\n" +
+	"\x15GetMonitoringResponse\x124\n" +
+	"\n" +
+	"monitoring\x18\x01 \x01(\v2\x14.prova.v1.MonitoringR\n" +
+	"monitoring\x12)\n" +
+	"\x10default_endpoint\x18\x02 \x01(\tR\x0fdefaultEndpoint\"b\n" +
+	"\x14SetMonitoringRequest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
+	"\bendpoint\x18\x02 \x01(\tR\bendpoint\x12\x14\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\"M\n" +
+	"\x15SetMonitoringResponse\x124\n" +
+	"\n" +
+	"monitoring\x18\x01 \x01(\v2\x14.prova.v1.MonitoringR\n" +
+	"monitoring\"\x1d\n" +
+	"\x1bDisconnectMonitoringRequest\"\x1e\n" +
+	"\x1cDisconnectMonitoringResponse2\xd3\x11\n" +
 	"\rAccessService\x12:\n" +
 	"\x05GetMe\x12\x16.prova.v1.GetMeRequest\x1a\x17.prova.v1.GetMeResponse\"\x00\x12L\n" +
 	"\vCreateAgent\x12\x1c.prova.v1.CreateAgentRequest\x1a\x1d.prova.v1.CreateAgentResponse\"\x00\x12I\n" +
@@ -3471,7 +3852,10 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\vSetJoinLink\x12\x1c.prova.v1.SetJoinLinkRequest\x1a\x1d.prova.v1.SetJoinLinkResponse\"\x00\x12a\n" +
 	"\x12ListTrustedIssuers\x12#.prova.v1.ListTrustedIssuersRequest\x1a$.prova.v1.ListTrustedIssuersResponse\"\x00\x12[\n" +
 	"\x10AddTrustedIssuer\x12!.prova.v1.AddTrustedIssuerRequest\x1a\".prova.v1.AddTrustedIssuerResponse\"\x00\x12d\n" +
-	"\x13RemoveTrustedIssuer\x12$.prova.v1.RemoveTrustedIssuerRequest\x1a%.prova.v1.RemoveTrustedIssuerResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
+	"\x13RemoveTrustedIssuer\x12$.prova.v1.RemoveTrustedIssuerRequest\x1a%.prova.v1.RemoveTrustedIssuerResponse\"\x00\x12R\n" +
+	"\rGetMonitoring\x12\x1e.prova.v1.GetMonitoringRequest\x1a\x1f.prova.v1.GetMonitoringResponse\"\x00\x12R\n" +
+	"\rSetMonitoring\x12\x1e.prova.v1.SetMonitoringRequest\x1a\x1f.prova.v1.SetMonitoringResponse\"\x00\x12g\n" +
+	"\x14DisconnectMonitoring\x12%.prova.v1.DisconnectMonitoringRequest\x1a&.prova.v1.DisconnectMonitoringResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
 	file_prova_v1_access_proto_rawDescOnce sync.Once
@@ -3485,66 +3869,73 @@ func file_prova_v1_access_proto_rawDescGZIP() []byte {
 	return file_prova_v1_access_proto_rawDescData
 }
 
-var file_prova_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_prova_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
 var file_prova_v1_access_proto_goTypes = []any{
-	(*GetMeRequest)(nil),                // 0: prova.v1.GetMeRequest
-	(*GetMeResponse)(nil),               // 1: prova.v1.GetMeResponse
-	(*AccountMenu)(nil),                 // 2: prova.v1.AccountMenu
-	(*AccountMenuTeam)(nil),             // 3: prova.v1.AccountMenuTeam
-	(*AccountMenuLink)(nil),             // 4: prova.v1.AccountMenuLink
-	(*TeamAddress)(nil),                 // 5: prova.v1.TeamAddress
-	(*Agent)(nil),                       // 6: prova.v1.Agent
-	(*CreateAgentRequest)(nil),          // 7: prova.v1.CreateAgentRequest
-	(*CreateAgentResponse)(nil),         // 8: prova.v1.CreateAgentResponse
-	(*ListAgentsRequest)(nil),           // 9: prova.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),          // 10: prova.v1.ListAgentsResponse
-	(*RotateAgentTokenRequest)(nil),     // 11: prova.v1.RotateAgentTokenRequest
-	(*RotateAgentTokenResponse)(nil),    // 12: prova.v1.RotateAgentTokenResponse
-	(*GetSetupPromptRequest)(nil),       // 13: prova.v1.GetSetupPromptRequest
-	(*GetSetupPromptResponse)(nil),      // 14: prova.v1.GetSetupPromptResponse
-	(*RevokeAgentRequest)(nil),          // 15: prova.v1.RevokeAgentRequest
-	(*RevokeAgentResponse)(nil),         // 16: prova.v1.RevokeAgentResponse
-	(*ApiToken)(nil),                    // 17: prova.v1.ApiToken
-	(*CreateApiTokenRequest)(nil),       // 18: prova.v1.CreateApiTokenRequest
-	(*CreateApiTokenResponse)(nil),      // 19: prova.v1.CreateApiTokenResponse
-	(*ListApiTokensRequest)(nil),        // 20: prova.v1.ListApiTokensRequest
-	(*ListApiTokensResponse)(nil),       // 21: prova.v1.ListApiTokensResponse
-	(*RevokeApiTokenRequest)(nil),       // 22: prova.v1.RevokeApiTokenRequest
-	(*RevokeApiTokenResponse)(nil),      // 23: prova.v1.RevokeApiTokenResponse
-	(*TrustPolicy)(nil),                 // 24: prova.v1.TrustPolicy
-	(*CreateTrustPolicyRequest)(nil),    // 25: prova.v1.CreateTrustPolicyRequest
-	(*CreateTrustPolicyResponse)(nil),   // 26: prova.v1.CreateTrustPolicyResponse
-	(*ListTrustPoliciesRequest)(nil),    // 27: prova.v1.ListTrustPoliciesRequest
-	(*ListTrustPoliciesResponse)(nil),   // 28: prova.v1.ListTrustPoliciesResponse
-	(*DeleteTrustPolicyRequest)(nil),    // 29: prova.v1.DeleteTrustPolicyRequest
-	(*DeleteTrustPolicyResponse)(nil),   // 30: prova.v1.DeleteTrustPolicyResponse
-	(*Member)(nil),                      // 31: prova.v1.Member
-	(*Invitation)(nil),                  // 32: prova.v1.Invitation
-	(*ListMembersRequest)(nil),          // 33: prova.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),         // 34: prova.v1.ListMembersResponse
-	(*CreateInvitationRequest)(nil),     // 35: prova.v1.CreateInvitationRequest
-	(*CreateInvitationResponse)(nil),    // 36: prova.v1.CreateInvitationResponse
-	(*RevokeInvitationRequest)(nil),     // 37: prova.v1.RevokeInvitationRequest
-	(*RevokeInvitationResponse)(nil),    // 38: prova.v1.RevokeInvitationResponse
-	(*RemoveMemberRequest)(nil),         // 39: prova.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),        // 40: prova.v1.RemoveMemberResponse
-	(*SetMemberRoleRequest)(nil),        // 41: prova.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),       // 42: prova.v1.SetMemberRoleResponse
-	(*UpdateTeamRequest)(nil),           // 43: prova.v1.UpdateTeamRequest
-	(*UpdateTeamResponse)(nil),          // 44: prova.v1.UpdateTeamResponse
-	(*JoinLink)(nil),                    // 45: prova.v1.JoinLink
-	(*GetJoinLinkRequest)(nil),          // 46: prova.v1.GetJoinLinkRequest
-	(*GetJoinLinkResponse)(nil),         // 47: prova.v1.GetJoinLinkResponse
-	(*SetJoinLinkRequest)(nil),          // 48: prova.v1.SetJoinLinkRequest
-	(*SetJoinLinkResponse)(nil),         // 49: prova.v1.SetJoinLinkResponse
-	(*TrustedIssuer)(nil),               // 50: prova.v1.TrustedIssuer
-	(*ListTrustedIssuersRequest)(nil),   // 51: prova.v1.ListTrustedIssuersRequest
-	(*ListTrustedIssuersResponse)(nil),  // 52: prova.v1.ListTrustedIssuersResponse
-	(*AddTrustedIssuerRequest)(nil),     // 53: prova.v1.AddTrustedIssuerRequest
-	(*AddTrustedIssuerResponse)(nil),    // 54: prova.v1.AddTrustedIssuerResponse
-	(*RemoveTrustedIssuerRequest)(nil),  // 55: prova.v1.RemoveTrustedIssuerRequest
-	(*RemoveTrustedIssuerResponse)(nil), // 56: prova.v1.RemoveTrustedIssuerResponse
-	(*timestamppb.Timestamp)(nil),       // 57: google.protobuf.Timestamp
+	(*GetMeRequest)(nil),                 // 0: prova.v1.GetMeRequest
+	(*GetMeResponse)(nil),                // 1: prova.v1.GetMeResponse
+	(*AccountMenu)(nil),                  // 2: prova.v1.AccountMenu
+	(*AccountMenuTeam)(nil),              // 3: prova.v1.AccountMenuTeam
+	(*AccountMenuLink)(nil),              // 4: prova.v1.AccountMenuLink
+	(*TeamAddress)(nil),                  // 5: prova.v1.TeamAddress
+	(*Agent)(nil),                        // 6: prova.v1.Agent
+	(*CreateAgentRequest)(nil),           // 7: prova.v1.CreateAgentRequest
+	(*CreateAgentResponse)(nil),          // 8: prova.v1.CreateAgentResponse
+	(*ListAgentsRequest)(nil),            // 9: prova.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),           // 10: prova.v1.ListAgentsResponse
+	(*RotateAgentTokenRequest)(nil),      // 11: prova.v1.RotateAgentTokenRequest
+	(*RotateAgentTokenResponse)(nil),     // 12: prova.v1.RotateAgentTokenResponse
+	(*GetSetupPromptRequest)(nil),        // 13: prova.v1.GetSetupPromptRequest
+	(*GetSetupPromptResponse)(nil),       // 14: prova.v1.GetSetupPromptResponse
+	(*RevokeAgentRequest)(nil),           // 15: prova.v1.RevokeAgentRequest
+	(*RevokeAgentResponse)(nil),          // 16: prova.v1.RevokeAgentResponse
+	(*ApiToken)(nil),                     // 17: prova.v1.ApiToken
+	(*CreateApiTokenRequest)(nil),        // 18: prova.v1.CreateApiTokenRequest
+	(*CreateApiTokenResponse)(nil),       // 19: prova.v1.CreateApiTokenResponse
+	(*ListApiTokensRequest)(nil),         // 20: prova.v1.ListApiTokensRequest
+	(*ListApiTokensResponse)(nil),        // 21: prova.v1.ListApiTokensResponse
+	(*RevokeApiTokenRequest)(nil),        // 22: prova.v1.RevokeApiTokenRequest
+	(*RevokeApiTokenResponse)(nil),       // 23: prova.v1.RevokeApiTokenResponse
+	(*TrustPolicy)(nil),                  // 24: prova.v1.TrustPolicy
+	(*CreateTrustPolicyRequest)(nil),     // 25: prova.v1.CreateTrustPolicyRequest
+	(*CreateTrustPolicyResponse)(nil),    // 26: prova.v1.CreateTrustPolicyResponse
+	(*ListTrustPoliciesRequest)(nil),     // 27: prova.v1.ListTrustPoliciesRequest
+	(*ListTrustPoliciesResponse)(nil),    // 28: prova.v1.ListTrustPoliciesResponse
+	(*DeleteTrustPolicyRequest)(nil),     // 29: prova.v1.DeleteTrustPolicyRequest
+	(*DeleteTrustPolicyResponse)(nil),    // 30: prova.v1.DeleteTrustPolicyResponse
+	(*Member)(nil),                       // 31: prova.v1.Member
+	(*Invitation)(nil),                   // 32: prova.v1.Invitation
+	(*ListMembersRequest)(nil),           // 33: prova.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),          // 34: prova.v1.ListMembersResponse
+	(*CreateInvitationRequest)(nil),      // 35: prova.v1.CreateInvitationRequest
+	(*CreateInvitationResponse)(nil),     // 36: prova.v1.CreateInvitationResponse
+	(*RevokeInvitationRequest)(nil),      // 37: prova.v1.RevokeInvitationRequest
+	(*RevokeInvitationResponse)(nil),     // 38: prova.v1.RevokeInvitationResponse
+	(*RemoveMemberRequest)(nil),          // 39: prova.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),         // 40: prova.v1.RemoveMemberResponse
+	(*SetMemberRoleRequest)(nil),         // 41: prova.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),        // 42: prova.v1.SetMemberRoleResponse
+	(*UpdateTeamRequest)(nil),            // 43: prova.v1.UpdateTeamRequest
+	(*UpdateTeamResponse)(nil),           // 44: prova.v1.UpdateTeamResponse
+	(*JoinLink)(nil),                     // 45: prova.v1.JoinLink
+	(*GetJoinLinkRequest)(nil),           // 46: prova.v1.GetJoinLinkRequest
+	(*GetJoinLinkResponse)(nil),          // 47: prova.v1.GetJoinLinkResponse
+	(*SetJoinLinkRequest)(nil),           // 48: prova.v1.SetJoinLinkRequest
+	(*SetJoinLinkResponse)(nil),          // 49: prova.v1.SetJoinLinkResponse
+	(*TrustedIssuer)(nil),                // 50: prova.v1.TrustedIssuer
+	(*ListTrustedIssuersRequest)(nil),    // 51: prova.v1.ListTrustedIssuersRequest
+	(*ListTrustedIssuersResponse)(nil),   // 52: prova.v1.ListTrustedIssuersResponse
+	(*AddTrustedIssuerRequest)(nil),      // 53: prova.v1.AddTrustedIssuerRequest
+	(*AddTrustedIssuerResponse)(nil),     // 54: prova.v1.AddTrustedIssuerResponse
+	(*RemoveTrustedIssuerRequest)(nil),   // 55: prova.v1.RemoveTrustedIssuerRequest
+	(*RemoveTrustedIssuerResponse)(nil),  // 56: prova.v1.RemoveTrustedIssuerResponse
+	(*Monitoring)(nil),                   // 57: prova.v1.Monitoring
+	(*GetMonitoringRequest)(nil),         // 58: prova.v1.GetMonitoringRequest
+	(*GetMonitoringResponse)(nil),        // 59: prova.v1.GetMonitoringResponse
+	(*SetMonitoringRequest)(nil),         // 60: prova.v1.SetMonitoringRequest
+	(*SetMonitoringResponse)(nil),        // 61: prova.v1.SetMonitoringResponse
+	(*DisconnectMonitoringRequest)(nil),  // 62: prova.v1.DisconnectMonitoringRequest
+	(*DisconnectMonitoringResponse)(nil), // 63: prova.v1.DisconnectMonitoringResponse
+	(*timestamppb.Timestamp)(nil),        // 64: google.protobuf.Timestamp
 }
 var file_prova_v1_access_proto_depIdxs = []int32{
 	5,  // 0: prova.v1.GetMeResponse.team_address:type_name -> prova.v1.TeamAddress
@@ -3552,85 +3943,94 @@ var file_prova_v1_access_proto_depIdxs = []int32{
 	3,  // 2: prova.v1.AccountMenu.teams:type_name -> prova.v1.AccountMenuTeam
 	4,  // 3: prova.v1.AccountMenu.links:type_name -> prova.v1.AccountMenuLink
 	4,  // 4: prova.v1.AccountMenu.top_link:type_name -> prova.v1.AccountMenuLink
-	57, // 5: prova.v1.Agent.create_time:type_name -> google.protobuf.Timestamp
-	57, // 6: prova.v1.Agent.last_seen_time:type_name -> google.protobuf.Timestamp
-	57, // 7: prova.v1.Agent.revoke_time:type_name -> google.protobuf.Timestamp
+	64, // 5: prova.v1.Agent.create_time:type_name -> google.protobuf.Timestamp
+	64, // 6: prova.v1.Agent.last_seen_time:type_name -> google.protobuf.Timestamp
+	64, // 7: prova.v1.Agent.revoke_time:type_name -> google.protobuf.Timestamp
 	6,  // 8: prova.v1.CreateAgentResponse.agent:type_name -> prova.v1.Agent
 	6,  // 9: prova.v1.ListAgentsResponse.agents:type_name -> prova.v1.Agent
-	57, // 10: prova.v1.ApiToken.create_time:type_name -> google.protobuf.Timestamp
-	57, // 11: prova.v1.ApiToken.expire_time:type_name -> google.protobuf.Timestamp
-	57, // 12: prova.v1.ApiToken.last_used_time:type_name -> google.protobuf.Timestamp
+	64, // 10: prova.v1.ApiToken.create_time:type_name -> google.protobuf.Timestamp
+	64, // 11: prova.v1.ApiToken.expire_time:type_name -> google.protobuf.Timestamp
+	64, // 12: prova.v1.ApiToken.last_used_time:type_name -> google.protobuf.Timestamp
 	17, // 13: prova.v1.CreateApiTokenResponse.api_token:type_name -> prova.v1.ApiToken
 	17, // 14: prova.v1.ListApiTokensResponse.api_tokens:type_name -> prova.v1.ApiToken
-	57, // 15: prova.v1.TrustPolicy.create_time:type_name -> google.protobuf.Timestamp
+	64, // 15: prova.v1.TrustPolicy.create_time:type_name -> google.protobuf.Timestamp
 	24, // 16: prova.v1.CreateTrustPolicyRequest.policy:type_name -> prova.v1.TrustPolicy
 	24, // 17: prova.v1.CreateTrustPolicyResponse.policy:type_name -> prova.v1.TrustPolicy
 	24, // 18: prova.v1.ListTrustPoliciesResponse.policies:type_name -> prova.v1.TrustPolicy
-	57, // 19: prova.v1.Member.join_time:type_name -> google.protobuf.Timestamp
-	57, // 20: prova.v1.Member.last_sign_in_time:type_name -> google.protobuf.Timestamp
-	57, // 21: prova.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
-	57, // 22: prova.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
+	64, // 19: prova.v1.Member.join_time:type_name -> google.protobuf.Timestamp
+	64, // 20: prova.v1.Member.last_sign_in_time:type_name -> google.protobuf.Timestamp
+	64, // 21: prova.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
+	64, // 22: prova.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
 	31, // 23: prova.v1.ListMembersResponse.members:type_name -> prova.v1.Member
 	32, // 24: prova.v1.ListMembersResponse.invitations:type_name -> prova.v1.Invitation
 	32, // 25: prova.v1.CreateInvitationResponse.invitation:type_name -> prova.v1.Invitation
 	5,  // 26: prova.v1.UpdateTeamResponse.team_address:type_name -> prova.v1.TeamAddress
-	57, // 27: prova.v1.JoinLink.create_time:type_name -> google.protobuf.Timestamp
+	64, // 27: prova.v1.JoinLink.create_time:type_name -> google.protobuf.Timestamp
 	45, // 28: prova.v1.GetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
 	45, // 29: prova.v1.SetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
-	57, // 30: prova.v1.TrustedIssuer.create_time:type_name -> google.protobuf.Timestamp
+	64, // 30: prova.v1.TrustedIssuer.create_time:type_name -> google.protobuf.Timestamp
 	50, // 31: prova.v1.ListTrustedIssuersResponse.issuers:type_name -> prova.v1.TrustedIssuer
 	50, // 32: prova.v1.AddTrustedIssuerResponse.issuer:type_name -> prova.v1.TrustedIssuer
-	0,  // 33: prova.v1.AccessService.GetMe:input_type -> prova.v1.GetMeRequest
-	7,  // 34: prova.v1.AccessService.CreateAgent:input_type -> prova.v1.CreateAgentRequest
-	9,  // 35: prova.v1.AccessService.ListAgents:input_type -> prova.v1.ListAgentsRequest
-	11, // 36: prova.v1.AccessService.RotateAgentToken:input_type -> prova.v1.RotateAgentTokenRequest
-	15, // 37: prova.v1.AccessService.RevokeAgent:input_type -> prova.v1.RevokeAgentRequest
-	13, // 38: prova.v1.AccessService.GetSetupPrompt:input_type -> prova.v1.GetSetupPromptRequest
-	18, // 39: prova.v1.AccessService.CreateApiToken:input_type -> prova.v1.CreateApiTokenRequest
-	20, // 40: prova.v1.AccessService.ListApiTokens:input_type -> prova.v1.ListApiTokensRequest
-	22, // 41: prova.v1.AccessService.RevokeApiToken:input_type -> prova.v1.RevokeApiTokenRequest
-	25, // 42: prova.v1.AccessService.CreateTrustPolicy:input_type -> prova.v1.CreateTrustPolicyRequest
-	27, // 43: prova.v1.AccessService.ListTrustPolicies:input_type -> prova.v1.ListTrustPoliciesRequest
-	29, // 44: prova.v1.AccessService.DeleteTrustPolicy:input_type -> prova.v1.DeleteTrustPolicyRequest
-	33, // 45: prova.v1.AccessService.ListMembers:input_type -> prova.v1.ListMembersRequest
-	35, // 46: prova.v1.AccessService.CreateInvitation:input_type -> prova.v1.CreateInvitationRequest
-	37, // 47: prova.v1.AccessService.RevokeInvitation:input_type -> prova.v1.RevokeInvitationRequest
-	39, // 48: prova.v1.AccessService.RemoveMember:input_type -> prova.v1.RemoveMemberRequest
-	41, // 49: prova.v1.AccessService.SetMemberRole:input_type -> prova.v1.SetMemberRoleRequest
-	43, // 50: prova.v1.AccessService.UpdateTeam:input_type -> prova.v1.UpdateTeamRequest
-	46, // 51: prova.v1.AccessService.GetJoinLink:input_type -> prova.v1.GetJoinLinkRequest
-	48, // 52: prova.v1.AccessService.SetJoinLink:input_type -> prova.v1.SetJoinLinkRequest
-	51, // 53: prova.v1.AccessService.ListTrustedIssuers:input_type -> prova.v1.ListTrustedIssuersRequest
-	53, // 54: prova.v1.AccessService.AddTrustedIssuer:input_type -> prova.v1.AddTrustedIssuerRequest
-	55, // 55: prova.v1.AccessService.RemoveTrustedIssuer:input_type -> prova.v1.RemoveTrustedIssuerRequest
-	1,  // 56: prova.v1.AccessService.GetMe:output_type -> prova.v1.GetMeResponse
-	8,  // 57: prova.v1.AccessService.CreateAgent:output_type -> prova.v1.CreateAgentResponse
-	10, // 58: prova.v1.AccessService.ListAgents:output_type -> prova.v1.ListAgentsResponse
-	12, // 59: prova.v1.AccessService.RotateAgentToken:output_type -> prova.v1.RotateAgentTokenResponse
-	16, // 60: prova.v1.AccessService.RevokeAgent:output_type -> prova.v1.RevokeAgentResponse
-	14, // 61: prova.v1.AccessService.GetSetupPrompt:output_type -> prova.v1.GetSetupPromptResponse
-	19, // 62: prova.v1.AccessService.CreateApiToken:output_type -> prova.v1.CreateApiTokenResponse
-	21, // 63: prova.v1.AccessService.ListApiTokens:output_type -> prova.v1.ListApiTokensResponse
-	23, // 64: prova.v1.AccessService.RevokeApiToken:output_type -> prova.v1.RevokeApiTokenResponse
-	26, // 65: prova.v1.AccessService.CreateTrustPolicy:output_type -> prova.v1.CreateTrustPolicyResponse
-	28, // 66: prova.v1.AccessService.ListTrustPolicies:output_type -> prova.v1.ListTrustPoliciesResponse
-	30, // 67: prova.v1.AccessService.DeleteTrustPolicy:output_type -> prova.v1.DeleteTrustPolicyResponse
-	34, // 68: prova.v1.AccessService.ListMembers:output_type -> prova.v1.ListMembersResponse
-	36, // 69: prova.v1.AccessService.CreateInvitation:output_type -> prova.v1.CreateInvitationResponse
-	38, // 70: prova.v1.AccessService.RevokeInvitation:output_type -> prova.v1.RevokeInvitationResponse
-	40, // 71: prova.v1.AccessService.RemoveMember:output_type -> prova.v1.RemoveMemberResponse
-	42, // 72: prova.v1.AccessService.SetMemberRole:output_type -> prova.v1.SetMemberRoleResponse
-	44, // 73: prova.v1.AccessService.UpdateTeam:output_type -> prova.v1.UpdateTeamResponse
-	47, // 74: prova.v1.AccessService.GetJoinLink:output_type -> prova.v1.GetJoinLinkResponse
-	49, // 75: prova.v1.AccessService.SetJoinLink:output_type -> prova.v1.SetJoinLinkResponse
-	52, // 76: prova.v1.AccessService.ListTrustedIssuers:output_type -> prova.v1.ListTrustedIssuersResponse
-	54, // 77: prova.v1.AccessService.AddTrustedIssuer:output_type -> prova.v1.AddTrustedIssuerResponse
-	56, // 78: prova.v1.AccessService.RemoveTrustedIssuer:output_type -> prova.v1.RemoveTrustedIssuerResponse
-	56, // [56:79] is the sub-list for method output_type
-	33, // [33:56] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	64, // 33: prova.v1.Monitoring.update_time:type_name -> google.protobuf.Timestamp
+	57, // 34: prova.v1.GetMonitoringResponse.monitoring:type_name -> prova.v1.Monitoring
+	57, // 35: prova.v1.SetMonitoringResponse.monitoring:type_name -> prova.v1.Monitoring
+	0,  // 36: prova.v1.AccessService.GetMe:input_type -> prova.v1.GetMeRequest
+	7,  // 37: prova.v1.AccessService.CreateAgent:input_type -> prova.v1.CreateAgentRequest
+	9,  // 38: prova.v1.AccessService.ListAgents:input_type -> prova.v1.ListAgentsRequest
+	11, // 39: prova.v1.AccessService.RotateAgentToken:input_type -> prova.v1.RotateAgentTokenRequest
+	15, // 40: prova.v1.AccessService.RevokeAgent:input_type -> prova.v1.RevokeAgentRequest
+	13, // 41: prova.v1.AccessService.GetSetupPrompt:input_type -> prova.v1.GetSetupPromptRequest
+	18, // 42: prova.v1.AccessService.CreateApiToken:input_type -> prova.v1.CreateApiTokenRequest
+	20, // 43: prova.v1.AccessService.ListApiTokens:input_type -> prova.v1.ListApiTokensRequest
+	22, // 44: prova.v1.AccessService.RevokeApiToken:input_type -> prova.v1.RevokeApiTokenRequest
+	25, // 45: prova.v1.AccessService.CreateTrustPolicy:input_type -> prova.v1.CreateTrustPolicyRequest
+	27, // 46: prova.v1.AccessService.ListTrustPolicies:input_type -> prova.v1.ListTrustPoliciesRequest
+	29, // 47: prova.v1.AccessService.DeleteTrustPolicy:input_type -> prova.v1.DeleteTrustPolicyRequest
+	33, // 48: prova.v1.AccessService.ListMembers:input_type -> prova.v1.ListMembersRequest
+	35, // 49: prova.v1.AccessService.CreateInvitation:input_type -> prova.v1.CreateInvitationRequest
+	37, // 50: prova.v1.AccessService.RevokeInvitation:input_type -> prova.v1.RevokeInvitationRequest
+	39, // 51: prova.v1.AccessService.RemoveMember:input_type -> prova.v1.RemoveMemberRequest
+	41, // 52: prova.v1.AccessService.SetMemberRole:input_type -> prova.v1.SetMemberRoleRequest
+	43, // 53: prova.v1.AccessService.UpdateTeam:input_type -> prova.v1.UpdateTeamRequest
+	46, // 54: prova.v1.AccessService.GetJoinLink:input_type -> prova.v1.GetJoinLinkRequest
+	48, // 55: prova.v1.AccessService.SetJoinLink:input_type -> prova.v1.SetJoinLinkRequest
+	51, // 56: prova.v1.AccessService.ListTrustedIssuers:input_type -> prova.v1.ListTrustedIssuersRequest
+	53, // 57: prova.v1.AccessService.AddTrustedIssuer:input_type -> prova.v1.AddTrustedIssuerRequest
+	55, // 58: prova.v1.AccessService.RemoveTrustedIssuer:input_type -> prova.v1.RemoveTrustedIssuerRequest
+	58, // 59: prova.v1.AccessService.GetMonitoring:input_type -> prova.v1.GetMonitoringRequest
+	60, // 60: prova.v1.AccessService.SetMonitoring:input_type -> prova.v1.SetMonitoringRequest
+	62, // 61: prova.v1.AccessService.DisconnectMonitoring:input_type -> prova.v1.DisconnectMonitoringRequest
+	1,  // 62: prova.v1.AccessService.GetMe:output_type -> prova.v1.GetMeResponse
+	8,  // 63: prova.v1.AccessService.CreateAgent:output_type -> prova.v1.CreateAgentResponse
+	10, // 64: prova.v1.AccessService.ListAgents:output_type -> prova.v1.ListAgentsResponse
+	12, // 65: prova.v1.AccessService.RotateAgentToken:output_type -> prova.v1.RotateAgentTokenResponse
+	16, // 66: prova.v1.AccessService.RevokeAgent:output_type -> prova.v1.RevokeAgentResponse
+	14, // 67: prova.v1.AccessService.GetSetupPrompt:output_type -> prova.v1.GetSetupPromptResponse
+	19, // 68: prova.v1.AccessService.CreateApiToken:output_type -> prova.v1.CreateApiTokenResponse
+	21, // 69: prova.v1.AccessService.ListApiTokens:output_type -> prova.v1.ListApiTokensResponse
+	23, // 70: prova.v1.AccessService.RevokeApiToken:output_type -> prova.v1.RevokeApiTokenResponse
+	26, // 71: prova.v1.AccessService.CreateTrustPolicy:output_type -> prova.v1.CreateTrustPolicyResponse
+	28, // 72: prova.v1.AccessService.ListTrustPolicies:output_type -> prova.v1.ListTrustPoliciesResponse
+	30, // 73: prova.v1.AccessService.DeleteTrustPolicy:output_type -> prova.v1.DeleteTrustPolicyResponse
+	34, // 74: prova.v1.AccessService.ListMembers:output_type -> prova.v1.ListMembersResponse
+	36, // 75: prova.v1.AccessService.CreateInvitation:output_type -> prova.v1.CreateInvitationResponse
+	38, // 76: prova.v1.AccessService.RevokeInvitation:output_type -> prova.v1.RevokeInvitationResponse
+	40, // 77: prova.v1.AccessService.RemoveMember:output_type -> prova.v1.RemoveMemberResponse
+	42, // 78: prova.v1.AccessService.SetMemberRole:output_type -> prova.v1.SetMemberRoleResponse
+	44, // 79: prova.v1.AccessService.UpdateTeam:output_type -> prova.v1.UpdateTeamResponse
+	47, // 80: prova.v1.AccessService.GetJoinLink:output_type -> prova.v1.GetJoinLinkResponse
+	49, // 81: prova.v1.AccessService.SetJoinLink:output_type -> prova.v1.SetJoinLinkResponse
+	52, // 82: prova.v1.AccessService.ListTrustedIssuers:output_type -> prova.v1.ListTrustedIssuersResponse
+	54, // 83: prova.v1.AccessService.AddTrustedIssuer:output_type -> prova.v1.AddTrustedIssuerResponse
+	56, // 84: prova.v1.AccessService.RemoveTrustedIssuer:output_type -> prova.v1.RemoveTrustedIssuerResponse
+	59, // 85: prova.v1.AccessService.GetMonitoring:output_type -> prova.v1.GetMonitoringResponse
+	61, // 86: prova.v1.AccessService.SetMonitoring:output_type -> prova.v1.SetMonitoringResponse
+	63, // 87: prova.v1.AccessService.DisconnectMonitoring:output_type -> prova.v1.DisconnectMonitoringResponse
+	62, // [62:88] is the sub-list for method output_type
+	36, // [36:62] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_access_proto_init() }
@@ -3645,7 +4045,7 @@ func file_prova_v1_access_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_access_proto_rawDesc), len(file_prova_v1_access_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   57,
+			NumMessages:   64,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
