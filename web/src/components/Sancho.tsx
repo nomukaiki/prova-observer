@@ -93,7 +93,7 @@ export function SanchoSettings({ me }: { me: GetMeResponse }) {
         </span>
       </label>
       <label className="field">
-        <span>Ingest token</span>
+        <span>Sancho ingest token</span>
         <input
           type="password"
           autoComplete="off"
@@ -107,8 +107,10 @@ export function SanchoSettings({ me }: { me: GetMeResponse }) {
           <a href={sanchoURL} target="_blank" rel="noreferrer">
             Sancho
           </a>
-          , add a server for Prova (or open the one you have) and create an
-          ingest token. Prova checks it with Sancho before saving.
+          , open your server for Prova (or add one) and create a token in its{" "}
+          <strong>Setup &amp; tokens</strong> tab. It is the token Sancho
+          calls <code>SANCHO_TOKEN</code>. Prova checks it with Sancho before
+          saving.
         </span>
       </label>
       <div className="actions-row">
@@ -183,7 +185,7 @@ export function SanchoSettings({ me }: { me: GetMeResponse }) {
                 {m.endpoint.replace(/^https?:\/\//, "")}
               </a>
             </dd>
-            <dt>Ingest token</dt>
+            <dt>Sancho ingest token</dt>
             <dd>
               <code>{m.tokenHint}…</code>
             </dd>
