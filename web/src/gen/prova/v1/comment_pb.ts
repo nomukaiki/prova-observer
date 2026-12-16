@@ -5,8 +5,8 @@
 // Review comments on proofs, optionally pinned to a point on a screenshot or on a stretch
 // of a video.
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Author } from "./proof_pb";
@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/comment.proto.
  */
 export const file_prova_v1_comment: GenFile = /*@__PURE__*/
-  fileDesc("ChZwcm92YS92MS9jb21tZW50LnByb3RvEghwcm92YS52MSIbCgNQaW4SCQoBeBgBIAEoARIJCgF5GAIgASgBIi0KCVRpbWVSYW5nZRIQCghzdGFydF9tcxgBIAEoAxIOCgZlbmRfbXMYAiABKAMi6QMKB0NvbW1lbnQSCgoCaWQYASABKAkSEAoIcHJvb2ZfaWQYAiABKAkSEQoJcGFyZW50X2lkGAMgASgJEhMKC2V2aWRlbmNlX2lkGAQgASgJEhoKA3BpbhgFIAEoCzINLnByb3ZhLnYxLlBpbhIMCgRib2R5GAYgASgJEiAKBmF1dGhvchgHIAEoCzIQLnByb3ZhLnYxLkF1dGhvchIQCghyZXNvbHZlZBgIIAEoCBIlCgtyZXNvbHZlZF9ieRgJIAEoCzIQLnByb3ZhLnYxLkF1dGhvchIwCgxyZXNvbHZlX3RpbWUYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2NyZWF0ZV90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIiCgdyZXBsaWVzGAwgAygLMhEucHJvdmEudjEuQ29tbWVudBIOCgZudW1iZXIYDSABKAUSEgoKY2FuX2RlbGV0ZRgOIAEoCBItCgllZGl0X3RpbWUYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGNhbl9lZGl0GBAgASgIEicKCnRpbWVfcmFuZ2UYESABKAsyEy5wcm92YS52MS5UaW1lUmFuZ2UiOgoTTGlzdENvbW1lbnRzUmVxdWVzdBIQCghwcm9vZl9pZBgBIAEoCRIRCglvcGVuX29ubHkYAiABKAgiTwoUTGlzdENvbW1lbnRzUmVzcG9uc2USIwoIY29tbWVudHMYASADKAsyES5wcm92YS52MS5Db21tZW50EhIKCm9wZW5fY291bnQYAiABKAUisQEKEUFkZENvbW1lbnRSZXF1ZXN0EhAKCHByb29mX2lkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRITCgtldmlkZW5jZV9pZBgDIAEoCRIaCgNwaW4YBCABKAsyDS5wcm92YS52MS5QaW4SDAoEYm9keRgFIAEoCRIPCgdyZXNvbHZlGAYgASgIEicKCnRpbWVfcmFuZ2UYByABKAsyEy5wcm92YS52MS5UaW1lUmFuZ2UiOAoSQWRkQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50IjUKFVJlc29sdmVDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXNvbHZlZBgCIAEoCCI8ChZSZXNvbHZlQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50Ii4KEkVkaXRDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJIjkKE0VkaXRDb21tZW50UmVzcG9uc2USIgoHY29tbWVudBgBIAEoCzIRLnByb3ZhLnYxLkNvbW1lbnQiIgoURGVsZXRlQ29tbWVudFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ29tbWVudFJlc3BvbnNlMqUDCg5Db21tZW50U2VydmljZRJPCgxMaXN0Q29tbWVudHMSHS5wcm92YS52MS5MaXN0Q29tbWVudHNSZXF1ZXN0Gh4ucHJvdmEudjEuTGlzdENvbW1lbnRzUmVzcG9uc2UiABJJCgpBZGRDb21tZW50EhsucHJvdmEudjEuQWRkQ29tbWVudFJlcXVlc3QaHC5wcm92YS52MS5BZGRDb21tZW50UmVzcG9uc2UiABJVCg5SZXNvbHZlQ29tbWVudBIfLnByb3ZhLnYxLlJlc29sdmVDb21tZW50UmVxdWVzdBogLnByb3ZhLnYxLlJlc29sdmVDb21tZW50UmVzcG9uc2UiABJMCgtFZGl0Q29tbWVudBIcLnByb3ZhLnYxLkVkaXRDb21tZW50UmVxdWVzdBodLnByb3ZhLnYxLkVkaXRDb21tZW50UmVzcG9uc2UiABJSCg1EZWxldGVDb21tZW50Eh4ucHJvdmEudjEuRGVsZXRlQ29tbWVudFJlcXVlc3QaHy5wcm92YS52MS5EZWxldGVDb21tZW50UmVzcG9uc2UiAEI9WjtnaXRodWIuY29tL25vbXVrYWlraS9wcm92YS1vYnNlcnZlci9nZW4vZ28vcHJvdmEvdjE7cHJvdmF2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_prova_v1_proof]);
+  fileDesc("ChZwcm92YS92MS9jb21tZW50LnByb3RvEghwcm92YS52MSIbCgNQaW4SCQoBeBgBIAEoARIJCgF5GAIgASgBIi0KCVRpbWVSYW5nZRIQCghzdGFydF9tcxgBIAEoAxIOCgZlbmRfbXMYAiABKAMi5wQKB0NvbW1lbnQSCgoCaWQYASABKAkSEAoIcHJvb2ZfaWQYAiABKAkSEQoJcGFyZW50X2lkGAMgASgJEhMKC2V2aWRlbmNlX2lkGAQgASgJEhoKA3BpbhgFIAEoCzINLnByb3ZhLnYxLlBpbhIMCgRib2R5GAYgASgJEiAKBmF1dGhvchgHIAEoCzIQLnByb3ZhLnYxLkF1dGhvchIQCghyZXNvbHZlZBgIIAEoCBIlCgtyZXNvbHZlZF9ieRgJIAEoCzIQLnByb3ZhLnYxLkF1dGhvchIwCgxyZXNvbHZlX3RpbWUYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2NyZWF0ZV90aW1lGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIiCgdyZXBsaWVzGAwgAygLMhEucHJvdmEudjEuQ29tbWVudBIOCgZudW1iZXIYDSABKAUSEgoKY2FuX2RlbGV0ZRgOIAEoCBItCgllZGl0X3RpbWUYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGNhbl9lZGl0GBAgASgIEicKCnRpbWVfcmFuZ2UYESABKAsyEy5wcm92YS52MS5UaW1lUmFuZ2USKwoIc2V2ZXJpdHkYEiABKA4yGS5wcm92YS52MS5Db21tZW50U2V2ZXJpdHkSKwoIY2F0ZWdvcnkYEyABKA4yGS5wcm92YS52MS5Db21tZW50Q2F0ZWdvcnkSDwoHbGFuZV9pZBgUIAEoCRIRCgljcml0ZXJpb24YFSABKAkiOgoTTGlzdENvbW1lbnRzUmVxdWVzdBIQCghwcm9vZl9pZBgBIAEoCRIRCglvcGVuX29ubHkYAiABKAgiTwoUTGlzdENvbW1lbnRzUmVzcG9uc2USIwoIY29tbWVudHMYASADKAsyES5wcm92YS52MS5Db21tZW50EhIKCm9wZW5fY291bnQYAiABKAUirwIKEUFkZENvbW1lbnRSZXF1ZXN0EhAKCHByb29mX2lkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRITCgtldmlkZW5jZV9pZBgDIAEoCRIaCgNwaW4YBCABKAsyDS5wcm92YS52MS5QaW4SDAoEYm9keRgFIAEoCRIPCgdyZXNvbHZlGAYgASgIEicKCnRpbWVfcmFuZ2UYByABKAsyEy5wcm92YS52MS5UaW1lUmFuZ2USKwoIc2V2ZXJpdHkYCCABKA4yGS5wcm92YS52MS5Db21tZW50U2V2ZXJpdHkSKwoIY2F0ZWdvcnkYCSABKA4yGS5wcm92YS52MS5Db21tZW50Q2F0ZWdvcnkSDwoHbGFuZV9pZBgKIAEoCRIRCgljcml0ZXJpb24YCyABKAkiOAoSQWRkQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50IjUKFVJlc29sdmVDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXNvbHZlZBgCIAEoCCI8ChZSZXNvbHZlQ29tbWVudFJlc3BvbnNlEiIKB2NvbW1lbnQYASABKAsyES5wcm92YS52MS5Db21tZW50Ii4KEkVkaXRDb21tZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRib2R5GAIgASgJIjkKE0VkaXRDb21tZW50UmVzcG9uc2USIgoHY29tbWVudBgBIAEoCzIRLnByb3ZhLnYxLkNvbW1lbnQiIgoURGVsZXRlQ29tbWVudFJlcXVlc3QSCgoCaWQYASABKAkiFwoVRGVsZXRlQ29tbWVudFJlc3BvbnNlKokBCg9Db21tZW50U2V2ZXJpdHkSIAocQ09NTUVOVF9TRVZFUklUWV9VTlNQRUNJRklFRBAAEhwKGENPTU1FTlRfU0VWRVJJVFlfQkxPQ0tFUhABEhoKFkNPTU1FTlRfU0VWRVJJVFlfTUFKT1IQAhIaChZDT01NRU5UX1NFVkVSSVRZX01JTk9SEAMqxgEKD0NvbW1lbnRDYXRlZ29yeRIgChxDT01NRU5UX0NBVEVHT1JZX1VOU1BFQ0lGSUVEEAASGQoVQ09NTUVOVF9DQVRFR09SWV9GTE9XEAESGwoXQ09NTUVOVF9DQVRFR09SWV9WSVNVQUwQAhIZChVDT01NRU5UX0NBVEVHT1JZX0NPUFkQAxIiCh5DT01NRU5UX0NBVEVHT1JZX0FDQ0VTU0lCSUxJVFkQBBIaChZDT01NRU5UX0NBVEVHT1JZX09USEVSEAUypQMKDkNvbW1lbnRTZXJ2aWNlEk8KDExpc3RDb21tZW50cxIdLnByb3ZhLnYxLkxpc3RDb21tZW50c1JlcXVlc3QaHi5wcm92YS52MS5MaXN0Q29tbWVudHNSZXNwb25zZSIAEkkKCkFkZENvbW1lbnQSGy5wcm92YS52MS5BZGRDb21tZW50UmVxdWVzdBocLnByb3ZhLnYxLkFkZENvbW1lbnRSZXNwb25zZSIAElUKDlJlc29sdmVDb21tZW50Eh8ucHJvdmEudjEuUmVzb2x2ZUNvbW1lbnRSZXF1ZXN0GiAucHJvdmEudjEuUmVzb2x2ZUNvbW1lbnRSZXNwb25zZSIAEkwKC0VkaXRDb21tZW50EhwucHJvdmEudjEuRWRpdENvbW1lbnRSZXF1ZXN0Gh0ucHJvdmEudjEuRWRpdENvbW1lbnRSZXNwb25zZSIAElIKDURlbGV0ZUNvbW1lbnQSHi5wcm92YS52MS5EZWxldGVDb21tZW50UmVxdWVzdBofLnByb3ZhLnYxLkRlbGV0ZUNvbW1lbnRSZXNwb25zZSIAQj1aO2dpdGh1Yi5jb20vbm9tdWthaWtpL3Byb3ZhLW9ic2VydmVyL2dlbi9nby9wcm92YS92MTtwcm92YXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_prova_v1_proof]);
 
 /**
  * A point on an image, relative to its size: (0, 0) is the top left corner and (1, 1) the
@@ -185,6 +185,31 @@ export type Comment = Message<"prova.v1.Comment"> & {
    * @generated from field: prova.v1.TimeRange time_range = 17;
    */
   timeRange?: TimeRange | undefined;
+
+  /**
+   * Threads only: how much it matters and what it is about, when the reviewer said.
+   *
+   * @generated from field: prova.v1.CommentSeverity severity = 18;
+   */
+  severity: CommentSeverity;
+
+  /**
+   * @generated from field: prova.v1.CommentCategory category = 19;
+   */
+  category: CommentCategory;
+
+  /**
+   * Threads only: the review lane, and the id of its criterion, the thread comes from
+   * (ADR 0044).
+   *
+   * @generated from field: string lane_id = 20;
+   */
+  laneId: string;
+
+  /**
+   * @generated from field: string criterion = 21;
+   */
+  criterion: string;
 };
 
 /**
@@ -300,6 +325,31 @@ export type AddCommentRequest = Message<"prova.v1.AddCommentRequest"> & {
    * @generated from field: prova.v1.TimeRange time_range = 7;
    */
   timeRange?: TimeRange | undefined;
+
+  /**
+   * New threads only: how much it matters and what it is about (ADR 0043).
+   *
+   * @generated from field: prova.v1.CommentSeverity severity = 8;
+   */
+  severity: CommentSeverity;
+
+  /**
+   * @generated from field: prova.v1.CommentCategory category = 9;
+   */
+  category: CommentCategory;
+
+  /**
+   * New threads only: the review lane of the proof's app the thread comes from, and one of
+   * its criteria's ids (ADR 0044).
+   *
+   * @generated from field: string lane_id = 10;
+   */
+  laneId: string;
+
+  /**
+   * @generated from field: string criterion = 11;
+   */
+  criterion: string;
 };
 
 /**
@@ -457,6 +507,98 @@ export type DeleteCommentResponse = Message<"prova.v1.DeleteCommentResponse"> & 
  */
 export const DeleteCommentResponseSchema: GenMessage<DeleteCommentResponse> = /*@__PURE__*/
   messageDesc(file_prova_v1_comment, 12);
+
+/**
+ * How much a review thread matters (ADR 0043).
+ *
+ * @generated from enum prova.v1.CommentSeverity
+ */
+export enum CommentSeverity {
+  /**
+   * Not set: an ordinary comment.
+   *
+   * @generated from enum value: COMMENT_SEVERITY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Must be fixed before the proof can be approved.
+   *
+   * @generated from enum value: COMMENT_SEVERITY_BLOCKER = 1;
+   */
+  BLOCKER = 1,
+
+  /**
+   * Should be fixed in this change.
+   *
+   * @generated from enum value: COMMENT_SEVERITY_MAJOR = 2;
+   */
+  MAJOR = 2,
+
+  /**
+   * Worth fixing, does not hold the change up.
+   *
+   * @generated from enum value: COMMENT_SEVERITY_MINOR = 3;
+   */
+  MINOR = 3,
+}
+
+/**
+ * Describes the enum prova.v1.CommentSeverity.
+ */
+export const CommentSeveritySchema: GenEnum<CommentSeverity> = /*@__PURE__*/
+  enumDesc(file_prova_v1_comment, 0);
+
+/**
+ * What a review thread is about (ADR 0043).
+ *
+ * @generated from enum prova.v1.CommentCategory
+ */
+export enum CommentCategory {
+  /**
+   * @generated from enum value: COMMENT_CATEGORY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The flow does not work or does not make sense: wrong result, dead end, missing step.
+   *
+   * @generated from enum value: COMMENT_CATEGORY_FLOW = 1;
+   */
+  FLOW = 1,
+
+  /**
+   * Layout, spacing, colour, alignment, brand.
+   *
+   * @generated from enum value: COMMENT_CATEGORY_VISUAL = 2;
+   */
+  VISUAL = 2,
+
+  /**
+   * Wording, labels, messages.
+   *
+   * @generated from enum value: COMMENT_CATEGORY_COPY = 3;
+   */
+  COPY = 3,
+
+  /**
+   * Contrast, focus, keyboard, screen readers.
+   *
+   * @generated from enum value: COMMENT_CATEGORY_ACCESSIBILITY = 4;
+   */
+  ACCESSIBILITY = 4,
+
+  /**
+   * @generated from enum value: COMMENT_CATEGORY_OTHER = 5;
+   */
+  OTHER = 5,
+}
+
+/**
+ * Describes the enum prova.v1.CommentCategory.
+ */
+export const CommentCategorySchema: GenEnum<CommentCategory> = /*@__PURE__*/
+  enumDesc(file_prova_v1_comment, 1);
 
 /**
  * Reads and writes review comments on proofs (ADR 0023). Anyone who can read a proof can

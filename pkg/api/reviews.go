@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -50,13 +52,18 @@ const maxReviewNote = 4000
 // ReviewProof implements ProofService.
 func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.ReviewProofRequest]) (*connect.Response[provav1.ReviewProofResponse], error) {
 	p, m := principal(ctx), req.Msg
-	// People review; agents, CI and tokens act for someone and never approve their own work.
-	if !isPerson(p) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people review proofs"))
+	// People review, and so do MCP clients with the reviewer role (checked by the
+	// interceptor, ADR 0043). CI and API tokens act for a pipeline and never review.
+	agent := p.Kind == auth.KindAgent
+	if !isPerson(p) && !agent {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people and reviewer MCP clients review proofs"))
 	}
 	verdict, ok := verdictNames[m.GetVerdict()]
 	if !ok && m.GetVerdict() != provav1.ReviewVerdict_REVIEW_VERDICT_UNSPECIFIED {
 		return nil, invalid("verdict must be approved, changes requested, rejected or unspecified (clears the review)")
+	}
+	if agent && verdict == "" {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people clear a review"))
 	}
 	if err := validateText("note", m.GetNote(), maxReviewNote); err != nil {
 		return nil, err
@@ -72,12 +79,60 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 	if pr.DeletedAt != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("restore the proof before reviewing it"))
 	}
-	note := m.GetNote()
-	if verdict == "" {
-		note = ""
+	if agent {
+		// A client never reviews its own work, whatever its roles (ADR 0043).
+		if pr.AuthorKind == "agent" && pr.AuthorID == p.ID {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an MCP client never reviews a proof it created; another reviewer must"))
+		}
+		if pr.Status == "draft" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("proof %s is still a draft: its builder has not finished it", pr.ID))
+		}
 	}
-	if err := s.st.ReviewProof(ctx, p.OrgID, pr.ID, verdict, p.AuthorKind(), p.ID, p.Name, note); err != nil {
-		return nil, storeErr(err, "proof")
+	// Once the proof has its verdict, only a person changes it; lanes are settled too.
+	if pr.Review != "" && (agent || m.GetLaneId() != "") {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("proof %s was already %s by %s", pr.ID, reviewWords(pr.Review), pr.ReviewerName))
+	}
+	views, err := s.proofLanes(ctx, pr)
+	if err != nil {
+		return nil, storeErr(err, "lanes")
+	}
+	if m.GetLaneId() != "" {
+		return s.reviewLane(ctx, p, pr, views, verdict, note(m.GetNote(), verdict), m.GetLaneId())
+	}
+	if agent && len(views) > 0 {
+		names := make([]string, 0, len(views))
+		for _, v := range views {
+			names = append(names, fmt.Sprintf("%s (%s)", v.lane.Name, v.lane.ID))
+		}
+		return nil, invalid("the proof's app reviews in lanes: name the lane you review in, one of %s", strings.Join(names, ", "))
+	}
+	if verdict == store.ReviewApproved && pr.OpenBlockers > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"proof %s has %d open blocker thread(s): resolve them, or request changes instead of approving", pr.ID, pr.OpenBlockers))
+	}
+	if err := s.settle(ctx, p, pr, verdict, store.Actor{Kind: p.AuthorKind(), ID: p.ID, Name: p.Name}, note(m.GetNote(), verdict)); err != nil {
+		return nil, err
+	}
+	s.touch(ctx, pr.ID)
+	out, err := s.getProof(ctx, pr.ID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&provav1.ReviewProofResponse{Proof: out}), nil
+}
+
+func note(n, verdict string) string {
+	if verdict == "" {
+		return ""
+	}
+	return n
+}
+
+// settle gives the proof its verdict (or clears it) and tells everyone who waits for it:
+// Slack, the pull request hand-off, open pages.
+func (s *Server) settle(ctx context.Context, p *auth.Principal, pr store.Proof, verdict string, by store.Actor, note string) error {
+	if err := s.st.ReviewProof(ctx, p.OrgID, pr.ID, verdict, by.Kind, by.ID, by.Name, note); err != nil {
+		return storeErr(err, "proof")
 	}
 	action := "proof.review"
 	if verdict == "" {
@@ -93,6 +148,59 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		// still reviewed when the wait is over (ADR 0031).
 		if err := s.st.Enqueue(ctx, store.JobPRHandoff, pr.ID.String(), worker.HandoffPayload{OrgID: p.OrgID, ProofID: pr.ID}, 15*time.Second); err != nil {
 			s.log.Warn("queue hand-off", "err", err)
+		}
+	}
+	return nil
+}
+
+// reviewLane records a verdict in one lane of the proof's app, then gives the proof its
+// verdict once the required lanes settle it (ADR 0044).
+func (s *Server) reviewLane(ctx context.Context, p *auth.Principal, pr store.Proof, views []laneView, verdict, note, laneID string) (*connect.Response[provav1.ReviewProofResponse], error) {
+	id, err := parseID("lane_id", laneID)
+	if err != nil {
+		return nil, err
+	}
+	var v *laneView
+	for i := range views {
+		if views[i].lane.ID == id {
+			v = &views[i]
+		}
+	}
+	if v == nil {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("lane %s is not a review lane of the proof's app", id))
+	}
+	agent := p.Kind == auth.KindAgent
+	if agent {
+		aid, _ := uuid.Parse(p.ID)
+		if !v.lane.Allows(aid) {
+			return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s is not one of lane %q's reviewers", p.Name, v.lane.Name))
+		}
+		if v.agent != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("lane %q was already %s by %s", v.lane.Name, reviewWords(v.agent.Verdict), v.agent.Reviewer.Name))
+		}
+	}
+	if verdict == store.ReviewApproved && v.blockers > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"lane %q has %d open blocker thread(s) on proof %s: resolve them, or request changes instead of approving", v.lane.Name, v.blockers, pr.ID))
+	}
+	r := store.LaneReview{ProofID: pr.ID, LaneID: id, ByPerson: !agent, Verdict: verdict, Reviewer: store.Actor{Kind: p.AuthorKind(), ID: p.ID, Name: p.Name}, Note: note}
+	if err := s.st.ReviewLane(ctx, p.OrgID, r); err != nil {
+		if errors.Is(err, store.ErrLaneReviewed) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("lane %q already has an agent's verdict", v.lane.Name))
+		}
+		return nil, storeErr(err, "lane")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.review.lane", pr.ID.String(), map[string]any{"lane": id.String(), "verdict": verdict})
+	views, err = s.proofLanes(ctx, pr)
+	if err != nil {
+		return nil, storeErr(err, "lanes")
+	}
+	if overall, summary := lanesVerdict(views); overall != "" {
+		if overall == store.ReviewApproved && pr.OpenBlockers > 0 {
+			// Blockers outside any lane still hold the proof back; the lanes stay approved.
+			s.log.Info("lanes approved with open blockers", "proof", pr.ID)
+		} else if err := s.settle(ctx, p, pr, overall, r.Reviewer, summary); err != nil {
+			return nil, err
 		}
 	}
 	s.touch(ctx, pr.ID)

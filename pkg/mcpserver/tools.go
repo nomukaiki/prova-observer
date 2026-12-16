@@ -23,7 +23,7 @@ When you record a video, note the time each step starts (seconds from the start 
 Always add that "## Proof" section to the pull request description (proof links, screenshots embedded, video linked), replacing an earlier one; get_pull_request_section returns it again. Do not rely on Prova's pull request comment: it only appears where the Prova GitHub App is installed.
 Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.
 Reviewers comment on proofs, often pinned to a point on a screenshot or on a stretch of a video (from/to times). When asked to address a proof's comments: list_comments -> make the changes -> resolve_comment on each thread you addressed. Reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something.
-People review proofs (review in get_proof and list_proofs): approved, changes_requested (change the code, then prove it again) or rejected (the proof does not show the change works: prove it again). A reviewed proof never changes. To answer changes_requested or rejected: read review.note and list_comments -> fix what they ask -> create_proof with supersedes set to the reviewed proof's id (it keeps the app and pull requests) -> evidence -> set_proof_status -> resolve the comments you addressed (reply only when you disagree or cannot do it).`
+Reviewers (people, or agents with the reviewer role) review proofs (review in get_proof and list_proofs): approved, changes_requested (change the code, then prove it again) or rejected (the proof does not show the change works: prove it again). A reviewed proof never changes. To answer changes_requested or rejected: read review.note and list_comments -> fix what they ask -> create_proof with supersedes set to the reviewed proof's id (it keeps the app and pull requests) -> evidence -> set_proof_status -> resolve the comments you addressed (reply only when you disagree or cannot do it).`
 
 func ptr[T any](v T) *T { return &v }
 
@@ -323,15 +323,17 @@ type RepoListOut struct {
 
 // newServer builds the MCP server for one request, bound to the caller's API token.
 func (s *Server) newServer(ctx context.Context, origin string, ti *auth.TokenInfo) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "prova", Title: "Prova", Version: s.o.Version, WebsiteURL: origin,
-		Icons: serverIcons(origin)}, &mcp.ServerOptions{Instructions: instructions})
-	if s.o.Sancho != nil {
-		srv.AddReceivingMiddleware(s.o.Sancho.Middleware())
-	}
 	token, team := "", ""
+	var roles []string
 	if ti != nil {
 		token, _ = ti.Extra["api_token"].(string)
 		team, _ = ti.Extra["team_id"].(string)
+		roles, _ = ti.Extra["roles"].([]string)
+	}
+	srv := mcp.NewServer(&mcp.Implementation{Name: "prova", Title: "Prova", Version: s.o.Version, WebsiteURL: origin,
+		Icons: serverIcons(origin)}, &mcp.ServerOptions{Instructions: instructionsFor(roles)})
+	if s.o.Sancho != nil {
+		srv.AddReceivingMiddleware(s.o.Sancho.Middleware())
 	}
 	if tc := s.teamClient(ctx, origin, team); tc != nil {
 		srv.AddReceivingMiddleware(tc.Middleware())
@@ -339,8 +341,10 @@ func (s *Server) newServer(ctx context.Context, origin string, ti *auth.TokenInf
 	c := s.client(origin, token)
 	addTools(srv, c)
 	addCommentTools(srv, c)
+	addReviewTools(srv, c, fetchOptions{apiURL: s.o.APIURL, origin: origin, http: s.o.HTTP, ffmpeg: s.o.FFmpeg})
 	addResources(srv, c)
 	addCommentPrompt(srv)
+	limitToRoles(srv, roles)
 	return srv
 }
 

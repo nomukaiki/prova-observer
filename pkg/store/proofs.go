@@ -88,6 +88,11 @@ type Proof struct {
 	DeleterKind string
 	DeleterID   string
 	DeleterName string
+	// Round is which round of review the proof is: 1, or one more than the proof it
+	// supersedes (ADR 0043).
+	Round int
+	// OpenBlockers counts open threads marked blocker (ADR 0043).
+	OpenBlockers int
 }
 
 // Actor is who did something to a proof: an author kind ("user", "agent", ...), an id and a
@@ -163,7 +168,8 @@ const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expect
 	p.review, p.reviewed_at, p.reviewer_kind, p.reviewer_id, p.reviewer_name, p.review_note,
 	COALESCE(p.supersedes_id, '00000000-0000-0000-0000-000000000000'::uuid),
 	p.closed_at, p.closer_kind, p.closer_id, p.closer_name,
-	p.deleter_kind, p.deleter_id, p.deleter_name`
+	p.deleter_kind, p.deleter_id, p.deleter_name, p.round,
+	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL AND c.severity = 'blocker')`
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
 const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id)
@@ -176,7 +182,7 @@ func scanProof(row pgx.Row) (Proof, error) {
 		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt, &p.OpenComments,
 		&p.Review, &p.ReviewedAt, &p.ReviewerKind, &p.ReviewerID, &p.ReviewerName, &p.ReviewNote, &p.SupersedesID,
 		&p.ClosedAt, &p.CloserKind, &p.CloserID, &p.CloserName,
-		&p.DeleterKind, &p.DeleterID, &p.DeleterName)
+		&p.DeleterKind, &p.DeleterID, &p.DeleterName, &p.Round, &p.OpenBlockers)
 	return p, notFound(err)
 }
 
@@ -199,8 +205,9 @@ func (s *Store) CreateProof(ctx context.Context, p Proof) (uuid.UUID, error) {
 		supersedes = &p.SupersedesID
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO proofs (id, org_id, title, summary, preconditions, expected_result, actual_result, status,
-		environment_kind, environment_url, environment_label, commit_sha, author_kind, author_id, author_name, app, supersedes_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+		environment_kind, environment_url, environment_label, commit_sha, author_kind, author_id, author_name, app, supersedes_id, round)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+			COALESCE((SELECT o.round + 1 FROM proofs o WHERE o.id = $17 AND o.org_id = $2), 1))`,
 		p.ID, p.OrgID, p.Title, p.Summary, p.Preconditions, p.ExpectedResult, p.ActualResult, p.Status,
 		p.EnvironmentKind, p.EnvironmentURL, p.EnvironmentLabel, p.CommitSHA, p.AuthorKind, p.AuthorID, p.AuthorName, p.App, supersedes)
 	if err != nil {

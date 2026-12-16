@@ -64,6 +64,8 @@ func main() {
 		TeamMonitoringHTTP: teamHTTP,
 		Version:            buildinfo.Version,
 		Logger:             log,
+		// Video frames for view_evidence (ADR 0043): a path, or "off"; empty looks on PATH.
+		FFmpeg: os.Getenv("PROVA_FFMPEG"),
 	})
 	if err != nil {
 		log.Error("mcp", "err", err)

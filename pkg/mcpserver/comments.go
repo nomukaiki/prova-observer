@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -40,6 +41,10 @@ type AddCommentIn struct {
 	Y           *float64 `json:"y,omitempty" jsonschema:"with evidence_id: point on the screenshot or video frame, as a fraction of its height from the top (0 to 1)"`
 	FromSeconds *float64 `json:"from_seconds,omitempty" jsonschema:"with a video in evidence_id: where the stretch of video the comment is about starts, in seconds"`
 	ToSeconds   *float64 `json:"to_seconds,omitempty" jsonschema:"with from_seconds: where it ends, in seconds (default: from_seconds)"`
+	Severity    string   `json:"severity,omitempty" jsonschema:"for a review item: blocker, major or minor"`
+	Category    string   `json:"category,omitempty" jsonschema:"for a review item: flow, visual, copy, accessibility or other"`
+	Lane        string   `json:"lane,omitempty" jsonschema:"for a review item: the review lane it comes from (id or name, from list_review_lanes)"`
+	Criterion   string   `json:"criterion,omitempty" jsonschema:"with lane: the id of the lane's criterion it is about"`
 }
 
 type pinView struct {
@@ -89,6 +94,11 @@ type commentView struct {
 	Author     string      `json:"author"`
 	Body       string      `json:"body"`
 	Resolved   bool        `json:"resolved"`
+	Severity   string      `json:"severity,omitempty"`
+	Category   string      `json:"category,omitempty"`
+	Lane       string      `json:"lane,omitempty"`
+	LaneID     string      `json:"lane_id,omitempty"`
+	Criterion  string      `json:"criterion,omitempty"`
 	ResolvedBy string      `json:"resolved_by,omitempty"`
 	Image      *imageView  `json:"image,omitempty"`
 	Video      *videoView  `json:"video,omitempty"`
@@ -118,7 +128,7 @@ type CommentOut struct {
 	NextStep string      `json:"next_step,omitempty"`
 }
 
-const commentsHowTo = "Each comment is a reviewer's request. A comment with image and pin points at a spot on that screenshot (open image.url to see it); with image but no pin it is about the whole screenshot. A comment with video is about the stretch of that video from video.from to video.to (video.markers name the steps it overlaps); with a pin it points at a spot on the frame during that stretch. Without image or video, it is about the whole proof. Read the replies too: other reviewers may add to or change the request. edited_at means the author changed the text after writing it: follow the text as it is now. Make the changes, then resolve each thread you addressed with resolve_comment. Reply with reply_to_comment only when you disagree, cannot do what it asks, or need to ask something. Update the proof's evidence if the screenshots changed."
+const commentsHowTo = "Each comment is a reviewer's request; severity (blocker, major, minor) says how much it matters: fix blockers first. A comment with image and pin points at a spot on that screenshot (open image.url to see it); with image but no pin it is about the whole screenshot. A comment with video is about the stretch of that video from video.from to video.to (video.markers name the steps it overlaps); with a pin it points at a spot on the frame during that stretch. Without image or video, it is about the whole proof. Read the replies too: other reviewers may add to or change the request. edited_at means the author changed the text after writing it: follow the text as it is now. Make the changes, then resolve each thread you addressed with resolve_comment. Reply with reply_to_comment only when you disagree, cannot do what it asks, or need to ask something. Update the proof's evidence if the screenshots changed."
 
 func pinWords(x, y float64) string {
 	horiz := "center"
@@ -157,7 +167,14 @@ func rfc3339(t *timestamppb.Timestamp) string {
 
 func viewComment(c *provav1.Comment, p *provav1.Proof) commentView {
 	v := commentView{ID: c.GetId(), Number: int(c.GetNumber()), Author: c.GetAuthor().GetDisplayName(), Body: c.GetBody(),
-		Resolved: c.GetResolved(), ResolvedBy: c.GetResolvedBy().GetDisplayName(), CreatedAt: stamp(c), EditedAt: edited(c)}
+		Resolved: c.GetResolved(), ResolvedBy: c.GetResolvedBy().GetDisplayName(), CreatedAt: stamp(c), EditedAt: edited(c),
+		Severity: enumName(c.GetSeverity().String(), "COMMENT_SEVERITY_"), Category: enumName(c.GetCategory().String(), "COMMENT_CATEGORY_"),
+		LaneID: c.GetLaneId(), Criterion: c.GetCriterion()}
+	for _, l := range p.GetLanes() {
+		if l.GetLaneId() == v.LaneID && v.LaneID != "" {
+			v.Lane = l.GetName()
+		}
+	}
 	if id := c.GetEvidenceId(); id != "" {
 		var ev *provav1.Evidence
 		for _, e := range p.GetEvidence() {
@@ -258,25 +275,35 @@ func addCommentTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "add_comment", Title: "Add review comment",
-		Description: "Start a comment thread on a proof, optionally pinned to a point on one of its screenshots (evidence_id with x and y as fractions of the image size) or on a stretch of one of its videos (evidence_id with from_seconds and to_seconds, and x and y on the frame), for example to point the reviewer at something you could not change.",
+		Description: "Start a comment thread on a proof, optionally pinned to a point on one of its screenshots (evidence_id with x and y as fractions of the image size) or on a stretch of one of its videos (evidence_id with from_seconds and to_seconds, and x and y on the frame), for example to point the reviewer at something you could not change. Reviewers mark review items with severity and category; to give a verdict use review_proof.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in AddCommentIn) (*mcp.CallToolResult, CommentOut, error) {
 		req := &provav1.AddCommentRequest{ProofId: in.ProofID, Body: in.Body, EvidenceId: in.EvidenceID}
-		switch {
-		case in.X != nil && in.Y != nil:
-			req.Pin = &provav1.Pin{X: *in.X, Y: *in.Y}
-		case in.X != nil || in.Y != nil:
-			return nil, CommentOut{}, errors.New("give both x and y, or neither")
+		var err error
+		if req.Pin, req.TimeRange, err = placement(in.X, in.Y, in.FromSeconds, in.ToSeconds); err != nil {
+			return nil, CommentOut{}, err
 		}
-		if in.FromSeconds != nil {
-			to := *in.FromSeconds
-			if in.ToSeconds != nil {
-				to = *in.ToSeconds
+		if in.Severity != "" {
+			sev, ok := severities[strings.ToLower(in.Severity)]
+			if !ok {
+				return nil, CommentOut{}, errors.New("severity must be blocker, major or minor")
 			}
-			req.TimeRange = &provav1.TimeRange{StartMs: int64(*in.FromSeconds*1000 + 0.5), EndMs: int64(to*1000 + 0.5)}
-		} else if in.ToSeconds != nil {
-			return nil, CommentOut{}, errors.New("to_seconds needs from_seconds")
+			req.Severity = sev
 		}
+		if in.Category != "" {
+			cat, ok := categories[strings.ToLower(in.Category)]
+			if !ok {
+				return nil, CommentOut{}, errors.New("category must be flow, visual, copy, accessibility or other")
+			}
+			req.Category = cat
+		}
+		if in.Criterion != "" && in.Lane == "" {
+			return nil, CommentOut{}, errors.New("a criterion needs its lane")
+		}
+		if req.LaneId, err = resolveLane(ctx, c, in.ProofID, in.Lane); err != nil {
+			return nil, CommentOut{}, err
+		}
+		req.Criterion = in.Criterion
 		res, err := c.comments.AddComment(ctx, connect.NewRequest(req))
 		if err != nil {
 			return nil, CommentOut{}, apiErr(err)

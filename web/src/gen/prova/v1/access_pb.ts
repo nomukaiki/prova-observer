@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file prova/v1/access.proto.
  */
 export const file_prova_v1_access: GenFile = /*@__PURE__*/
-  fileDesc("ChVwcm92YS92MS9hY2Nlc3MucHJvdG8SCHByb3ZhLnYxIg4KDEdldE1lUmVxdWVzdCKrAwoNR2V0TWVSZXNwb25zZRIMCgRraW5kGAEgASgJEgoKAmlkGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRINCgVlbWFpbBgEIAEoCRIMCgRyb2xlGAUgASgJEg8KB3RlYW1faWQYBiABKAkSEQoJdGVhbV9uYW1lGAcgASgJEg4KBnNjb3BlcxgIIAMoCRISCgpwdWJsaWNfdXJsGAkgASgJEg8KB21jcF91cmwYCiABKAkSFAoMc2lnbl9vdXRfdXJsGAsgASgJEhMKC2FjY291bnRfdXJsGAwgASgJEg8KB3ZlcnNpb24YDSABKAkSKwoMdGVhbV9hZGRyZXNzGA4gASgLMhUucHJvdmEudjEuVGVhbUFkZHJlc3MSKwoMYWNjb3VudF9tZW51GA8gASgLMhUucHJvdmEudjEuQWNjb3VudE1lbnUSEgoKam9pbl9saW5rcxgQIAEoCBIYChB0ZWFtX2ludml0YXRpb25zGBEgASgIEhkKEXRlYW1fc2V0dGluZ3NfdXJsGBIgASgJEhUKDXRlYW1faWNvbl91cmwYEyABKAkijgEKC0FjY291bnRNZW51EigKBXRlYW1zGAEgAygLMhkucHJvdmEudjEuQWNjb3VudE1lbnVUZWFtEigKBWxpbmtzGAIgAygLMhkucHJvdmEudjEuQWNjb3VudE1lbnVMaW5rEisKCHRvcF9saW5rGAMgASgLMhkucHJvdmEudjEuQWNjb3VudE1lbnVMaW5rIksKD0FjY291bnRNZW51VGVhbRIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCRIPCgdjdXJyZW50GAMgASgIEgwKBHJvbGUYBCABKAkiLQoPQWNjb3VudE1lbnVMaW5rEg0KBWxhYmVsGAEgASgJEgsKA3VybBgCIAEoCSJSCgtUZWFtQWRkcmVzcxINCgVsYWJlbBgBIAEoCRIOCgZwcmVmaXgYAiABKAkSDgoGc3VmZml4GAMgASgJEhQKDGZvcndhcmRfZGF5cxgEIAEoBSLxAQoFQWdlbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSEQoJY2xpZW50X2lkGAQgASgJEhUKDXNwb25zb3JfZW1haWwYBSABKAkSLwoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKDmxhc3Rfc2Vlbl90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtyZXZva2VfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiQgoSQ3JlYXRlQWdlbnRSZXF1ZXN0EgwKBG5hbWUYASABKAkSEwoGY2xpZW50GAIgASgJSACIAQFCCQoHX2NsaWVudCJaChNDcmVhdGVBZ2VudFJlc3BvbnNlEh4KBWFnZW50GAEgASgLMg8ucHJvdmEudjEuQWdlbnQSDQoFdG9rZW4YAiABKAkSFAoMc2V0dXBfcHJvbXB0GAMgASgJIhMKEUxpc3RBZ2VudHNSZXF1ZXN0IjUKEkxpc3RBZ2VudHNSZXNwb25zZRIfCgZhZ2VudHMYASADKAsyDy5wcm92YS52MS5BZ2VudCIlChdSb3RhdGVBZ2VudFRva2VuUmVxdWVzdBIKCgJpZBgBIAEoCSI/ChhSb3RhdGVBZ2VudFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkSFAoMc2V0dXBfcHJvbXB0GAIgASgJIjYKFUdldFNldHVwUHJvbXB0UmVxdWVzdBIOCgZjbGllbnQYASABKAkSDQoFdG9rZW4YAiABKAgiLgoWR2V0U2V0dXBQcm9tcHRSZXNwb25zZRIUCgxzZXR1cF9wcm9tcHQYASABKAkiIAoSUmV2b2tlQWdlbnRSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE1Jldm9rZUFnZW50UmVzcG9uc2Ui8AEKCEFwaVRva2VuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGcHJlZml4GAMgASgJEg4KBnNjb3BlcxgEIAMoCRIUCgxyZXBvc2l0b3JpZXMYBSADKAkSLwoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2V4cGlyZV90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIyCg5sYXN0X3VzZWRfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiXQoVQ3JlYXRlQXBpVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSDgoGc2NvcGVzGAIgAygJEhQKDHJlcG9zaXRvcmllcxgDIAMoCRIQCgh0dGxfZGF5cxgEIAEoBSJOChZDcmVhdGVBcGlUb2tlblJlc3BvbnNlEiUKCWFwaV90b2tlbhgBIAEoCzISLnByb3ZhLnYxLkFwaVRva2VuEg0KBXRva2VuGAIgASgJIhYKFExpc3RBcGlUb2tlbnNSZXF1ZXN0Ij8KFUxpc3RBcGlUb2tlbnNSZXNwb25zZRImCgphcGlfdG9rZW5zGAEgAygLMhIucHJvdmEudjEuQXBpVG9rZW4iIwoVUmV2b2tlQXBpVG9rZW5SZXF1ZXN0EgoKAmlkGAEgASgJIhgKFlJldm9rZUFwaVRva2VuUmVzcG9uc2UipwEKC1RydXN0UG9saWN5EgoKAmlkGAEgASgJEg4KBmlzc3VlchgCIAEoCRIQCghhdWRpZW5jZRgDIAEoCRIUCgxyZXBvc2l0b3JpZXMYBCADKAkSEwoLcmVmX3BhdHRlcm4YBSABKAkSDgoGc2NvcGVzGAYgAygJEi8KC2NyZWF0ZV90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJBChhDcmVhdGVUcnVzdFBvbGljeVJlcXVlc3QSJQoGcG9saWN5GAEgASgLMhUucHJvdmEudjEuVHJ1c3RQb2xpY3kiXAoZQ3JlYXRlVHJ1c3RQb2xpY3lSZXNwb25zZRIlCgZwb2xpY3kYASABKAsyFS5wcm92YS52MS5UcnVzdFBvbGljeRIYChB3b3JrZmxvd19zbmlwcGV0GAIgASgJIhoKGExpc3RUcnVzdFBvbGljaWVzUmVxdWVzdCJEChlMaXN0VHJ1c3RQb2xpY2llc1Jlc3BvbnNlEicKCHBvbGljaWVzGAEgAygLMhUucHJvdmEudjEuVHJ1c3RQb2xpY3kiJgoYRGVsZXRlVHJ1c3RQb2xpY3lSZXF1ZXN0EgoKAmlkGAEgASgJIhsKGURlbGV0ZVRydXN0UG9saWN5UmVzcG9uc2UixgEKBk1lbWJlchIPCgd1c2VyX2lkGAEgASgJEg0KBWVtYWlsGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRISCgphdmF0YXJfdXJsGAQgASgJEgwKBHJvbGUYBSABKAkSLQoJam9pbl90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1ChFsYXN0X3NpZ25faW5fdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiqwEKCkludml0YXRpb24SCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDAoEcm9sZRgDIAEoCRISCgppbnZpdGVkX2J5GAQgASgJEi8KC2NyZWF0ZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtleHBpcmVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFAoSTGlzdE1lbWJlcnNSZXF1ZXN0ImMKE0xpc3RNZW1iZXJzUmVzcG9uc2USIQoHbWVtYmVycxgBIAMoCzIQLnByb3ZhLnYxLk1lbWJlchIpCgtpbnZpdGF0aW9ucxgCIAMoCzIULnByb3ZhLnYxLkludml0YXRpb24iNgoXQ3JlYXRlSW52aXRhdGlvblJlcXVlc3QSDQoFZW1haWwYASABKAkSDAoEcm9sZRgCIAEoCSJSChhDcmVhdGVJbnZpdGF0aW9uUmVzcG9uc2USKAoKaW52aXRhdGlvbhgBIAEoCzIULnByb3ZhLnYxLkludml0YXRpb24SDAoEbGluaxgCIAEoCSIlChdSZXZva2VJbnZpdGF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhSZXZva2VJbnZpdGF0aW9uUmVzcG9uc2UiJgoTUmVtb3ZlTWVtYmVyUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIhYKFFJlbW92ZU1lbWJlclJlc3BvbnNlIjUKFFNldE1lbWJlclJvbGVSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDAoEcm9sZRgCIAEoCSIXChVTZXRNZW1iZXJSb2xlUmVzcG9uc2UiMgoRVXBkYXRlVGVhbVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIPCgdhZGRyZXNzGAIgASgJImMKElVwZGF0ZVRlYW1SZXNwb25zZRIMCgRuYW1lGAEgASgJEhIKCnB1YmxpY191cmwYAiABKAkSKwoMdGVhbV9hZGRyZXNzGAMgASgLMhUucHJvdmEudjEuVGVhbUFkZHJlc3MiaQoISm9pbkxpbmsSCwoDdXJsGAEgASgJEg4KBmRvbWFpbhgCIAEoCRIvCgtjcmVhdGVfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHZG9tYWlucxgEIAMoCSIUChJHZXRKb2luTGlua1JlcXVlc3QiaAoTR2V0Sm9pbkxpbmtSZXNwb25zZRIlCglqb2luX2xpbmsYASABKAsyEi5wcm92YS52MS5Kb2luTGluaxIOCgZkb21haW4YAiABKAkSGgoSdW5hdmFpbGFibGVfcmVhc29uGAMgASgJIkwKElNldEpvaW5MaW5rUmVxdWVzdBIPCgdlbmFibGVkGAEgASgIEg8KB2RvbWFpbnMYAiADKAkSFAoMa2VlcF9hZGRyZXNzGAMgASgIIjwKE1NldEpvaW5MaW5rUmVzcG9uc2USJQoJam9pbl9saW5rGAEgASgLMhIucHJvdmEudjEuSm9pbkxpbmsiZAoNVHJ1c3RlZElzc3VlchIOCgZpc3N1ZXIYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNyZWF0ZWRfYnkYAyABKAkiGwoZTGlzdFRydXN0ZWRJc3N1ZXJzUmVxdWVzdCJkChpMaXN0VHJ1c3RlZElzc3VlcnNSZXNwb25zZRIoCgdpc3N1ZXJzGAEgAygLMhcucHJvdmEudjEuVHJ1c3RlZElzc3VlchIcChRhdXRob3JpemF0aW9uX3NlcnZlchgCIAEoCSIpChdBZGRUcnVzdGVkSXNzdWVyUmVxdWVzdBIOCgZpc3N1ZXIYASABKAkiQwoYQWRkVHJ1c3RlZElzc3VlclJlc3BvbnNlEicKBmlzc3VlchgBIAEoCzIXLnByb3ZhLnYxLlRydXN0ZWRJc3N1ZXIiLAoaUmVtb3ZlVHJ1c3RlZElzc3VlclJlcXVlc3QSDgoGaXNzdWVyGAEgASgJIh0KG1JlbW92ZVRydXN0ZWRJc3N1ZXJSZXNwb25zZSKIAQoKTW9uaXRvcmluZxIPCgdlbmFibGVkGAEgASgIEhAKCGVuZHBvaW50GAIgASgJEhIKCnRva2VuX2hpbnQYAyABKAkSEgoKdXBkYXRlZF9ieRgEIAEoCRIvCgt1cGRhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFgoUR2V0TW9uaXRvcmluZ1JlcXVlc3QiWwoVR2V0TW9uaXRvcmluZ1Jlc3BvbnNlEigKCm1vbml0b3JpbmcYASABKAsyFC5wcm92YS52MS5Nb25pdG9yaW5nEhgKEGRlZmF1bHRfZW5kcG9pbnQYAiABKAkiSAoUU2V0TW9uaXRvcmluZ1JlcXVlc3QSDwoHZW5hYmxlZBgBIAEoCBIQCghlbmRwb2ludBgCIAEoCRINCgV0b2tlbhgDIAEoCSJBChVTZXRNb25pdG9yaW5nUmVzcG9uc2USKAoKbW9uaXRvcmluZxgBIAEoCzIULnByb3ZhLnYxLk1vbml0b3JpbmciHQobRGlzY29ubmVjdE1vbml0b3JpbmdSZXF1ZXN0Ih4KHERpc2Nvbm5lY3RNb25pdG9yaW5nUmVzcG9uc2Uy0xEKDUFjY2Vzc1NlcnZpY2USOgoFR2V0TWUSFi5wcm92YS52MS5HZXRNZVJlcXVlc3QaFy5wcm92YS52MS5HZXRNZVJlc3BvbnNlIgASTAoLQ3JlYXRlQWdlbnQSHC5wcm92YS52MS5DcmVhdGVBZ2VudFJlcXVlc3QaHS5wcm92YS52MS5DcmVhdGVBZ2VudFJlc3BvbnNlIgASSQoKTGlzdEFnZW50cxIbLnByb3ZhLnYxLkxpc3RBZ2VudHNSZXF1ZXN0GhwucHJvdmEudjEuTGlzdEFnZW50c1Jlc3BvbnNlIgASWwoQUm90YXRlQWdlbnRUb2tlbhIhLnByb3ZhLnYxLlJvdGF0ZUFnZW50VG9rZW5SZXF1ZXN0GiIucHJvdmEudjEuUm90YXRlQWdlbnRUb2tlblJlc3BvbnNlIgASTAoLUmV2b2tlQWdlbnQSHC5wcm92YS52MS5SZXZva2VBZ2VudFJlcXVlc3QaHS5wcm92YS52MS5SZXZva2VBZ2VudFJlc3BvbnNlIgASVQoOR2V0U2V0dXBQcm9tcHQSHy5wcm92YS52MS5HZXRTZXR1cFByb21wdFJlcXVlc3QaIC5wcm92YS52MS5HZXRTZXR1cFByb21wdFJlc3BvbnNlIgASVQoOQ3JlYXRlQXBpVG9rZW4SHy5wcm92YS52MS5DcmVhdGVBcGlUb2tlblJlcXVlc3QaIC5wcm92YS52MS5DcmVhdGVBcGlUb2tlblJlc3BvbnNlIgASUgoNTGlzdEFwaVRva2VucxIeLnByb3ZhLnYxLkxpc3RBcGlUb2tlbnNSZXF1ZXN0Gh8ucHJvdmEudjEuTGlzdEFwaVRva2Vuc1Jlc3BvbnNlIgASVQoOUmV2b2tlQXBpVG9rZW4SHy5wcm92YS52MS5SZXZva2VBcGlUb2tlblJlcXVlc3QaIC5wcm92YS52MS5SZXZva2VBcGlUb2tlblJlc3BvbnNlIgASXgoRQ3JlYXRlVHJ1c3RQb2xpY3kSIi5wcm92YS52MS5DcmVhdGVUcnVzdFBvbGljeVJlcXVlc3QaIy5wcm92YS52MS5DcmVhdGVUcnVzdFBvbGljeVJlc3BvbnNlIgASXgoRTGlzdFRydXN0UG9saWNpZXMSIi5wcm92YS52MS5MaXN0VHJ1c3RQb2xpY2llc1JlcXVlc3QaIy5wcm92YS52MS5MaXN0VHJ1c3RQb2xpY2llc1Jlc3BvbnNlIgASXgoRRGVsZXRlVHJ1c3RQb2xpY3kSIi5wcm92YS52MS5EZWxldGVUcnVzdFBvbGljeVJlcXVlc3QaIy5wcm92YS52MS5EZWxldGVUcnVzdFBvbGljeVJlc3BvbnNlIgASTAoLTGlzdE1lbWJlcnMSHC5wcm92YS52MS5MaXN0TWVtYmVyc1JlcXVlc3QaHS5wcm92YS52MS5MaXN0TWVtYmVyc1Jlc3BvbnNlIgASWwoQQ3JlYXRlSW52aXRhdGlvbhIhLnByb3ZhLnYxLkNyZWF0ZUludml0YXRpb25SZXF1ZXN0GiIucHJvdmEudjEuQ3JlYXRlSW52aXRhdGlvblJlc3BvbnNlIgASWwoQUmV2b2tlSW52aXRhdGlvbhIhLnByb3ZhLnYxLlJldm9rZUludml0YXRpb25SZXF1ZXN0GiIucHJvdmEudjEuUmV2b2tlSW52aXRhdGlvblJlc3BvbnNlIgASTwoMUmVtb3ZlTWVtYmVyEh0ucHJvdmEudjEuUmVtb3ZlTWVtYmVyUmVxdWVzdBoeLnByb3ZhLnYxLlJlbW92ZU1lbWJlclJlc3BvbnNlIgASUgoNU2V0TWVtYmVyUm9sZRIeLnByb3ZhLnYxLlNldE1lbWJlclJvbGVSZXF1ZXN0Gh8ucHJvdmEudjEuU2V0TWVtYmVyUm9sZVJlc3BvbnNlIgASSQoKVXBkYXRlVGVhbRIbLnByb3ZhLnYxLlVwZGF0ZVRlYW1SZXF1ZXN0GhwucHJvdmEudjEuVXBkYXRlVGVhbVJlc3BvbnNlIgASTAoLR2V0Sm9pbkxpbmsSHC5wcm92YS52MS5HZXRKb2luTGlua1JlcXVlc3QaHS5wcm92YS52MS5HZXRKb2luTGlua1Jlc3BvbnNlIgASTAoLU2V0Sm9pbkxpbmsSHC5wcm92YS52MS5TZXRKb2luTGlua1JlcXVlc3QaHS5wcm92YS52MS5TZXRKb2luTGlua1Jlc3BvbnNlIgASYQoSTGlzdFRydXN0ZWRJc3N1ZXJzEiMucHJvdmEudjEuTGlzdFRydXN0ZWRJc3N1ZXJzUmVxdWVzdBokLnByb3ZhLnYxLkxpc3RUcnVzdGVkSXNzdWVyc1Jlc3BvbnNlIgASWwoQQWRkVHJ1c3RlZElzc3VlchIhLnByb3ZhLnYxLkFkZFRydXN0ZWRJc3N1ZXJSZXF1ZXN0GiIucHJvdmEudjEuQWRkVHJ1c3RlZElzc3VlclJlc3BvbnNlIgASZAoTUmVtb3ZlVHJ1c3RlZElzc3VlchIkLnByb3ZhLnYxLlJlbW92ZVRydXN0ZWRJc3N1ZXJSZXF1ZXN0GiUucHJvdmEudjEuUmVtb3ZlVHJ1c3RlZElzc3VlclJlc3BvbnNlIgASUgoNR2V0TW9uaXRvcmluZxIeLnByb3ZhLnYxLkdldE1vbml0b3JpbmdSZXF1ZXN0Gh8ucHJvdmEudjEuR2V0TW9uaXRvcmluZ1Jlc3BvbnNlIgASUgoNU2V0TW9uaXRvcmluZxIeLnByb3ZhLnYxLlNldE1vbml0b3JpbmdSZXF1ZXN0Gh8ucHJvdmEudjEuU2V0TW9uaXRvcmluZ1Jlc3BvbnNlIgASZwoURGlzY29ubmVjdE1vbml0b3JpbmcSJS5wcm92YS52MS5EaXNjb25uZWN0TW9uaXRvcmluZ1JlcXVlc3QaJi5wcm92YS52MS5EaXNjb25uZWN0TW9uaXRvcmluZ1Jlc3BvbnNlIgBCPVo7Z2l0aHViLmNvbS9ub211a2Fpa2kvcHJvdmEtb2JzZXJ2ZXIvZ2VuL2dvL3Byb3ZhL3YxO3Byb3ZhdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("ChVwcm92YS92MS9hY2Nlc3MucHJvdG8SCHByb3ZhLnYxIg4KDEdldE1lUmVxdWVzdCKrAwoNR2V0TWVSZXNwb25zZRIMCgRraW5kGAEgASgJEgoKAmlkGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRINCgVlbWFpbBgEIAEoCRIMCgRyb2xlGAUgASgJEg8KB3RlYW1faWQYBiABKAkSEQoJdGVhbV9uYW1lGAcgASgJEg4KBnNjb3BlcxgIIAMoCRISCgpwdWJsaWNfdXJsGAkgASgJEg8KB21jcF91cmwYCiABKAkSFAoMc2lnbl9vdXRfdXJsGAsgASgJEhMKC2FjY291bnRfdXJsGAwgASgJEg8KB3ZlcnNpb24YDSABKAkSKwoMdGVhbV9hZGRyZXNzGA4gASgLMhUucHJvdmEudjEuVGVhbUFkZHJlc3MSKwoMYWNjb3VudF9tZW51GA8gASgLMhUucHJvdmEudjEuQWNjb3VudE1lbnUSEgoKam9pbl9saW5rcxgQIAEoCBIYChB0ZWFtX2ludml0YXRpb25zGBEgASgIEhkKEXRlYW1fc2V0dGluZ3NfdXJsGBIgASgJEhUKDXRlYW1faWNvbl91cmwYEyABKAkijgEKC0FjY291bnRNZW51EigKBXRlYW1zGAEgAygLMhkucHJvdmEudjEuQWNjb3VudE1lbnVUZWFtEigKBWxpbmtzGAIgAygLMhkucHJvdmEudjEuQWNjb3VudE1lbnVMaW5rEisKCHRvcF9saW5rGAMgASgLMhkucHJvdmEudjEuQWNjb3VudE1lbnVMaW5rIksKD0FjY291bnRNZW51VGVhbRIMCgRuYW1lGAEgASgJEgsKA3VybBgCIAEoCRIPCgdjdXJyZW50GAMgASgIEgwKBHJvbGUYBCABKAkiLQoPQWNjb3VudE1lbnVMaW5rEg0KBWxhYmVsGAEgASgJEgsKA3VybBgCIAEoCSJSCgtUZWFtQWRkcmVzcxINCgVsYWJlbBgBIAEoCRIOCgZwcmVmaXgYAiABKAkSDgoGc3VmZml4GAMgASgJEhQKDGZvcndhcmRfZGF5cxgEIAEoBSKSAgoFQWdlbnQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIOCgZzb3VyY2UYAyABKAkSEQoJY2xpZW50X2lkGAQgASgJEhUKDXNwb25zb3JfZW1haWwYBSABKAkSLwoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKDmxhc3Rfc2Vlbl90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtyZXZva2VfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFcm9sZXMYCSADKAkSEAoIY2FuX2VkaXQYCiABKAgiUQoSQ3JlYXRlQWdlbnRSZXF1ZXN0EgwKBG5hbWUYASABKAkSEwoGY2xpZW50GAIgASgJSACIAQESDQoFcm9sZXMYAyADKAlCCQoHX2NsaWVudCJaChNDcmVhdGVBZ2VudFJlc3BvbnNlEh4KBWFnZW50GAEgASgLMg8ucHJvdmEudjEuQWdlbnQSDQoFdG9rZW4YAiABKAkSFAoMc2V0dXBfcHJvbXB0GAMgASgJIhMKEUxpc3RBZ2VudHNSZXF1ZXN0IjUKEkxpc3RBZ2VudHNSZXNwb25zZRIfCgZhZ2VudHMYASADKAsyDy5wcm92YS52MS5BZ2VudCIlChdSb3RhdGVBZ2VudFRva2VuUmVxdWVzdBIKCgJpZBgBIAEoCSI/ChhSb3RhdGVBZ2VudFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkSFAoMc2V0dXBfcHJvbXB0GAIgASgJIjYKFUdldFNldHVwUHJvbXB0UmVxdWVzdBIOCgZjbGllbnQYASABKAkSDQoFdG9rZW4YAiABKAgiLgoWR2V0U2V0dXBQcm9tcHRSZXNwb25zZRIUCgxzZXR1cF9wcm9tcHQYASABKAkiIAoSUmV2b2tlQWdlbnRSZXF1ZXN0EgoKAmlkGAEgASgJIhUKE1Jldm9rZUFnZW50UmVzcG9uc2UiMQoUU2V0QWdlbnRSb2xlc1JlcXVlc3QSCgoCaWQYASABKAkSDQoFcm9sZXMYAiADKAkiNwoVU2V0QWdlbnRSb2xlc1Jlc3BvbnNlEh4KBWFnZW50GAEgASgLMg8ucHJvdmEudjEuQWdlbnQi8AEKCEFwaVRva2VuEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGcHJlZml4GAMgASgJEg4KBnNjb3BlcxgEIAMoCRIUCgxyZXBvc2l0b3JpZXMYBSADKAkSLwoLY3JlYXRlX3RpbWUYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2V4cGlyZV90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIyCg5sYXN0X3VzZWRfdGltZRgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiXQoVQ3JlYXRlQXBpVG9rZW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSDgoGc2NvcGVzGAIgAygJEhQKDHJlcG9zaXRvcmllcxgDIAMoCRIQCgh0dGxfZGF5cxgEIAEoBSJOChZDcmVhdGVBcGlUb2tlblJlc3BvbnNlEiUKCWFwaV90b2tlbhgBIAEoCzISLnByb3ZhLnYxLkFwaVRva2VuEg0KBXRva2VuGAIgASgJIhYKFExpc3RBcGlUb2tlbnNSZXF1ZXN0Ij8KFUxpc3RBcGlUb2tlbnNSZXNwb25zZRImCgphcGlfdG9rZW5zGAEgAygLMhIucHJvdmEudjEuQXBpVG9rZW4iIwoVUmV2b2tlQXBpVG9rZW5SZXF1ZXN0EgoKAmlkGAEgASgJIhgKFlJldm9rZUFwaVRva2VuUmVzcG9uc2UipwEKC1RydXN0UG9saWN5EgoKAmlkGAEgASgJEg4KBmlzc3VlchgCIAEoCRIQCghhdWRpZW5jZRgDIAEoCRIUCgxyZXBvc2l0b3JpZXMYBCADKAkSEwoLcmVmX3BhdHRlcm4YBSABKAkSDgoGc2NvcGVzGAYgAygJEi8KC2NyZWF0ZV90aW1lGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJBChhDcmVhdGVUcnVzdFBvbGljeVJlcXVlc3QSJQoGcG9saWN5GAEgASgLMhUucHJvdmEudjEuVHJ1c3RQb2xpY3kiXAoZQ3JlYXRlVHJ1c3RQb2xpY3lSZXNwb25zZRIlCgZwb2xpY3kYASABKAsyFS5wcm92YS52MS5UcnVzdFBvbGljeRIYChB3b3JrZmxvd19zbmlwcGV0GAIgASgJIhoKGExpc3RUcnVzdFBvbGljaWVzUmVxdWVzdCJEChlMaXN0VHJ1c3RQb2xpY2llc1Jlc3BvbnNlEicKCHBvbGljaWVzGAEgAygLMhUucHJvdmEudjEuVHJ1c3RQb2xpY3kiJgoYRGVsZXRlVHJ1c3RQb2xpY3lSZXF1ZXN0EgoKAmlkGAEgASgJIhsKGURlbGV0ZVRydXN0UG9saWN5UmVzcG9uc2UixgEKBk1lbWJlchIPCgd1c2VyX2lkGAEgASgJEg0KBWVtYWlsGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRISCgphdmF0YXJfdXJsGAQgASgJEgwKBHJvbGUYBSABKAkSLQoJam9pbl90aW1lGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1ChFsYXN0X3NpZ25faW5fdGltZRgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiqwEKCkludml0YXRpb24SCgoCaWQYASABKAkSDQoFZW1haWwYAiABKAkSDAoEcm9sZRgDIAEoCRISCgppbnZpdGVkX2J5GAQgASgJEi8KC2NyZWF0ZV90aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtleHBpcmVfdGltZRgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFAoSTGlzdE1lbWJlcnNSZXF1ZXN0ImMKE0xpc3RNZW1iZXJzUmVzcG9uc2USIQoHbWVtYmVycxgBIAMoCzIQLnByb3ZhLnYxLk1lbWJlchIpCgtpbnZpdGF0aW9ucxgCIAMoCzIULnByb3ZhLnYxLkludml0YXRpb24iNgoXQ3JlYXRlSW52aXRhdGlvblJlcXVlc3QSDQoFZW1haWwYASABKAkSDAoEcm9sZRgCIAEoCSJSChhDcmVhdGVJbnZpdGF0aW9uUmVzcG9uc2USKAoKaW52aXRhdGlvbhgBIAEoCzIULnByb3ZhLnYxLkludml0YXRpb24SDAoEbGluaxgCIAEoCSIlChdSZXZva2VJbnZpdGF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIaChhSZXZva2VJbnZpdGF0aW9uUmVzcG9uc2UiJgoTUmVtb3ZlTWVtYmVyUmVxdWVzdBIPCgd1c2VyX2lkGAEgASgJIhYKFFJlbW92ZU1lbWJlclJlc3BvbnNlIjUKFFNldE1lbWJlclJvbGVSZXF1ZXN0Eg8KB3VzZXJfaWQYASABKAkSDAoEcm9sZRgCIAEoCSIXChVTZXRNZW1iZXJSb2xlUmVzcG9uc2UiMgoRVXBkYXRlVGVhbVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIPCgdhZGRyZXNzGAIgASgJImMKElVwZGF0ZVRlYW1SZXNwb25zZRIMCgRuYW1lGAEgASgJEhIKCnB1YmxpY191cmwYAiABKAkSKwoMdGVhbV9hZGRyZXNzGAMgASgLMhUucHJvdmEudjEuVGVhbUFkZHJlc3MiaQoISm9pbkxpbmsSCwoDdXJsGAEgASgJEg4KBmRvbWFpbhgCIAEoCRIvCgtjcmVhdGVfdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHZG9tYWlucxgEIAMoCSIUChJHZXRKb2luTGlua1JlcXVlc3QiaAoTR2V0Sm9pbkxpbmtSZXNwb25zZRIlCglqb2luX2xpbmsYASABKAsyEi5wcm92YS52MS5Kb2luTGluaxIOCgZkb21haW4YAiABKAkSGgoSdW5hdmFpbGFibGVfcmVhc29uGAMgASgJIkwKElNldEpvaW5MaW5rUmVxdWVzdBIPCgdlbmFibGVkGAEgASgIEg8KB2RvbWFpbnMYAiADKAkSFAoMa2VlcF9hZGRyZXNzGAMgASgIIjwKE1NldEpvaW5MaW5rUmVzcG9uc2USJQoJam9pbl9saW5rGAEgASgLMhIucHJvdmEudjEuSm9pbkxpbmsiZAoNVHJ1c3RlZElzc3VlchIOCgZpc3N1ZXIYASABKAkSLwoLY3JlYXRlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNyZWF0ZWRfYnkYAyABKAkiGwoZTGlzdFRydXN0ZWRJc3N1ZXJzUmVxdWVzdCJkChpMaXN0VHJ1c3RlZElzc3VlcnNSZXNwb25zZRIoCgdpc3N1ZXJzGAEgAygLMhcucHJvdmEudjEuVHJ1c3RlZElzc3VlchIcChRhdXRob3JpemF0aW9uX3NlcnZlchgCIAEoCSIpChdBZGRUcnVzdGVkSXNzdWVyUmVxdWVzdBIOCgZpc3N1ZXIYASABKAkiQwoYQWRkVHJ1c3RlZElzc3VlclJlc3BvbnNlEicKBmlzc3VlchgBIAEoCzIXLnByb3ZhLnYxLlRydXN0ZWRJc3N1ZXIiLAoaUmVtb3ZlVHJ1c3RlZElzc3VlclJlcXVlc3QSDgoGaXNzdWVyGAEgASgJIh0KG1JlbW92ZVRydXN0ZWRJc3N1ZXJSZXNwb25zZSKIAQoKTW9uaXRvcmluZxIPCgdlbmFibGVkGAEgASgIEhAKCGVuZHBvaW50GAIgASgJEhIKCnRva2VuX2hpbnQYAyABKAkSEgoKdXBkYXRlZF9ieRgEIAEoCRIvCgt1cGRhdGVfdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFgoUR2V0TW9uaXRvcmluZ1JlcXVlc3QiWwoVR2V0TW9uaXRvcmluZ1Jlc3BvbnNlEigKCm1vbml0b3JpbmcYASABKAsyFC5wcm92YS52MS5Nb25pdG9yaW5nEhgKEGRlZmF1bHRfZW5kcG9pbnQYAiABKAkiSAoUU2V0TW9uaXRvcmluZ1JlcXVlc3QSDwoHZW5hYmxlZBgBIAEoCBIQCghlbmRwb2ludBgCIAEoCRINCgV0b2tlbhgDIAEoCSJBChVTZXRNb25pdG9yaW5nUmVzcG9uc2USKAoKbW9uaXRvcmluZxgBIAEoCzIULnByb3ZhLnYxLk1vbml0b3JpbmciHQobRGlzY29ubmVjdE1vbml0b3JpbmdSZXF1ZXN0Ih4KHERpc2Nvbm5lY3RNb25pdG9yaW5nUmVzcG9uc2UypxIKDUFjY2Vzc1NlcnZpY2USOgoFR2V0TWUSFi5wcm92YS52MS5HZXRNZVJlcXVlc3QaFy5wcm92YS52MS5HZXRNZVJlc3BvbnNlIgASTAoLQ3JlYXRlQWdlbnQSHC5wcm92YS52MS5DcmVhdGVBZ2VudFJlcXVlc3QaHS5wcm92YS52MS5DcmVhdGVBZ2VudFJlc3BvbnNlIgASSQoKTGlzdEFnZW50cxIbLnByb3ZhLnYxLkxpc3RBZ2VudHNSZXF1ZXN0GhwucHJvdmEudjEuTGlzdEFnZW50c1Jlc3BvbnNlIgASWwoQUm90YXRlQWdlbnRUb2tlbhIhLnByb3ZhLnYxLlJvdGF0ZUFnZW50VG9rZW5SZXF1ZXN0GiIucHJvdmEudjEuUm90YXRlQWdlbnRUb2tlblJlc3BvbnNlIgASTAoLUmV2b2tlQWdlbnQSHC5wcm92YS52MS5SZXZva2VBZ2VudFJlcXVlc3QaHS5wcm92YS52MS5SZXZva2VBZ2VudFJlc3BvbnNlIgASUgoNU2V0QWdlbnRSb2xlcxIeLnByb3ZhLnYxLlNldEFnZW50Um9sZXNSZXF1ZXN0Gh8ucHJvdmEudjEuU2V0QWdlbnRSb2xlc1Jlc3BvbnNlIgASVQoOR2V0U2V0dXBQcm9tcHQSHy5wcm92YS52MS5HZXRTZXR1cFByb21wdFJlcXVlc3QaIC5wcm92YS52MS5HZXRTZXR1cFByb21wdFJlc3BvbnNlIgASVQoOQ3JlYXRlQXBpVG9rZW4SHy5wcm92YS52MS5DcmVhdGVBcGlUb2tlblJlcXVlc3QaIC5wcm92YS52MS5DcmVhdGVBcGlUb2tlblJlc3BvbnNlIgASUgoNTGlzdEFwaVRva2VucxIeLnByb3ZhLnYxLkxpc3RBcGlUb2tlbnNSZXF1ZXN0Gh8ucHJvdmEudjEuTGlzdEFwaVRva2Vuc1Jlc3BvbnNlIgASVQoOUmV2b2tlQXBpVG9rZW4SHy5wcm92YS52MS5SZXZva2VBcGlUb2tlblJlcXVlc3QaIC5wcm92YS52MS5SZXZva2VBcGlUb2tlblJlc3BvbnNlIgASXgoRQ3JlYXRlVHJ1c3RQb2xpY3kSIi5wcm92YS52MS5DcmVhdGVUcnVzdFBvbGljeVJlcXVlc3QaIy5wcm92YS52MS5DcmVhdGVUcnVzdFBvbGljeVJlc3BvbnNlIgASXgoRTGlzdFRydXN0UG9saWNpZXMSIi5wcm92YS52MS5MaXN0VHJ1c3RQb2xpY2llc1JlcXVlc3QaIy5wcm92YS52MS5MaXN0VHJ1c3RQb2xpY2llc1Jlc3BvbnNlIgASXgoRRGVsZXRlVHJ1c3RQb2xpY3kSIi5wcm92YS52MS5EZWxldGVUcnVzdFBvbGljeVJlcXVlc3QaIy5wcm92YS52MS5EZWxldGVUcnVzdFBvbGljeVJlc3BvbnNlIgASTAoLTGlzdE1lbWJlcnMSHC5wcm92YS52MS5MaXN0TWVtYmVyc1JlcXVlc3QaHS5wcm92YS52MS5MaXN0TWVtYmVyc1Jlc3BvbnNlIgASWwoQQ3JlYXRlSW52aXRhdGlvbhIhLnByb3ZhLnYxLkNyZWF0ZUludml0YXRpb25SZXF1ZXN0GiIucHJvdmEudjEuQ3JlYXRlSW52aXRhdGlvblJlc3BvbnNlIgASWwoQUmV2b2tlSW52aXRhdGlvbhIhLnByb3ZhLnYxLlJldm9rZUludml0YXRpb25SZXF1ZXN0GiIucHJvdmEudjEuUmV2b2tlSW52aXRhdGlvblJlc3BvbnNlIgASTwoMUmVtb3ZlTWVtYmVyEh0ucHJvdmEudjEuUmVtb3ZlTWVtYmVyUmVxdWVzdBoeLnByb3ZhLnYxLlJlbW92ZU1lbWJlclJlc3BvbnNlIgASUgoNU2V0TWVtYmVyUm9sZRIeLnByb3ZhLnYxLlNldE1lbWJlclJvbGVSZXF1ZXN0Gh8ucHJvdmEudjEuU2V0TWVtYmVyUm9sZVJlc3BvbnNlIgASSQoKVXBkYXRlVGVhbRIbLnByb3ZhLnYxLlVwZGF0ZVRlYW1SZXF1ZXN0GhwucHJvdmEudjEuVXBkYXRlVGVhbVJlc3BvbnNlIgASTAoLR2V0Sm9pbkxpbmsSHC5wcm92YS52MS5HZXRKb2luTGlua1JlcXVlc3QaHS5wcm92YS52MS5HZXRKb2luTGlua1Jlc3BvbnNlIgASTAoLU2V0Sm9pbkxpbmsSHC5wcm92YS52MS5TZXRKb2luTGlua1JlcXVlc3QaHS5wcm92YS52MS5TZXRKb2luTGlua1Jlc3BvbnNlIgASYQoSTGlzdFRydXN0ZWRJc3N1ZXJzEiMucHJvdmEudjEuTGlzdFRydXN0ZWRJc3N1ZXJzUmVxdWVzdBokLnByb3ZhLnYxLkxpc3RUcnVzdGVkSXNzdWVyc1Jlc3BvbnNlIgASWwoQQWRkVHJ1c3RlZElzc3VlchIhLnByb3ZhLnYxLkFkZFRydXN0ZWRJc3N1ZXJSZXF1ZXN0GiIucHJvdmEudjEuQWRkVHJ1c3RlZElzc3VlclJlc3BvbnNlIgASZAoTUmVtb3ZlVHJ1c3RlZElzc3VlchIkLnByb3ZhLnYxLlJlbW92ZVRydXN0ZWRJc3N1ZXJSZXF1ZXN0GiUucHJvdmEudjEuUmVtb3ZlVHJ1c3RlZElzc3VlclJlc3BvbnNlIgASUgoNR2V0TW9uaXRvcmluZxIeLnByb3ZhLnYxLkdldE1vbml0b3JpbmdSZXF1ZXN0Gh8ucHJvdmEudjEuR2V0TW9uaXRvcmluZ1Jlc3BvbnNlIgASUgoNU2V0TW9uaXRvcmluZxIeLnByb3ZhLnYxLlNldE1vbml0b3JpbmdSZXF1ZXN0Gh8ucHJvdmEudjEuU2V0TW9uaXRvcmluZ1Jlc3BvbnNlIgASZwoURGlzY29ubmVjdE1vbml0b3JpbmcSJS5wcm92YS52MS5EaXNjb25uZWN0TW9uaXRvcmluZ1JlcXVlc3QaJi5wcm92YS52MS5EaXNjb25uZWN0TW9uaXRvcmluZ1Jlc3BvbnNlIgBCPVo7Z2l0aHViLmNvbS9ub211a2Fpa2kvcHJvdmEtb2JzZXJ2ZXIvZ2VuL2dvL3Byb3ZhL3YxO3Byb3ZhdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * Request of AccessService.GetMe.
@@ -357,6 +357,21 @@ export type Agent = Message<"prova.v1.Agent"> & {
    * @generated from field: google.protobuf.Timestamp revoke_time = 8;
    */
   revokeTime?: Timestamp | undefined;
+
+  /**
+   * What the client may do: "builder" (create proofs and evidence) and/or "reviewer"
+   * (review proofs other clients created) (ADR 0043).
+   *
+   * @generated from field: repeated string roles = 9;
+   */
+  roles: string[];
+
+  /**
+   * Whether the caller may change roles (SetAgentRoles): its sponsor or a team owner.
+   *
+   * @generated from field: bool can_edit = 10;
+   */
+  canEdit: boolean;
 };
 
 /**
@@ -386,6 +401,13 @@ export type CreateAgentRequest = Message<"prova.v1.CreateAgentRequest"> & {
    * @generated from field: optional string client = 2;
    */
   client?: string | undefined;
+
+  /**
+   * "builder" and/or "reviewer"; empty means builder.
+   *
+   * @generated from field: repeated string roles = 3;
+   */
+  roles: string[];
 };
 
 /**
@@ -592,6 +614,51 @@ export const RevokeAgentResponseSchema: GenMessage<RevokeAgentResponse> = /*@__P
   messageDesc(file_prova_v1_access, 16);
 
 /**
+ * Request of AccessService.SetAgentRoles.
+ *
+ * @generated from message prova.v1.SetAgentRolesRequest
+ */
+export type SetAgentRolesRequest = Message<"prova.v1.SetAgentRolesRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * "builder" and/or "reviewer"; at least one.
+   *
+   * @generated from field: repeated string roles = 2;
+   */
+  roles: string[];
+};
+
+/**
+ * Describes the message prova.v1.SetAgentRolesRequest.
+ * Use `create(SetAgentRolesRequestSchema)` to create a new message.
+ */
+export const SetAgentRolesRequestSchema: GenMessage<SetAgentRolesRequest> = /*@__PURE__*/
+  messageDesc(file_prova_v1_access, 17);
+
+/**
+ * Response of AccessService.SetAgentRoles.
+ *
+ * @generated from message prova.v1.SetAgentRolesResponse
+ */
+export type SetAgentRolesResponse = Message<"prova.v1.SetAgentRolesResponse"> & {
+  /**
+   * @generated from field: prova.v1.Agent agent = 1;
+   */
+  agent?: Agent | undefined;
+};
+
+/**
+ * Describes the message prova.v1.SetAgentRolesResponse.
+ * Use `create(SetAgentRolesResponseSchema)` to create a new message.
+ */
+export const SetAgentRolesResponseSchema: GenMessage<SetAgentRolesResponse> = /*@__PURE__*/
+  messageDesc(file_prova_v1_access, 18);
+
+/**
  * A long-lived token for CI systems that cannot use OIDC.
  *
  * @generated from message prova.v1.ApiToken
@@ -647,7 +714,7 @@ export type ApiToken = Message<"prova.v1.ApiToken"> & {
  * Use `create(ApiTokenSchema)` to create a new message.
  */
 export const ApiTokenSchema: GenMessage<ApiToken> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 17);
+  messageDesc(file_prova_v1_access, 19);
 
 /**
  * Request of AccessService.CreateApiToken.
@@ -683,7 +750,7 @@ export type CreateApiTokenRequest = Message<"prova.v1.CreateApiTokenRequest"> & 
  * Use `create(CreateApiTokenRequestSchema)` to create a new message.
  */
 export const CreateApiTokenRequestSchema: GenMessage<CreateApiTokenRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 18);
+  messageDesc(file_prova_v1_access, 20);
 
 /**
  * Response of AccessService.CreateApiToken.
@@ -709,7 +776,7 @@ export type CreateApiTokenResponse = Message<"prova.v1.CreateApiTokenResponse"> 
  * Use `create(CreateApiTokenResponseSchema)` to create a new message.
  */
 export const CreateApiTokenResponseSchema: GenMessage<CreateApiTokenResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 19);
+  messageDesc(file_prova_v1_access, 21);
 
 /**
  * Request of AccessService.ListApiTokens.
@@ -724,7 +791,7 @@ export type ListApiTokensRequest = Message<"prova.v1.ListApiTokensRequest"> & {
  * Use `create(ListApiTokensRequestSchema)` to create a new message.
  */
 export const ListApiTokensRequestSchema: GenMessage<ListApiTokensRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 20);
+  messageDesc(file_prova_v1_access, 22);
 
 /**
  * Response of AccessService.ListApiTokens.
@@ -743,7 +810,7 @@ export type ListApiTokensResponse = Message<"prova.v1.ListApiTokensResponse"> & 
  * Use `create(ListApiTokensResponseSchema)` to create a new message.
  */
 export const ListApiTokensResponseSchema: GenMessage<ListApiTokensResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 21);
+  messageDesc(file_prova_v1_access, 23);
 
 /**
  * Request of AccessService.RevokeApiToken.
@@ -762,7 +829,7 @@ export type RevokeApiTokenRequest = Message<"prova.v1.RevokeApiTokenRequest"> & 
  * Use `create(RevokeApiTokenRequestSchema)` to create a new message.
  */
 export const RevokeApiTokenRequestSchema: GenMessage<RevokeApiTokenRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 22);
+  messageDesc(file_prova_v1_access, 24);
 
 /**
  * Response of AccessService.RevokeApiToken.
@@ -777,7 +844,7 @@ export type RevokeApiTokenResponse = Message<"prova.v1.RevokeApiTokenResponse"> 
  * Use `create(RevokeApiTokenResponseSchema)` to create a new message.
  */
 export const RevokeApiTokenResponseSchema: GenMessage<RevokeApiTokenResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 23);
+  messageDesc(file_prova_v1_access, 25);
 
 /**
  * Accepts OIDC tokens from a CI issuer whose claims match.
@@ -834,7 +901,7 @@ export type TrustPolicy = Message<"prova.v1.TrustPolicy"> & {
  * Use `create(TrustPolicySchema)` to create a new message.
  */
 export const TrustPolicySchema: GenMessage<TrustPolicy> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 24);
+  messageDesc(file_prova_v1_access, 26);
 
 /**
  * Request of AccessService.CreateTrustPolicy.
@@ -853,7 +920,7 @@ export type CreateTrustPolicyRequest = Message<"prova.v1.CreateTrustPolicyReques
  * Use `create(CreateTrustPolicyRequestSchema)` to create a new message.
  */
 export const CreateTrustPolicyRequestSchema: GenMessage<CreateTrustPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 25);
+  messageDesc(file_prova_v1_access, 27);
 
 /**
  * Response of AccessService.CreateTrustPolicy.
@@ -879,7 +946,7 @@ export type CreateTrustPolicyResponse = Message<"prova.v1.CreateTrustPolicyRespo
  * Use `create(CreateTrustPolicyResponseSchema)` to create a new message.
  */
 export const CreateTrustPolicyResponseSchema: GenMessage<CreateTrustPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 26);
+  messageDesc(file_prova_v1_access, 28);
 
 /**
  * Request of AccessService.ListTrustPolicies.
@@ -894,7 +961,7 @@ export type ListTrustPoliciesRequest = Message<"prova.v1.ListTrustPoliciesReques
  * Use `create(ListTrustPoliciesRequestSchema)` to create a new message.
  */
 export const ListTrustPoliciesRequestSchema: GenMessage<ListTrustPoliciesRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 27);
+  messageDesc(file_prova_v1_access, 29);
 
 /**
  * Response of AccessService.ListTrustPolicies.
@@ -913,7 +980,7 @@ export type ListTrustPoliciesResponse = Message<"prova.v1.ListTrustPoliciesRespo
  * Use `create(ListTrustPoliciesResponseSchema)` to create a new message.
  */
 export const ListTrustPoliciesResponseSchema: GenMessage<ListTrustPoliciesResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 28);
+  messageDesc(file_prova_v1_access, 30);
 
 /**
  * Request of AccessService.DeleteTrustPolicy.
@@ -932,7 +999,7 @@ export type DeleteTrustPolicyRequest = Message<"prova.v1.DeleteTrustPolicyReques
  * Use `create(DeleteTrustPolicyRequestSchema)` to create a new message.
  */
 export const DeleteTrustPolicyRequestSchema: GenMessage<DeleteTrustPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 29);
+  messageDesc(file_prova_v1_access, 31);
 
 /**
  * Response of AccessService.DeleteTrustPolicy.
@@ -947,7 +1014,7 @@ export type DeleteTrustPolicyResponse = Message<"prova.v1.DeleteTrustPolicyRespo
  * Use `create(DeleteTrustPolicyResponseSchema)` to create a new message.
  */
 export const DeleteTrustPolicyResponseSchema: GenMessage<DeleteTrustPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 30);
+  messageDesc(file_prova_v1_access, 32);
 
 /**
  * A person in the team.
@@ -998,7 +1065,7 @@ export type Member = Message<"prova.v1.Member"> & {
  * Use `create(MemberSchema)` to create a new message.
  */
 export const MemberSchema: GenMessage<Member> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 31);
+  messageDesc(file_prova_v1_access, 33);
 
 /**
  * An open invitation to join the team.
@@ -1046,7 +1113,7 @@ export type Invitation = Message<"prova.v1.Invitation"> & {
  * Use `create(InvitationSchema)` to create a new message.
  */
 export const InvitationSchema: GenMessage<Invitation> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 32);
+  messageDesc(file_prova_v1_access, 34);
 
 /**
  * Request of AccessService.ListMembers.
@@ -1061,7 +1128,7 @@ export type ListMembersRequest = Message<"prova.v1.ListMembersRequest"> & {
  * Use `create(ListMembersRequestSchema)` to create a new message.
  */
 export const ListMembersRequestSchema: GenMessage<ListMembersRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 33);
+  messageDesc(file_prova_v1_access, 35);
 
 /**
  * Response of AccessService.ListMembers.
@@ -1085,7 +1152,7 @@ export type ListMembersResponse = Message<"prova.v1.ListMembersResponse"> & {
  * Use `create(ListMembersResponseSchema)` to create a new message.
  */
 export const ListMembersResponseSchema: GenMessage<ListMembersResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 34);
+  messageDesc(file_prova_v1_access, 36);
 
 /**
  * Request of AccessService.CreateInvitation.
@@ -1111,7 +1178,7 @@ export type CreateInvitationRequest = Message<"prova.v1.CreateInvitationRequest"
  * Use `create(CreateInvitationRequestSchema)` to create a new message.
  */
 export const CreateInvitationRequestSchema: GenMessage<CreateInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 35);
+  messageDesc(file_prova_v1_access, 37);
 
 /**
  * Response of AccessService.CreateInvitation.
@@ -1138,7 +1205,7 @@ export type CreateInvitationResponse = Message<"prova.v1.CreateInvitationRespons
  * Use `create(CreateInvitationResponseSchema)` to create a new message.
  */
 export const CreateInvitationResponseSchema: GenMessage<CreateInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 36);
+  messageDesc(file_prova_v1_access, 38);
 
 /**
  * Request of AccessService.RevokeInvitation.
@@ -1157,7 +1224,7 @@ export type RevokeInvitationRequest = Message<"prova.v1.RevokeInvitationRequest"
  * Use `create(RevokeInvitationRequestSchema)` to create a new message.
  */
 export const RevokeInvitationRequestSchema: GenMessage<RevokeInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 37);
+  messageDesc(file_prova_v1_access, 39);
 
 /**
  * Response of AccessService.RevokeInvitation.
@@ -1172,7 +1239,7 @@ export type RevokeInvitationResponse = Message<"prova.v1.RevokeInvitationRespons
  * Use `create(RevokeInvitationResponseSchema)` to create a new message.
  */
 export const RevokeInvitationResponseSchema: GenMessage<RevokeInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 38);
+  messageDesc(file_prova_v1_access, 40);
 
 /**
  * Request of AccessService.RemoveMember.
@@ -1191,7 +1258,7 @@ export type RemoveMemberRequest = Message<"prova.v1.RemoveMemberRequest"> & {
  * Use `create(RemoveMemberRequestSchema)` to create a new message.
  */
 export const RemoveMemberRequestSchema: GenMessage<RemoveMemberRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 39);
+  messageDesc(file_prova_v1_access, 41);
 
 /**
  * Response of AccessService.RemoveMember.
@@ -1206,7 +1273,7 @@ export type RemoveMemberResponse = Message<"prova.v1.RemoveMemberResponse"> & {
  * Use `create(RemoveMemberResponseSchema)` to create a new message.
  */
 export const RemoveMemberResponseSchema: GenMessage<RemoveMemberResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 40);
+  messageDesc(file_prova_v1_access, 42);
 
 /**
  * Request of AccessService.SetMemberRole.
@@ -1232,7 +1299,7 @@ export type SetMemberRoleRequest = Message<"prova.v1.SetMemberRoleRequest"> & {
  * Use `create(SetMemberRoleRequestSchema)` to create a new message.
  */
 export const SetMemberRoleRequestSchema: GenMessage<SetMemberRoleRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 41);
+  messageDesc(file_prova_v1_access, 43);
 
 /**
  * Response of AccessService.SetMemberRole.
@@ -1247,7 +1314,7 @@ export type SetMemberRoleResponse = Message<"prova.v1.SetMemberRoleResponse"> & 
  * Use `create(SetMemberRoleResponseSchema)` to create a new message.
  */
 export const SetMemberRoleResponseSchema: GenMessage<SetMemberRoleResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 42);
+  messageDesc(file_prova_v1_access, 44);
 
 /**
  * Request of AccessService.UpdateTeam.
@@ -1276,7 +1343,7 @@ export type UpdateTeamRequest = Message<"prova.v1.UpdateTeamRequest"> & {
  * Use `create(UpdateTeamRequestSchema)` to create a new message.
  */
 export const UpdateTeamRequestSchema: GenMessage<UpdateTeamRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 43);
+  messageDesc(file_prova_v1_access, 45);
 
 /**
  * Response of AccessService.UpdateTeam.
@@ -1307,7 +1374,7 @@ export type UpdateTeamResponse = Message<"prova.v1.UpdateTeamResponse"> & {
  * Use `create(UpdateTeamResponseSchema)` to create a new message.
  */
 export const UpdateTeamResponseSchema: GenMessage<UpdateTeamResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 44);
+  messageDesc(file_prova_v1_access, 46);
 
 /**
  * A team's join link.
@@ -1345,7 +1412,7 @@ export type JoinLink = Message<"prova.v1.JoinLink"> & {
  * Use `create(JoinLinkSchema)` to create a new message.
  */
 export const JoinLinkSchema: GenMessage<JoinLink> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 45);
+  messageDesc(file_prova_v1_access, 47);
 
 /**
  * Request of AccessService.GetJoinLink.
@@ -1360,7 +1427,7 @@ export type GetJoinLinkRequest = Message<"prova.v1.GetJoinLinkRequest"> & {
  * Use `create(GetJoinLinkRequestSchema)` to create a new message.
  */
 export const GetJoinLinkRequestSchema: GenMessage<GetJoinLinkRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 46);
+  messageDesc(file_prova_v1_access, 48);
 
 /**
  * Response of AccessService.GetJoinLink.
@@ -1396,7 +1463,7 @@ export type GetJoinLinkResponse = Message<"prova.v1.GetJoinLinkResponse"> & {
  * Use `create(GetJoinLinkResponseSchema)` to create a new message.
  */
 export const GetJoinLinkResponseSchema: GenMessage<GetJoinLinkResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 47);
+  messageDesc(file_prova_v1_access, 49);
 
 /**
  * Request of AccessService.SetJoinLink.
@@ -1433,7 +1500,7 @@ export type SetJoinLinkRequest = Message<"prova.v1.SetJoinLinkRequest"> & {
  * Use `create(SetJoinLinkRequestSchema)` to create a new message.
  */
 export const SetJoinLinkRequestSchema: GenMessage<SetJoinLinkRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 48);
+  messageDesc(file_prova_v1_access, 50);
 
 /**
  * Response of AccessService.SetJoinLink.
@@ -1454,7 +1521,7 @@ export type SetJoinLinkResponse = Message<"prova.v1.SetJoinLinkResponse"> & {
  * Use `create(SetJoinLinkResponseSchema)` to create a new message.
  */
 export const SetJoinLinkResponseSchema: GenMessage<SetJoinLinkResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 49);
+  messageDesc(file_prova_v1_access, 51);
 
 /**
  * A Claude organization the team trusts for auto-connect.
@@ -1487,7 +1554,7 @@ export type TrustedIssuer = Message<"prova.v1.TrustedIssuer"> & {
  * Use `create(TrustedIssuerSchema)` to create a new message.
  */
 export const TrustedIssuerSchema: GenMessage<TrustedIssuer> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 50);
+  messageDesc(file_prova_v1_access, 52);
 
 /**
  * Request of AccessService.ListTrustedIssuers.
@@ -1502,7 +1569,7 @@ export type ListTrustedIssuersRequest = Message<"prova.v1.ListTrustedIssuersRequ
  * Use `create(ListTrustedIssuersRequestSchema)` to create a new message.
  */
 export const ListTrustedIssuersRequestSchema: GenMessage<ListTrustedIssuersRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 51);
+  messageDesc(file_prova_v1_access, 53);
 
 /**
  * Response of AccessService.ListTrustedIssuers.
@@ -1528,7 +1595,7 @@ export type ListTrustedIssuersResponse = Message<"prova.v1.ListTrustedIssuersRes
  * Use `create(ListTrustedIssuersResponseSchema)` to create a new message.
  */
 export const ListTrustedIssuersResponseSchema: GenMessage<ListTrustedIssuersResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 52);
+  messageDesc(file_prova_v1_access, 54);
 
 /**
  * Request of AccessService.AddTrustedIssuer.
@@ -1547,7 +1614,7 @@ export type AddTrustedIssuerRequest = Message<"prova.v1.AddTrustedIssuerRequest"
  * Use `create(AddTrustedIssuerRequestSchema)` to create a new message.
  */
 export const AddTrustedIssuerRequestSchema: GenMessage<AddTrustedIssuerRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 53);
+  messageDesc(file_prova_v1_access, 55);
 
 /**
  * Response of AccessService.AddTrustedIssuer.
@@ -1566,7 +1633,7 @@ export type AddTrustedIssuerResponse = Message<"prova.v1.AddTrustedIssuerRespons
  * Use `create(AddTrustedIssuerResponseSchema)` to create a new message.
  */
 export const AddTrustedIssuerResponseSchema: GenMessage<AddTrustedIssuerResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 54);
+  messageDesc(file_prova_v1_access, 56);
 
 /**
  * Request of AccessService.RemoveTrustedIssuer.
@@ -1585,7 +1652,7 @@ export type RemoveTrustedIssuerRequest = Message<"prova.v1.RemoveTrustedIssuerRe
  * Use `create(RemoveTrustedIssuerRequestSchema)` to create a new message.
  */
 export const RemoveTrustedIssuerRequestSchema: GenMessage<RemoveTrustedIssuerRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 55);
+  messageDesc(file_prova_v1_access, 57);
 
 /**
  * Response of AccessService.RemoveTrustedIssuer.
@@ -1600,7 +1667,7 @@ export type RemoveTrustedIssuerResponse = Message<"prova.v1.RemoveTrustedIssuerR
  * Use `create(RemoveTrustedIssuerResponseSchema)` to create a new message.
  */
 export const RemoveTrustedIssuerResponseSchema: GenMessage<RemoveTrustedIssuerResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 56);
+  messageDesc(file_prova_v1_access, 58);
 
 /**
  * The team's connection to Sancho, which shows how agents use Prova's MCP server.
@@ -1647,7 +1714,7 @@ export type Monitoring = Message<"prova.v1.Monitoring"> & {
  * Use `create(MonitoringSchema)` to create a new message.
  */
 export const MonitoringSchema: GenMessage<Monitoring> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 57);
+  messageDesc(file_prova_v1_access, 59);
 
 /**
  * Request of AccessService.GetMonitoring.
@@ -1662,7 +1729,7 @@ export type GetMonitoringRequest = Message<"prova.v1.GetMonitoringRequest"> & {
  * Use `create(GetMonitoringRequestSchema)` to create a new message.
  */
 export const GetMonitoringRequestSchema: GenMessage<GetMonitoringRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 58);
+  messageDesc(file_prova_v1_access, 60);
 
 /**
  * Response of AccessService.GetMonitoring.
@@ -1690,7 +1757,7 @@ export type GetMonitoringResponse = Message<"prova.v1.GetMonitoringResponse"> & 
  * Use `create(GetMonitoringResponseSchema)` to create a new message.
  */
 export const GetMonitoringResponseSchema: GenMessage<GetMonitoringResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 59);
+  messageDesc(file_prova_v1_access, 61);
 
 /**
  * Request of AccessService.SetMonitoring.
@@ -1723,7 +1790,7 @@ export type SetMonitoringRequest = Message<"prova.v1.SetMonitoringRequest"> & {
  * Use `create(SetMonitoringRequestSchema)` to create a new message.
  */
 export const SetMonitoringRequestSchema: GenMessage<SetMonitoringRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 60);
+  messageDesc(file_prova_v1_access, 62);
 
 /**
  * Response of AccessService.SetMonitoring.
@@ -1742,7 +1809,7 @@ export type SetMonitoringResponse = Message<"prova.v1.SetMonitoringResponse"> & 
  * Use `create(SetMonitoringResponseSchema)` to create a new message.
  */
 export const SetMonitoringResponseSchema: GenMessage<SetMonitoringResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 61);
+  messageDesc(file_prova_v1_access, 63);
 
 /**
  * Request of AccessService.DisconnectMonitoring.
@@ -1757,7 +1824,7 @@ export type DisconnectMonitoringRequest = Message<"prova.v1.DisconnectMonitoring
  * Use `create(DisconnectMonitoringRequestSchema)` to create a new message.
  */
 export const DisconnectMonitoringRequestSchema: GenMessage<DisconnectMonitoringRequest> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 62);
+  messageDesc(file_prova_v1_access, 64);
 
 /**
  * Response of AccessService.DisconnectMonitoring.
@@ -1772,7 +1839,7 @@ export type DisconnectMonitoringResponse = Message<"prova.v1.DisconnectMonitorin
  * Use `create(DisconnectMonitoringResponseSchema)` to create a new message.
  */
 export const DisconnectMonitoringResponseSchema: GenMessage<DisconnectMonitoringResponse> = /*@__PURE__*/
-  messageDesc(file_prova_v1_access, 63);
+  messageDesc(file_prova_v1_access, 65);
 
 /**
  * Identity and credentials of the caller's team.
@@ -1829,6 +1896,17 @@ export const AccessService: GenService<{
     methodKind: "unary";
     input: typeof RevokeAgentRequestSchema;
     output: typeof RevokeAgentResponseSchema;
+  },
+  /**
+   * Sets what an MCP client may do: build (create proofs and evidence), review other
+   * clients' proofs, or both (ADR 0043). People only: its sponsor or a team owner.
+   *
+   * @generated from rpc prova.v1.AccessService.SetAgentRoles
+   */
+  setAgentRoles: {
+    methodKind: "unary";
+    input: typeof SetAgentRolesRequestSchema;
+    output: typeof SetAgentRolesResponseSchema;
   },
   /**
    * The setup prompt for an MCP client, for OAuth sign-in or an agent token. It holds no

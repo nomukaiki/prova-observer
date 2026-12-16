@@ -5,6 +5,8 @@
 //	prova proof create --file F.json   create a proof (and its evidence) from a JSON file
 //	prova upload URL FILE              send a file to an upload from start_upload / CreateUpload
 //	prova init [DIR]                   add the Prova standing rule to CLAUDE.md (and AGENTS.md)
+//	prova review [--lane NAME] [--watch] run a reviewer agent on proofs waiting for review
+//	prova expert check DIR             check a review expert package before sharing it
 //
 // Environment: PROVA_URL (the deployment, e.g. https://prova.example.com), PROVA_TOKEN
 // (an API token or agent token; `login` stores a CI token instead), PROVA_UPLOAD_TOKEN for
@@ -21,9 +23,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -40,7 +44,9 @@ const usage = `usage:
   prova whoami
   prova proof create --file proof.json
   prova upload UPLOAD_URL FILE
-  prova init [DIR]`
+  prova init [DIR]
+  prova review [--proof ID] [--lane NAME] [--app APP] [--watch] [--agent CMD] [--print-prompt]
+  prova expert check DIR`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -69,6 +75,13 @@ func main() {
 		}
 	case "init":
 		err = initRepo(os.Args[2:])
+	case "review":
+		// A watching reviewer runs until it is stopped, not for two hours.
+		rctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		err = review(rctx, os.Args[2:])
+		stop()
+	case "expert":
+		err = expert(os.Args[2:])
 	default:
 		err = errors.New(usage)
 	}

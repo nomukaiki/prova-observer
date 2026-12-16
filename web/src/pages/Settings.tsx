@@ -14,11 +14,59 @@ import {
   Link,
 } from "../components/ui";
 import { useLocation } from "../router";
+import { roleChoices, roleValue } from "../roles";
 import { SideLayout } from "./Proofs";
 import { AgentReady } from "../components/AgentSetup";
 import { SlackSettings } from "../components/Slack";
 import { GitHubAppSettings } from "../components/GitHubApp";
-import type { GetMeResponse } from "../gen/prova/v1/access_pb";
+import type { Agent, GetMeResponse } from "../gen/prova/v1/access_pb";
+
+function AgentRoles({ agent, onChange }: { agent: Agent; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const value = roleValue(agent.roles);
+  const label = roleChoices.find((c) => c.value === value)!.label;
+  if (!agent.canEdit) return <span>{label}</span>;
+  const change = async (next: string) => {
+    const choice = roleChoices.find((c) => c.value === next)!;
+    if (
+      choice.roles.includes("reviewer") &&
+      !agent.roles.includes("reviewer") &&
+      !confirm(
+        `Let ${agent.name} review proofs? Its approvals count like a person's: they post "proof approved" on the pull request and can let your PR workflow mark it ready or merge it. It never reviews a proof it created.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError("");
+    try {
+      await access.setAgentRoles({ id: agent.id, roles: choice.roles });
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <select
+        className="role-select"
+        aria-label={`Role of ${agent.name}`}
+        value={value}
+        disabled={busy}
+        onChange={(e) => change(e.target.value)}
+      >
+        {roleChoices.map((c) => (
+          <option key={c.value} value={c.value}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+      {error && <p className="error-text small">{error}</p>}
+    </>
+  );
+}
 
 function Agents({ me }: { me: GetMeResponse }) {
   const list = useAsync(() => access.listAgents({}), [], ["agents"]);
@@ -58,8 +106,9 @@ function Agents({ me }: { me: GetMeResponse }) {
         <div>
           <h2>MCP clients</h2>
           <p className="muted">
-            AI agents that publish proofs. Each one has its own identity and
-            token.
+            AI agents that publish and review proofs. Each one has its own
+            identity and a role: builders publish proofs, reviewers review
+            other clients' proofs.
           </p>
         </div>
         {active.length > 0 && (
@@ -84,6 +133,7 @@ function Agents({ me }: { me: GetMeResponse }) {
             <thead>
               <tr>
                 <th>Name</th>
+                <th>Role</th>
                 <th>Connected with</th>
                 <th>Sponsor</th>
                 <th>Last used</th>
@@ -94,6 +144,9 @@ function Agents({ me }: { me: GetMeResponse }) {
               {active.map((a) => (
                 <tr key={a.id}>
                   <td className="strong primary">{a.name}</td>
+                  <td data-label="Role">
+                    <AgentRoles agent={a} onChange={list.reload} />
+                  </td>
                   <td data-label="Connected with">
                     {a.source === "oauth" ? "OAuth sign-in" : "token"}
                   </td>

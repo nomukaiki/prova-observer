@@ -21,6 +21,21 @@ import (
 
 const maxCommentBytes = 10000
 
+// Severity and category of review threads (ADR 0043).
+var severityNames = map[provav1.CommentSeverity]string{
+	provav1.CommentSeverity_COMMENT_SEVERITY_BLOCKER: store.SeverityBlocker,
+	provav1.CommentSeverity_COMMENT_SEVERITY_MAJOR:   store.SeverityMajor,
+	provav1.CommentSeverity_COMMENT_SEVERITY_MINOR:   store.SeverityMinor,
+}
+
+var categoryNames = map[provav1.CommentCategory]string{
+	provav1.CommentCategory_COMMENT_CATEGORY_FLOW:          "flow",
+	provav1.CommentCategory_COMMENT_CATEGORY_VISUAL:        "visual",
+	provav1.CommentCategory_COMMENT_CATEGORY_COPY:          "copy",
+	provav1.CommentCategory_COMMENT_CATEGORY_ACCESSIBILITY: "accessibility",
+	provav1.CommentCategory_COMMENT_CATEGORY_OTHER:         "other",
+}
+
 // ListComments implements CommentService.
 func (s *Server) ListComments(ctx context.Context, req *connect.Request[provav1.ListCommentsRequest]) (*connect.Response[provav1.ListCommentsResponse], error) {
 	p := principal(ctx)
@@ -72,6 +87,10 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 		if m.GetEvidenceId() != "" || m.GetPin() != nil || m.GetTimeRange() != nil {
 			return nil, invalid("a reply takes no evidence_id, pin or time_range; they belong to the thread")
 		}
+		if m.GetSeverity() != provav1.CommentSeverity_COMMENT_SEVERITY_UNSPECIFIED || m.GetCategory() != provav1.CommentCategory_COMMENT_CATEGORY_UNSPECIFIED ||
+			m.GetLaneId() != "" || m.GetCriterion() != "" {
+			return nil, invalid("a reply takes no severity, category, lane_id or criterion; they belong to the thread")
+		}
 		if m.GetProofId() != "" && m.GetProofId() != parent.ProofID.String() {
 			return nil, invalid("parent_id is a comment on another proof")
 		}
@@ -85,6 +104,7 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 			return nil, err
 		}
 		c.ProofID = id
+		c.Severity, c.Category = severityNames[m.GetSeverity()], categoryNames[m.GetCategory()]
 		if m.GetEvidenceId() != "" {
 			if c.EvidenceID, err = parseID("evidence_id", m.GetEvidenceId()); err != nil {
 				return nil, err
@@ -109,8 +129,19 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 			c.Timed, c.StartMS, c.EndMS = true, r.GetStartMs(), r.GetEndMs()
 		}
 	}
-	if _, err := s.loadWritable(ctx, c.ProofID.String()); err != nil {
+	pr, err := s.loadWritable(ctx, c.ProofID.String())
+	if err != nil {
 		return nil, err
+	}
+	if m.GetLaneId() != "" || m.GetCriterion() != "" {
+		lane, err := s.proofLane(ctx, pr, m.GetLaneId())
+		if err != nil {
+			return nil, err
+		}
+		if m.GetCriterion() != "" && !lane.HasCriterion(m.GetCriterion()) {
+			return nil, invalid("criterion %q is not one of lane %q's criteria", m.GetCriterion(), lane.Name)
+		}
+		c.LaneID, c.Criterion = lane.ID, m.GetCriterion()
 	}
 	if c.EvidenceID != uuid.Nil {
 		e, err := s.st.GetEvidence(ctx, p.OrgID, c.EvidenceID)
@@ -287,6 +318,10 @@ func (s *Server) toComment(p *auth.Principal, c store.Comment) *provav1.Comment 
 		if c.Timed {
 			out.TimeRange = &provav1.TimeRange{StartMs: c.StartMS, EndMs: c.EndMS}
 		}
+	}
+	out.Severity, out.Category = reverse(severityNames, c.Severity), reverse(categoryNames, c.Category)
+	if c.LaneID != uuid.Nil {
+		out.LaneId, out.Criterion = c.LaneID.String(), c.Criterion
 	}
 	if c.ResolvedAt != nil {
 		out.Resolved, out.ResolveTime = true, tsp(c.ResolvedAt)

@@ -29,8 +29,13 @@ COPY --from=build /out/api /api
 EXPOSE 8080
 ENTRYPOINT ["/api"]
 
+# Static ffmpeg for view_evidence's video frames (engine ADR 0043); it runs in distroless.
+FROM mwader/static-ffmpeg:9.1@sha256:dd09509d8c2152bfa601c8c20e3dd166bde906d37951b9f7e8bbd922267f5ac9 AS ffmpeg
+
 FROM base AS mcp
 COPY --from=build /out/mcp /mcp
+COPY --from=ffmpeg /ffmpeg /usr/local/bin/ffmpeg
+ENV PROVA_FFMPEG=/usr/local/bin/ffmpeg
 EXPOSE 8081
 ENTRYPOINT ["/mcp"]
 

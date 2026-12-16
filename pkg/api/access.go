@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 	"github.com/nomukaiki/prova-observer/pkg/auth"
@@ -44,11 +46,44 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequ
 	return connect.NewResponse(out), nil
 }
 
-func toAgent(a store.Agent) *provav1.Agent {
+func toAgent(p *auth.Principal, a store.Agent) *provav1.Agent {
 	return &provav1.Agent{
 		Id: a.ID.String(), Name: a.Name, Source: a.Source, ClientId: a.ClientID, SponsorEmail: a.SponsorEmail,
 		CreateTime: ts(a.CreatedAt), LastSeenTime: tsp(a.LastSeenAt), RevokeTime: tsp(a.RevokedAt),
+		Roles: a.Roles, CanEdit: a.RevokedAt == nil && canEditAgent(p, a),
 	}
+}
+
+// canEditAgent reports whether p may change an agent's roles: the person who sponsors it,
+// a team owner or the operator (ADR 0043).
+func canEditAgent(p *auth.Principal, a store.Agent) bool {
+	if p == nil || !p.Can(auth.ScopeAdmin) {
+		return false
+	}
+	if p.Kind == auth.KindOperator || p.Role == store.RoleOwner {
+		return true
+	}
+	return p.Kind == auth.KindUser && p.UserID != uuid.Nil && a.SponsorUserID == p.UserID
+}
+
+// agentRoles checks roles for an agent: "builder" and/or "reviewer", each once, in that
+// order; empty means builder.
+func agentRoles(in []string) ([]string, error) {
+	if len(in) == 0 {
+		return []string{store.RoleBuilder}, nil
+	}
+	var out []string
+	for _, r := range []string{store.RoleBuilder, store.RoleReviewer} {
+		if slices.Contains(in, r) {
+			out = append(out, r)
+		}
+	}
+	for _, r := range in {
+		if r != store.RoleBuilder && r != store.RoleReviewer {
+			return nil, invalid("role %q is not builder or reviewer", r)
+		}
+	}
+	return out, nil
 }
 
 func agentName(n string) (string, error) {
@@ -96,27 +131,32 @@ func (s *Server) CreateAgent(ctx context.Context, req *connect.Request[provav1.C
 			return nil, err
 		}
 	}
+	roles, err := agentRoles(req.Msg.GetRoles())
+	if err != nil {
+		return nil, err
+	}
 	tok, err := tokens.New(tokens.Agent)
 	if err != nil {
 		return nil, storeErr(err, "agent")
 	}
-	a, err := s.st.CreateTokenAgent(ctx, p.OrgID, p.UserID, name, tok.PublicID, tok.SecretHash)
+	a, err := s.st.CreateTokenAgent(ctx, p.OrgID, p.UserID, name, tok.PublicID, tok.SecretHash, roles)
 	if err != nil {
 		return nil, storeErr(err, "agent")
 	}
-	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.create", a.ID.String(), map[string]any{"name": name})
-	return connect.NewResponse(&provav1.CreateAgentResponse{Agent: toAgent(a), Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, client, true)}), nil
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.create", a.ID.String(), map[string]any{"name": name, "roles": roles})
+	return connect.NewResponse(&provav1.CreateAgentResponse{Agent: toAgent(p, a), Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, client, true)}), nil
 }
 
 // ListAgents implements AccessService.
 func (s *Server) ListAgents(ctx context.Context, _ *connect.Request[provav1.ListAgentsRequest]) (*connect.Response[provav1.ListAgentsResponse], error) {
-	agents, err := s.st.ListAgents(ctx, principal(ctx).OrgID)
+	p := principal(ctx)
+	agents, err := s.st.ListAgents(ctx, p.OrgID)
 	if err != nil {
 		return nil, storeErr(err, "agents")
 	}
 	out := &provav1.ListAgentsResponse{}
 	for _, a := range agents {
-		out.Agents = append(out.Agents, toAgent(a))
+		out.Agents = append(out.Agents, toAgent(p, a))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -155,6 +195,39 @@ func (s *Server) RevokeAgent(ctx context.Context, req *connect.Request[provav1.R
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.revoke", id.String(), nil)
 	return connect.NewResponse(&provav1.RevokeAgentResponse{}), nil
+}
+
+// SetAgentRoles implements AccessService: what an MCP client may do (ADR 0043). Its sponsor
+// or a team owner may change it.
+func (s *Server) SetAgentRoles(ctx context.Context, req *connect.Request[provav1.SetAgentRolesRequest]) (*connect.Response[provav1.SetAgentRolesResponse], error) {
+	p := principal(ctx)
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	if len(req.Msg.GetRoles()) == 0 {
+		return nil, invalid("give at least one role: builder or reviewer")
+	}
+	roles, err := agentRoles(req.Msg.GetRoles())
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.st.GetAgent(ctx, p.OrgID, id)
+	if err != nil {
+		return nil, storeErr(err, "agent")
+	}
+	if a.RevokedAt != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this MCP client was revoked"))
+	}
+	if !canEditAgent(p, a) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the person who connected this MCP client or a team admin can change its roles"))
+	}
+	if err := s.st.SetAgentRoles(ctx, p.OrgID, id, roles); err != nil {
+		return nil, storeErr(err, "agent")
+	}
+	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.roles", id.String(), map[string]any{"roles": roles})
+	a.Roles = roles
+	return connect.NewResponse(&provav1.SetAgentRolesResponse{Agent: toAgent(p, a)}), nil
 }
 
 func checkScopes(scopes []string) ([]string, error) {

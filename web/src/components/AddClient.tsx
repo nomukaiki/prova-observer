@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { access, date, errorMessage } from "../api";
 import { CopyField, DoneMark, SecretField, openModal } from "./ui";
 import { ClientIcon } from "./ClientIcon";
+import { roleChoices } from "../roles";
 
 /**
  * "Add MCP client": one dialog in two panes. On the left the client (Claude, ChatGPT, the
@@ -320,6 +321,7 @@ function AddApp({ c, mcpUrl }: { c: Client; mcpUrl: string }) {
 /** A named agent token for CI and headless runs. */
 function CreateToken({ c, created, onCreated }: { c: Client; created?: { id: string; name: string; token: string }; onCreated: (a: { id: string; name: string; token: string }) => void }) {
   const [name, setName] = useState(c.id === "other" ? "" : c.name);
+  const [role, setRole] = useState("builder");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (created) {
@@ -337,7 +339,8 @@ function CreateToken({ c, created, onCreated }: { c: Client; created?: { id: str
     setBusy(true);
     setError("");
     try {
-      const res = await access.createAgent({ name: name.trim(), client: c.setup });
+      const roles = roleChoices.find((r) => r.value === role)?.roles ?? ["builder"];
+      const res = await access.createAgent({ name: name.trim(), client: c.setup, roles });
       onCreated({ id: res.agent?.id ?? "", name: res.agent?.name ?? name, token: res.token });
     } catch (err) {
       setError(errorMessage(err));
@@ -352,6 +355,16 @@ function CreateToken({ c, created, onCreated }: { c: Client; created?: { id: str
         <label className="field">
           <span>Token name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={c.id === "other" ? "e.g. Aider, Windsurf, review bot" : `e.g. ${c.name} in CI`} required />
+        </label>
+        <label className="field">
+          <span>Role</span>
+          <select value={role} onChange={(e) => setRole(e.target.value)}>
+            {roleChoices.map((r) => (
+              <option key={r.value} value={r.value} title={r.hint}>
+                {r.label}
+              </option>
+            ))}
+          </select>
         </label>
         <button className="button primary" disabled={busy || !name.trim()}>
           {busy ? "Creating…" : "Create token"}
@@ -411,7 +424,7 @@ export function ConnectClient({ mcpUrl, onClose, onDone, onChange, initial = "cl
 
   const signIn = (
     <>
-      <p className="muted">{signInText(c)} There's no token to copy. Prova adds it as an MCP client sponsored by you.</p>
+      <p className="muted">{signInText(c)} There's no token to copy. Prova adds it as an MCP client sponsored by you, as a builder: make it a reviewer in the list of MCP clients.</p>
       <ul className="scope-chips" aria-label="Access it gets">
         {scopes.map((s) => (
           <li key={s}>✓ {s}</li>

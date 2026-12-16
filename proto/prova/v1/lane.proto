@@ -1,0 +1,149 @@
+syntax = "proto3";
+
+// Review lanes: an application's own kinds of review, and review expert packages that
+// install as lanes (ADR 0044).
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+import "prova/v1/comment.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// Manages an application's review lanes. Anyone who can read the app reads its lanes
+// (reviewer agents fetch their brief here); people who edit the app change them.
+service ReviewLaneService {
+  // Lists an application's lanes in order.
+  rpc ListReviewLanes(ListReviewLanesRequest) returns (ListReviewLanesResponse) {}
+  // Returns one lane.
+  rpc GetReviewLane(GetReviewLaneRequest) returns (GetReviewLaneResponse) {}
+  // Creates a lane (no id) or changes one.
+  rpc SaveReviewLane(SaveReviewLaneRequest) returns (SaveReviewLaneResponse) {}
+  // Deletes a lane. Proofs keep the verdicts they already have.
+  rpc DeleteReviewLane(DeleteReviewLaneRequest) returns (DeleteReviewLaneResponse) {}
+  // Reads a review expert package from GitHub and returns the lane it would make, without
+  // saving anything.
+  rpc PreviewExpert(PreviewExpertRequest) returns (PreviewExpertResponse) {}
+  // Installs a review expert package from GitHub as a new lane, or onto an existing lane
+  // (upgrading it: the lane's name, required and sign-off settings and reviewers are kept).
+  rpc InstallExpert(InstallExpertRequest) returns (InstallExpertResponse) {}
+}
+
+// One thing a lane checks.
+message ReviewCriterion {
+  // Short and stable, e.g. "contrast"; letters, digits, '-' and '_'.
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  // The severity and category a review item about it usually gets.
+  CommentSeverity severity = 4;
+  CommentCategory category = 5;
+}
+
+// The review expert package a lane was installed from.
+message ExpertSource {
+  // Where it was fetched: github.com/owner/repo[/dir][@ref].
+  string location = 1;
+  string name = 2;
+  string version = 3;
+  // The git commit or ref fetched.
+  string ref = 4;
+  // sha256 of the package's files.
+  string digest = 5;
+  string license = 6;
+  string homepage = 7;
+  // The team changed the lane after installing it.
+  bool modified = 8;
+}
+
+// A review lane of an application.
+message ReviewLane {
+  string id = 1;
+  string application_id = 2;
+  string name = 3;
+  string description = 4;
+  // What reviewers in the lane look at and how they judge it, in Markdown: the expertise
+  // and the team's context. At most 200,000 characters.
+  string instructions = 5;
+  repeated ReviewCriterion criteria = 6;
+  // Every required lane must approve before the proof is approved.
+  bool required = 7;
+  // "any": an agent's or a person's verdict settles the lane. "person": an agent may give a
+  // first verdict; a person confirms it.
+  string sign_off = 8;
+  // Reviewer MCP clients that may review in the lane; empty means any reviewer client.
+  repeated string reviewer_ids = 9;
+  // Set when the lane was installed from a review expert package.
+  ExpertSource source = 10;
+  google.protobuf.Timestamp create_time = 11;
+  google.protobuf.Timestamp update_time = 12;
+}
+
+// Request of ReviewLaneService.ListReviewLanes.
+message ListReviewLanesRequest {
+  // The application's id or name.
+  string application = 1;
+}
+
+// Response of ReviewLaneService.ListReviewLanes.
+message ListReviewLanesResponse {
+  repeated ReviewLane lanes = 1;
+}
+
+// Request of ReviewLaneService.GetReviewLane.
+message GetReviewLaneRequest {
+  string id = 1;
+}
+
+// Response of ReviewLaneService.GetReviewLane.
+message GetReviewLaneResponse {
+  ReviewLane lane = 1;
+}
+
+// Request of ReviewLaneService.SaveReviewLane.
+message SaveReviewLaneRequest {
+  // With an id, the lane to change; without, a new lane of application_id. source is
+  // ignored (installing sets it).
+  ReviewLane lane = 1;
+}
+
+// Response of ReviewLaneService.SaveReviewLane.
+message SaveReviewLaneResponse {
+  ReviewLane lane = 1;
+}
+
+// Request of ReviewLaneService.DeleteReviewLane.
+message DeleteReviewLaneRequest {
+  string id = 1;
+}
+
+// Response of ReviewLaneService.DeleteReviewLane.
+message DeleteReviewLaneResponse {}
+
+// Request of ReviewLaneService.PreviewExpert.
+message PreviewExpertRequest {
+  // github.com/owner/repo[/dir][@ref]; the default branch when no ref is given.
+  string location = 1;
+}
+
+// Response of ReviewLaneService.PreviewExpert.
+message PreviewExpertResponse {
+  // The lane it would make (no id).
+  ReviewLane lane = 1;
+  // What the expert says it needs to look at: "screenshot", "video", "http", "log".
+  repeated string evidence = 2;
+}
+
+// Request of ReviewLaneService.InstallExpert.
+message InstallExpertRequest {
+  // The application's id or name.
+  string application = 1;
+  // github.com/owner/repo[/dir][@ref].
+  string location = 2;
+  // Install onto this lane instead of creating one.
+  string lane_id = 3;
+}
+
+// Response of ReviewLaneService.InstallExpert.
+message InstallExpertResponse {
+  ReviewLane lane = 1;
+}

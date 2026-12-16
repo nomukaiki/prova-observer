@@ -42,7 +42,7 @@ var procedureScopes = map[string]string{
 	"MoveProofs":        auth.ScopeProofsWrite,
 	"LinkPullRequest":   auth.ScopeProofsWrite,
 	"UnlinkPullRequest": auth.ScopeProofsWrite,
-	// People only (reviews.go): agents read reviews but never give them (ADR 0024).
+	// People, and agents with the reviewer role (reviews.go, ADR 0043).
 	"ReviewProof": auth.ScopeProofsWrite,
 	"CloseProof":  auth.ScopeProofsWrite,
 	"PostHandoff": auth.ScopeProofsWrite,
@@ -94,6 +94,15 @@ var procedureScopes = map[string]string{
 	"SetMonitoring":        auth.ScopeAdmin,
 	"DisconnectMonitoring": auth.ScopeAdmin,
 
+	// Review lanes (ADR 0044): anyone who reads the app reads its lanes (reviewer agents
+	// fetch their brief); people who edit the app change them (lanes.go).
+	"ListReviewLanes":  auth.ScopeProofsRead,
+	"GetReviewLane":    auth.ScopeProofsRead,
+	"SaveReviewLane":   auth.ScopeAdmin,
+	"DeleteReviewLane": auth.ScopeAdmin,
+	"PreviewExpert":    auth.ScopeAdmin,
+	"InstallExpert":    auth.ScopeAdmin,
+
 	// Slack (ADR 0026): people only; slack.go checks who may change what.
 	"GetSlackSettings":        auth.ScopeAdmin,
 	"ListSlackChannels":       auth.ScopeAdmin,
@@ -101,6 +110,36 @@ var procedureScopes = map[string]string{
 	"UpdateSlackSubscription": auth.ScopeAdmin,
 	"RemoveSlackSubscription": auth.ScopeAdmin,
 	"DisconnectSlack":         auth.ScopeAdmin,
+}
+
+// roleOfMethod maps RPC method names to the role an agent needs for them (ADR 0043):
+// builders create and change proofs and evidence, reviewers review. Methods not listed
+// need no role (reading, comments). People, CI and API tokens have no roles.
+var roleOfMethod = map[string]string{
+	"CreateProof":       auth.RoleBuilder,
+	"UpdateProof":       auth.RoleBuilder,
+	"SetProofStatus":    auth.RoleBuilder,
+	"DeleteProof":       auth.RoleBuilder,
+	"RestoreProof":      auth.RoleBuilder,
+	"MoveProofs":        auth.RoleBuilder,
+	"LinkPullRequest":   auth.RoleBuilder,
+	"UnlinkPullRequest": auth.RoleBuilder,
+	"ConnectRepository": auth.RoleBuilder,
+	"AddEvidence":       auth.RoleBuilder,
+	"CreateUpload":      auth.RoleBuilder,
+	"SetVideoMarkers":   auth.RoleBuilder,
+	"DeleteEvidence":    auth.RoleBuilder,
+
+	"ReviewProof": auth.RoleReviewer,
+}
+
+var roleWords = map[string]string{
+	auth.RoleBuilder:  "build (create proofs and evidence)",
+	auth.RoleReviewer: "review proofs",
+}
+
+func requiredRole(procedure string) string {
+	return roleOfMethod[procedure[strings.LastIndex(procedure, "/")+1:]]
 }
 
 func requiredScope(procedure string) string {
@@ -121,6 +160,10 @@ func scopeInterceptor() connect.UnaryInterceptorFunc {
 			}
 			if scope := requiredScope(req.Spec().Procedure); scope != "" && !p.Can(scope) {
 				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this needs the "+scope+" scope"))
+			}
+			if role := requiredRole(req.Spec().Procedure); role != "" && !p.HasRole(role) {
+				return nil, connect.NewError(connect.CodePermissionDenied, errors.New(
+					"this MCP client may not "+roleWords[role]+": a person can give it the "+role+" role in Prova under Settings > MCP clients"))
 			}
 			return next(ctx, req)
 		}

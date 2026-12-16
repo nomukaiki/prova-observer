@@ -41,9 +41,10 @@ service ProofService {
   // UI marks it viewed. Agents and tokens have no viewed state.
   rpc SetProofsViewed(SetProofsViewedRequest) returns (SetProofsViewedResponse) {}
   // Approves a proof, requests changes or rejects it, or clears its review (ADR 0024).
-  // People only: agents read reviews but never give them. A reviewed proof no longer
-  // changes; an agent answers requested changes or a rejection with a new proof that
-  // supersedes it (CreateProofRequest.supersedes).
+  // People, and MCP clients with the reviewer role (ADR 0043), which never review a proof
+  // they created and never clear a review. An approval needs every blocker thread resolved.
+  // A reviewed proof no longer changes; an agent answers requested changes or a rejection
+  // with a new proof that supersedes it (CreateProofRequest.supersedes).
   rpc ReviewProof(ReviewProofRequest) returns (ReviewProofResponse) {}
   // Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
   // Closed folder whatever its pull requests say. Closing is separate from review. People only.
@@ -55,7 +56,7 @@ service ProofService {
   rpc PostHandoff(PostHandoffRequest) returns (PostHandoffResponse) {}
 }
 
-// A person's verdict on a proof.
+// A reviewer's verdict on a proof.
 enum ReviewVerdict {
   // Not reviewed.
   REVIEW_VERDICT_UNSPECIFIED = 0;
@@ -216,6 +217,31 @@ message Proof {
   // Posting the hand-off on pull requests for the current review (ADR 0031); GetProof only,
   // and only for a reviewed proof (approved, changes requested or rejected).
   ProofHandoff handoff = 33;
+  // Which round of review this is: 1, or one more than the proof it supersedes (ADR 0043).
+  int32 round = 34;
+  // Open threads marked blocker (ADR 0043); an approval needs none.
+  int32 open_blocker_count = 35;
+  // Where the proof stands in each review lane of its app (ADR 0044); GetProof only, empty
+  // when the app has no lanes.
+  repeated ProofLane lanes = 36;
+}
+
+// Where a proof stands in one review lane (ADR 0044).
+message ProofLane {
+  string lane_id = 1;
+  string name = 2;
+  bool required = 3;
+  // "any" or "person": who settles the lane.
+  string sign_off = 4;
+  // "waiting" (no verdict yet), "awaiting_sign_off" (an agent's verdict waits for a
+  // person), or the verdict that settles the lane: "approved", "changes_requested",
+  // "rejected".
+  string state = 5;
+  // The agent's and the person's verdict in the lane, when given.
+  ProofReview agent_review = 6;
+  ProofReview person_review = 7;
+  // Open blocker threads from this lane; the lane is not approved while there are any.
+  int32 open_blocker_count = 8;
 }
 
 // The hand-off for the coding agent, posted as a comment on a proof's pull requests.
@@ -490,6 +516,10 @@ message ReviewProofRequest {
   ReviewVerdict verdict = 2;
   // What should change, for the agent that answers a rejection. At most 4000 bytes.
   string note = 3;
+  // A review lane of the proof's app (ADR 0044): the verdict is given in that lane, and the
+  // proof gets its own once every required lane is settled. Agents must name one when the
+  // app has lanes; a person who leaves it empty gives the proof its verdict directly.
+  string lane_id = 4;
 }
 
 // Response of ProofService.ReviewProof.

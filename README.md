@@ -101,26 +101,46 @@ short-lived API token and calls the same API the UI and CLI use. See
 
 ## MCP tools
 
+Each MCP client has roles, set under Settings > MCP clients: a **builder** publishes proofs,
+a **reviewer** reviews proofs other clients built (it never reviews its own), or both. The
+server lists only the tools of the client's roles and the API refuses the rest
+([ADR 0043](docs/adr/0043-builder-and-reviewer-agents.md)). Builder tools are marked B,
+reviewer tools R; the rest are for both.
+
 | Tool | What it does |
 |---|---|
-| `create_proof` | New proof: title, steps, expected/actual result, environment, linked PRs; `supersedes` replaces a reviewed proof |
-| `update_proof` | Change text, steps, environment or commit (not once a person reviewed the proof) |
-| `set_proof_status` | passed / failed / blocked / draft, with warnings about gaps |
-| `add_evidence` | Note, log, HTTP exchange, or a file up to 8 MiB (base64) |
-| `start_upload` | Resumable (tus) upload for large screenshots, videos, logs, files |
-| `get_upload_status` | Bytes received and readiness of an upload |
-| `link_pull_request` | Link or unlink a proof and a GitHub pull request |
+| `create_proof` (B) | New proof: title, steps, expected/actual result, environment, linked PRs; `supersedes` replaces a reviewed proof |
+| `update_proof` (B) | Change text, steps, environment or commit (not once the proof is reviewed) |
+| `set_proof_status` (B) | passed / failed / blocked / draft, with warnings about gaps |
+| `add_evidence` (B) | Note, log, HTTP exchange, or a file up to 8 MiB (base64) |
+| `start_upload` (B) | Resumable (tus) upload for large screenshots, videos, logs, files |
+| `get_upload_status` (B) | Bytes received and readiness of an upload |
+| `link_pull_request` (B) | Link or unlink a proof and a GitHub pull request |
 | `list_proofs` | Proofs by repository, pull request, status or review (approved, changes requested, rejected, none) |
 | `get_proof` | One proof with steps, links, evidence (15-minute download links), review and replacements |
-| `connect_repository` | Connect the repository to a Prova application at setup (never moves it from another app) |
+| `connect_repository` (B) | Connect the repository to a Prova application at setup (never moves it from another app) |
 | `list_repositories` | Repositories with proofs and whether the GitHub App is installed |
 | `list_comments` | A proof's review comments, with the screenshot and point each is pinned to |
 | `reply_to_comment` | Reply to a comment thread, optionally resolving it |
 | `resolve_comment` | Resolve or reopen a comment thread |
-| `add_comment` | Start a comment thread, optionally pinned to a point on a screenshot |
+| `add_comment` | Start a comment thread, optionally pinned to a point on a screenshot, with a severity and category |
+| `set_video_markers` (B) | Where each step starts in a video |
+| `wait_for_review` (B) | Wait up to 50 seconds for a reviewer's verdict on a proof |
+| `view_evidence` | A screenshot (tall pages in parts, or a zoomed region) or video frames, as images |
+| `review_proof` (R) | Approve, request changes or reject, with items: severity (blocker, major, minor) and category (flow, visual, copy, accessibility); in a review lane with its criteria |
+| `list_review_lanes` | An app's review lanes (design, legal, anything the team names) with their criteria |
+| `get_review_lane` | One lane with its full instructions: the brief a reviewer follows |
+| `list_review_queue` (R) | Proofs waiting for your review, with the lanes you may still review in |
 
-Also a `prova://proofs/{id}` resource and the `prove_change`, `address_comments` and
-`address_rejection` prompts.
+**Review lanes and review experts** (ADR 0044): an app's lanes each give a proof a verdict, and
+the proof is approved once every required lane approves. A lane can be installed from a
+review expert package on GitHub (`expert.yaml` + `SKILL.md`; see `docs/review-experts.md` and
+the packages in `experts/`). `prova review --lane NAME [--watch]` runs a reviewer agent
+headless (Claude Code by default, any agent with `--agent`), and `prova expert check DIR`
+checks a package before you share it.
+
+Also a `prova://proofs/{id}` resource, the builder's `prove_change`, `address_comments` and
+`address_rejection` prompts and the reviewer's `review_proof` prompt.
 
 ## Repository layout
 
@@ -128,6 +148,7 @@ Also a `prova://proofs/{id}` resource and the `prove_change`, `address_comments`
 |---|---|
 | `proto/` | API definition (protobuf, Connect/gRPC) — source of truth |
 | `cmd/` | `api`, `mcp`, `worker`, `migrate`, `seed`, `prova` (CLI) |
+| `experts/` | Review expert packages that install as review lanes |
 | `pkg/` | Importable packages: store, api, mcpserver, auth, oauth, blob, github, worker, setup, proofcheck |
 | `web/` | React + TypeScript UI |
 | `skills/prova/` | Drop-in agent skill (also served at `/setup/skill.md`) |

@@ -1,0 +1,45 @@
+apiVersion: prova.observer/expert/v1
+name: ux-copy
+title: UX copy
+version: 1.0.0
+description: >-
+  Checks the words in a change: plain language, consistent terms, helpful errors and empty
+  states, buttons that say what they do, and no jargon or blame.
+authors: [Prova]
+license: Apache-2.0
+homepage: https://github.com/nomukaiki/prova-observer/tree/main/experts/ux-copy
+evidence: [screenshot, video]
+criteria:
+  - id: plain-language
+    title: Plain, short words
+    description: Sentences a newcomer understands on first read; no internal names, codes or jargon.
+    severity: minor
+    category: copy
+  - id: actions
+    title: Buttons and links say what happens
+    description: Verb-first labels ("Save changes", "Delete proof"), never "OK", "Submit" or "Click here" alone.
+    severity: major
+    category: copy
+  - id: errors
+    title: Errors explain what happened and what to do
+    description: Say what went wrong in human terms and the next step; never blame the person or show raw error codes alone.
+    severity: major
+    category: copy
+  - id: empty-states
+    title: Empty states help the person start
+    description: An empty list says what will appear there and offers the first action.
+    severity: minor
+    category: copy
+  - id: consistency
+    title: The same thing has the same name everywhere
+    description: Terms, capitalisation (sentence case) and tone match the rest of the product.
+    severity: minor
+    category: copy
+  - id: truncation
+    title: No cut-off or overflowing text
+    description: Labels, titles and numbers fit their space at the sizes shown.
+    severity: major
+    category: visual
+lane:
+  required: false
+  sign_off: any

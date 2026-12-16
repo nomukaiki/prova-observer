@@ -134,7 +134,7 @@ func (a *Authenticator) agent(ctx context.Context, org, id uuid.UUID, scopes []s
 	if ag.OrgID != org {
 		return nil, nil
 	}
-	return &Principal{Kind: KindAgent, ID: ag.ID.String(), AgentID: ag.ID, UserID: ag.SponsorUserID, OrgID: ag.OrgID, Name: AgentName(ag), Scopes: scopes}, nil
+	return &Principal{Kind: KindAgent, ID: ag.ID.String(), AgentID: ag.ID, UserID: ag.SponsorUserID, OrgID: ag.OrgID, Name: AgentName(ag), Scopes: scopes, Roles: ag.Roles}, nil
 }
 
 // AgentName is how an agent is named on what it does: "Claude (for Ana Lima)". The name is

@@ -182,6 +182,11 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 	if out.Handoff, err = s.toHandoff(ctx, pr); err != nil {
 		return nil, storeErr(err, "proof")
 	}
+	views, err := s.proofLanes(ctx, pr)
+	if err != nil {
+		return nil, storeErr(err, "lanes")
+	}
+	out.Lanes = toProofLanes(views)
 	return out, nil
 }
 

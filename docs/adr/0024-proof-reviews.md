@@ -1,6 +1,6 @@
 # 0024. Reviewing and closing proofs; new proofs supersede reviewed ones
 
-Status: Accepted (2026-12-11, revised 2026-12-12)
+Status: Accepted (2026-12-11, revised 2026-12-12); agents with the reviewer role review too since ADR 0043
 
 ## Context
 A reviewer reading a proof had its actions only in the top right corner, and nothing to say

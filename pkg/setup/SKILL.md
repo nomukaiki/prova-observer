@@ -90,8 +90,9 @@ address the comments on a proof ("Use Prova to read the review comments on proof
 
 ## Reviewed proofs
 
-People review proofs in Prova, as on a pull request; `get_proof` and `list_proofs` show
-`review` (`verdict`, `reviewer`, `note`). `approved` needs nothing; `changes_requested` means
+People review proofs in Prova, as on a pull request, and so can another agent connected as a
+reviewer; `get_proof` and `list_proofs` show `review` (`verdict`, `reviewer`,
+`reviewer_kind`, `note`) and `round` (1, or one more than the proof it supersedes). `approved` needs nothing; `changes_requested` means
 the code needs work; `rejected` means the proof does not show the change works (wrong
 scenario, missing or unconvincing evidence). A reviewed proof never changes: `update_proof`,
 `set_proof_status` and `add_evidence` refuse it. Closing a proof (`closed`) is separate from
@@ -108,8 +109,47 @@ working on (it starts with `<!-- prova:handoff -->` and is posted by Prova's Git
 4. `resolve_comment` on the reviewed proof's threads you addressed (reply only when you
    disagree or cannot do what it asks), and refresh the pull request's `## Proof` section.
 
-The same comment is posted when a person approves a proof ("Prova: proof approved"): then
+The same comment is posted when a proof is approved ("Prova: proof approved"): then
 there is nothing to change for that proof, unless it names open review comments.
+
+Review comments can carry a `severity` (`blocker`, `major`, `minor`) and a `category`
+(`flow`, `visual`, `copy`, `accessibility`, `other`): fix blockers first, then major, then
+minor. A proof cannot be approved while blocker threads are open (`open_blockers`). When a
+reviewer agent reviews your proofs, call `wait_for_review` after `set_proof_status`: it
+waits up to 50 seconds and returns the verdict, or `waiting` (call it again).
+
+## Reviewing proofs (reviewer role)
+
+An MCP client has roles, set in Prova under Settings > MCP clients: a builder publishes
+proofs, a reviewer reviews them. Prova lists only the tools of your roles. You never review a
+proof your own client created. When you are the reviewer:
+
+1. `list_proofs` with `review: "none"` (and the repository, pull request or app you were
+   given) to find proofs waiting, then `get_proof` for the scenario, evidence and `round`.
+   On a later round, check the items on the proof it supersedes were really addressed
+   (`list_comments` with `include_resolved`).
+2. `view_evidence` on each screenshot (and video frames at the step markers) to look at the
+   pixels yourself; give `region` to zoom in on text, alignment or focus states.
+3. `review_proof` with `verdict` (`approved`, `changes_requested` or `rejected`), a short
+   `note`, and one item per problem with `severity`, `category` and the spot (`evidence_id`
+   with `x`, `y`) or video stretch (`from_seconds`, `to_seconds`) it is about. Approve only
+   when nothing blocks the change. Past round 3, list what is left and let a person decide
+   rather than starting another round over minor items.
+
+### Review lanes
+
+An app can have review lanes: its own kinds of review (design, accessibility, legal or
+anything the team names), each with criteria and instructions. `list_review_lanes` shows
+them; `proof.lanes` shows where a proof stands in each.
+
+- Building: read the lanes' criteria before you prove a change and cover them in the
+  evidence (for example a video of keyboard use when an accessibility lane checks it).
+- Reviewing: `list_review_queue` (with `lane` when you review in one) lists proofs waiting
+  for you. Read the lane's brief with `get_review_lane` and follow it, judge only that
+  lane's criteria, and pass `lane` to `review_proof`, with the `criterion` id on each item.
+  The proof gets its verdict once every required lane is settled; a required lane that asks
+  for changes sends it back at once. A lane with `sign_off: person` waits for a person to
+  confirm your verdict.
 
 ## Rules
 

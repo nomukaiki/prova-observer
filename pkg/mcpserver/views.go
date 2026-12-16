@@ -73,15 +73,46 @@ type proofView struct {
 	Evidence         []evidenceView `json:"evidence,omitempty"`
 	EvidenceCount    int            `json:"evidence_count"`
 	OpenComments     int            `json:"open_comments,omitempty"`
-	UpdatedAt        string         `json:"updated_at,omitempty"`
-	// Review is a person's approval or rejection; a reviewed proof no longer changes.
+	// OpenBlockers counts open review items marked blocker (ADR 0043).
+	OpenBlockers int `json:"open_blockers,omitempty"`
+	// Round is which round of review this is: 1, or one more than the proof it supersedes.
+	Round     int    `json:"round,omitempty"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+	// Review is a reviewer's verdict (a person's or a reviewer agent's); a reviewed proof
+	// no longer changes.
 	Review       *reviewView `json:"review,omitempty"`
 	Supersedes   *refView    `json:"supersedes,omitempty"`
 	SupersededBy []refView   `json:"superseded_by,omitempty"`
+	// Lanes is where the proof stands in each review lane of its app (ADR 0044).
+	Lanes []laneStateView `json:"lanes,omitempty"`
 	// Closed is set when a person closed the proof (separate from review).
 	Closed *closedView `json:"closed,omitempty"`
 	// NextStep says what to do with a proof a person sent back that no proof replaces yet.
 	NextStep string `json:"next_step,omitempty"`
+}
+
+type laneStateView struct {
+	LaneID   string `json:"lane_id"`
+	Name     string `json:"name"`
+	Required bool   `json:"required"`
+	// State is waiting, awaiting_sign_off (an agent's verdict waits for a person), approved,
+	// changes_requested or rejected.
+	State        string      `json:"state"`
+	AgentReview  *reviewView `json:"agent_review,omitempty"`
+	PersonReview *reviewView `json:"person_review,omitempty"`
+	OpenBlockers int         `json:"open_blockers,omitempty"`
+}
+
+func viewReview(r *provav1.ProofReview) *reviewView {
+	if r == nil {
+		return nil
+	}
+	v := &reviewView{Verdict: enumName(r.GetVerdict().String(), "REVIEW_VERDICT_"), Reviewer: r.GetReviewer().GetDisplayName(), Note: r.GetNote(),
+		ReviewerKind: enumName(r.GetReviewer().GetKind().String(), "AUTHOR_KIND_")}
+	if t := r.GetReviewTime(); t != nil {
+		v.ReviewedAt = t.AsTime().UTC().Format("2006-01-02T15:04:05Z")
+	}
+	return v
 }
 
 type closedView struct {
@@ -90,10 +121,12 @@ type closedView struct {
 }
 
 type reviewView struct {
-	Verdict    string `json:"verdict"`
-	Reviewer   string `json:"reviewer,omitempty"`
-	ReviewedAt string `json:"reviewed_at,omitempty"`
-	Note       string `json:"note,omitempty"`
+	Verdict  string `json:"verdict"`
+	Reviewer string `json:"reviewer,omitempty"`
+	// ReviewerKind is "user" (a person) or "agent" (a reviewer MCP client).
+	ReviewerKind string `json:"reviewer_kind,omitempty"`
+	ReviewedAt   string `json:"reviewed_at,omitempty"`
+	Note         string `json:"note,omitempty"`
 }
 
 type refView struct {
@@ -154,6 +187,7 @@ func viewProof(p *provav1.Proof) proofView {
 		Environment: enumName(p.GetEnvironment().GetKind().String(), "ENVIRONMENT_KIND_"), EnvironmentURL: p.GetEnvironment().GetUrl(),
 		EnvironmentLabel: p.GetEnvironment().GetLabel(), CommitSHA: p.GetCommitSha(), App: p.GetApp(), Author: p.GetAuthor().GetDisplayName(),
 		EvidenceCount: int(p.GetEvidenceCount()), OpenComments: int(p.GetOpenCommentCount()),
+		OpenBlockers: int(p.GetOpenBlockerCount()), Round: int(p.GetRound()),
 	}
 	if t := p.GetUpdateTime(); t != nil {
 		v.UpdatedAt = t.AsTime().UTC().Format("2006-01-02T15:04:05Z")
@@ -167,12 +201,7 @@ func viewProof(p *provav1.Proof) proofView {
 	for _, e := range p.GetEvidence() {
 		v.Evidence = append(v.Evidence, viewEvidence(e))
 	}
-	if r := p.GetReview(); r != nil {
-		v.Review = &reviewView{Verdict: enumName(r.GetVerdict().String(), "REVIEW_VERDICT_"), Reviewer: r.GetReviewer().GetDisplayName(), Note: r.GetNote()}
-		if t := r.GetReviewTime(); t != nil {
-			v.Review.ReviewedAt = t.AsTime().UTC().Format("2006-01-02T15:04:05Z")
-		}
-	}
+	v.Review = viewReview(p.GetReview())
 	if r := p.GetSupersedes(); r != nil {
 		x := viewRef(r)
 		v.Supersedes = &x
@@ -182,6 +211,10 @@ func viewProof(p *provav1.Proof) proofView {
 	}
 	if t := p.GetCloseTime(); t != nil {
 		v.Closed = &closedView{By: p.GetClosedBy().GetDisplayName(), At: t.AsTime().UTC().Format("2006-01-02T15:04:05Z")}
+	}
+	for _, l := range p.GetLanes() {
+		v.Lanes = append(v.Lanes, laneStateView{LaneID: l.GetLaneId(), Name: l.GetName(), Required: l.GetRequired(), State: l.GetState(),
+			AgentReview: viewReview(l.GetAgentReview()), PersonReview: viewReview(l.GetPersonReview()), OpenBlockers: int(l.GetOpenBlockerCount())})
 	}
 	v.NextStep = sentBackNextStep(p)
 	return v
@@ -213,7 +246,7 @@ var dataSources = map[string]provav1.DataSource{
 	"unknown": provav1.DataSource_DATA_SOURCE_UNSPECIFIED,
 }
 
-// sentBackNextStep tells the agent how to answer a proof a person sent back (changes
+// sentBackNextStep tells the agent how to answer a proof a reviewer sent back (changes
 // requested or rejected), so a short hand-off ("read the review with get_proof") is enough.
 // Empty for other proofs and for proofs a newer proof already replaces.
 func sentBackNextStep(p *provav1.Proof) string {
@@ -231,7 +264,11 @@ func sentBackNextStep(p *provav1.Proof) string {
 		if n == 1 {
 			s = ""
 		}
-		comments = fmt.Sprintf(" Read the %d open review comment%s with list_comments and address each.", n, s)
+		comments = fmt.Sprintf(" Read the %d open review comment%s with list_comments and address each", n, s)
+		if b := p.GetOpenBlockerCount(); b > 0 {
+			comments += fmt.Sprintf(", the %d blocker(s) first, then major, then minor items", b)
+		}
+		comments += "."
 		reply = " Resolve each comment you addressed (resolve_comment); reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something."
 	}
 	return fmt.Sprintf("This proof was sent back: %s.%s A reviewed proof never changes, so prove it again with create_proof and supersedes %q (it keeps the app and pull requests), fresh evidence and set_proof_status.%s Then refresh the pull request's Proof section (get_pull_request_section).",

@@ -190,7 +190,7 @@ func run(ctx context.Context, agentName string) error {
 		if err != nil {
 			return err
 		}
-		if _, err := st.CreateTokenAgent(ctx, org.ID, uuid.Nil, agentName, tok.PublicID, tok.SecretHash); err != nil {
+		if _, err := st.CreateTokenAgent(ctx, org.ID, uuid.Nil, agentName, tok.PublicID, tok.SecretHash, nil); err != nil {
 			return err
 		}
 		public := config.String("PROVA_PUBLIC_URL", "http://localhost:8080")
