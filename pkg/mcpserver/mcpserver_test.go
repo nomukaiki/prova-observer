@@ -39,7 +39,7 @@ func TestCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"create_proof", "update_proof", "set_proof_status", "add_evidence", "start_upload", "set_video_markers", "get_upload_status", "link_pull_request", "list_proofs", "get_proof", "get_pull_request_section", "connect_repository", "get_workflow", "list_repositories", "list_comments", "reply_to_comment", "resolve_comment", "add_comment",
-		"review_proof", "wait_for_review", "view_evidence"}
+		"review_proof", "wait_for_review", "view_evidence", "list_review_lanes", "get_review_lane", "list_review_queue"}
 	got := map[string]*mcp.Tool{}
 	for _, tool := range res.Tools {
 		got[tool.Name] = tool
@@ -96,7 +96,7 @@ func toolNames(t *testing.T, roles []string) (map[string]bool, map[string]bool, 
 // TestRoles checks that each role sees only its tools (ADR 0043).
 func TestRoles(t *testing.T) {
 	tools, prompts, instr := toolNames(t, []string{"builder"})
-	if tools["review_proof"] || prompts["review_proof"] || !tools["create_proof"] || !tools["wait_for_review"] || !tools["view_evidence"] || !prompts["prove_change"] {
+	if tools["review_proof"] || tools["list_review_queue"] || !tools["list_review_lanes"] || prompts["review_proof"] || !tools["create_proof"] || !tools["wait_for_review"] || !tools["view_evidence"] || !prompts["prove_change"] {
 		t.Errorf("builder sees %v %v", tools, prompts)
 	}
 	if strings.Contains(instr, "You review proofs") {

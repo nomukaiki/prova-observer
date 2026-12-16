@@ -101,6 +101,10 @@ message Comment {
   // Threads only: how much it matters and what it is about, when the reviewer said.
   CommentSeverity severity = 18;
   CommentCategory category = 19;
+  // Threads only: the review lane, and the id of its criterion, the thread comes from
+  // (ADR 0044).
+  string lane_id = 20;
+  string criterion = 21;
 }
 
 // Request of CommentService.ListComments.
@@ -137,6 +141,10 @@ message AddCommentRequest {
   // New threads only: how much it matters and what it is about (ADR 0043).
   CommentSeverity severity = 8;
   CommentCategory category = 9;
+  // New threads only: the review lane of the proof's app the thread comes from, and one of
+  // its criteria's ids (ADR 0044).
+  string lane_id = 10;
+  string criterion = 11;
 }
 
 // Response of CommentService.AddComment.

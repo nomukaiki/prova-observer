@@ -87,8 +87,9 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 		if m.GetEvidenceId() != "" || m.GetPin() != nil || m.GetTimeRange() != nil {
 			return nil, invalid("a reply takes no evidence_id, pin or time_range; they belong to the thread")
 		}
-		if m.GetSeverity() != provav1.CommentSeverity_COMMENT_SEVERITY_UNSPECIFIED || m.GetCategory() != provav1.CommentCategory_COMMENT_CATEGORY_UNSPECIFIED {
-			return nil, invalid("a reply takes no severity or category; they belong to the thread")
+		if m.GetSeverity() != provav1.CommentSeverity_COMMENT_SEVERITY_UNSPECIFIED || m.GetCategory() != provav1.CommentCategory_COMMENT_CATEGORY_UNSPECIFIED ||
+			m.GetLaneId() != "" || m.GetCriterion() != "" {
+			return nil, invalid("a reply takes no severity, category, lane_id or criterion; they belong to the thread")
 		}
 		if m.GetProofId() != "" && m.GetProofId() != parent.ProofID.String() {
 			return nil, invalid("parent_id is a comment on another proof")
@@ -128,8 +129,19 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 			c.Timed, c.StartMS, c.EndMS = true, r.GetStartMs(), r.GetEndMs()
 		}
 	}
-	if _, err := s.loadWritable(ctx, c.ProofID.String()); err != nil {
+	pr, err := s.loadWritable(ctx, c.ProofID.String())
+	if err != nil {
 		return nil, err
+	}
+	if m.GetLaneId() != "" || m.GetCriterion() != "" {
+		lane, err := s.proofLane(ctx, pr, m.GetLaneId())
+		if err != nil {
+			return nil, err
+		}
+		if m.GetCriterion() != "" && !lane.HasCriterion(m.GetCriterion()) {
+			return nil, invalid("criterion %q is not one of lane %q's criteria", m.GetCriterion(), lane.Name)
+		}
+		c.LaneID, c.Criterion = lane.ID, m.GetCriterion()
 	}
 	if c.EvidenceID != uuid.Nil {
 		e, err := s.st.GetEvidence(ctx, p.OrgID, c.EvidenceID)
@@ -308,6 +320,9 @@ func (s *Server) toComment(p *auth.Principal, c store.Comment) *provav1.Comment 
 		}
 	}
 	out.Severity, out.Category = reverse(severityNames, c.Severity), reverse(categoryNames, c.Category)
+	if c.LaneID != uuid.Nil {
+		out.LaneId, out.Criterion = c.LaneID.String(), c.Criterion
+	}
 	if c.ResolvedAt != nil {
 		out.Resolved, out.ResolveTime = true, tsp(c.ResolvedAt)
 		out.ResolvedBy = &provav1.Author{Kind: reverse(authorNames, c.ResolvedByKind), Id: c.ResolvedByID, DisplayName: c.ResolvedByName}

@@ -83,10 +83,36 @@ type proofView struct {
 	Review       *reviewView `json:"review,omitempty"`
 	Supersedes   *refView    `json:"supersedes,omitempty"`
 	SupersededBy []refView   `json:"superseded_by,omitempty"`
+	// Lanes is where the proof stands in each review lane of its app (ADR 0044).
+	Lanes []laneStateView `json:"lanes,omitempty"`
 	// Closed is set when a person closed the proof (separate from review).
 	Closed *closedView `json:"closed,omitempty"`
 	// NextStep says what to do with a proof a person sent back that no proof replaces yet.
 	NextStep string `json:"next_step,omitempty"`
+}
+
+type laneStateView struct {
+	LaneID   string `json:"lane_id"`
+	Name     string `json:"name"`
+	Required bool   `json:"required"`
+	// State is waiting, awaiting_sign_off (an agent's verdict waits for a person), approved,
+	// changes_requested or rejected.
+	State        string      `json:"state"`
+	AgentReview  *reviewView `json:"agent_review,omitempty"`
+	PersonReview *reviewView `json:"person_review,omitempty"`
+	OpenBlockers int         `json:"open_blockers,omitempty"`
+}
+
+func viewReview(r *provav1.ProofReview) *reviewView {
+	if r == nil {
+		return nil
+	}
+	v := &reviewView{Verdict: enumName(r.GetVerdict().String(), "REVIEW_VERDICT_"), Reviewer: r.GetReviewer().GetDisplayName(), Note: r.GetNote(),
+		ReviewerKind: enumName(r.GetReviewer().GetKind().String(), "AUTHOR_KIND_")}
+	if t := r.GetReviewTime(); t != nil {
+		v.ReviewedAt = t.AsTime().UTC().Format("2006-01-02T15:04:05Z")
+	}
+	return v
 }
 
 type closedView struct {
@@ -175,13 +201,7 @@ func viewProof(p *provav1.Proof) proofView {
 	for _, e := range p.GetEvidence() {
 		v.Evidence = append(v.Evidence, viewEvidence(e))
 	}
-	if r := p.GetReview(); r != nil {
-		v.Review = &reviewView{Verdict: enumName(r.GetVerdict().String(), "REVIEW_VERDICT_"), Reviewer: r.GetReviewer().GetDisplayName(), Note: r.GetNote(),
-			ReviewerKind: enumName(r.GetReviewer().GetKind().String(), "AUTHOR_KIND_")}
-		if t := r.GetReviewTime(); t != nil {
-			v.Review.ReviewedAt = t.AsTime().UTC().Format("2006-01-02T15:04:05Z")
-		}
-	}
+	v.Review = viewReview(p.GetReview())
 	if r := p.GetSupersedes(); r != nil {
 		x := viewRef(r)
 		v.Supersedes = &x
@@ -191,6 +211,10 @@ func viewProof(p *provav1.Proof) proofView {
 	}
 	if t := p.GetCloseTime(); t != nil {
 		v.Closed = &closedView{By: p.GetClosedBy().GetDisplayName(), At: t.AsTime().UTC().Format("2006-01-02T15:04:05Z")}
+	}
+	for _, l := range p.GetLanes() {
+		v.Lanes = append(v.Lanes, laneStateView{LaneID: l.GetLaneId(), Name: l.GetName(), Required: l.GetRequired(), State: l.GetState(),
+			AgentReview: viewReview(l.GetAgentReview()), PersonReview: viewReview(l.GetPersonReview()), OpenBlockers: int(l.GetOpenBlockerCount())})
 	}
 	v.NextStep = sentBackNextStep(p)
 	return v

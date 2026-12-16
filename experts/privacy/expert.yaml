@@ -1,0 +1,41 @@
+apiVersion: prova.observer/expert/v1
+name: privacy
+title: Privacy
+version: 1.0.0
+description: >-
+  Checks that a change collects and shows personal data with care: consent before
+  tracking, only the data needed, clear notices, and no personal data leaking into
+  screenshots, logs or URLs.
+authors: [Prova]
+license: Apache-2.0
+homepage: https://github.com/nomukaiki/prova-observer/tree/main/experts/privacy
+evidence: [screenshot, video, http, log]
+criteria:
+  - id: consent
+    title: Consent comes before optional tracking
+    description: Analytics, marketing cookies and similar start only after the person agrees; refusing is as easy as accepting.
+    severity: blocker
+    category: flow
+  - id: minimal-data
+    title: Only the data the feature needs
+    description: New fields and requests ask for and send only what the feature uses; optional fields say so.
+    severity: major
+    category: flow
+  - id: notice
+    title: The person knows what happens to their data
+    description: Where data is collected, a short notice or link says what it is used for.
+    severity: major
+    category: copy
+  - id: no-leaks
+    title: No personal data in URLs, logs or other people's views
+    description: Emails, names, tokens and ids do not appear in query strings, logs, error messages or pages other people can see.
+    severity: blocker
+    category: other
+  - id: deletion
+    title: People can remove what they added
+    description: Data a person enters can be edited or deleted, or the change says how.
+    severity: minor
+    category: flow
+lane:
+  required: true
+  sign_off: person

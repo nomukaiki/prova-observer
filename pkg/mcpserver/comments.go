@@ -43,6 +43,8 @@ type AddCommentIn struct {
 	ToSeconds   *float64 `json:"to_seconds,omitempty" jsonschema:"with from_seconds: where it ends, in seconds (default: from_seconds)"`
 	Severity    string   `json:"severity,omitempty" jsonschema:"for a review item: blocker, major or minor"`
 	Category    string   `json:"category,omitempty" jsonschema:"for a review item: flow, visual, copy, accessibility or other"`
+	Lane        string   `json:"lane,omitempty" jsonschema:"for a review item: the review lane it comes from (id or name, from list_review_lanes)"`
+	Criterion   string   `json:"criterion,omitempty" jsonschema:"with lane: the id of the lane's criterion it is about"`
 }
 
 type pinView struct {
@@ -94,6 +96,9 @@ type commentView struct {
 	Resolved   bool        `json:"resolved"`
 	Severity   string      `json:"severity,omitempty"`
 	Category   string      `json:"category,omitempty"`
+	Lane       string      `json:"lane,omitempty"`
+	LaneID     string      `json:"lane_id,omitempty"`
+	Criterion  string      `json:"criterion,omitempty"`
 	ResolvedBy string      `json:"resolved_by,omitempty"`
 	Image      *imageView  `json:"image,omitempty"`
 	Video      *videoView  `json:"video,omitempty"`
@@ -163,7 +168,13 @@ func rfc3339(t *timestamppb.Timestamp) string {
 func viewComment(c *provav1.Comment, p *provav1.Proof) commentView {
 	v := commentView{ID: c.GetId(), Number: int(c.GetNumber()), Author: c.GetAuthor().GetDisplayName(), Body: c.GetBody(),
 		Resolved: c.GetResolved(), ResolvedBy: c.GetResolvedBy().GetDisplayName(), CreatedAt: stamp(c), EditedAt: edited(c),
-		Severity: enumName(c.GetSeverity().String(), "COMMENT_SEVERITY_"), Category: enumName(c.GetCategory().String(), "COMMENT_CATEGORY_")}
+		Severity: enumName(c.GetSeverity().String(), "COMMENT_SEVERITY_"), Category: enumName(c.GetCategory().String(), "COMMENT_CATEGORY_"),
+		LaneID: c.GetLaneId(), Criterion: c.GetCriterion()}
+	for _, l := range p.GetLanes() {
+		if l.GetLaneId() == v.LaneID && v.LaneID != "" {
+			v.Lane = l.GetName()
+		}
+	}
 	if id := c.GetEvidenceId(); id != "" {
 		var ev *provav1.Evidence
 		for _, e := range p.GetEvidence() {
@@ -286,6 +297,13 @@ func addCommentTools(srv *mcp.Server, c *apiClient) {
 			}
 			req.Category = cat
 		}
+		if in.Criterion != "" && in.Lane == "" {
+			return nil, CommentOut{}, errors.New("a criterion needs its lane")
+		}
+		if req.LaneId, err = resolveLane(ctx, c, in.ProofID, in.Lane); err != nil {
+			return nil, CommentOut{}, err
+		}
+		req.Criterion = in.Criterion
 		res, err := c.comments.AddComment(ctx, connect.NewRequest(req))
 		if err != nil {
 			return nil, CommentOut{}, apiErr(err)

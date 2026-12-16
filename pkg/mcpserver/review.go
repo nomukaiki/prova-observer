@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
+	"github.com/nomukaiki/prova-observer/pkg/setup"
 )
 
 // Builder and reviewer agents (ADR 0043). One MCP server serves both: each MCP client has
@@ -28,7 +29,7 @@ var (
 	builderTools = []string{"create_proof", "update_proof", "set_proof_status", "add_evidence", "start_upload", "set_video_markers",
 		"get_upload_status", "link_pull_request", "connect_repository", "wait_for_review"}
 	builderPrompts = []string{"prove_change", "address_rejection", "address_comments"}
-	reviewerTools  = []string{"review_proof"}
+	reviewerTools  = []string{"review_proof", "list_review_queue"}
 	reviewerPrompt = []string{"review_proof"}
 )
 
@@ -49,11 +50,12 @@ func limitToRoles(srv *mcp.Server, roles []string) {
 }
 
 const reviewerInstructions = `You review proofs other agents built: you are the quality gate for the change's behaviour, user experience and design. You never review a proof your own MCP client created.
-Review loop: list_proofs with review "none" (and the repository, pull request or app you were given) -> get_proof (steps, expected and actual results, evidence) -> view_evidence on each screenshot to look at it yourself, zooming into a region where detail matters -> review_proof.
+Review loop: list_review_queue (or list_proofs with review "none" and the repository, pull request or app you were given) -> get_proof (steps, expected and actual results, evidence) -> view_evidence on each screenshot to look at it yourself, zooming into a region where detail matters -> review_proof.
 Judge what the evidence shows, not what the proof says: does every step do what it claims, is the flow complete, is the copy clear, is the layout aligned and consistent, is it accessible? Name each problem as an item with a severity (blocker: must be fixed before approval; major: should be fixed in this change; minor: worth fixing) and a category (flow, visual, copy, accessibility, other), pinned to the screenshot spot (x, y) or video stretch (from_seconds, to_seconds) it is about.
-Verdicts: approved only when nothing blocks the change (an approval is refused while blocker threads are open); changes_requested when the code must change; rejected when the proof does not show the change works. round tells you how many times this change has been proven: past round 3, prefer listing what is left and letting a person decide over another round of minor items.`
+Verdicts: approved only when nothing blocks the change (an approval is refused while blocker threads are open); changes_requested when the code must change; rejected when the proof does not show the change works. round tells you how many times this change has been proven: past round 3, prefer listing what is left and letting a person decide over another round of minor items.
+Review lanes: when the proof's app has lanes (proof.lanes, list_review_lanes), you review in a lane: read its brief with get_review_lane and follow it, judge only that lane's criteria, and pass lane to review_proof (and criterion on each item). The proof gets its verdict once every required lane is settled; a lane with sign_off "person" also waits for a person to confirm your verdict.`
 
-const builderReviewInstructions = `When another agent reviews your proofs, call wait_for_review after set_proof_status to learn the verdict. Fix blocker items first, then major, then minor; resolve each thread you addressed and answer with a new proof that supersedes the reviewed one.`
+const builderReviewInstructions = `When the app has review lanes (list_review_lanes), read their criteria before you prove the change and cover them in the evidence. When another agent reviews your proofs, call wait_for_review after set_proof_status to learn the verdict. Fix blocker items first, then major, then minor; resolve each thread you addressed and answer with a new proof that supersedes the reviewed one.`
 
 func instructionsFor(roles []string) string {
 	var b strings.Builder
@@ -82,6 +84,7 @@ type ReviewItemIn struct {
 	Y           *float64 `json:"y,omitempty" jsonschema:"with evidence_id: the spot, as a fraction of the image height from the top (0 to 1)"`
 	FromSeconds *float64 `json:"from_seconds,omitempty" jsonschema:"with a video: where the stretch the item is about starts, in seconds"`
 	ToSeconds   *float64 `json:"to_seconds,omitempty" jsonschema:"with from_seconds: where it ends, in seconds"`
+	Criterion   string   `json:"criterion,omitempty" jsonschema:"with a lane: the id of the lane's criterion the item is about (from get_review_lane)"`
 }
 
 type ReviewProofIn struct {
@@ -89,6 +92,7 @@ type ReviewProofIn struct {
 	Verdict string         `json:"verdict" jsonschema:"approved, changes_requested (the code must change) or rejected (the proof does not show the change works)"`
 	Note    string         `json:"note,omitempty" jsonschema:"the overall verdict in a sentence or two, for the builder and for people"`
 	Items   []ReviewItemIn `json:"items,omitempty" jsonschema:"each problem found, as a comment thread with severity and category; required for changes_requested and rejected unless note says it all"`
+	Lane    string         `json:"lane,omitempty" jsonschema:"the review lane you review in (its id or name, from list_review_lanes); required when the proof's app has lanes"`
 }
 
 type ReviewProofOut struct {
@@ -126,7 +130,7 @@ func (it ReviewItemIn) commentRequest(proofID string) (*provav1.AddCommentReques
 	if strings.TrimSpace(it.Body) == "" {
 		return nil, errors.New("body is required")
 	}
-	req := &provav1.AddCommentRequest{ProofId: proofID, Body: it.Body, EvidenceId: it.EvidenceID, Severity: sev, Category: cat}
+	req := &provav1.AddCommentRequest{ProofId: proofID, Body: it.Body, EvidenceId: it.EvidenceID, Severity: sev, Category: cat, Criterion: it.Criterion}
 	pin, tr, err := placement(it.X, it.Y, it.FromSeconds, it.ToSeconds)
 	if err != nil {
 		return nil, err
@@ -232,12 +236,16 @@ func reviewedNextStep(p *provav1.Proof) string {
 
 func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "review_proof", Title: "Review proof",
-		Description: "Give your verdict on a proof another agent built: approved, changes_requested or rejected, with a short note and one item per problem found (severity blocker, major or minor; category flow, visual, copy, accessibility or other; pinned to a screenshot spot or video stretch when it is about one). Look at the evidence with view_evidence first. Approval is refused while blocker items are open; you never review a proof your own MCP client created, and a reviewed proof is final until a person clears it.",
+		Description: "Give your verdict on a proof another agent built: approved, changes_requested or rejected, with a short note and one item per problem found (severity blocker, major or minor; category flow, visual, copy, accessibility or other; pinned to a screenshot spot or video stretch when it is about one). When the proof's app has review lanes, give lane (and a criterion per item): your verdict counts in that lane, and the proof gets its own once every required lane is settled. Look at the evidence with view_evidence first. Approval is refused while blocker items are open; you never review a proof your own MCP client created, and a reviewed proof is final until a person clears it.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReviewProofIn) (*mcp.CallToolResult, ReviewProofOut, error) {
 		v, ok := verdicts[strings.ToLower(in.Verdict)]
 		if !ok {
 			return nil, ReviewProofOut{}, errors.New("verdict must be approved, changes_requested or rejected")
+		}
+		laneID, err := resolveLane(ctx, c, in.ProofID, in.Lane)
+		if err != nil {
+			return nil, ReviewProofOut{}, err
 		}
 		reqs := make([]*provav1.AddCommentRequest, 0, len(in.Items))
 		for i, it := range in.Items {
@@ -245,6 +253,10 @@ func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 			if err != nil {
 				return nil, ReviewProofOut{}, fmt.Errorf("items[%d]: %w", i, err)
 			}
+			if r.Criterion != "" && laneID == "" {
+				return nil, ReviewProofOut{}, fmt.Errorf("items[%d] names a criterion: give the lane too", i)
+			}
+			r.LaneId = laneID
 			if v == provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED && r.GetSeverity() == provav1.CommentSeverity_COMMENT_SEVERITY_BLOCKER {
 				return nil, ReviewProofOut{}, fmt.Errorf("items[%d] is a blocker: request changes instead of approving", i)
 			}
@@ -264,7 +276,7 @@ func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 			}
 			out.Items = append(out.Items, res.Msg.GetComment().GetId())
 		}
-		res, err := c.proofs.ReviewProof(ctx, connect.NewRequest(&provav1.ReviewProofRequest{Id: in.ProofID, Verdict: v, Note: in.Note}))
+		res, err := c.proofs.ReviewProof(ctx, connect.NewRequest(&provav1.ReviewProofRequest{Id: in.ProofID, Verdict: v, Note: in.Note, LaneId: laneID}))
 		if err != nil {
 			if len(out.Items) > 0 {
 				return nil, ReviewProofOut{}, fmt.Errorf("%w (the %d items were added as comments; the proof is not reviewed yet)", apiErr(err), len(out.Items))
@@ -272,8 +284,10 @@ func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 			return nil, ReviewProofOut{}, apiErr(err)
 		}
 		out.Proof = viewProof(res.Msg.GetProof())
-		switch v {
-		case provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED:
+		switch {
+		case laneID != "" && res.Msg.GetProof().GetReview() == nil:
+			out.NextStep = "Your verdict is recorded in the lane. The proof gets its own verdict once every required lane is settled (see lanes)."
+		case v == provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED:
 			out.NextStep = "Approved. The builder and the people on the pull request see your verdict."
 		default:
 			out.NextStep = "Sent back. The builder answers with a new proof that supersedes this one: find it with list_proofs (review none) and review it the same way, checking first that your items were addressed (list_comments with include_resolved)."
@@ -289,25 +303,15 @@ func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 		return nil, out, err
 	})
 
+	addLaneTools(srv, c)
 	addViewEvidence(srv, c, o)
 	srv.AddPrompt(&mcp.Prompt{Name: "review_proof", Title: "Review a proof",
 		Description: "Review a Prova proof another agent built, as the quality gate for behaviour, user experience and design.",
-		Arguments:   []*mcp.PromptArgument{{Name: "target", Description: "a proof id or url, a pull request url, or an app name; empty reviews every proof waiting", Required: false}},
+		Arguments: []*mcp.PromptArgument{{Name: "target", Description: "a proof id or url, a pull request url, or an app name; empty reviews every proof waiting", Required: false},
+			{Name: "lane", Description: "the review lane to review in, by name, when the app has lanes", Required: false}},
 	}, func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
-		target := req.Params.Arguments["target"]
-		if target == "" {
-			target = "every proof waiting for review (list_proofs with review none)"
-		}
 		return &mcp.GetPromptResult{Description: "Review a Prova proof", Messages: []*mcp.PromptMessage{
-			{Role: "user", Content: &mcp.TextContent{Text: fmt.Sprintf(reviewPrompt, target)}},
+			{Role: "user", Content: &mcp.TextContent{Text: setup.ReviewPrompt(req.Params.Arguments["target"], req.Params.Arguments["lane"])}},
 		}}, nil
 	})
 }
-
-const reviewPrompt = `Review %s in Prova. You are the quality gate: be exact and fair, and judge what the evidence shows.
-
-1. get_proof: read the scenario, steps, expected and actual results, the round, and earlier reviews (supersedes). On a later round, list_comments with include_resolved on the proof it supersedes and check each earlier item was really addressed.
-2. view_evidence on every screenshot (and video frames at the step markers). Zoom into a region where detail matters: text, alignment, focus states.
-3. Check: does each step do what it claims? Is the flow complete, with no dead ends? Is the copy clear and consistent? Is the layout aligned, spaced and on brand? Is it accessible (contrast, focus, labels)?
-4. review_proof with one item per problem: severity (blocker, major, minor), category (flow, visual, copy, accessibility, other), pinned to the spot or stretch it is about, saying what good looks like. Approve only when nothing blocks the change.
-5. Reply with the verdict and the proof url.`

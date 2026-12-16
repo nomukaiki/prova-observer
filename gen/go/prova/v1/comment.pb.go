@@ -288,8 +288,12 @@ type Comment struct {
 	// Threads on a video: the stretch of it they are about; unset for the whole video.
 	TimeRange *TimeRange `protobuf:"bytes,17,opt,name=time_range,json=timeRange,proto3" json:"time_range,omitempty"`
 	// Threads only: how much it matters and what it is about, when the reviewer said.
-	Severity      CommentSeverity `protobuf:"varint,18,opt,name=severity,proto3,enum=prova.v1.CommentSeverity" json:"severity,omitempty"`
-	Category      CommentCategory `protobuf:"varint,19,opt,name=category,proto3,enum=prova.v1.CommentCategory" json:"category,omitempty"`
+	Severity CommentSeverity `protobuf:"varint,18,opt,name=severity,proto3,enum=prova.v1.CommentSeverity" json:"severity,omitempty"`
+	Category CommentCategory `protobuf:"varint,19,opt,name=category,proto3,enum=prova.v1.CommentCategory" json:"category,omitempty"`
+	// Threads only: the review lane, and the id of its criterion, the thread comes from
+	// (ADR 0044).
+	LaneId        string `protobuf:"bytes,20,opt,name=lane_id,json=laneId,proto3" json:"lane_id,omitempty"`
+	Criterion     string `protobuf:"bytes,21,opt,name=criterion,proto3" json:"criterion,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -457,6 +461,20 @@ func (x *Comment) GetCategory() CommentCategory {
 	return CommentCategory_COMMENT_CATEGORY_UNSPECIFIED
 }
 
+func (x *Comment) GetLaneId() string {
+	if x != nil {
+		return x.LaneId
+	}
+	return ""
+}
+
+func (x *Comment) GetCriterion() string {
+	if x != nil {
+		return x.Criterion
+	}
+	return ""
+}
+
 // Request of CommentService.ListComments.
 type ListCommentsRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -584,8 +602,12 @@ type AddCommentRequest struct {
 	// With a video in evidence_id: the stretch of the video the thread is about.
 	TimeRange *TimeRange `protobuf:"bytes,7,opt,name=time_range,json=timeRange,proto3" json:"time_range,omitempty"`
 	// New threads only: how much it matters and what it is about (ADR 0043).
-	Severity      CommentSeverity `protobuf:"varint,8,opt,name=severity,proto3,enum=prova.v1.CommentSeverity" json:"severity,omitempty"`
-	Category      CommentCategory `protobuf:"varint,9,opt,name=category,proto3,enum=prova.v1.CommentCategory" json:"category,omitempty"`
+	Severity CommentSeverity `protobuf:"varint,8,opt,name=severity,proto3,enum=prova.v1.CommentSeverity" json:"severity,omitempty"`
+	Category CommentCategory `protobuf:"varint,9,opt,name=category,proto3,enum=prova.v1.CommentCategory" json:"category,omitempty"`
+	// New threads only: the review lane of the proof's app the thread comes from, and one of
+	// its criteria's ids (ADR 0044).
+	LaneId        string `protobuf:"bytes,10,opt,name=lane_id,json=laneId,proto3" json:"lane_id,omitempty"`
+	Criterion     string `protobuf:"bytes,11,opt,name=criterion,proto3" json:"criterion,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -681,6 +703,20 @@ func (x *AddCommentRequest) GetCategory() CommentCategory {
 		return x.Category
 	}
 	return CommentCategory_COMMENT_CATEGORY_UNSPECIFIED
+}
+
+func (x *AddCommentRequest) GetLaneId() string {
+	if x != nil {
+		return x.LaneId
+	}
+	return ""
+}
+
+func (x *AddCommentRequest) GetCriterion() string {
+	if x != nil {
+		return x.Criterion
+	}
+	return ""
 }
 
 // Response of CommentService.AddComment.
@@ -1021,7 +1057,7 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\"=\n" +
 	"\tTimeRange\x12\x19\n" +
 	"\bstart_ms\x18\x01 \x01(\x03R\astartMs\x12\x15\n" +
-	"\x06end_ms\x18\x02 \x01(\x03R\x05endMs\"\xf6\x05\n" +
+	"\x06end_ms\x18\x02 \x01(\x03R\x05endMs\"\xad\x06\n" +
 	"\aComment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bproof_id\x18\x02 \x01(\tR\aproofId\x12\x1b\n" +
@@ -1047,14 +1083,16 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\n" +
 	"time_range\x18\x11 \x01(\v2\x13.prova.v1.TimeRangeR\ttimeRange\x125\n" +
 	"\bseverity\x18\x12 \x01(\x0e2\x19.prova.v1.CommentSeverityR\bseverity\x125\n" +
-	"\bcategory\x18\x13 \x01(\x0e2\x19.prova.v1.CommentCategoryR\bcategory\"M\n" +
+	"\bcategory\x18\x13 \x01(\x0e2\x19.prova.v1.CommentCategoryR\bcategory\x12\x17\n" +
+	"\alane_id\x18\x14 \x01(\tR\x06laneId\x12\x1c\n" +
+	"\tcriterion\x18\x15 \x01(\tR\tcriterion\"M\n" +
 	"\x13ListCommentsRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x1b\n" +
 	"\topen_only\x18\x02 \x01(\bR\bopenOnly\"d\n" +
 	"\x14ListCommentsResponse\x12-\n" +
 	"\bcomments\x18\x01 \x03(\v2\x11.prova.v1.CommentR\bcomments\x12\x1d\n" +
 	"\n" +
-	"open_count\x18\x02 \x01(\x05R\topenCount\"\xdd\x02\n" +
+	"open_count\x18\x02 \x01(\x05R\topenCount\"\x94\x03\n" +
 	"\x11AddCommentRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x1b\n" +
 	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x1f\n" +
@@ -1066,7 +1104,10 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\n" +
 	"time_range\x18\a \x01(\v2\x13.prova.v1.TimeRangeR\ttimeRange\x125\n" +
 	"\bseverity\x18\b \x01(\x0e2\x19.prova.v1.CommentSeverityR\bseverity\x125\n" +
-	"\bcategory\x18\t \x01(\x0e2\x19.prova.v1.CommentCategoryR\bcategory\"A\n" +
+	"\bcategory\x18\t \x01(\x0e2\x19.prova.v1.CommentCategoryR\bcategory\x12\x17\n" +
+	"\alane_id\x18\n" +
+	" \x01(\tR\x06laneId\x12\x1c\n" +
+	"\tcriterion\x18\v \x01(\tR\tcriterion\"A\n" +
 	"\x12AddCommentResponse\x12+\n" +
 	"\acomment\x18\x01 \x01(\v2\x11.prova.v1.CommentR\acomment\"C\n" +
 	"\x15ResolveCommentRequest\x12\x0e\n" +

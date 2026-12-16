@@ -94,6 +94,15 @@ var procedureScopes = map[string]string{
 	"SetMonitoring":        auth.ScopeAdmin,
 	"DisconnectMonitoring": auth.ScopeAdmin,
 
+	// Review lanes (ADR 0044): anyone who reads the app reads its lanes (reviewer agents
+	// fetch their brief); people who edit the app change them (lanes.go).
+	"ListReviewLanes":  auth.ScopeProofsRead,
+	"GetReviewLane":    auth.ScopeProofsRead,
+	"SaveReviewLane":   auth.ScopeAdmin,
+	"DeleteReviewLane": auth.ScopeAdmin,
+	"PreviewExpert":    auth.ScopeAdmin,
+	"InstallExpert":    auth.ScopeAdmin,
+
 	// Slack (ADR 0026): people only; slack.go checks who may change what.
 	"GetSlackSettings":        auth.ScopeAdmin,
 	"ListSlackChannels":       auth.ScopeAdmin,
