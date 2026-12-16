@@ -169,6 +169,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 		},
 		Monitoring: api.MonitoringOptions{
 			DefaultEndpoint:       os.Getenv("PROVA_SANCHO_DEFAULT_ENDPOINT"),
+			MCPClientSecret:       mcpSecret,
 			AllowPrivateEndpoints: config.Bool("PROVA_SANCHO_ALLOW_PRIVATE_ENDPOINTS", false),
 		},
 		Live:   hub,

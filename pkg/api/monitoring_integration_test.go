@@ -138,3 +138,32 @@ func (noSignIn) CurrentUser(*http.Request) (*auth.Principal, error) { return nil
 func (noSignIn) StartSignIn(w http.ResponseWriter, _ *http.Request, _ string) {
 	w.WriteHeader(http.StatusForbidden)
 }
+
+// TestMonitoringConfigWithoutOAuth: a distribution that runs its own OAuth servers (one per
+// team) passes the MCP server's credentials in MonitoringOptions instead.
+func TestMonitoringConfigWithoutOAuth(t *testing.T) {
+	e := setup(t, func(o *api.Options) {
+		o.Monitoring = api.MonitoringOptions{MCPClientSecret: "s3cret/+="}
+	})
+	get := func(user, secret string) int {
+		req, _ := http.NewRequest(http.MethodGet, e.srv.URL+monitoring.ConfigPath+"?team="+e.orgA.String(), nil)
+		req.Host = "a.test"
+		req.SetBasicAuth(user, secret)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	// The MCP server form-encodes its credentials (RFC 6749 2.3.1).
+	if s := get("prova-mcp", "s3cret%2F%2B%3D"); s != http.StatusNoContent {
+		t.Fatalf("MCP server: %d", s)
+	}
+	if s := get("prova-mcp", "s3cret"); s != http.StatusUnauthorized {
+		t.Fatalf("wrong secret: %d", s)
+	}
+	if s := get("someone", "s3cret/+="); s != http.StatusUnauthorized {
+		t.Fatalf("wrong client: %d", s)
+	}
+}

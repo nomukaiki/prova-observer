@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"time"
 
 	"connectrpc.com/connect"
@@ -27,6 +29,11 @@ type MonitoringOptions struct {
 	// AllowPrivateEndpoints lets teams use http:// and private addresses (local development
 	// and tests only: on a shared deployment it would let a team reach internal services).
 	AllowPrivateEndpoints bool
+	// MCPClientID and MCPClientSecret are the MCP server's token exchange credentials
+	// (PROVA_MCP_CLIENT_SECRET), which it presents to read a team's connection. Empty: the
+	// OAuth server's exchange client is checked instead (Options.OAuth).
+	MCPClientID     string
+	MCPClientSecret string
 	// HTTP checks tokens with the collector. Nil: a client that only reaches public addresses
 	// (any address with AllowPrivateEndpoints).
 	HTTP *http.Client
@@ -154,10 +161,34 @@ func (s *Server) DisconnectMonitoring(ctx context.Context, _ *connect.Request[pr
 	return connect.NewResponse(&provav1.DisconnectMonitoringResponse{}), nil
 }
 
+// isMCPClient reports whether r authenticates as the MCP server (HTTP Basic with its token
+// exchange credentials, form-encoded as RFC 6749 section 2.3.1 asks).
+func (s *Server) isMCPClient(r *http.Request) bool {
+	m := s.o.Monitoring
+	if m.MCPClientSecret == "" {
+		return s.o.OAuth != nil && s.o.OAuth.IsExchangeClient(r)
+	}
+	id, secret, ok := r.BasicAuth()
+	if !ok {
+		return false
+	}
+	if v, err := url.QueryUnescape(id); err == nil {
+		id = v
+	}
+	if v, err := url.QueryUnescape(secret); err == nil {
+		secret = v
+	}
+	want := m.MCPClientID
+	if want == "" {
+		want = "prova-mcp"
+	}
+	return id == want && subtle.ConstantTimeCompare([]byte(secret), []byte(m.MCPClientSecret)) == 1
+}
+
 // monitoringConfig serves a team's Sancho connection to the MCP server (and only to it:
 // it authenticates as the token exchange client). 204 means the team does not monitor.
 func (s *Server) monitoringConfig(w http.ResponseWriter, r *http.Request) {
-	if s.o.OAuth == nil || !s.o.OAuth.IsExchangeClient(r) {
+	if !s.isMCPClient(r) {
 		http.Error(w, "only the Prova MCP server can read this", http.StatusUnauthorized)
 		return
 	}
