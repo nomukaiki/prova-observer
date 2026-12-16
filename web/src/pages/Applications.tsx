@@ -35,6 +35,7 @@ import {
   useProofQuery,
 } from "./Proofs";
 import { SlackSettings } from "../components/Slack";
+import { ReviewLanes } from "../components/ReviewLanes";
 import {
   GitHubConnectedBanner,
   GitHubMark,
@@ -466,6 +467,7 @@ const sections = [
   { key: "repositories", label: "Repositories" },
   { key: "automation", label: "Automation" },
   { key: "workflow", label: "PR workflow" },
+  { key: "lanes", label: "Review lanes" },
   { key: "access", label: "Access" },
   { key: "slack", label: "Slack" },
   { key: "setup", label: "Agent setup" },
@@ -576,6 +578,8 @@ function AppPage({
         onChange={reload}
       />
     );
+  else if (current?.key === "lanes")
+    main = <ReviewLanes a={a} manage={manage} />;
   else if (current?.key === "access")
     main = <Access a={a} me={me} manage={manage} onChange={reload} />;
   else if (current?.key === "slack")

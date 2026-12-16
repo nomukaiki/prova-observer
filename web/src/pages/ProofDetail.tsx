@@ -7,6 +7,8 @@ import { EvidenceGroup, isMedia } from "../components/Evidence";
 import { ImageViewer } from "../components/ImageViewer";
 import { VideoViewer } from "../components/VideoViewer";
 import { CommentsSection } from "../components/Comments";
+import { ProofLanes } from "../components/ReviewLanes";
+import { LaneNames } from "../components/LanePill";
 import { AgentBox, CloseButton, ReviewBanner, ReviewButtons, ReviewDialog, SupersedeLinks } from "../components/ProofReview";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
@@ -189,6 +191,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         {bar("top")}
         <SupersedeLinks p={p} />
         <ReviewBanner p={p} />
+        <ProofLanes p={p} canReview={person && !trashed} onChange={res.reload} />
         {!trashed && <AgentBox p={p} openComments={openCount} admin={admin} onChange={res.reload} />}
       </header>
 
@@ -276,7 +279,9 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         </section>
       )}
       {p.evidence.length === 0 && <p className="muted">No evidence attached yet.</p>}
-      <CommentsSection proofId={p.id} threads={threads} evidence={p.evidence} stepOf={stepOf} onChange={thread.reload} onOpenPin={openPin} />
+      <LaneNames.Provider value={Object.fromEntries(p.lanes.map((l) => [l.laneId, l.name]))}>
+        <CommentsSection proofId={p.id} threads={threads} evidence={p.evidence} stepOf={stepOf} onChange={thread.reload} onOpenPin={openPin} />
+      </LaneNames.Provider>
       {bar("bottom")}
       {/* Once the proof is reviewed, its outcome and the hand-off to the agent repeat under
           the bottom action bar, so a review given there shows its outcome where it was given. */}

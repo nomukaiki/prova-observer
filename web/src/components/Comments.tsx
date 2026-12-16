@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { comments as api, date, errorMessage } from "../api";
 import { ago, rangeLabel } from "../format";
 import { categoryLabels, severityLabels } from "../roles";
+import { LanePill } from "./LanePill";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
 import { AuthorKind } from "../gen/prova/v1/proof_pb";
@@ -189,6 +190,7 @@ export function Thread({ t, onChange, active, onSelect, image }: {
         <Who c={t} />
         {t.severity > 0 && <span className={`pill tiny severity-${t.severity}`}>{severityLabels[t.severity]}</span>}
         {t.category > 0 && <span className="pill tiny">{categoryLabels[t.category]}</span>}
+        <LanePill laneId={t.laneId} criterion={t.criterion} />
         {t.resolved && <span className="pill tiny good">Resolved</span>}
       </div>
       {image}
