@@ -42,7 +42,7 @@ var procedureScopes = map[string]string{
 	"MoveProofs":        auth.ScopeProofsWrite,
 	"LinkPullRequest":   auth.ScopeProofsWrite,
 	"UnlinkPullRequest": auth.ScopeProofsWrite,
-	// People, and agents with the reviewer role (reviews.go, ADR 0042).
+	// People, and agents with the reviewer role (reviews.go, ADR 0043).
 	"ReviewProof": auth.ScopeProofsWrite,
 	"CloseProof":  auth.ScopeProofsWrite,
 	"PostHandoff": auth.ScopeProofsWrite,
@@ -89,6 +89,10 @@ var procedureScopes = map[string]string{
 	"ListTrustedIssuers":  auth.ScopeAdmin,
 	"AddTrustedIssuer":    auth.ScopeAdmin,
 	"RemoveTrustedIssuer": auth.ScopeAdmin,
+	// Sancho monitoring (ADR 0042): people only; changes need the owner role (monitoring.go).
+	"GetMonitoring":        auth.ScopeAdmin,
+	"SetMonitoring":        auth.ScopeAdmin,
+	"DisconnectMonitoring": auth.ScopeAdmin,
 
 	// Slack (ADR 0026): people only; slack.go checks who may change what.
 	"GetSlackSettings":        auth.ScopeAdmin,
@@ -99,7 +103,7 @@ var procedureScopes = map[string]string{
 	"DisconnectSlack":         auth.ScopeAdmin,
 }
 
-// roleOfMethod maps RPC method names to the role an agent needs for them (ADR 0042):
+// roleOfMethod maps RPC method names to the role an agent needs for them (ADR 0043):
 // builders create and change proofs and evidence, reviewers review. Methods not listed
 // need no role (reading, comments). People, CI and API tokens have no roles.
 var roleOfMethod = map[string]string{

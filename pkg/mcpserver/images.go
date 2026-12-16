@@ -24,7 +24,7 @@ import (
 )
 
 // view_evidence returns screenshots (and, where the MCP server has ffmpeg, video frames) as
-// images the agent looks at itself, instead of a link it may not be able to open (ADR 0042).
+// images the agent looks at itself, instead of a link it may not be able to open (ADR 0043).
 
 const (
 	// maxEdge is the longest side of an image part; vision models downscale larger ones.

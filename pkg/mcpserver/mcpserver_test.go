@@ -19,7 +19,7 @@ func TestCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := s.newServer("http://localhost:8080", nil)
+	srv := s.newServer(context.Background(), "http://localhost:8080", nil)
 	ct, st := mcp.NewInMemoryTransports()
 	ctx := context.Background()
 	if _, err := srv.Connect(ctx, st, nil); err != nil {
@@ -64,7 +64,7 @@ func toolNames(t *testing.T, roles []string) (map[string]bool, map[string]bool, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := s.newServer("http://localhost:8080", &auth.TokenInfo{Extra: map[string]any{"roles": roles}})
+	srv := s.newServer(context.Background(), "http://localhost:8080", &auth.TokenInfo{Extra: map[string]any{"roles": roles}})
 	ct, st := mcp.NewInMemoryTransports()
 	ctx := context.Background()
 	if _, err := srv.Connect(ctx, st, nil); err != nil {
@@ -93,7 +93,7 @@ func toolNames(t *testing.T, roles []string) (map[string]bool, map[string]bool, 
 	return tools, prompts, cs.InitializeResult().Instructions
 }
 
-// TestRoles checks that each role sees only its tools (ADR 0042).
+// TestRoles checks that each role sees only its tools (ADR 0043).
 func TestRoles(t *testing.T) {
 	tools, prompts, instr := toolNames(t, []string{"builder"})
 	if tools["review_proof"] || prompts["review_proof"] || !tools["create_proof"] || !tools["wait_for_review"] || !tools["view_evidence"] || !prompts["prove_change"] {

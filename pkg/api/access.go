@@ -55,7 +55,7 @@ func toAgent(p *auth.Principal, a store.Agent) *provav1.Agent {
 }
 
 // canEditAgent reports whether p may change an agent's roles: the person who sponsors it,
-// a team owner or the operator (ADR 0042).
+// a team owner or the operator (ADR 0043).
 func canEditAgent(p *auth.Principal, a store.Agent) bool {
 	if p == nil || !p.Can(auth.ScopeAdmin) {
 		return false
@@ -197,7 +197,7 @@ func (s *Server) RevokeAgent(ctx context.Context, req *connect.Request[provav1.R
 	return connect.NewResponse(&provav1.RevokeAgentResponse{}), nil
 }
 
-// SetAgentRoles implements AccessService: what an MCP client may do (ADR 0042). Its sponsor
+// SetAgentRoles implements AccessService: what an MCP client may do (ADR 0043). Its sponsor
 // or a team owner may change it.
 func (s *Server) SetAgentRoles(ctx context.Context, req *connect.Request[provav1.SetAgentRolesRequest]) (*connect.Response[provav1.SetAgentRolesResponse], error) {
 	p := principal(ctx)

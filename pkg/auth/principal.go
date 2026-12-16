@@ -54,11 +54,11 @@ type Principal struct {
 	Repositories []string
 	// SessionCSRF is the CSRF token of a browser session (empty for bearer tokens).
 	SessionCSRF string
-	// Roles of an agent: "builder" and/or "reviewer" (ADR 0042); nil for other kinds.
+	// Roles of an agent: "builder" and/or "reviewer" (ADR 0043); nil for other kinds.
 	Roles []string
 }
 
-// Agent roles (ADR 0042), as stored in agents.roles.
+// Agent roles (ADR 0043), as stored in agents.roles.
 const (
 	RoleBuilder  = "builder"
 	RoleReviewer = "reviewer"

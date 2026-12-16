@@ -71,7 +71,7 @@ func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request) {
 		// Shown by the MCP server in its monitoring (hashed), never trusted for access.
 		"agent_id": g.AgentID.String(),
 		"team_id":  g.OrgID.String(),
-		// What the agent may do (ADR 0042): the MCP server lists only those tools. The API
+		// What the agent may do (ADR 0043): the MCP server lists only those tools. The API
 		// checks roles again on every call.
 		"roles": g.Roles,
 	})
@@ -129,4 +129,13 @@ func (s *Server) LookupAPIToken(ctx context.Context, token string) (*Grant, erro
 		return nil, err
 	}
 	return t.grant(), nil
+}
+
+// IsExchangeClient reports whether r authenticates (HTTP Basic) as the MCP server's token
+// exchange client. Routes only the MCP server may call, such as a team's Sancho
+// connection (ADR 0042), use it.
+func (s *Server) IsExchangeClient(r *http.Request) bool {
+	id, secret, ok := r.BasicAuth()
+	return s != nil && s.o.ExchangeClientSecret != "" && ok && id == s.o.ExchangeClientID &&
+		subtle.ConstantTimeCompare([]byte(secret), []byte(s.o.ExchangeClientSecret)) == 1
 }

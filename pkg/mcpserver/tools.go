@@ -322,17 +322,21 @@ type RepoListOut struct {
 }
 
 // newServer builds the MCP server for one request, bound to the caller's API token.
-func (s *Server) newServer(origin string, ti *auth.TokenInfo) *mcp.Server {
-	token := ""
+func (s *Server) newServer(ctx context.Context, origin string, ti *auth.TokenInfo) *mcp.Server {
+	token, team := "", ""
 	var roles []string
 	if ti != nil {
 		token, _ = ti.Extra["api_token"].(string)
+		team, _ = ti.Extra["team_id"].(string)
 		roles, _ = ti.Extra["roles"].([]string)
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "prova", Title: "Prova", Version: s.o.Version, WebsiteURL: origin,
 		Icons: serverIcons(origin)}, &mcp.ServerOptions{Instructions: instructionsFor(roles)})
 	if s.o.Sancho != nil {
 		srv.AddReceivingMiddleware(s.o.Sancho.Middleware())
+	}
+	if tc := s.teamClient(ctx, origin, team); tc != nil {
+		srv.AddReceivingMiddleware(tc.Middleware())
 	}
 	c := s.client(origin, token)
 	addTools(srv, c)

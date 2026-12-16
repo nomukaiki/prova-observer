@@ -1,4 +1,4 @@
-# 0042. Builder and reviewer agents
+# 0043. Builder and reviewer agents
 
 Status: Accepted (2026-12-16)
 
@@ -22,7 +22,7 @@ connect to both. Roles on the one server give the same separation, the way one G
 serves authors and reviewers and nobody approves their own pull request.
 
 ## Decision
-- **Roles on MCP clients.** `agents.roles` (migration 0021) holds `builder` and/or
+- **Roles on MCP clients.** `agents.roles` (migration 0022) holds `builder` and/or
   `reviewer`. `Agent.roles` shows them; `AccessService.SetAgentRoles` changes them (people
   only, and only the client's sponsor or a team owner: `Agent.can_edit`); `CreateAgent` takes
   `roles` for token clients. Settings > MCP clients has a Role column; giving a client the

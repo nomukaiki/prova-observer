@@ -1057,7 +1057,18 @@ h3.sub { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
 .issuer-list li > div { display: grid; gap: 0.15rem; min-width: 0; }
 .issuer-list code { overflow-wrap: anywhere; background: none; padding: 0; }
 
-/* Review items (ADR 0042): severity on comment threads, blockers on the proof. */
+/* Sancho monitoring (Settings > Sancho, ADR 0042) */
+.sancho .toggle-row { border-bottom: none; padding-top: 0.25rem; }
+.sancho-mark { flex: none; }
+.sancho-form { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); display: grid; gap: 0.75rem; }
+.sancho-form .auto-connect-steps { margin: 0; }
+.sancho-details { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0.25rem 0 1rem; padding: 0.75rem 0 0; border-top: 1px solid var(--border); font-size: 0.92rem; }
+.sancho-details dt { color: var(--muted); }
+.sancho-details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sancho-details code { background: none; padding: 0; }
+.sancho .actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+
+/* Review items (ADR 0043): severity on comment threads, blockers on the proof. */
 .pill.severity-1, .pill.blocker-pill { background: var(--bad-bg); border-color: transparent; color: var(--bad); }
 .pill.severity-2 { background: var(--warn-bg); border-color: transparent; color: var(--warn); }
 a.pill.blocker-pill { text-decoration: none; }

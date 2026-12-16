@@ -7,8 +7,10 @@
 // confidential client "prova-mcp". People never act through MCP as themselves: every
 // token belongs to an agent.
 //
-// Usage is reported to Sancho (sancho.observer) when SANCHO_TOKEN is set; tool arguments
-// and results are never captured, and agent and team ids are hashed.
+// Usage is reported to Sancho (sancho.observer): to the operator's server when SANCHO_TOKEN
+// is set, and to a team's own server when its admins connect one in Settings > Sancho
+// (ADR 0042). Tool arguments and results are never captured, and agent and team ids are
+// hashed.
 package mcpserver
 
 import (
@@ -42,11 +44,18 @@ type Options struct {
 	// ClientID and ClientSecret authenticate token exchange (PROVA_MCP_CLIENT_SECRET).
 	ClientID     string
 	ClientSecret string
-	// Sancho reports usage; nil or a client without SANCHO_TOKEN does nothing.
-	Sancho  *sancho.Client
-	Version string
-	HTTP    *http.Client
-	Logger  *slog.Logger
+	// Sancho reports every team's usage to the operator's Sancho server; nil or a client
+	// without SANCHO_TOKEN does nothing.
+	Sancho *sancho.Client
+	// DisableTeamMonitoring stops reporting teams' usage to the Sancho servers their admins
+	// connect in Settings (ADR 0042).
+	DisableTeamMonitoring bool
+	// TeamMonitoringHTTP sends teams' events. Nil: a client that only reaches public
+	// addresses, so a team cannot point the MCP server at private networks.
+	TeamMonitoringHTTP *http.Client
+	Version            string
+	HTTP               *http.Client
+	Logger             *slog.Logger
 	// FFmpeg is the ffmpeg binary view_evidence uses for video frames; empty looks it up
 	// on PATH, "off" disables frames.
 	FFmpeg string
@@ -58,6 +67,8 @@ type Server struct {
 	log   *slog.Logger
 	mu    sync.Mutex
 	cache map[string]exchanged
+
+	monitors teamMonitors
 }
 
 type exchanged struct {
@@ -128,7 +139,7 @@ func (s *Server) origin(r *http.Request) string {
 func (s *Server) Handler() http.Handler {
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		ti := auth.TokenInfoFromContext(r.Context())
-		return s.newServer(s.origin(r), ti)
+		return s.newServer(r.Context(), s.origin(r), ti)
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: s.log})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := s.origin(r)
@@ -203,7 +214,7 @@ func (s *Server) exchange(ctx context.Context, origin, token string) (exchanged,
 		Scope       string `json:"scope"`
 		AgentID     string `json:"agent_id"`
 		TeamID      string `json:"team_id"`
-		// Roles are the agent's roles (ADR 0042); absent from older APIs.
+		// Roles are the agent's roles (ADR 0043); absent from older APIs.
 		Roles []string `json:"roles"`
 		Error string   `json:"error"`
 	}

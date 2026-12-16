@@ -73,7 +73,7 @@ type proofView struct {
 	Evidence         []evidenceView `json:"evidence,omitempty"`
 	EvidenceCount    int            `json:"evidence_count"`
 	OpenComments     int            `json:"open_comments,omitempty"`
-	// OpenBlockers counts open review items marked blocker (ADR 0042).
+	// OpenBlockers counts open review items marked blocker (ADR 0043).
 	OpenBlockers int `json:"open_blockers,omitempty"`
 	// Round is which round of review this is: 1, or one more than the proof it supersedes.
 	Round     int    `json:"round,omitempty"`

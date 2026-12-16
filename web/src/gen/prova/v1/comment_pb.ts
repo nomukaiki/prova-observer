@@ -314,7 +314,7 @@ export type AddCommentRequest = Message<"prova.v1.AddCommentRequest"> & {
   timeRange?: TimeRange | undefined;
 
   /**
-   * New threads only: how much it matters and what it is about (ADR 0042).
+   * New threads only: how much it matters and what it is about (ADR 0043).
    *
    * @generated from field: prova.v1.CommentSeverity severity = 8;
    */
@@ -483,7 +483,7 @@ export const DeleteCommentResponseSchema: GenMessage<DeleteCommentResponse> = /*
   messageDesc(file_prova_v1_comment, 12);
 
 /**
- * How much a review thread matters (ADR 0042).
+ * How much a review thread matters (ADR 0043).
  *
  * @generated from enum prova.v1.CommentSeverity
  */
@@ -524,7 +524,7 @@ export const CommentSeveritySchema: GenEnum<CommentSeverity> = /*@__PURE__*/
   enumDesc(file_prova_v1_comment, 0);
 
 /**
- * What a review thread is about (ADR 0042).
+ * What a review thread is about (ADR 0043).
  *
  * @generated from enum prova.v1.CommentCategory
  */

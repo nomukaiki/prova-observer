@@ -52,7 +52,7 @@ const maxReviewNote = 4000
 func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.ReviewProofRequest]) (*connect.Response[provav1.ReviewProofResponse], error) {
 	p, m := principal(ctx), req.Msg
 	// People review, and so do MCP clients with the reviewer role (checked by the
-	// interceptor, ADR 0042). CI and API tokens act for a pipeline and never review.
+	// interceptor, ADR 0043). CI and API tokens act for a pipeline and never review.
 	agent := p.Kind == auth.KindAgent
 	if !isPerson(p) && !agent {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people and reviewer MCP clients review proofs"))
@@ -79,7 +79,7 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("restore the proof before reviewing it"))
 	}
 	if agent {
-		// A client never reviews its own work, whatever its roles (ADR 0042).
+		// A client never reviews its own work, whatever its roles (ADR 0043).
 		if pr.AuthorKind == "agent" && pr.AuthorID == p.ID {
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an MCP client never reviews a proof it created; another reviewer must"))
 		}

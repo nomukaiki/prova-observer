@@ -678,9 +678,9 @@ type Proof struct {
 	// Posting the hand-off on pull requests for the current review (ADR 0031); GetProof only,
 	// and only for a reviewed proof (approved, changes requested or rejected).
 	Handoff *ProofHandoff `protobuf:"bytes,33,opt,name=handoff,proto3" json:"handoff,omitempty"`
-	// Which round of review this is: 1, or one more than the proof it supersedes (ADR 0042).
+	// Which round of review this is: 1, or one more than the proof it supersedes (ADR 0043).
 	Round int32 `protobuf:"varint,34,opt,name=round,proto3" json:"round,omitempty"`
-	// Open threads marked blocker (ADR 0042); an approval needs none.
+	// Open threads marked blocker (ADR 0043); an approval needs none.
 	OpenBlockerCount int32 `protobuf:"varint,35,opt,name=open_blocker_count,json=openBlockerCount,proto3" json:"open_blocker_count,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache

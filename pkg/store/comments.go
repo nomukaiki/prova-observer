@@ -34,12 +34,12 @@ type Comment struct {
 	Timed          bool
 	StartMS, EndMS int64
 	// Severity ("blocker", "major", "minor") and Category ("flow", "visual", "copy",
-	// "accessibility", "other") of a review thread; empty when not set (ADR 0042).
+	// "accessibility", "other") of a review thread; empty when not set (ADR 0043).
 	Severity string
 	Category string
 }
 
-// Comment severities (ADR 0042).
+// Comment severities (ADR 0043).
 const (
 	SeverityBlocker = "blocker"
 	SeverityMajor   = "major"

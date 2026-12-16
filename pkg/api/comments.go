@@ -21,7 +21,7 @@ import (
 
 const maxCommentBytes = 10000
 
-// Severity and category of review threads (ADR 0042).
+// Severity and category of review threads (ADR 0043).
 var severityNames = map[provav1.CommentSeverity]string{
 	provav1.CommentSeverity_COMMENT_SEVERITY_BLOCKER: store.SeverityBlocker,
 	provav1.CommentSeverity_COMMENT_SEVERITY_MAJOR:   store.SeverityMajor,

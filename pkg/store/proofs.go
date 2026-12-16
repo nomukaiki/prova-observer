@@ -89,9 +89,9 @@ type Proof struct {
 	DeleterID   string
 	DeleterName string
 	// Round is which round of review the proof is: 1, or one more than the proof it
-	// supersedes (ADR 0042).
+	// supersedes (ADR 0043).
 	Round int
-	// OpenBlockers counts open threads marked blocker (ADR 0042).
+	// OpenBlockers counts open threads marked blocker (ADR 0043).
 	OpenBlockers int
 }
 

@@ -79,4 +79,6 @@ shows those images when it can reach the deployment.
 
 Optional: the GitHub App ([github-app.md](github-app.md)) and MCP usage monitoring with
 Sancho (`SANCHO_TOKEN`, `SANCHO_ENDPOINT`; arguments and results are never sent, agent and
-team ids are hashed).
+team ids are hashed). Without any configuration, team admins can also send their team's MCP
+usage to their own Sancho server from Settings > Sancho (ADR 0042);
+`PROVA_SANCHO_DEFAULT_ENDPOINT` changes the collector offered there.

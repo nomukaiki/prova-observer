@@ -328,14 +328,14 @@ export type Proof = Message<"prova.v1.Proof"> & {
   handoff?: ProofHandoff | undefined;
 
   /**
-   * Which round of review this is: 1, or one more than the proof it supersedes (ADR 0042).
+   * Which round of review this is: 1, or one more than the proof it supersedes (ADR 0043).
    *
    * @generated from field: int32 round = 34;
    */
   round: number;
 
   /**
-   * Open threads marked blocker (ADR 0042); an approval needs none.
+   * Open threads marked blocker (ADR 0043); an approval needs none.
    *
    * @generated from field: int32 open_blocker_count = 35;
    */
@@ -1909,7 +1909,7 @@ export const ProofService: GenService<{
   },
   /**
    * Approves a proof, requests changes or rejects it, or clears its review (ADR 0024).
-   * People, and MCP clients with the reviewer role (ADR 0042), which never review a proof
+   * People, and MCP clients with the reviewer role (ADR 0043), which never review a proof
    * they created and never clear a review. An approval needs every blocker thread resolved.
    * A reviewed proof no longer changes; an agent answers requested changes or a rejection
    * with a new proof that supersedes it (CreateProofRequest.supersedes).

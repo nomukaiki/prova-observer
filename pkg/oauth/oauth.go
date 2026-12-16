@@ -41,7 +41,7 @@ type Grant struct {
 	Scopes    []string
 	Resource  string
 	ExpiresAt time.Time
-	// Roles of the agent ("builder", "reviewer"), set by token exchange (ADR 0042).
+	// Roles of the agent ("builder", "reviewer"), set by token exchange (ADR 0043).
 	Roles []string
 }
 

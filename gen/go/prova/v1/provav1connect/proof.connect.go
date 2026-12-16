@@ -105,7 +105,7 @@ type ProofServiceClient interface {
 	// UI marks it viewed. Agents and tokens have no viewed state.
 	SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error)
 	// Approves a proof, requests changes or rejects it, or clears its review (ADR 0024).
-	// People, and MCP clients with the reviewer role (ADR 0042), which never review a proof
+	// People, and MCP clients with the reviewer role (ADR 0043), which never review a proof
 	// they created and never clear a review. An approval needs every blocker thread resolved.
 	// A reviewed proof no longer changes; an agent answers requested changes or a rejection
 	// with a new proof that supersedes it (CreateProofRequest.supersedes).
@@ -338,7 +338,7 @@ type ProofServiceHandler interface {
 	// UI marks it viewed. Agents and tokens have no viewed state.
 	SetProofsViewed(context.Context, *connect.Request[v1.SetProofsViewedRequest]) (*connect.Response[v1.SetProofsViewedResponse], error)
 	// Approves a proof, requests changes or rejects it, or clears its review (ADR 0024).
-	// People, and MCP clients with the reviewer role (ADR 0042), which never review a proof
+	// People, and MCP clients with the reviewer role (ADR 0043), which never review a proof
 	// they created and never clear a review. An approval needs every blocker thread resolved.
 	// A reviewed proof no longer changes; an agent answers requested changes or a rejection
 	// with a new proof that supersedes it (CreateProofRequest.supersedes).

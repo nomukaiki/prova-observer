@@ -23,11 +23,11 @@ type Agent struct {
 	CreatedAt     time.Time
 	LastSeenAt    *time.Time
 	RevokedAt     *time.Time
-	// Roles say what the client may do: RoleBuilder and/or RoleReviewer (ADR 0042).
+	// Roles say what the client may do: RoleBuilder and/or RoleReviewer (ADR 0043).
 	Roles []string
 }
 
-// Agent roles (ADR 0042).
+// Agent roles (ADR 0043).
 const (
 	// RoleBuilder creates proofs and evidence.
 	RoleBuilder = "builder"

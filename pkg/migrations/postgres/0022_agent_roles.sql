@@ -1,4 +1,4 @@
--- Builder and reviewer agents (ADR 0042). Each MCP client has roles: a builder creates
+-- Builder and reviewer agents (ADR 0043). Each MCP client has roles: a builder creates
 -- proofs and evidence, a reviewer reviews other clients' proofs. Existing clients keep
 -- what they could do before: build, not review.
 ALTER TABLE agents

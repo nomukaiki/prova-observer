@@ -41,7 +41,7 @@ message TimeRange {
   int64 end_ms = 2;
 }
 
-// How much a review thread matters (ADR 0042).
+// How much a review thread matters (ADR 0043).
 enum CommentSeverity {
   // Not set: an ordinary comment.
   COMMENT_SEVERITY_UNSPECIFIED = 0;
@@ -53,7 +53,7 @@ enum CommentSeverity {
   COMMENT_SEVERITY_MINOR = 3;
 }
 
-// What a review thread is about (ADR 0042).
+// What a review thread is about (ADR 0043).
 enum CommentCategory {
   COMMENT_CATEGORY_UNSPECIFIED = 0;
   // The flow does not work or does not make sense: wrong result, dead end, missing step.
@@ -134,7 +134,7 @@ message AddCommentRequest {
   bool resolve = 6;
   // With a video in evidence_id: the stretch of the video the thread is about.
   TimeRange time_range = 7;
-  // New threads only: how much it matters and what it is about (ADR 0042).
+  // New threads only: how much it matters and what it is about (ADR 0043).
   CommentSeverity severity = 8;
   CommentCategory category = 9;
 }

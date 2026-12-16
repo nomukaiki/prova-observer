@@ -104,7 +104,7 @@ short-lived API token and calls the same API the UI and CLI use. See
 Each MCP client has roles, set under Settings > MCP clients: a **builder** publishes proofs,
 a **reviewer** reviews proofs other clients built (it never reviews its own), or both. The
 server lists only the tools of the client's roles and the API refuses the rest
-([ADR 0042](docs/adr/0042-builder-and-reviewer-agents.md)). Builder tools are marked B,
+([ADR 0043](docs/adr/0043-builder-and-reviewer-agents.md)). Builder tools are marked B,
 reviewer tools R; the rest are for both.
 
 | Tool | What it does |

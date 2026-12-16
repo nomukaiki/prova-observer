@@ -25,7 +25,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// How much a review thread matters (ADR 0042).
+// How much a review thread matters (ADR 0043).
 type CommentSeverity int32
 
 const (
@@ -82,7 +82,7 @@ func (CommentSeverity) EnumDescriptor() ([]byte, []int) {
 	return file_prova_v1_comment_proto_rawDescGZIP(), []int{0}
 }
 
-// What a review thread is about (ADR 0042).
+// What a review thread is about (ADR 0043).
 type CommentCategory int32
 
 const (
@@ -583,7 +583,7 @@ type AddCommentRequest struct {
 	Resolve bool `protobuf:"varint,6,opt,name=resolve,proto3" json:"resolve,omitempty"`
 	// With a video in evidence_id: the stretch of the video the thread is about.
 	TimeRange *TimeRange `protobuf:"bytes,7,opt,name=time_range,json=timeRange,proto3" json:"time_range,omitempty"`
-	// New threads only: how much it matters and what it is about (ADR 0042).
+	// New threads only: how much it matters and what it is about (ADR 0043).
 	Severity      CommentSeverity `protobuf:"varint,8,opt,name=severity,proto3,enum=prova.v1.CommentSeverity" json:"severity,omitempty"`
 	Category      CommentCategory `protobuf:"varint,9,opt,name=category,proto3,enum=prova.v1.CommentCategory" json:"category,omitempty"`
 	unknownFields protoimpl.UnknownFields

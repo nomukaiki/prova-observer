@@ -23,7 +23,7 @@ func (e *env) mintAgent(t *testing.T, org, sponsor uuid.UUID, name string, roles
 	return tok.String(), a
 }
 
-// TestAgentRoles (ADR 0042): builders build and never review; reviewers review other
+// TestAgentRoles (ADR 0043): builders build and never review; reviewers review other
 // clients' proofs and never build; a client with both roles never reviews its own proof;
 // approvals wait for blocker threads; rounds count superseding proofs; people change roles.
 func TestAgentRoles(t *testing.T) {

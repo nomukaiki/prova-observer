@@ -14,7 +14,7 @@ import (
 	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
 )
 
-// Builder and reviewer agents (ADR 0042). One MCP server serves both: each MCP client has
+// Builder and reviewer agents (ADR 0043). One MCP server serves both: each MCP client has
 // roles, tools/list shows only the tools of its roles, and the API refuses the rest. A
 // client never reviews a proof it created.
 
