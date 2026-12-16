@@ -1,6 +1,6 @@
 # 0043. Builder and reviewer agents
 
-Status: Accepted (2026-12-16)
+Status: Accepted (2026-12-16); review lanes extend it (ADR 0044)
 
 ## Context
 Prova is meant to be the quality gate between a coding agent and a merge. Until now only

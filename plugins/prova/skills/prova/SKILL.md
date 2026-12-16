@@ -136,6 +136,21 @@ proof your own client created. When you are the reviewer:
    when nothing blocks the change. Past round 3, list what is left and let a person decide
    rather than starting another round over minor items.
 
+### Review lanes
+
+An app can have review lanes: its own kinds of review (design, accessibility, legal or
+anything the team names), each with criteria and instructions. `list_review_lanes` shows
+them; `proof.lanes` shows where a proof stands in each.
+
+- Building: read the lanes' criteria before you prove a change and cover them in the
+  evidence (for example a video of keyboard use when an accessibility lane checks it).
+- Reviewing: `list_review_queue` (with `lane` when you review in one) lists proofs waiting
+  for you. Read the lane's brief with `get_review_lane` and follow it, judge only that
+  lane's criteria, and pass `lane` to `review_proof`, with the `criterion` id on each item.
+  The proof gets its verdict once every required lane is settled; a required lane that asks
+  for changes sends it back at once. A lane with `sign_off: person` waits for a person to
+  confirm your verdict.
+
 ## Rules
 
 - Only publish what you observed. Never mark a proof `passed` without running it.

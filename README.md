@@ -127,7 +127,17 @@ reviewer tools R; the rest are for both.
 | `set_video_markers` (B) | Where each step starts in a video |
 | `wait_for_review` (B) | Wait up to 50 seconds for a reviewer's verdict on a proof |
 | `view_evidence` | A screenshot (tall pages in parts, or a zoomed region) or video frames, as images |
-| `review_proof` (R) | Approve, request changes or reject, with items: severity (blocker, major, minor) and category (flow, visual, copy, accessibility) |
+| `review_proof` (R) | Approve, request changes or reject, with items: severity (blocker, major, minor) and category (flow, visual, copy, accessibility); in a review lane with its criteria |
+| `list_review_lanes` | An app's review lanes (design, legal, anything the team names) with their criteria |
+| `get_review_lane` | One lane with its full instructions: the brief a reviewer follows |
+| `list_review_queue` (R) | Proofs waiting for your review, with the lanes you may still review in |
+
+**Review lanes and review experts** (ADR 0044): an app's lanes each give a proof a verdict, and
+the proof is approved once every required lane approves. A lane can be installed from a
+review expert package on GitHub (`expert.yaml` + `SKILL.md`; see `docs/review-experts.md` and
+the packages in `experts/`). `prova review --lane NAME [--watch]` runs a reviewer agent
+headless (Claude Code by default, any agent with `--agent`), and `prova expert check DIR`
+checks a package before you share it.
 
 Also a `prova://proofs/{id}` resource, the builder's `prove_change`, `address_comments` and
 `address_rejection` prompts and the reviewer's `review_proof` prompt.
@@ -138,6 +148,7 @@ Also a `prova://proofs/{id}` resource, the builder's `prove_change`, `address_co
 |---|---|
 | `proto/` | API definition (protobuf, Connect/gRPC) — source of truth |
 | `cmd/` | `api`, `mcp`, `worker`, `migrate`, `seed`, `prova` (CLI) |
+| `experts/` | Review expert packages that install as review lanes |
 | `pkg/` | Importable packages: store, api, mcpserver, auth, oauth, blob, github, worker, setup, proofcheck |
 | `web/` | React + TypeScript UI |
 | `skills/prova/` | Drop-in agent skill (also served at `/setup/skill.md`) |

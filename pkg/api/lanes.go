@@ -31,7 +31,7 @@ func toCriterion(c store.Criterion) *provav1.ReviewCriterion {
 
 func toLane(l store.Lane) *provav1.ReviewLane {
 	out := &provav1.ReviewLane{
-		Id: l.ID.String(), ApplicationId: l.AppID.String(), Name: l.Name, Description: l.Description,
+		Id: l.ID.String(), ApplicationId: idOrEmpty(l.AppID), Name: l.Name, Description: l.Description,
 		Instructions: l.Instructions, Required: l.Required, SignOff: l.SignOff,
 		CreateTime: ts(l.CreatedAt), UpdateTime: ts(l.UpdatedAt),
 	}

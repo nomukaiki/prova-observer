@@ -453,7 +453,6 @@ export function ProofLanes({ p, canReview, onChange }: { p: Proof; canReview: bo
       <ul>
         {p.lanes.map((l) => {
           const s = laneStates[l.state] ?? laneStates.waiting;
-          const agentFirst = l.agentReview && !l.personReview;
           return (
             <li key={l.laneId} className={`proof-lane ${s.cls}`}>
               <span className={`lane-icon ${s.cls}`} aria-hidden>
@@ -485,16 +484,15 @@ export function ProofLanes({ p, canReview, onChange }: { p: Proof; canReview: bo
               </div>
               {canReview && !settled && (
                 <div className="proof-lane-actions">
-                  {agentFirst && l.agentReview!.verdict === ReviewVerdict.APPROVED ? (
+                  {l.state === "awaiting_sign_off" && l.agentReview!.verdict === ReviewVerdict.APPROVED && (
                     <button className="button small approve" disabled={busy === l.laneId} onClick={() => review(l, ReviewVerdict.APPROVED)}>
                       ✓ Confirm approval
                     </button>
-                  ) : (
-                    !l.personReview && (
-                      <button className="button small approve" disabled={busy === l.laneId} onClick={() => review(l, ReviewVerdict.APPROVED)}>
-                        ✓ Approve
-                      </button>
-                    )
+                  )}
+                  {l.state === "waiting" && (
+                    <button className="button small approve" disabled={busy === l.laneId} onClick={() => review(l, ReviewVerdict.APPROVED)}>
+                      ✓ Approve
+                    </button>
                   )}
                   {!l.personReview && (
                     <button className="button small changes" disabled={busy === l.laneId} onClick={() => setAsking({ lane: l, verdict: ReviewVerdict.CHANGES_REQUESTED })}>

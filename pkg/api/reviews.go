@@ -104,7 +104,7 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		for _, v := range views {
 			names = append(names, fmt.Sprintf("%s (%s)", v.lane.Name, v.lane.ID))
 		}
-		return nil, invalid("the proof's app reviews in lanes: pass lane_id, one of %s", strings.Join(names, ", "))
+		return nil, invalid("the proof's app reviews in lanes: name the lane you review in, one of %s", strings.Join(names, ", "))
 	}
 	if verdict == store.ReviewApproved && pr.OpenBlockers > 0 {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
