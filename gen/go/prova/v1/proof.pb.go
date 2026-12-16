@@ -24,7 +24,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// A person's verdict on a proof.
+// A reviewer's verdict on a proof.
 type ReviewVerdict int32
 
 const (
@@ -677,9 +677,13 @@ type Proof struct {
 	DeletedBy *Author `protobuf:"bytes,32,opt,name=deleted_by,json=deletedBy,proto3" json:"deleted_by,omitempty"`
 	// Posting the hand-off on pull requests for the current review (ADR 0031); GetProof only,
 	// and only for a reviewed proof (approved, changes requested or rejected).
-	Handoff       *ProofHandoff `protobuf:"bytes,33,opt,name=handoff,proto3" json:"handoff,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Handoff *ProofHandoff `protobuf:"bytes,33,opt,name=handoff,proto3" json:"handoff,omitempty"`
+	// Which round of review this is: 1, or one more than the proof it supersedes (ADR 0042).
+	Round int32 `protobuf:"varint,34,opt,name=round,proto3" json:"round,omitempty"`
+	// Open threads marked blocker (ADR 0042); an approval needs none.
+	OpenBlockerCount int32 `protobuf:"varint,35,opt,name=open_blocker_count,json=openBlockerCount,proto3" json:"open_blocker_count,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Proof) Reset() {
@@ -941,6 +945,20 @@ func (x *Proof) GetHandoff() *ProofHandoff {
 		return x.Handoff
 	}
 	return nil
+}
+
+func (x *Proof) GetRound() int32 {
+	if x != nil {
+		return x.Round
+	}
+	return 0
+}
+
+func (x *Proof) GetOpenBlockerCount() int32 {
+	if x != nil {
+		return x.OpenBlockerCount
+	}
+	return 0
 }
 
 // The hand-off for the coding agent, posted as a comment on a proof's pull requests.
@@ -3215,7 +3233,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06Author\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.prova.v1.AuthorKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\x93\v\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xd7\v\n" +
 	"\x05Proof\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -3259,7 +3277,9 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\tclosed_by\x18\x1f \x01(\v2\x10.prova.v1.AuthorR\bclosedBy\x12/\n" +
 	"\n" +
 	"deleted_by\x18  \x01(\v2\x10.prova.v1.AuthorR\tdeletedBy\x120\n" +
-	"\ahandoff\x18! \x01(\v2\x16.prova.v1.ProofHandoffR\ahandoff\"\x95\x01\n" +
+	"\ahandoff\x18! \x01(\v2\x16.prova.v1.ProofHandoffR\ahandoff\x12\x14\n" +
+	"\x05round\x18\" \x01(\x05R\x05round\x12,\n" +
+	"\x12open_blocker_count\x18# \x01(\x05R\x10openBlockerCount\"\x95\x01\n" +
 	"\fProofHandoff\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x1c\n" +
 	"\tautomatic\x18\x02 \x01(\bR\tautomatic\x12/\n" +

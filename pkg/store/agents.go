@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,25 +23,41 @@ type Agent struct {
 	CreatedAt     time.Time
 	LastSeenAt    *time.Time
 	RevokedAt     *time.Time
+	// Roles say what the client may do: RoleBuilder and/or RoleReviewer (ADR 0042).
+	Roles []string
 }
 
-const agentCols = `a.id, a.org_id, COALESCE(a.sponsor_user_id, '00000000-0000-0000-0000-000000000000'), COALESCE(u.email, ''), COALESCE(u.name, ''), a.name, a.source, a.client_id, a.created_at, a.last_seen_at, a.revoked_at`
+// Agent roles (ADR 0042).
+const (
+	// RoleBuilder creates proofs and evidence.
+	RoleBuilder = "builder"
+	// RoleReviewer reviews proofs other clients created.
+	RoleReviewer = "reviewer"
+)
+
+// HasRole reports whether the agent has role.
+func (a Agent) HasRole(role string) bool { return slices.Contains(a.Roles, role) }
+
+const agentCols = `a.id, a.org_id, COALESCE(a.sponsor_user_id, '00000000-0000-0000-0000-000000000000'), COALESCE(u.email, ''), COALESCE(u.name, ''), a.name, a.source, a.client_id, a.created_at, a.last_seen_at, a.revoked_at, a.roles`
 
 func scanAgent(row pgx.Row) (Agent, error) {
 	var a Agent
-	err := row.Scan(&a.ID, &a.OrgID, &a.SponsorUserID, &a.SponsorEmail, &a.SponsorName, &a.Name, &a.Source, &a.ClientID, &a.CreatedAt, &a.LastSeenAt, &a.RevokedAt)
+	err := row.Scan(&a.ID, &a.OrgID, &a.SponsorUserID, &a.SponsorEmail, &a.SponsorName, &a.Name, &a.Source, &a.ClientID, &a.CreatedAt, &a.LastSeenAt, &a.RevokedAt, &a.Roles)
 	return a, notFound(err)
 }
 
 // CreateTokenAgent adds an agent from "Add MCP client" with a hashed token.
-func (s *Store) CreateTokenAgent(ctx context.Context, org, sponsor uuid.UUID, name, publicID string, secretHash []byte) (Agent, error) {
+func (s *Store) CreateTokenAgent(ctx context.Context, org, sponsor uuid.UUID, name, publicID string, secretHash []byte, roles []string) (Agent, error) {
 	id := newID()
+	if len(roles) == 0 {
+		roles = []string{RoleBuilder}
+	}
 	var sp *uuid.UUID
 	if sponsor != uuid.Nil {
 		sp = &sponsor
 	}
-	if _, err := s.PG.Exec(ctx, `INSERT INTO agents (id, org_id, sponsor_user_id, name, source, token_public_id, token_hash) VALUES ($1, $2, $3, $4, 'token', $5, $6)`,
-		id, org, sp, name, publicID, secretHash); err != nil {
+	if _, err := s.PG.Exec(ctx, `INSERT INTO agents (id, org_id, sponsor_user_id, name, source, token_public_id, token_hash, roles) VALUES ($1, $2, $3, $4, 'token', $5, $6, $7)`,
+		id, org, sp, name, publicID, secretHash, roles); err != nil {
 		return Agent{}, err
 	}
 	return s.GetAgent(ctx, org, id)
@@ -135,5 +152,15 @@ func (s *Store) RevokeAgent(ctx context.Context, org, id uuid.UUID) error {
 		return ErrNotFound
 	}
 	_, err = s.PG.Exec(ctx, `UPDATE oauth_tokens SET revoked_at = now() WHERE agent_id = $1 AND revoked_at IS NULL`, id)
+	return err
+}
+
+// SetAgentRoles replaces an unrevoked agent's roles (at least one of RoleBuilder and
+// RoleReviewer).
+func (s *Store) SetAgentRoles(ctx context.Context, org, id uuid.UUID, roles []string) error {
+	tag, err := s.PG.Exec(ctx, `UPDATE agents SET roles = $3 WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL`, org, id, roles)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
 	return err
 }

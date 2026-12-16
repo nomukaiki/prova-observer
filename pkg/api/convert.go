@@ -140,6 +140,8 @@ func (s *Server) toProof(origin string, p store.Proof) *provav1.Proof {
 		ViewTime:         tsp(p.ViewedAt),
 		DeleteTime:       tsp(p.DeletedAt),
 		OpenCommentCount: int32(p.OpenComments),
+		OpenBlockerCount: int32(p.OpenBlockers),
+		Round:            int32(max(p.Round, 1)),
 		Review:           s.toReview(p),
 		CloseTime:        tsp(p.ClosedAt),
 	}

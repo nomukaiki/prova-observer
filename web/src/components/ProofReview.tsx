@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { applications, date, errorMessage, proofs as api } from "../api";
 import { ago } from "../format";
-import { ProofFolder, ReviewVerdict, type Proof, type ProofRef } from "../gen/prova/v1/proof_pb";
+import { AuthorKind, ProofFolder, ReviewVerdict, type Proof, type ProofRef } from "../gen/prova/v1/proof_pb";
 import { agentPrompt, CopyPromptButton, reviewPrompt } from "./Comments";
 import { Dialog, Link, StatusBadge } from "./ui";
 
@@ -140,6 +140,7 @@ export function ReviewBanner({ p }: { p: Proof }) {
       <strong>
         {v.done} by {r.reviewer?.displayName || "a reviewer"}
       </strong>
+      {r.reviewer?.kind === AuthorKind.AGENT && <span className="pill tiny"> reviewer agent</span>}
       <span className="muted"> · {ago(date(r.reviewTime))}</span>
       {r.note && <p className="pre review-note">{r.note}</p>}
     </div>

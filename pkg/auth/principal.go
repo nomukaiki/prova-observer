@@ -54,6 +54,26 @@ type Principal struct {
 	Repositories []string
 	// SessionCSRF is the CSRF token of a browser session (empty for bearer tokens).
 	SessionCSRF string
+	// Roles of an agent: "builder" and/or "reviewer" (ADR 0042); nil for other kinds.
+	Roles []string
+}
+
+// Agent roles (ADR 0042), as stored in agents.roles.
+const (
+	RoleBuilder  = "builder"
+	RoleReviewer = "reviewer"
+)
+
+// HasRole reports whether the principal may act in role. Only agents have roles; people,
+// CI workloads, API tokens and the operator are not limited by them.
+func (p *Principal) HasRole(role string) bool {
+	if p == nil {
+		return false
+	}
+	if p.Kind != KindAgent {
+		return true
+	}
+	return slices.Contains(p.Roles, role)
 }
 
 // Can reports whether the principal holds scope.

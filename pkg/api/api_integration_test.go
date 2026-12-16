@@ -63,7 +63,7 @@ func setup(t *testing.T, opts ...func(*api.Options)) *env {
 	}
 	mint := func(org uuid.UUID, name string) string {
 		tok, _ := tokens.New(tokens.Agent)
-		if _, err := st.CreateTokenAgent(ctx, org, uuid.Nil, name, tok.PublicID, tok.SecretHash); err != nil {
+		if _, err := st.CreateTokenAgent(ctx, org, uuid.Nil, name, tok.PublicID, tok.SecretHash, nil); err != nil {
 			t.Fatal(err)
 		}
 		return tok.String()

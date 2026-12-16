@@ -45,7 +45,7 @@ func (e *env) join(t *testing.T, org uuid.UUID, role string) *person {
 		t.Fatal(err)
 	}
 	ag, _ := tokens.New(tokens.Agent)
-	if _, err := e.st.CreateTokenAgent(ctx, org, u.ID, "Claude", ag.PublicID, ag.SecretHash); err != nil {
+	if _, err := e.st.CreateTokenAgent(ctx, org, u.ID, "Claude", ag.PublicID, ag.SecretHash, nil); err != nil {
 		t.Fatal(err)
 	}
 	p.agent = ag.String()

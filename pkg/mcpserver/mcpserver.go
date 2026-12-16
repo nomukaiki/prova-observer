@@ -21,6 +21,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +47,9 @@ type Options struct {
 	Version string
 	HTTP    *http.Client
 	Logger  *slog.Logger
+	// FFmpeg is the ffmpeg binary view_evidence uses for video frames; empty looks it up
+	// on PATH, "off" disables frames.
+	FFmpeg string
 }
 
 // Server serves the MCP endpoint.
@@ -61,8 +65,14 @@ type exchanged struct {
 	agentID string
 	teamID  string
 	scopes  []string
+	// roles of the agent ("builder", "reviewer"); nil when the API does not say.
+	roles   []string
 	expires time.Time
+	at      time.Time
 }
+
+// rolesTTL is how long an exchanged token is reused before its roles are read again.
+const rolesTTL = 2 * time.Minute
 
 // New returns a Server.
 func New(o Options) (*Server, error) {
@@ -85,6 +95,12 @@ func New(o Options) (*Server, error) {
 	}
 	if o.Version == "" {
 		o.Version = "dev"
+	}
+	switch o.FFmpeg {
+	case "off":
+		o.FFmpeg = ""
+	case "":
+		o.FFmpeg, _ = exec.LookPath("ffmpeg")
 	}
 	return &Server{o: o, log: o.Logger, cache: map[string]exchanged{}}, nil
 }
@@ -137,7 +153,9 @@ func (s *Server) verify(ctx context.Context, origin, token string) (*auth.TokenI
 	s.mu.Lock()
 	ex, ok := s.cache[key]
 	s.mu.Unlock()
-	if !ok || time.Until(ex.expires) < time.Minute {
+	// Re-exchange at least every rolesTTL, so a change of roles reaches tools/list soon; the
+	// API checks roles on every call regardless.
+	if !ok || time.Until(ex.expires) < time.Minute || time.Since(ex.at) > rolesTTL {
 		var err error
 		if ex, err = s.exchange(ctx, origin, token); err != nil {
 			return nil, err
@@ -155,7 +173,7 @@ func (s *Server) verify(ctx context.Context, origin, token string) (*auth.TokenI
 	}
 	return &auth.TokenInfo{
 		Scopes: ex.scopes, Expiration: ex.expires, UserID: ex.agentID,
-		Extra: map[string]any{"api_token": ex.token, "team_id": ex.teamID, "origin": origin},
+		Extra: map[string]any{"api_token": ex.token, "team_id": ex.teamID, "origin": origin, "roles": ex.roles},
 	}, nil
 }
 
@@ -185,13 +203,15 @@ func (s *Server) exchange(ctx context.Context, origin, token string) (exchanged,
 		Scope       string `json:"scope"`
 		AgentID     string `json:"agent_id"`
 		TeamID      string `json:"team_id"`
-		Error       string `json:"error"`
+		// Roles are the agent's roles (ADR 0042); absent from older APIs.
+		Roles []string `json:"roles"`
+		Error string   `json:"error"`
 	}
 	_ = json.NewDecoder(resp.Body).Decode(&body)
 	switch {
 	case resp.StatusCode == http.StatusOK && body.AccessToken != "":
 		return exchanged{
-			token: body.AccessToken, agentID: body.AgentID, teamID: body.TeamID, scopes: strings.Fields(body.Scope),
+			token: body.AccessToken, agentID: body.AgentID, teamID: body.TeamID, scopes: strings.Fields(body.Scope), roles: body.Roles, at: time.Now(),
 			expires: time.Now().Add(time.Duration(body.ExpiresIn) * time.Second),
 		}, nil
 	case body.Error == "invalid_grant":

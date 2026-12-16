@@ -49,6 +49,9 @@ const (
 	// AccessServiceRevokeAgentProcedure is the fully-qualified name of the AccessService's RevokeAgent
 	// RPC.
 	AccessServiceRevokeAgentProcedure = "/prova.v1.AccessService/RevokeAgent"
+	// AccessServiceSetAgentRolesProcedure is the fully-qualified name of the AccessService's
+	// SetAgentRoles RPC.
+	AccessServiceSetAgentRolesProcedure = "/prova.v1.AccessService/SetAgentRoles"
 	// AccessServiceGetSetupPromptProcedure is the fully-qualified name of the AccessService's
 	// GetSetupPrompt RPC.
 	AccessServiceGetSetupPromptProcedure = "/prova.v1.AccessService/GetSetupPrompt"
@@ -117,6 +120,9 @@ type AccessServiceClient interface {
 	RotateAgentToken(context.Context, *connect.Request[v1.RotateAgentTokenRequest]) (*connect.Response[v1.RotateAgentTokenResponse], error)
 	// Revokes an agent: its token and OAuth grants stop working.
 	RevokeAgent(context.Context, *connect.Request[v1.RevokeAgentRequest]) (*connect.Response[v1.RevokeAgentResponse], error)
+	// Sets what an MCP client may do: build (create proofs and evidence), review other
+	// clients' proofs, or both (ADR 0042). People only: its sponsor or a team owner.
+	SetAgentRoles(context.Context, *connect.Request[v1.SetAgentRolesRequest]) (*connect.Response[v1.SetAgentRolesResponse], error)
 	// The setup prompt for an MCP client, for OAuth sign-in or an agent token. It holds no
 	// secret.
 	GetSetupPrompt(context.Context, *connect.Request[v1.GetSetupPromptRequest]) (*connect.Response[v1.GetSetupPromptResponse], error)
@@ -199,6 +205,12 @@ func NewAccessServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+AccessServiceRevokeAgentProcedure,
 			connect.WithSchema(accessServiceMethods.ByName("RevokeAgent")),
+			connect.WithClientOptions(opts...),
+		),
+		setAgentRoles: connect.NewClient[v1.SetAgentRolesRequest, v1.SetAgentRolesResponse](
+			httpClient,
+			baseURL+AccessServiceSetAgentRolesProcedure,
+			connect.WithSchema(accessServiceMethods.ByName("SetAgentRoles")),
 			connect.WithClientOptions(opts...),
 		),
 		getSetupPrompt: connect.NewClient[v1.GetSetupPromptRequest, v1.GetSetupPromptResponse](
@@ -319,6 +331,7 @@ type accessServiceClient struct {
 	listAgents          *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
 	rotateAgentToken    *connect.Client[v1.RotateAgentTokenRequest, v1.RotateAgentTokenResponse]
 	revokeAgent         *connect.Client[v1.RevokeAgentRequest, v1.RevokeAgentResponse]
+	setAgentRoles       *connect.Client[v1.SetAgentRolesRequest, v1.SetAgentRolesResponse]
 	getSetupPrompt      *connect.Client[v1.GetSetupPromptRequest, v1.GetSetupPromptResponse]
 	createApiToken      *connect.Client[v1.CreateApiTokenRequest, v1.CreateApiTokenResponse]
 	listApiTokens       *connect.Client[v1.ListApiTokensRequest, v1.ListApiTokensResponse]
@@ -362,6 +375,11 @@ func (c *accessServiceClient) RotateAgentToken(ctx context.Context, req *connect
 // RevokeAgent calls prova.v1.AccessService.RevokeAgent.
 func (c *accessServiceClient) RevokeAgent(ctx context.Context, req *connect.Request[v1.RevokeAgentRequest]) (*connect.Response[v1.RevokeAgentResponse], error) {
 	return c.revokeAgent.CallUnary(ctx, req)
+}
+
+// SetAgentRoles calls prova.v1.AccessService.SetAgentRoles.
+func (c *accessServiceClient) SetAgentRoles(ctx context.Context, req *connect.Request[v1.SetAgentRolesRequest]) (*connect.Response[v1.SetAgentRolesResponse], error) {
+	return c.setAgentRoles.CallUnary(ctx, req)
 }
 
 // GetSetupPrompt calls prova.v1.AccessService.GetSetupPrompt.
@@ -466,6 +484,9 @@ type AccessServiceHandler interface {
 	RotateAgentToken(context.Context, *connect.Request[v1.RotateAgentTokenRequest]) (*connect.Response[v1.RotateAgentTokenResponse], error)
 	// Revokes an agent: its token and OAuth grants stop working.
 	RevokeAgent(context.Context, *connect.Request[v1.RevokeAgentRequest]) (*connect.Response[v1.RevokeAgentResponse], error)
+	// Sets what an MCP client may do: build (create proofs and evidence), review other
+	// clients' proofs, or both (ADR 0042). People only: its sponsor or a team owner.
+	SetAgentRoles(context.Context, *connect.Request[v1.SetAgentRolesRequest]) (*connect.Response[v1.SetAgentRolesResponse], error)
 	// The setup prompt for an MCP client, for OAuth sign-in or an agent token. It holds no
 	// secret.
 	GetSetupPrompt(context.Context, *connect.Request[v1.GetSetupPromptRequest]) (*connect.Response[v1.GetSetupPromptResponse], error)
@@ -544,6 +565,12 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 		AccessServiceRevokeAgentProcedure,
 		svc.RevokeAgent,
 		connect.WithSchema(accessServiceMethods.ByName("RevokeAgent")),
+		connect.WithHandlerOptions(opts...),
+	)
+	accessServiceSetAgentRolesHandler := connect.NewUnaryHandler(
+		AccessServiceSetAgentRolesProcedure,
+		svc.SetAgentRoles,
+		connect.WithSchema(accessServiceMethods.ByName("SetAgentRoles")),
 		connect.WithHandlerOptions(opts...),
 	)
 	accessServiceGetSetupPromptHandler := connect.NewUnaryHandler(
@@ -666,6 +693,8 @@ func NewAccessServiceHandler(svc AccessServiceHandler, opts ...connect.HandlerOp
 			accessServiceRotateAgentTokenHandler.ServeHTTP(w, r)
 		case AccessServiceRevokeAgentProcedure:
 			accessServiceRevokeAgentHandler.ServeHTTP(w, r)
+		case AccessServiceSetAgentRolesProcedure:
+			accessServiceSetAgentRolesHandler.ServeHTTP(w, r)
 		case AccessServiceGetSetupPromptProcedure:
 			accessServiceGetSetupPromptHandler.ServeHTTP(w, r)
 		case AccessServiceCreateApiTokenProcedure:
@@ -729,6 +758,10 @@ func (UnimplementedAccessServiceHandler) RotateAgentToken(context.Context, *conn
 
 func (UnimplementedAccessServiceHandler) RevokeAgent(context.Context, *connect.Request[v1.RevokeAgentRequest]) (*connect.Response[v1.RevokeAgentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.RevokeAgent is not implemented"))
+}
+
+func (UnimplementedAccessServiceHandler) SetAgentRoles(context.Context, *connect.Request[v1.SetAgentRolesRequest]) (*connect.Response[v1.SetAgentRolesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.AccessService.SetAgentRoles is not implemented"))
 }
 
 func (UnimplementedAccessServiceHandler) GetSetupPrompt(context.Context, *connect.Request[v1.GetSetupPromptRequest]) (*connect.Response[v1.GetSetupPromptResponse], error) {

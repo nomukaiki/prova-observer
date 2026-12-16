@@ -33,20 +33,31 @@ type Comment struct {
 	// stretch of the video the thread is about (ADR 0041).
 	Timed          bool
 	StartMS, EndMS int64
+	// Severity ("blocker", "major", "minor") and Category ("flow", "visual", "copy",
+	// "accessibility", "other") of a review thread; empty when not set (ADR 0042).
+	Severity string
+	Category string
 }
+
+// Comment severities (ADR 0042).
+const (
+	SeverityBlocker = "blocker"
+	SeverityMajor   = "major"
+	SeverityMinor   = "minor"
+)
 
 const commentCols = `c.id, c.org_id, c.proof_id, COALESCE(c.parent_id, '00000000-0000-0000-0000-000000000000'::uuid),
 	COALESCE(c.evidence_id, '00000000-0000-0000-0000-000000000000'::uuid), c.pin_x IS NOT NULL, COALESCE(c.pin_x, 0), COALESCE(c.pin_y, 0),
 	c.body, c.author_kind, c.author_id, c.author_name,
 	c.resolved_at, c.resolved_by_kind, c.resolved_by_id, c.resolved_by_name, c.created_at, c.edited_at,
-	c.time_start_ms IS NOT NULL, COALESCE(c.time_start_ms, 0), COALESCE(c.time_end_ms, 0)`
+	c.time_start_ms IS NOT NULL, COALESCE(c.time_start_ms, 0), COALESCE(c.time_end_ms, 0), c.severity, c.category`
 
 func scanComment(row pgx.Row) (Comment, error) {
 	var c Comment
 	err := row.Scan(&c.ID, &c.OrgID, &c.ProofID, &c.ParentID, &c.EvidenceID, &c.Pinned, &c.PinX, &c.PinY,
 		&c.Body, &c.AuthorKind, &c.AuthorID, &c.AuthorName,
 		&c.ResolvedAt, &c.ResolvedByKind, &c.ResolvedByID, &c.ResolvedByName, &c.CreatedAt, &c.EditedAt,
-		&c.Timed, &c.StartMS, &c.EndMS)
+		&c.Timed, &c.StartMS, &c.EndMS, &c.Severity, &c.Category)
 	return c, notFound(err)
 }
 
@@ -70,12 +81,12 @@ func (s *Store) CreateComment(ctx context.Context, c Comment) (Comment, error) {
 		t0, t1 = &c.StartMS, &c.EndMS
 	}
 	// The WHERE clause checks that the proof, the thread and the screenshot belong together.
-	tag, err := s.PG.Exec(ctx, `INSERT INTO proof_comments (id, org_id, proof_id, parent_id, evidence_id, pin_x, pin_y, body, author_kind, author_id, author_name, time_start_ms, time_end_ms)
-		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+	tag, err := s.PG.Exec(ctx, `INSERT INTO proof_comments (id, org_id, proof_id, parent_id, evidence_id, pin_x, pin_y, body, author_kind, author_id, author_name, time_start_ms, time_end_ms, severity, category)
+		SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
 		WHERE EXISTS (SELECT 1 FROM proofs WHERE org_id = $2 AND id = $3)
 		  AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM proof_comments WHERE org_id = $2 AND proof_id = $3 AND id = $4 AND parent_id IS NULL))
 		  AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM evidence WHERE org_id = $2 AND proof_id = $3 AND id = $5))`,
-		c.ID, c.OrgID, c.ProofID, nullID(c.ParentID), nullID(c.EvidenceID), px, py, c.Body, c.AuthorKind, c.AuthorID, c.AuthorName, t0, t1)
+		c.ID, c.OrgID, c.ProofID, nullID(c.ParentID), nullID(c.EvidenceID), px, py, c.Body, c.AuthorKind, c.AuthorID, c.AuthorName, t0, t1, c.Severity, c.Category)
 	if err != nil {
 		return c, err
 	}

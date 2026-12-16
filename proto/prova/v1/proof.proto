@@ -41,9 +41,10 @@ service ProofService {
   // UI marks it viewed. Agents and tokens have no viewed state.
   rpc SetProofsViewed(SetProofsViewedRequest) returns (SetProofsViewedResponse) {}
   // Approves a proof, requests changes or rejects it, or clears its review (ADR 0024).
-  // People only: agents read reviews but never give them. A reviewed proof no longer
-  // changes; an agent answers requested changes or a rejection with a new proof that
-  // supersedes it (CreateProofRequest.supersedes).
+  // People, and MCP clients with the reviewer role (ADR 0042), which never review a proof
+  // they created and never clear a review. An approval needs every blocker thread resolved.
+  // A reviewed proof no longer changes; an agent answers requested changes or a rejection
+  // with a new proof that supersedes it (CreateProofRequest.supersedes).
   rpc ReviewProof(ReviewProofRequest) returns (ReviewProofResponse) {}
   // Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
   // Closed folder whatever its pull requests say. Closing is separate from review. People only.
@@ -55,7 +56,7 @@ service ProofService {
   rpc PostHandoff(PostHandoffRequest) returns (PostHandoffResponse) {}
 }
 
-// A person's verdict on a proof.
+// A reviewer's verdict on a proof.
 enum ReviewVerdict {
   // Not reviewed.
   REVIEW_VERDICT_UNSPECIFIED = 0;
@@ -216,6 +217,10 @@ message Proof {
   // Posting the hand-off on pull requests for the current review (ADR 0031); GetProof only,
   // and only for a reviewed proof (approved, changes requested or rejected).
   ProofHandoff handoff = 33;
+  // Which round of review this is: 1, or one more than the proof it supersedes (ADR 0042).
+  int32 round = 34;
+  // Open threads marked blocker (ADR 0042); an approval needs none.
+  int32 open_blocker_count = 35;
 }
 
 // The hand-off for the coding agent, posted as a comment on a proof's pull requests.

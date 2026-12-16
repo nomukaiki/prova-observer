@@ -41,6 +41,32 @@ message TimeRange {
   int64 end_ms = 2;
 }
 
+// How much a review thread matters (ADR 0042).
+enum CommentSeverity {
+  // Not set: an ordinary comment.
+  COMMENT_SEVERITY_UNSPECIFIED = 0;
+  // Must be fixed before the proof can be approved.
+  COMMENT_SEVERITY_BLOCKER = 1;
+  // Should be fixed in this change.
+  COMMENT_SEVERITY_MAJOR = 2;
+  // Worth fixing, does not hold the change up.
+  COMMENT_SEVERITY_MINOR = 3;
+}
+
+// What a review thread is about (ADR 0042).
+enum CommentCategory {
+  COMMENT_CATEGORY_UNSPECIFIED = 0;
+  // The flow does not work or does not make sense: wrong result, dead end, missing step.
+  COMMENT_CATEGORY_FLOW = 1;
+  // Layout, spacing, colour, alignment, brand.
+  COMMENT_CATEGORY_VISUAL = 2;
+  // Wording, labels, messages.
+  COMMENT_CATEGORY_COPY = 3;
+  // Contrast, focus, keyboard, screen readers.
+  COMMENT_CATEGORY_ACCESSIBILITY = 4;
+  COMMENT_CATEGORY_OTHER = 5;
+}
+
 // A comment. A thread is a comment without parent_id; its replies are in replies.
 message Comment {
   string id = 1;
@@ -72,6 +98,9 @@ message Comment {
   bool can_edit = 16;
   // Threads on a video: the stretch of it they are about; unset for the whole video.
   TimeRange time_range = 17;
+  // Threads only: how much it matters and what it is about, when the reviewer said.
+  CommentSeverity severity = 18;
+  CommentCategory category = 19;
 }
 
 // Request of CommentService.ListComments.
@@ -105,6 +134,9 @@ message AddCommentRequest {
   bool resolve = 6;
   // With a video in evidence_id: the stretch of the video the thread is about.
   TimeRange time_range = 7;
+  // New threads only: how much it matters and what it is about (ADR 0042).
+  CommentSeverity severity = 8;
+  CommentCategory category = 9;
 }
 
 // Response of CommentService.AddComment.

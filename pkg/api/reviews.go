@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"connectrpc.com/connect"
@@ -50,13 +51,18 @@ const maxReviewNote = 4000
 // ReviewProof implements ProofService.
 func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.ReviewProofRequest]) (*connect.Response[provav1.ReviewProofResponse], error) {
 	p, m := principal(ctx), req.Msg
-	// People review; agents, CI and tokens act for someone and never approve their own work.
-	if !isPerson(p) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people review proofs"))
+	// People review, and so do MCP clients with the reviewer role (checked by the
+	// interceptor, ADR 0042). CI and API tokens act for a pipeline and never review.
+	agent := p.Kind == auth.KindAgent
+	if !isPerson(p) && !agent {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people and reviewer MCP clients review proofs"))
 	}
 	verdict, ok := verdictNames[m.GetVerdict()]
 	if !ok && m.GetVerdict() != provav1.ReviewVerdict_REVIEW_VERDICT_UNSPECIFIED {
 		return nil, invalid("verdict must be approved, changes requested, rejected or unspecified (clears the review)")
+	}
+	if agent && verdict == "" {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only people clear a review"))
 	}
 	if err := validateText("note", m.GetNote(), maxReviewNote); err != nil {
 		return nil, err
@@ -71,6 +77,23 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 	}
 	if pr.DeletedAt != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("restore the proof before reviewing it"))
+	}
+	if agent {
+		// A client never reviews its own work, whatever its roles (ADR 0042).
+		if pr.AuthorKind == "agent" && pr.AuthorID == p.ID {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an MCP client never reviews a proof it created; another reviewer must"))
+		}
+		if pr.Status == "draft" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("proof %s is still a draft: its builder has not finished it", pr.ID))
+		}
+		// The verdict stands until a person clears it; another agent does not overrule it.
+		if pr.Review != "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("proof %s was already %s by %s", pr.ID, reviewWords(pr.Review), pr.ReviewerName))
+		}
+	}
+	if verdict == store.ReviewApproved && pr.OpenBlockers > 0 {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
+			"proof %s has %d open blocker thread(s): resolve them, or request changes instead of approving", pr.ID, pr.OpenBlockers))
 	}
 	note := m.GetNote()
 	if verdict == "" {

@@ -55,6 +55,8 @@ func main() {
 		Sancho:       monitor,
 		Version:      buildinfo.Version,
 		Logger:       log,
+		// Video frames for view_evidence (ADR 0042): a path, or "off"; empty looks on PATH.
+		FFmpeg: os.Getenv("PROVA_FFMPEG"),
 	})
 	if err != nil {
 		log.Error("mcp", "err", err)

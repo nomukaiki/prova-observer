@@ -537,12 +537,17 @@ type Agent struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// "token" (Add MCP client) or "oauth" (connected through OAuth).
-	Source        string                 `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
-	ClientId      string                 `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
-	SponsorEmail  string                 `protobuf:"bytes,5,opt,name=sponsor_email,json=sponsorEmail,proto3" json:"sponsor_email,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	LastSeenTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_seen_time,json=lastSeenTime,proto3" json:"last_seen_time,omitempty"`
-	RevokeTime    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
+	Source       string                 `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	ClientId     string                 `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	SponsorEmail string                 `protobuf:"bytes,5,opt,name=sponsor_email,json=sponsorEmail,proto3" json:"sponsor_email,omitempty"`
+	CreateTime   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	LastSeenTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_seen_time,json=lastSeenTime,proto3" json:"last_seen_time,omitempty"`
+	RevokeTime   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=revoke_time,json=revokeTime,proto3" json:"revoke_time,omitempty"`
+	// What the client may do: "builder" (create proofs and evidence) and/or "reviewer"
+	// (review proofs other clients created) (ADR 0042).
+	Roles []string `protobuf:"bytes,9,rep,name=roles,proto3" json:"roles,omitempty"`
+	// Whether the caller may change roles (SetAgentRoles): its sponsor or a team owner.
+	CanEdit       bool `protobuf:"varint,10,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -633,6 +638,20 @@ func (x *Agent) GetRevokeTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Agent) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+func (x *Agent) GetCanEdit() bool {
+	if x != nil {
+		return x.CanEdit
+	}
+	return false
+}
+
 // Request of AccessService.CreateAgent.
 type CreateAgentRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -640,7 +659,9 @@ type CreateAgentRequest struct {
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// The MCP client the setup prompt is tailored to: "claude-code", "codex", "cursor",
 	// "gemini-cli", "copilot", or "" for any client. Unset, it is guessed from the name.
-	Client        *string `protobuf:"bytes,2,opt,name=client,proto3,oneof" json:"client,omitempty"`
+	Client *string `protobuf:"bytes,2,opt,name=client,proto3,oneof" json:"client,omitempty"`
+	// "builder" and/or "reviewer"; empty means builder.
+	Roles         []string `protobuf:"bytes,3,rep,name=roles,proto3" json:"roles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -687,6 +708,13 @@ func (x *CreateAgentRequest) GetClient() string {
 		return *x.Client
 	}
 	return ""
+}
+
+func (x *CreateAgentRequest) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
 }
 
 // Response of AccessService.CreateAgent.
@@ -1117,6 +1145,105 @@ func (*RevokeAgentResponse) Descriptor() ([]byte, []int) {
 	return file_prova_v1_access_proto_rawDescGZIP(), []int{16}
 }
 
+// Request of AccessService.SetAgentRoles.
+type SetAgentRolesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// "builder" and/or "reviewer"; at least one.
+	Roles         []string `protobuf:"bytes,2,rep,name=roles,proto3" json:"roles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAgentRolesRequest) Reset() {
+	*x = SetAgentRolesRequest{}
+	mi := &file_prova_v1_access_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAgentRolesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAgentRolesRequest) ProtoMessage() {}
+
+func (x *SetAgentRolesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAgentRolesRequest.ProtoReflect.Descriptor instead.
+func (*SetAgentRolesRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SetAgentRolesRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetAgentRolesRequest) GetRoles() []string {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+// Response of AccessService.SetAgentRoles.
+type SetAgentRolesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAgentRolesResponse) Reset() {
+	*x = SetAgentRolesResponse{}
+	mi := &file_prova_v1_access_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAgentRolesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAgentRolesResponse) ProtoMessage() {}
+
+func (x *SetAgentRolesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_access_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAgentRolesResponse.ProtoReflect.Descriptor instead.
+func (*SetAgentRolesResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetAgentRolesResponse) GetAgent() *Agent {
+	if x != nil {
+		return x.Agent
+	}
+	return nil
+}
+
 // A long-lived token for CI systems that cannot use OIDC.
 type ApiToken struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1136,7 +1263,7 @@ type ApiToken struct {
 
 func (x *ApiToken) Reset() {
 	*x = ApiToken{}
-	mi := &file_prova_v1_access_proto_msgTypes[17]
+	mi := &file_prova_v1_access_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1148,7 +1275,7 @@ func (x *ApiToken) String() string {
 func (*ApiToken) ProtoMessage() {}
 
 func (x *ApiToken) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[17]
+	mi := &file_prova_v1_access_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1161,7 +1288,7 @@ func (x *ApiToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApiToken.ProtoReflect.Descriptor instead.
 func (*ApiToken) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{17}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ApiToken) GetId() string {
@@ -1234,7 +1361,7 @@ type CreateApiTokenRequest struct {
 
 func (x *CreateApiTokenRequest) Reset() {
 	*x = CreateApiTokenRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[18]
+	mi := &file_prova_v1_access_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1246,7 +1373,7 @@ func (x *CreateApiTokenRequest) String() string {
 func (*CreateApiTokenRequest) ProtoMessage() {}
 
 func (x *CreateApiTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[18]
+	mi := &file_prova_v1_access_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1259,7 +1386,7 @@ func (x *CreateApiTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateApiTokenRequest.ProtoReflect.Descriptor instead.
 func (*CreateApiTokenRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{18}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreateApiTokenRequest) GetName() string {
@@ -1302,7 +1429,7 @@ type CreateApiTokenResponse struct {
 
 func (x *CreateApiTokenResponse) Reset() {
 	*x = CreateApiTokenResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[19]
+	mi := &file_prova_v1_access_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1314,7 +1441,7 @@ func (x *CreateApiTokenResponse) String() string {
 func (*CreateApiTokenResponse) ProtoMessage() {}
 
 func (x *CreateApiTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[19]
+	mi := &file_prova_v1_access_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1327,7 +1454,7 @@ func (x *CreateApiTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateApiTokenResponse.ProtoReflect.Descriptor instead.
 func (*CreateApiTokenResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{19}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateApiTokenResponse) GetApiToken() *ApiToken {
@@ -1353,7 +1480,7 @@ type ListApiTokensRequest struct {
 
 func (x *ListApiTokensRequest) Reset() {
 	*x = ListApiTokensRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[20]
+	mi := &file_prova_v1_access_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1365,7 +1492,7 @@ func (x *ListApiTokensRequest) String() string {
 func (*ListApiTokensRequest) ProtoMessage() {}
 
 func (x *ListApiTokensRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[20]
+	mi := &file_prova_v1_access_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1378,7 +1505,7 @@ func (x *ListApiTokensRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListApiTokensRequest.ProtoReflect.Descriptor instead.
 func (*ListApiTokensRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{20}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{22}
 }
 
 // Response of AccessService.ListApiTokens.
@@ -1391,7 +1518,7 @@ type ListApiTokensResponse struct {
 
 func (x *ListApiTokensResponse) Reset() {
 	*x = ListApiTokensResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[21]
+	mi := &file_prova_v1_access_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1403,7 +1530,7 @@ func (x *ListApiTokensResponse) String() string {
 func (*ListApiTokensResponse) ProtoMessage() {}
 
 func (x *ListApiTokensResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[21]
+	mi := &file_prova_v1_access_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1416,7 +1543,7 @@ func (x *ListApiTokensResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListApiTokensResponse.ProtoReflect.Descriptor instead.
 func (*ListApiTokensResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{21}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListApiTokensResponse) GetApiTokens() []*ApiToken {
@@ -1436,7 +1563,7 @@ type RevokeApiTokenRequest struct {
 
 func (x *RevokeApiTokenRequest) Reset() {
 	*x = RevokeApiTokenRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[22]
+	mi := &file_prova_v1_access_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1448,7 +1575,7 @@ func (x *RevokeApiTokenRequest) String() string {
 func (*RevokeApiTokenRequest) ProtoMessage() {}
 
 func (x *RevokeApiTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[22]
+	mi := &file_prova_v1_access_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1461,7 +1588,7 @@ func (x *RevokeApiTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeApiTokenRequest.ProtoReflect.Descriptor instead.
 func (*RevokeApiTokenRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{22}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RevokeApiTokenRequest) GetId() string {
@@ -1480,7 +1607,7 @@ type RevokeApiTokenResponse struct {
 
 func (x *RevokeApiTokenResponse) Reset() {
 	*x = RevokeApiTokenResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[23]
+	mi := &file_prova_v1_access_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1492,7 +1619,7 @@ func (x *RevokeApiTokenResponse) String() string {
 func (*RevokeApiTokenResponse) ProtoMessage() {}
 
 func (x *RevokeApiTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[23]
+	mi := &file_prova_v1_access_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1505,7 +1632,7 @@ func (x *RevokeApiTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeApiTokenResponse.ProtoReflect.Descriptor instead.
 func (*RevokeApiTokenResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{23}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{25}
 }
 
 // Accepts OIDC tokens from a CI issuer whose claims match.
@@ -1528,7 +1655,7 @@ type TrustPolicy struct {
 
 func (x *TrustPolicy) Reset() {
 	*x = TrustPolicy{}
-	mi := &file_prova_v1_access_proto_msgTypes[24]
+	mi := &file_prova_v1_access_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1540,7 +1667,7 @@ func (x *TrustPolicy) String() string {
 func (*TrustPolicy) ProtoMessage() {}
 
 func (x *TrustPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[24]
+	mi := &file_prova_v1_access_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1553,7 +1680,7 @@ func (x *TrustPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrustPolicy.ProtoReflect.Descriptor instead.
 func (*TrustPolicy) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{24}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *TrustPolicy) GetId() string {
@@ -1615,7 +1742,7 @@ type CreateTrustPolicyRequest struct {
 
 func (x *CreateTrustPolicyRequest) Reset() {
 	*x = CreateTrustPolicyRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[25]
+	mi := &file_prova_v1_access_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1627,7 +1754,7 @@ func (x *CreateTrustPolicyRequest) String() string {
 func (*CreateTrustPolicyRequest) ProtoMessage() {}
 
 func (x *CreateTrustPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[25]
+	mi := &file_prova_v1_access_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1640,7 +1767,7 @@ func (x *CreateTrustPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTrustPolicyRequest.ProtoReflect.Descriptor instead.
 func (*CreateTrustPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{25}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CreateTrustPolicyRequest) GetPolicy() *TrustPolicy {
@@ -1662,7 +1789,7 @@ type CreateTrustPolicyResponse struct {
 
 func (x *CreateTrustPolicyResponse) Reset() {
 	*x = CreateTrustPolicyResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[26]
+	mi := &file_prova_v1_access_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1674,7 +1801,7 @@ func (x *CreateTrustPolicyResponse) String() string {
 func (*CreateTrustPolicyResponse) ProtoMessage() {}
 
 func (x *CreateTrustPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[26]
+	mi := &file_prova_v1_access_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1687,7 +1814,7 @@ func (x *CreateTrustPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTrustPolicyResponse.ProtoReflect.Descriptor instead.
 func (*CreateTrustPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{26}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CreateTrustPolicyResponse) GetPolicy() *TrustPolicy {
@@ -1713,7 +1840,7 @@ type ListTrustPoliciesRequest struct {
 
 func (x *ListTrustPoliciesRequest) Reset() {
 	*x = ListTrustPoliciesRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[27]
+	mi := &file_prova_v1_access_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1725,7 +1852,7 @@ func (x *ListTrustPoliciesRequest) String() string {
 func (*ListTrustPoliciesRequest) ProtoMessage() {}
 
 func (x *ListTrustPoliciesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[27]
+	mi := &file_prova_v1_access_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1738,7 +1865,7 @@ func (x *ListTrustPoliciesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrustPoliciesRequest.ProtoReflect.Descriptor instead.
 func (*ListTrustPoliciesRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{27}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{29}
 }
 
 // Response of AccessService.ListTrustPolicies.
@@ -1751,7 +1878,7 @@ type ListTrustPoliciesResponse struct {
 
 func (x *ListTrustPoliciesResponse) Reset() {
 	*x = ListTrustPoliciesResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[28]
+	mi := &file_prova_v1_access_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1763,7 +1890,7 @@ func (x *ListTrustPoliciesResponse) String() string {
 func (*ListTrustPoliciesResponse) ProtoMessage() {}
 
 func (x *ListTrustPoliciesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[28]
+	mi := &file_prova_v1_access_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1776,7 +1903,7 @@ func (x *ListTrustPoliciesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrustPoliciesResponse.ProtoReflect.Descriptor instead.
 func (*ListTrustPoliciesResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{28}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListTrustPoliciesResponse) GetPolicies() []*TrustPolicy {
@@ -1796,7 +1923,7 @@ type DeleteTrustPolicyRequest struct {
 
 func (x *DeleteTrustPolicyRequest) Reset() {
 	*x = DeleteTrustPolicyRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[29]
+	mi := &file_prova_v1_access_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1808,7 +1935,7 @@ func (x *DeleteTrustPolicyRequest) String() string {
 func (*DeleteTrustPolicyRequest) ProtoMessage() {}
 
 func (x *DeleteTrustPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[29]
+	mi := &file_prova_v1_access_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1821,7 +1948,7 @@ func (x *DeleteTrustPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTrustPolicyRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTrustPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{29}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DeleteTrustPolicyRequest) GetId() string {
@@ -1840,7 +1967,7 @@ type DeleteTrustPolicyResponse struct {
 
 func (x *DeleteTrustPolicyResponse) Reset() {
 	*x = DeleteTrustPolicyResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[30]
+	mi := &file_prova_v1_access_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1852,7 +1979,7 @@ func (x *DeleteTrustPolicyResponse) String() string {
 func (*DeleteTrustPolicyResponse) ProtoMessage() {}
 
 func (x *DeleteTrustPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[30]
+	mi := &file_prova_v1_access_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1865,7 +1992,7 @@ func (x *DeleteTrustPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTrustPolicyResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTrustPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{30}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{32}
 }
 
 // A person in the team.
@@ -1885,7 +2012,7 @@ type Member struct {
 
 func (x *Member) Reset() {
 	*x = Member{}
-	mi := &file_prova_v1_access_proto_msgTypes[31]
+	mi := &file_prova_v1_access_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1897,7 +2024,7 @@ func (x *Member) String() string {
 func (*Member) ProtoMessage() {}
 
 func (x *Member) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[31]
+	mi := &file_prova_v1_access_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1910,7 +2037,7 @@ func (x *Member) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Member.ProtoReflect.Descriptor instead.
 func (*Member) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{31}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *Member) GetUserId() string {
@@ -1979,7 +2106,7 @@ type Invitation struct {
 
 func (x *Invitation) Reset() {
 	*x = Invitation{}
-	mi := &file_prova_v1_access_proto_msgTypes[32]
+	mi := &file_prova_v1_access_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1991,7 +2118,7 @@ func (x *Invitation) String() string {
 func (*Invitation) ProtoMessage() {}
 
 func (x *Invitation) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[32]
+	mi := &file_prova_v1_access_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2004,7 +2131,7 @@ func (x *Invitation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Invitation.ProtoReflect.Descriptor instead.
 func (*Invitation) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{32}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *Invitation) GetId() string {
@@ -2058,7 +2185,7 @@ type ListMembersRequest struct {
 
 func (x *ListMembersRequest) Reset() {
 	*x = ListMembersRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[33]
+	mi := &file_prova_v1_access_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2070,7 +2197,7 @@ func (x *ListMembersRequest) String() string {
 func (*ListMembersRequest) ProtoMessage() {}
 
 func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[33]
+	mi := &file_prova_v1_access_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2083,7 +2210,7 @@ func (x *ListMembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMembersRequest.ProtoReflect.Descriptor instead.
 func (*ListMembersRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{33}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{35}
 }
 
 // Response of AccessService.ListMembers.
@@ -2097,7 +2224,7 @@ type ListMembersResponse struct {
 
 func (x *ListMembersResponse) Reset() {
 	*x = ListMembersResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[34]
+	mi := &file_prova_v1_access_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2109,7 +2236,7 @@ func (x *ListMembersResponse) String() string {
 func (*ListMembersResponse) ProtoMessage() {}
 
 func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[34]
+	mi := &file_prova_v1_access_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2122,7 +2249,7 @@ func (x *ListMembersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMembersResponse.ProtoReflect.Descriptor instead.
 func (*ListMembersResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{34}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListMembersResponse) GetMembers() []*Member {
@@ -2151,7 +2278,7 @@ type CreateInvitationRequest struct {
 
 func (x *CreateInvitationRequest) Reset() {
 	*x = CreateInvitationRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[35]
+	mi := &file_prova_v1_access_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2163,7 +2290,7 @@ func (x *CreateInvitationRequest) String() string {
 func (*CreateInvitationRequest) ProtoMessage() {}
 
 func (x *CreateInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[35]
+	mi := &file_prova_v1_access_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2176,7 +2303,7 @@ func (x *CreateInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvitationRequest.ProtoReflect.Descriptor instead.
 func (*CreateInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{35}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CreateInvitationRequest) GetEmail() string {
@@ -2206,7 +2333,7 @@ type CreateInvitationResponse struct {
 
 func (x *CreateInvitationResponse) Reset() {
 	*x = CreateInvitationResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[36]
+	mi := &file_prova_v1_access_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2218,7 +2345,7 @@ func (x *CreateInvitationResponse) String() string {
 func (*CreateInvitationResponse) ProtoMessage() {}
 
 func (x *CreateInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[36]
+	mi := &file_prova_v1_access_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2231,7 +2358,7 @@ func (x *CreateInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInvitationResponse.ProtoReflect.Descriptor instead.
 func (*CreateInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{36}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *CreateInvitationResponse) GetInvitation() *Invitation {
@@ -2258,7 +2385,7 @@ type RevokeInvitationRequest struct {
 
 func (x *RevokeInvitationRequest) Reset() {
 	*x = RevokeInvitationRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[37]
+	mi := &file_prova_v1_access_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2270,7 +2397,7 @@ func (x *RevokeInvitationRequest) String() string {
 func (*RevokeInvitationRequest) ProtoMessage() {}
 
 func (x *RevokeInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[37]
+	mi := &file_prova_v1_access_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2283,7 +2410,7 @@ func (x *RevokeInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeInvitationRequest.ProtoReflect.Descriptor instead.
 func (*RevokeInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{37}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RevokeInvitationRequest) GetId() string {
@@ -2302,7 +2429,7 @@ type RevokeInvitationResponse struct {
 
 func (x *RevokeInvitationResponse) Reset() {
 	*x = RevokeInvitationResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[38]
+	mi := &file_prova_v1_access_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2314,7 +2441,7 @@ func (x *RevokeInvitationResponse) String() string {
 func (*RevokeInvitationResponse) ProtoMessage() {}
 
 func (x *RevokeInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[38]
+	mi := &file_prova_v1_access_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2327,7 +2454,7 @@ func (x *RevokeInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeInvitationResponse.ProtoReflect.Descriptor instead.
 func (*RevokeInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{38}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{40}
 }
 
 // Request of AccessService.RemoveMember.
@@ -2340,7 +2467,7 @@ type RemoveMemberRequest struct {
 
 func (x *RemoveMemberRequest) Reset() {
 	*x = RemoveMemberRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[39]
+	mi := &file_prova_v1_access_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2352,7 +2479,7 @@ func (x *RemoveMemberRequest) String() string {
 func (*RemoveMemberRequest) ProtoMessage() {}
 
 func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[39]
+	mi := &file_prova_v1_access_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2365,7 +2492,7 @@ func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMemberRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{39}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *RemoveMemberRequest) GetUserId() string {
@@ -2384,7 +2511,7 @@ type RemoveMemberResponse struct {
 
 func (x *RemoveMemberResponse) Reset() {
 	*x = RemoveMemberResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[40]
+	mi := &file_prova_v1_access_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2396,7 +2523,7 @@ func (x *RemoveMemberResponse) String() string {
 func (*RemoveMemberResponse) ProtoMessage() {}
 
 func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[40]
+	mi := &file_prova_v1_access_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2409,7 +2536,7 @@ func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMemberResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{40}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{42}
 }
 
 // Request of AccessService.SetMemberRole.
@@ -2424,7 +2551,7 @@ type SetMemberRoleRequest struct {
 
 func (x *SetMemberRoleRequest) Reset() {
 	*x = SetMemberRoleRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[41]
+	mi := &file_prova_v1_access_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2436,7 +2563,7 @@ func (x *SetMemberRoleRequest) String() string {
 func (*SetMemberRoleRequest) ProtoMessage() {}
 
 func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[41]
+	mi := &file_prova_v1_access_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2449,7 +2576,7 @@ func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleRequest.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{41}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SetMemberRoleRequest) GetUserId() string {
@@ -2475,7 +2602,7 @@ type SetMemberRoleResponse struct {
 
 func (x *SetMemberRoleResponse) Reset() {
 	*x = SetMemberRoleResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[42]
+	mi := &file_prova_v1_access_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2487,7 +2614,7 @@ func (x *SetMemberRoleResponse) String() string {
 func (*SetMemberRoleResponse) ProtoMessage() {}
 
 func (x *SetMemberRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[42]
+	mi := &file_prova_v1_access_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2500,7 +2627,7 @@ func (x *SetMemberRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleResponse.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{42}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{44}
 }
 
 // Request of AccessService.UpdateTeam.
@@ -2517,7 +2644,7 @@ type UpdateTeamRequest struct {
 
 func (x *UpdateTeamRequest) Reset() {
 	*x = UpdateTeamRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[43]
+	mi := &file_prova_v1_access_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2529,7 +2656,7 @@ func (x *UpdateTeamRequest) String() string {
 func (*UpdateTeamRequest) ProtoMessage() {}
 
 func (x *UpdateTeamRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[43]
+	mi := &file_prova_v1_access_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2542,7 +2669,7 @@ func (x *UpdateTeamRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTeamRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTeamRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{43}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *UpdateTeamRequest) GetName() string {
@@ -2572,7 +2699,7 @@ type UpdateTeamResponse struct {
 
 func (x *UpdateTeamResponse) Reset() {
 	*x = UpdateTeamResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[44]
+	mi := &file_prova_v1_access_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2584,7 +2711,7 @@ func (x *UpdateTeamResponse) String() string {
 func (*UpdateTeamResponse) ProtoMessage() {}
 
 func (x *UpdateTeamResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[44]
+	mi := &file_prova_v1_access_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2597,7 +2724,7 @@ func (x *UpdateTeamResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTeamResponse.ProtoReflect.Descriptor instead.
 func (*UpdateTeamResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{44}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *UpdateTeamResponse) GetName() string {
@@ -2636,7 +2763,7 @@ type JoinLink struct {
 
 func (x *JoinLink) Reset() {
 	*x = JoinLink{}
-	mi := &file_prova_v1_access_proto_msgTypes[45]
+	mi := &file_prova_v1_access_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2648,7 +2775,7 @@ func (x *JoinLink) String() string {
 func (*JoinLink) ProtoMessage() {}
 
 func (x *JoinLink) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[45]
+	mi := &file_prova_v1_access_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2661,7 +2788,7 @@ func (x *JoinLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinLink.ProtoReflect.Descriptor instead.
 func (*JoinLink) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{45}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *JoinLink) GetUrl() string {
@@ -2701,7 +2828,7 @@ type GetJoinLinkRequest struct {
 
 func (x *GetJoinLinkRequest) Reset() {
 	*x = GetJoinLinkRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[46]
+	mi := &file_prova_v1_access_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2713,7 +2840,7 @@ func (x *GetJoinLinkRequest) String() string {
 func (*GetJoinLinkRequest) ProtoMessage() {}
 
 func (x *GetJoinLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[46]
+	mi := &file_prova_v1_access_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2726,7 +2853,7 @@ func (x *GetJoinLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJoinLinkRequest.ProtoReflect.Descriptor instead.
 func (*GetJoinLinkRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{46}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{48}
 }
 
 // Response of AccessService.GetJoinLink.
@@ -2745,7 +2872,7 @@ type GetJoinLinkResponse struct {
 
 func (x *GetJoinLinkResponse) Reset() {
 	*x = GetJoinLinkResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[47]
+	mi := &file_prova_v1_access_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2757,7 +2884,7 @@ func (x *GetJoinLinkResponse) String() string {
 func (*GetJoinLinkResponse) ProtoMessage() {}
 
 func (x *GetJoinLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[47]
+	mi := &file_prova_v1_access_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2770,7 +2897,7 @@ func (x *GetJoinLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJoinLinkResponse.ProtoReflect.Descriptor instead.
 func (*GetJoinLinkResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{47}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetJoinLinkResponse) GetJoinLink() *JoinLink {
@@ -2811,7 +2938,7 @@ type SetJoinLinkRequest struct {
 
 func (x *SetJoinLinkRequest) Reset() {
 	*x = SetJoinLinkRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[48]
+	mi := &file_prova_v1_access_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2823,7 +2950,7 @@ func (x *SetJoinLinkRequest) String() string {
 func (*SetJoinLinkRequest) ProtoMessage() {}
 
 func (x *SetJoinLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[48]
+	mi := &file_prova_v1_access_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2836,7 +2963,7 @@ func (x *SetJoinLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetJoinLinkRequest.ProtoReflect.Descriptor instead.
 func (*SetJoinLinkRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{48}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SetJoinLinkRequest) GetEnabled() bool {
@@ -2871,7 +2998,7 @@ type SetJoinLinkResponse struct {
 
 func (x *SetJoinLinkResponse) Reset() {
 	*x = SetJoinLinkResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[49]
+	mi := &file_prova_v1_access_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2883,7 +3010,7 @@ func (x *SetJoinLinkResponse) String() string {
 func (*SetJoinLinkResponse) ProtoMessage() {}
 
 func (x *SetJoinLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[49]
+	mi := &file_prova_v1_access_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2896,7 +3023,7 @@ func (x *SetJoinLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetJoinLinkResponse.ProtoReflect.Descriptor instead.
 func (*SetJoinLinkResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{49}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SetJoinLinkResponse) GetJoinLink() *JoinLink {
@@ -2920,7 +3047,7 @@ type TrustedIssuer struct {
 
 func (x *TrustedIssuer) Reset() {
 	*x = TrustedIssuer{}
-	mi := &file_prova_v1_access_proto_msgTypes[50]
+	mi := &file_prova_v1_access_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +3059,7 @@ func (x *TrustedIssuer) String() string {
 func (*TrustedIssuer) ProtoMessage() {}
 
 func (x *TrustedIssuer) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[50]
+	mi := &file_prova_v1_access_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +3072,7 @@ func (x *TrustedIssuer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrustedIssuer.ProtoReflect.Descriptor instead.
 func (*TrustedIssuer) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{50}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *TrustedIssuer) GetIssuer() string {
@@ -2978,7 +3105,7 @@ type ListTrustedIssuersRequest struct {
 
 func (x *ListTrustedIssuersRequest) Reset() {
 	*x = ListTrustedIssuersRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[51]
+	mi := &file_prova_v1_access_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2990,7 +3117,7 @@ func (x *ListTrustedIssuersRequest) String() string {
 func (*ListTrustedIssuersRequest) ProtoMessage() {}
 
 func (x *ListTrustedIssuersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[51]
+	mi := &file_prova_v1_access_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3003,7 +3130,7 @@ func (x *ListTrustedIssuersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrustedIssuersRequest.ProtoReflect.Descriptor instead.
 func (*ListTrustedIssuersRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{51}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{53}
 }
 
 // Response of AccessService.ListTrustedIssuers.
@@ -3018,7 +3145,7 @@ type ListTrustedIssuersResponse struct {
 
 func (x *ListTrustedIssuersResponse) Reset() {
 	*x = ListTrustedIssuersResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[52]
+	mi := &file_prova_v1_access_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3030,7 +3157,7 @@ func (x *ListTrustedIssuersResponse) String() string {
 func (*ListTrustedIssuersResponse) ProtoMessage() {}
 
 func (x *ListTrustedIssuersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[52]
+	mi := &file_prova_v1_access_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3043,7 +3170,7 @@ func (x *ListTrustedIssuersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrustedIssuersResponse.ProtoReflect.Descriptor instead.
 func (*ListTrustedIssuersResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{52}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ListTrustedIssuersResponse) GetIssuers() []*TrustedIssuer {
@@ -3070,7 +3197,7 @@ type AddTrustedIssuerRequest struct {
 
 func (x *AddTrustedIssuerRequest) Reset() {
 	*x = AddTrustedIssuerRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[53]
+	mi := &file_prova_v1_access_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3082,7 +3209,7 @@ func (x *AddTrustedIssuerRequest) String() string {
 func (*AddTrustedIssuerRequest) ProtoMessage() {}
 
 func (x *AddTrustedIssuerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[53]
+	mi := &file_prova_v1_access_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3095,7 +3222,7 @@ func (x *AddTrustedIssuerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTrustedIssuerRequest.ProtoReflect.Descriptor instead.
 func (*AddTrustedIssuerRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{53}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *AddTrustedIssuerRequest) GetIssuer() string {
@@ -3115,7 +3242,7 @@ type AddTrustedIssuerResponse struct {
 
 func (x *AddTrustedIssuerResponse) Reset() {
 	*x = AddTrustedIssuerResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[54]
+	mi := &file_prova_v1_access_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3127,7 +3254,7 @@ func (x *AddTrustedIssuerResponse) String() string {
 func (*AddTrustedIssuerResponse) ProtoMessage() {}
 
 func (x *AddTrustedIssuerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[54]
+	mi := &file_prova_v1_access_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3140,7 +3267,7 @@ func (x *AddTrustedIssuerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTrustedIssuerResponse.ProtoReflect.Descriptor instead.
 func (*AddTrustedIssuerResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{54}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AddTrustedIssuerResponse) GetIssuer() *TrustedIssuer {
@@ -3160,7 +3287,7 @@ type RemoveTrustedIssuerRequest struct {
 
 func (x *RemoveTrustedIssuerRequest) Reset() {
 	*x = RemoveTrustedIssuerRequest{}
-	mi := &file_prova_v1_access_proto_msgTypes[55]
+	mi := &file_prova_v1_access_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3172,7 +3299,7 @@ func (x *RemoveTrustedIssuerRequest) String() string {
 func (*RemoveTrustedIssuerRequest) ProtoMessage() {}
 
 func (x *RemoveTrustedIssuerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[55]
+	mi := &file_prova_v1_access_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3185,7 +3312,7 @@ func (x *RemoveTrustedIssuerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveTrustedIssuerRequest.ProtoReflect.Descriptor instead.
 func (*RemoveTrustedIssuerRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{55}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *RemoveTrustedIssuerRequest) GetIssuer() string {
@@ -3204,7 +3331,7 @@ type RemoveTrustedIssuerResponse struct {
 
 func (x *RemoveTrustedIssuerResponse) Reset() {
 	*x = RemoveTrustedIssuerResponse{}
-	mi := &file_prova_v1_access_proto_msgTypes[56]
+	mi := &file_prova_v1_access_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3216,7 +3343,7 @@ func (x *RemoveTrustedIssuerResponse) String() string {
 func (*RemoveTrustedIssuerResponse) ProtoMessage() {}
 
 func (x *RemoveTrustedIssuerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_access_proto_msgTypes[56]
+	mi := &file_prova_v1_access_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3229,7 +3356,7 @@ func (x *RemoveTrustedIssuerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveTrustedIssuerResponse.ProtoReflect.Descriptor instead.
 func (*RemoveTrustedIssuerResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_access_proto_rawDescGZIP(), []int{56}
+	return file_prova_v1_access_proto_rawDescGZIP(), []int{58}
 }
 
 var File_prova_v1_access_proto protoreflect.FileDescriptor
@@ -3279,7 +3406,7 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x16\n" +
 	"\x06prefix\x18\x02 \x01(\tR\x06prefix\x12\x16\n" +
 	"\x06suffix\x18\x03 \x01(\tR\x06suffix\x12!\n" +
-	"\fforward_days\x18\x04 \x01(\x05R\vforwardDays\"\xc1\x02\n" +
+	"\fforward_days\x18\x04 \x01(\x05R\vforwardDays\"\xf2\x02\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -3290,10 +3417,14 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"createTime\x12@\n" +
 	"\x0elast_seen_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\flastSeenTime\x12;\n" +
 	"\vrevoke_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"revokeTime\"P\n" +
+	"revokeTime\x12\x14\n" +
+	"\x05roles\x18\t \x03(\tR\x05roles\x12\x19\n" +
+	"\bcan_edit\x18\n" +
+	" \x01(\bR\acanEdit\"f\n" +
 	"\x12CreateAgentRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
-	"\x06client\x18\x02 \x01(\tH\x00R\x06client\x88\x01\x01B\t\n" +
+	"\x06client\x18\x02 \x01(\tH\x00R\x06client\x88\x01\x01\x12\x14\n" +
+	"\x05roles\x18\x03 \x03(\tR\x05rolesB\t\n" +
 	"\a_client\"u\n" +
 	"\x13CreateAgentResponse\x12%\n" +
 	"\x05agent\x18\x01 \x01(\v2\x0f.prova.v1.AgentR\x05agent\x12\x14\n" +
@@ -3314,7 +3445,12 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\fsetup_prompt\x18\x01 \x01(\tR\vsetupPrompt\"$\n" +
 	"\x12RevokeAgentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
-	"\x13RevokeAgentResponse\"\xbe\x02\n" +
+	"\x13RevokeAgentResponse\"<\n" +
+	"\x14SetAgentRolesRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05roles\x18\x02 \x03(\tR\x05roles\">\n" +
+	"\x15SetAgentRolesResponse\x12%\n" +
+	"\x05agent\x18\x01 \x01(\v2\x0f.prova.v1.AgentR\x05agent\"\xbe\x02\n" +
 	"\bApiToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -3445,14 +3581,15 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\x06issuer\x18\x01 \x01(\v2\x17.prova.v1.TrustedIssuerR\x06issuer\"4\n" +
 	"\x1aRemoveTrustedIssuerRequest\x12\x16\n" +
 	"\x06issuer\x18\x01 \x01(\tR\x06issuer\"\x1d\n" +
-	"\x1bRemoveTrustedIssuerResponse2\xc2\x0f\n" +
+	"\x1bRemoveTrustedIssuerResponse2\x96\x10\n" +
 	"\rAccessService\x12:\n" +
 	"\x05GetMe\x12\x16.prova.v1.GetMeRequest\x1a\x17.prova.v1.GetMeResponse\"\x00\x12L\n" +
 	"\vCreateAgent\x12\x1c.prova.v1.CreateAgentRequest\x1a\x1d.prova.v1.CreateAgentResponse\"\x00\x12I\n" +
 	"\n" +
 	"ListAgents\x12\x1b.prova.v1.ListAgentsRequest\x1a\x1c.prova.v1.ListAgentsResponse\"\x00\x12[\n" +
 	"\x10RotateAgentToken\x12!.prova.v1.RotateAgentTokenRequest\x1a\".prova.v1.RotateAgentTokenResponse\"\x00\x12L\n" +
-	"\vRevokeAgent\x12\x1c.prova.v1.RevokeAgentRequest\x1a\x1d.prova.v1.RevokeAgentResponse\"\x00\x12U\n" +
+	"\vRevokeAgent\x12\x1c.prova.v1.RevokeAgentRequest\x1a\x1d.prova.v1.RevokeAgentResponse\"\x00\x12R\n" +
+	"\rSetAgentRoles\x12\x1e.prova.v1.SetAgentRolesRequest\x1a\x1f.prova.v1.SetAgentRolesResponse\"\x00\x12U\n" +
 	"\x0eGetSetupPrompt\x12\x1f.prova.v1.GetSetupPromptRequest\x1a .prova.v1.GetSetupPromptResponse\"\x00\x12U\n" +
 	"\x0eCreateApiToken\x12\x1f.prova.v1.CreateApiTokenRequest\x1a .prova.v1.CreateApiTokenResponse\"\x00\x12R\n" +
 	"\rListApiTokens\x12\x1e.prova.v1.ListApiTokensRequest\x1a\x1f.prova.v1.ListApiTokensResponse\"\x00\x12U\n" +
@@ -3485,7 +3622,7 @@ func file_prova_v1_access_proto_rawDescGZIP() []byte {
 	return file_prova_v1_access_proto_rawDescData
 }
 
-var file_prova_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_prova_v1_access_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
 var file_prova_v1_access_proto_goTypes = []any{
 	(*GetMeRequest)(nil),                // 0: prova.v1.GetMeRequest
 	(*GetMeResponse)(nil),               // 1: prova.v1.GetMeResponse
@@ -3504,47 +3641,49 @@ var file_prova_v1_access_proto_goTypes = []any{
 	(*GetSetupPromptResponse)(nil),      // 14: prova.v1.GetSetupPromptResponse
 	(*RevokeAgentRequest)(nil),          // 15: prova.v1.RevokeAgentRequest
 	(*RevokeAgentResponse)(nil),         // 16: prova.v1.RevokeAgentResponse
-	(*ApiToken)(nil),                    // 17: prova.v1.ApiToken
-	(*CreateApiTokenRequest)(nil),       // 18: prova.v1.CreateApiTokenRequest
-	(*CreateApiTokenResponse)(nil),      // 19: prova.v1.CreateApiTokenResponse
-	(*ListApiTokensRequest)(nil),        // 20: prova.v1.ListApiTokensRequest
-	(*ListApiTokensResponse)(nil),       // 21: prova.v1.ListApiTokensResponse
-	(*RevokeApiTokenRequest)(nil),       // 22: prova.v1.RevokeApiTokenRequest
-	(*RevokeApiTokenResponse)(nil),      // 23: prova.v1.RevokeApiTokenResponse
-	(*TrustPolicy)(nil),                 // 24: prova.v1.TrustPolicy
-	(*CreateTrustPolicyRequest)(nil),    // 25: prova.v1.CreateTrustPolicyRequest
-	(*CreateTrustPolicyResponse)(nil),   // 26: prova.v1.CreateTrustPolicyResponse
-	(*ListTrustPoliciesRequest)(nil),    // 27: prova.v1.ListTrustPoliciesRequest
-	(*ListTrustPoliciesResponse)(nil),   // 28: prova.v1.ListTrustPoliciesResponse
-	(*DeleteTrustPolicyRequest)(nil),    // 29: prova.v1.DeleteTrustPolicyRequest
-	(*DeleteTrustPolicyResponse)(nil),   // 30: prova.v1.DeleteTrustPolicyResponse
-	(*Member)(nil),                      // 31: prova.v1.Member
-	(*Invitation)(nil),                  // 32: prova.v1.Invitation
-	(*ListMembersRequest)(nil),          // 33: prova.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),         // 34: prova.v1.ListMembersResponse
-	(*CreateInvitationRequest)(nil),     // 35: prova.v1.CreateInvitationRequest
-	(*CreateInvitationResponse)(nil),    // 36: prova.v1.CreateInvitationResponse
-	(*RevokeInvitationRequest)(nil),     // 37: prova.v1.RevokeInvitationRequest
-	(*RevokeInvitationResponse)(nil),    // 38: prova.v1.RevokeInvitationResponse
-	(*RemoveMemberRequest)(nil),         // 39: prova.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),        // 40: prova.v1.RemoveMemberResponse
-	(*SetMemberRoleRequest)(nil),        // 41: prova.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),       // 42: prova.v1.SetMemberRoleResponse
-	(*UpdateTeamRequest)(nil),           // 43: prova.v1.UpdateTeamRequest
-	(*UpdateTeamResponse)(nil),          // 44: prova.v1.UpdateTeamResponse
-	(*JoinLink)(nil),                    // 45: prova.v1.JoinLink
-	(*GetJoinLinkRequest)(nil),          // 46: prova.v1.GetJoinLinkRequest
-	(*GetJoinLinkResponse)(nil),         // 47: prova.v1.GetJoinLinkResponse
-	(*SetJoinLinkRequest)(nil),          // 48: prova.v1.SetJoinLinkRequest
-	(*SetJoinLinkResponse)(nil),         // 49: prova.v1.SetJoinLinkResponse
-	(*TrustedIssuer)(nil),               // 50: prova.v1.TrustedIssuer
-	(*ListTrustedIssuersRequest)(nil),   // 51: prova.v1.ListTrustedIssuersRequest
-	(*ListTrustedIssuersResponse)(nil),  // 52: prova.v1.ListTrustedIssuersResponse
-	(*AddTrustedIssuerRequest)(nil),     // 53: prova.v1.AddTrustedIssuerRequest
-	(*AddTrustedIssuerResponse)(nil),    // 54: prova.v1.AddTrustedIssuerResponse
-	(*RemoveTrustedIssuerRequest)(nil),  // 55: prova.v1.RemoveTrustedIssuerRequest
-	(*RemoveTrustedIssuerResponse)(nil), // 56: prova.v1.RemoveTrustedIssuerResponse
-	(*timestamppb.Timestamp)(nil),       // 57: google.protobuf.Timestamp
+	(*SetAgentRolesRequest)(nil),        // 17: prova.v1.SetAgentRolesRequest
+	(*SetAgentRolesResponse)(nil),       // 18: prova.v1.SetAgentRolesResponse
+	(*ApiToken)(nil),                    // 19: prova.v1.ApiToken
+	(*CreateApiTokenRequest)(nil),       // 20: prova.v1.CreateApiTokenRequest
+	(*CreateApiTokenResponse)(nil),      // 21: prova.v1.CreateApiTokenResponse
+	(*ListApiTokensRequest)(nil),        // 22: prova.v1.ListApiTokensRequest
+	(*ListApiTokensResponse)(nil),       // 23: prova.v1.ListApiTokensResponse
+	(*RevokeApiTokenRequest)(nil),       // 24: prova.v1.RevokeApiTokenRequest
+	(*RevokeApiTokenResponse)(nil),      // 25: prova.v1.RevokeApiTokenResponse
+	(*TrustPolicy)(nil),                 // 26: prova.v1.TrustPolicy
+	(*CreateTrustPolicyRequest)(nil),    // 27: prova.v1.CreateTrustPolicyRequest
+	(*CreateTrustPolicyResponse)(nil),   // 28: prova.v1.CreateTrustPolicyResponse
+	(*ListTrustPoliciesRequest)(nil),    // 29: prova.v1.ListTrustPoliciesRequest
+	(*ListTrustPoliciesResponse)(nil),   // 30: prova.v1.ListTrustPoliciesResponse
+	(*DeleteTrustPolicyRequest)(nil),    // 31: prova.v1.DeleteTrustPolicyRequest
+	(*DeleteTrustPolicyResponse)(nil),   // 32: prova.v1.DeleteTrustPolicyResponse
+	(*Member)(nil),                      // 33: prova.v1.Member
+	(*Invitation)(nil),                  // 34: prova.v1.Invitation
+	(*ListMembersRequest)(nil),          // 35: prova.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),         // 36: prova.v1.ListMembersResponse
+	(*CreateInvitationRequest)(nil),     // 37: prova.v1.CreateInvitationRequest
+	(*CreateInvitationResponse)(nil),    // 38: prova.v1.CreateInvitationResponse
+	(*RevokeInvitationRequest)(nil),     // 39: prova.v1.RevokeInvitationRequest
+	(*RevokeInvitationResponse)(nil),    // 40: prova.v1.RevokeInvitationResponse
+	(*RemoveMemberRequest)(nil),         // 41: prova.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),        // 42: prova.v1.RemoveMemberResponse
+	(*SetMemberRoleRequest)(nil),        // 43: prova.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),       // 44: prova.v1.SetMemberRoleResponse
+	(*UpdateTeamRequest)(nil),           // 45: prova.v1.UpdateTeamRequest
+	(*UpdateTeamResponse)(nil),          // 46: prova.v1.UpdateTeamResponse
+	(*JoinLink)(nil),                    // 47: prova.v1.JoinLink
+	(*GetJoinLinkRequest)(nil),          // 48: prova.v1.GetJoinLinkRequest
+	(*GetJoinLinkResponse)(nil),         // 49: prova.v1.GetJoinLinkResponse
+	(*SetJoinLinkRequest)(nil),          // 50: prova.v1.SetJoinLinkRequest
+	(*SetJoinLinkResponse)(nil),         // 51: prova.v1.SetJoinLinkResponse
+	(*TrustedIssuer)(nil),               // 52: prova.v1.TrustedIssuer
+	(*ListTrustedIssuersRequest)(nil),   // 53: prova.v1.ListTrustedIssuersRequest
+	(*ListTrustedIssuersResponse)(nil),  // 54: prova.v1.ListTrustedIssuersResponse
+	(*AddTrustedIssuerRequest)(nil),     // 55: prova.v1.AddTrustedIssuerRequest
+	(*AddTrustedIssuerResponse)(nil),    // 56: prova.v1.AddTrustedIssuerResponse
+	(*RemoveTrustedIssuerRequest)(nil),  // 57: prova.v1.RemoveTrustedIssuerRequest
+	(*RemoveTrustedIssuerResponse)(nil), // 58: prova.v1.RemoveTrustedIssuerResponse
+	(*timestamppb.Timestamp)(nil),       // 59: google.protobuf.Timestamp
 }
 var file_prova_v1_access_proto_depIdxs = []int32{
 	5,  // 0: prova.v1.GetMeResponse.team_address:type_name -> prova.v1.TeamAddress
@@ -3552,85 +3691,88 @@ var file_prova_v1_access_proto_depIdxs = []int32{
 	3,  // 2: prova.v1.AccountMenu.teams:type_name -> prova.v1.AccountMenuTeam
 	4,  // 3: prova.v1.AccountMenu.links:type_name -> prova.v1.AccountMenuLink
 	4,  // 4: prova.v1.AccountMenu.top_link:type_name -> prova.v1.AccountMenuLink
-	57, // 5: prova.v1.Agent.create_time:type_name -> google.protobuf.Timestamp
-	57, // 6: prova.v1.Agent.last_seen_time:type_name -> google.protobuf.Timestamp
-	57, // 7: prova.v1.Agent.revoke_time:type_name -> google.protobuf.Timestamp
+	59, // 5: prova.v1.Agent.create_time:type_name -> google.protobuf.Timestamp
+	59, // 6: prova.v1.Agent.last_seen_time:type_name -> google.protobuf.Timestamp
+	59, // 7: prova.v1.Agent.revoke_time:type_name -> google.protobuf.Timestamp
 	6,  // 8: prova.v1.CreateAgentResponse.agent:type_name -> prova.v1.Agent
 	6,  // 9: prova.v1.ListAgentsResponse.agents:type_name -> prova.v1.Agent
-	57, // 10: prova.v1.ApiToken.create_time:type_name -> google.protobuf.Timestamp
-	57, // 11: prova.v1.ApiToken.expire_time:type_name -> google.protobuf.Timestamp
-	57, // 12: prova.v1.ApiToken.last_used_time:type_name -> google.protobuf.Timestamp
-	17, // 13: prova.v1.CreateApiTokenResponse.api_token:type_name -> prova.v1.ApiToken
-	17, // 14: prova.v1.ListApiTokensResponse.api_tokens:type_name -> prova.v1.ApiToken
-	57, // 15: prova.v1.TrustPolicy.create_time:type_name -> google.protobuf.Timestamp
-	24, // 16: prova.v1.CreateTrustPolicyRequest.policy:type_name -> prova.v1.TrustPolicy
-	24, // 17: prova.v1.CreateTrustPolicyResponse.policy:type_name -> prova.v1.TrustPolicy
-	24, // 18: prova.v1.ListTrustPoliciesResponse.policies:type_name -> prova.v1.TrustPolicy
-	57, // 19: prova.v1.Member.join_time:type_name -> google.protobuf.Timestamp
-	57, // 20: prova.v1.Member.last_sign_in_time:type_name -> google.protobuf.Timestamp
-	57, // 21: prova.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
-	57, // 22: prova.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
-	31, // 23: prova.v1.ListMembersResponse.members:type_name -> prova.v1.Member
-	32, // 24: prova.v1.ListMembersResponse.invitations:type_name -> prova.v1.Invitation
-	32, // 25: prova.v1.CreateInvitationResponse.invitation:type_name -> prova.v1.Invitation
-	5,  // 26: prova.v1.UpdateTeamResponse.team_address:type_name -> prova.v1.TeamAddress
-	57, // 27: prova.v1.JoinLink.create_time:type_name -> google.protobuf.Timestamp
-	45, // 28: prova.v1.GetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
-	45, // 29: prova.v1.SetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
-	57, // 30: prova.v1.TrustedIssuer.create_time:type_name -> google.protobuf.Timestamp
-	50, // 31: prova.v1.ListTrustedIssuersResponse.issuers:type_name -> prova.v1.TrustedIssuer
-	50, // 32: prova.v1.AddTrustedIssuerResponse.issuer:type_name -> prova.v1.TrustedIssuer
-	0,  // 33: prova.v1.AccessService.GetMe:input_type -> prova.v1.GetMeRequest
-	7,  // 34: prova.v1.AccessService.CreateAgent:input_type -> prova.v1.CreateAgentRequest
-	9,  // 35: prova.v1.AccessService.ListAgents:input_type -> prova.v1.ListAgentsRequest
-	11, // 36: prova.v1.AccessService.RotateAgentToken:input_type -> prova.v1.RotateAgentTokenRequest
-	15, // 37: prova.v1.AccessService.RevokeAgent:input_type -> prova.v1.RevokeAgentRequest
-	13, // 38: prova.v1.AccessService.GetSetupPrompt:input_type -> prova.v1.GetSetupPromptRequest
-	18, // 39: prova.v1.AccessService.CreateApiToken:input_type -> prova.v1.CreateApiTokenRequest
-	20, // 40: prova.v1.AccessService.ListApiTokens:input_type -> prova.v1.ListApiTokensRequest
-	22, // 41: prova.v1.AccessService.RevokeApiToken:input_type -> prova.v1.RevokeApiTokenRequest
-	25, // 42: prova.v1.AccessService.CreateTrustPolicy:input_type -> prova.v1.CreateTrustPolicyRequest
-	27, // 43: prova.v1.AccessService.ListTrustPolicies:input_type -> prova.v1.ListTrustPoliciesRequest
-	29, // 44: prova.v1.AccessService.DeleteTrustPolicy:input_type -> prova.v1.DeleteTrustPolicyRequest
-	33, // 45: prova.v1.AccessService.ListMembers:input_type -> prova.v1.ListMembersRequest
-	35, // 46: prova.v1.AccessService.CreateInvitation:input_type -> prova.v1.CreateInvitationRequest
-	37, // 47: prova.v1.AccessService.RevokeInvitation:input_type -> prova.v1.RevokeInvitationRequest
-	39, // 48: prova.v1.AccessService.RemoveMember:input_type -> prova.v1.RemoveMemberRequest
-	41, // 49: prova.v1.AccessService.SetMemberRole:input_type -> prova.v1.SetMemberRoleRequest
-	43, // 50: prova.v1.AccessService.UpdateTeam:input_type -> prova.v1.UpdateTeamRequest
-	46, // 51: prova.v1.AccessService.GetJoinLink:input_type -> prova.v1.GetJoinLinkRequest
-	48, // 52: prova.v1.AccessService.SetJoinLink:input_type -> prova.v1.SetJoinLinkRequest
-	51, // 53: prova.v1.AccessService.ListTrustedIssuers:input_type -> prova.v1.ListTrustedIssuersRequest
-	53, // 54: prova.v1.AccessService.AddTrustedIssuer:input_type -> prova.v1.AddTrustedIssuerRequest
-	55, // 55: prova.v1.AccessService.RemoveTrustedIssuer:input_type -> prova.v1.RemoveTrustedIssuerRequest
-	1,  // 56: prova.v1.AccessService.GetMe:output_type -> prova.v1.GetMeResponse
-	8,  // 57: prova.v1.AccessService.CreateAgent:output_type -> prova.v1.CreateAgentResponse
-	10, // 58: prova.v1.AccessService.ListAgents:output_type -> prova.v1.ListAgentsResponse
-	12, // 59: prova.v1.AccessService.RotateAgentToken:output_type -> prova.v1.RotateAgentTokenResponse
-	16, // 60: prova.v1.AccessService.RevokeAgent:output_type -> prova.v1.RevokeAgentResponse
-	14, // 61: prova.v1.AccessService.GetSetupPrompt:output_type -> prova.v1.GetSetupPromptResponse
-	19, // 62: prova.v1.AccessService.CreateApiToken:output_type -> prova.v1.CreateApiTokenResponse
-	21, // 63: prova.v1.AccessService.ListApiTokens:output_type -> prova.v1.ListApiTokensResponse
-	23, // 64: prova.v1.AccessService.RevokeApiToken:output_type -> prova.v1.RevokeApiTokenResponse
-	26, // 65: prova.v1.AccessService.CreateTrustPolicy:output_type -> prova.v1.CreateTrustPolicyResponse
-	28, // 66: prova.v1.AccessService.ListTrustPolicies:output_type -> prova.v1.ListTrustPoliciesResponse
-	30, // 67: prova.v1.AccessService.DeleteTrustPolicy:output_type -> prova.v1.DeleteTrustPolicyResponse
-	34, // 68: prova.v1.AccessService.ListMembers:output_type -> prova.v1.ListMembersResponse
-	36, // 69: prova.v1.AccessService.CreateInvitation:output_type -> prova.v1.CreateInvitationResponse
-	38, // 70: prova.v1.AccessService.RevokeInvitation:output_type -> prova.v1.RevokeInvitationResponse
-	40, // 71: prova.v1.AccessService.RemoveMember:output_type -> prova.v1.RemoveMemberResponse
-	42, // 72: prova.v1.AccessService.SetMemberRole:output_type -> prova.v1.SetMemberRoleResponse
-	44, // 73: prova.v1.AccessService.UpdateTeam:output_type -> prova.v1.UpdateTeamResponse
-	47, // 74: prova.v1.AccessService.GetJoinLink:output_type -> prova.v1.GetJoinLinkResponse
-	49, // 75: prova.v1.AccessService.SetJoinLink:output_type -> prova.v1.SetJoinLinkResponse
-	52, // 76: prova.v1.AccessService.ListTrustedIssuers:output_type -> prova.v1.ListTrustedIssuersResponse
-	54, // 77: prova.v1.AccessService.AddTrustedIssuer:output_type -> prova.v1.AddTrustedIssuerResponse
-	56, // 78: prova.v1.AccessService.RemoveTrustedIssuer:output_type -> prova.v1.RemoveTrustedIssuerResponse
-	56, // [56:79] is the sub-list for method output_type
-	33, // [33:56] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	6,  // 10: prova.v1.SetAgentRolesResponse.agent:type_name -> prova.v1.Agent
+	59, // 11: prova.v1.ApiToken.create_time:type_name -> google.protobuf.Timestamp
+	59, // 12: prova.v1.ApiToken.expire_time:type_name -> google.protobuf.Timestamp
+	59, // 13: prova.v1.ApiToken.last_used_time:type_name -> google.protobuf.Timestamp
+	19, // 14: prova.v1.CreateApiTokenResponse.api_token:type_name -> prova.v1.ApiToken
+	19, // 15: prova.v1.ListApiTokensResponse.api_tokens:type_name -> prova.v1.ApiToken
+	59, // 16: prova.v1.TrustPolicy.create_time:type_name -> google.protobuf.Timestamp
+	26, // 17: prova.v1.CreateTrustPolicyRequest.policy:type_name -> prova.v1.TrustPolicy
+	26, // 18: prova.v1.CreateTrustPolicyResponse.policy:type_name -> prova.v1.TrustPolicy
+	26, // 19: prova.v1.ListTrustPoliciesResponse.policies:type_name -> prova.v1.TrustPolicy
+	59, // 20: prova.v1.Member.join_time:type_name -> google.protobuf.Timestamp
+	59, // 21: prova.v1.Member.last_sign_in_time:type_name -> google.protobuf.Timestamp
+	59, // 22: prova.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
+	59, // 23: prova.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
+	33, // 24: prova.v1.ListMembersResponse.members:type_name -> prova.v1.Member
+	34, // 25: prova.v1.ListMembersResponse.invitations:type_name -> prova.v1.Invitation
+	34, // 26: prova.v1.CreateInvitationResponse.invitation:type_name -> prova.v1.Invitation
+	5,  // 27: prova.v1.UpdateTeamResponse.team_address:type_name -> prova.v1.TeamAddress
+	59, // 28: prova.v1.JoinLink.create_time:type_name -> google.protobuf.Timestamp
+	47, // 29: prova.v1.GetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
+	47, // 30: prova.v1.SetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
+	59, // 31: prova.v1.TrustedIssuer.create_time:type_name -> google.protobuf.Timestamp
+	52, // 32: prova.v1.ListTrustedIssuersResponse.issuers:type_name -> prova.v1.TrustedIssuer
+	52, // 33: prova.v1.AddTrustedIssuerResponse.issuer:type_name -> prova.v1.TrustedIssuer
+	0,  // 34: prova.v1.AccessService.GetMe:input_type -> prova.v1.GetMeRequest
+	7,  // 35: prova.v1.AccessService.CreateAgent:input_type -> prova.v1.CreateAgentRequest
+	9,  // 36: prova.v1.AccessService.ListAgents:input_type -> prova.v1.ListAgentsRequest
+	11, // 37: prova.v1.AccessService.RotateAgentToken:input_type -> prova.v1.RotateAgentTokenRequest
+	15, // 38: prova.v1.AccessService.RevokeAgent:input_type -> prova.v1.RevokeAgentRequest
+	17, // 39: prova.v1.AccessService.SetAgentRoles:input_type -> prova.v1.SetAgentRolesRequest
+	13, // 40: prova.v1.AccessService.GetSetupPrompt:input_type -> prova.v1.GetSetupPromptRequest
+	20, // 41: prova.v1.AccessService.CreateApiToken:input_type -> prova.v1.CreateApiTokenRequest
+	22, // 42: prova.v1.AccessService.ListApiTokens:input_type -> prova.v1.ListApiTokensRequest
+	24, // 43: prova.v1.AccessService.RevokeApiToken:input_type -> prova.v1.RevokeApiTokenRequest
+	27, // 44: prova.v1.AccessService.CreateTrustPolicy:input_type -> prova.v1.CreateTrustPolicyRequest
+	29, // 45: prova.v1.AccessService.ListTrustPolicies:input_type -> prova.v1.ListTrustPoliciesRequest
+	31, // 46: prova.v1.AccessService.DeleteTrustPolicy:input_type -> prova.v1.DeleteTrustPolicyRequest
+	35, // 47: prova.v1.AccessService.ListMembers:input_type -> prova.v1.ListMembersRequest
+	37, // 48: prova.v1.AccessService.CreateInvitation:input_type -> prova.v1.CreateInvitationRequest
+	39, // 49: prova.v1.AccessService.RevokeInvitation:input_type -> prova.v1.RevokeInvitationRequest
+	41, // 50: prova.v1.AccessService.RemoveMember:input_type -> prova.v1.RemoveMemberRequest
+	43, // 51: prova.v1.AccessService.SetMemberRole:input_type -> prova.v1.SetMemberRoleRequest
+	45, // 52: prova.v1.AccessService.UpdateTeam:input_type -> prova.v1.UpdateTeamRequest
+	48, // 53: prova.v1.AccessService.GetJoinLink:input_type -> prova.v1.GetJoinLinkRequest
+	50, // 54: prova.v1.AccessService.SetJoinLink:input_type -> prova.v1.SetJoinLinkRequest
+	53, // 55: prova.v1.AccessService.ListTrustedIssuers:input_type -> prova.v1.ListTrustedIssuersRequest
+	55, // 56: prova.v1.AccessService.AddTrustedIssuer:input_type -> prova.v1.AddTrustedIssuerRequest
+	57, // 57: prova.v1.AccessService.RemoveTrustedIssuer:input_type -> prova.v1.RemoveTrustedIssuerRequest
+	1,  // 58: prova.v1.AccessService.GetMe:output_type -> prova.v1.GetMeResponse
+	8,  // 59: prova.v1.AccessService.CreateAgent:output_type -> prova.v1.CreateAgentResponse
+	10, // 60: prova.v1.AccessService.ListAgents:output_type -> prova.v1.ListAgentsResponse
+	12, // 61: prova.v1.AccessService.RotateAgentToken:output_type -> prova.v1.RotateAgentTokenResponse
+	16, // 62: prova.v1.AccessService.RevokeAgent:output_type -> prova.v1.RevokeAgentResponse
+	18, // 63: prova.v1.AccessService.SetAgentRoles:output_type -> prova.v1.SetAgentRolesResponse
+	14, // 64: prova.v1.AccessService.GetSetupPrompt:output_type -> prova.v1.GetSetupPromptResponse
+	21, // 65: prova.v1.AccessService.CreateApiToken:output_type -> prova.v1.CreateApiTokenResponse
+	23, // 66: prova.v1.AccessService.ListApiTokens:output_type -> prova.v1.ListApiTokensResponse
+	25, // 67: prova.v1.AccessService.RevokeApiToken:output_type -> prova.v1.RevokeApiTokenResponse
+	28, // 68: prova.v1.AccessService.CreateTrustPolicy:output_type -> prova.v1.CreateTrustPolicyResponse
+	30, // 69: prova.v1.AccessService.ListTrustPolicies:output_type -> prova.v1.ListTrustPoliciesResponse
+	32, // 70: prova.v1.AccessService.DeleteTrustPolicy:output_type -> prova.v1.DeleteTrustPolicyResponse
+	36, // 71: prova.v1.AccessService.ListMembers:output_type -> prova.v1.ListMembersResponse
+	38, // 72: prova.v1.AccessService.CreateInvitation:output_type -> prova.v1.CreateInvitationResponse
+	40, // 73: prova.v1.AccessService.RevokeInvitation:output_type -> prova.v1.RevokeInvitationResponse
+	42, // 74: prova.v1.AccessService.RemoveMember:output_type -> prova.v1.RemoveMemberResponse
+	44, // 75: prova.v1.AccessService.SetMemberRole:output_type -> prova.v1.SetMemberRoleResponse
+	46, // 76: prova.v1.AccessService.UpdateTeam:output_type -> prova.v1.UpdateTeamResponse
+	49, // 77: prova.v1.AccessService.GetJoinLink:output_type -> prova.v1.GetJoinLinkResponse
+	51, // 78: prova.v1.AccessService.SetJoinLink:output_type -> prova.v1.SetJoinLinkResponse
+	54, // 79: prova.v1.AccessService.ListTrustedIssuers:output_type -> prova.v1.ListTrustedIssuersResponse
+	56, // 80: prova.v1.AccessService.AddTrustedIssuer:output_type -> prova.v1.AddTrustedIssuerResponse
+	58, // 81: prova.v1.AccessService.RemoveTrustedIssuer:output_type -> prova.v1.RemoveTrustedIssuerResponse
+	58, // [58:82] is the sub-list for method output_type
+	34, // [34:58] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_access_proto_init() }
@@ -3645,7 +3787,7 @@ func file_prova_v1_access_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_access_proto_rawDesc), len(file_prova_v1_access_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   57,
+			NumMessages:   59,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

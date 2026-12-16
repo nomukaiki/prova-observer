@@ -167,9 +167,19 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
               closed by {p.closedBy?.displayName || "someone"}
             </span>
           )}
+          {p.round > 1 && (
+            <span className="pill" title="How many times this change has been proven: one more than the proof it replaces">
+              Round {p.round}
+            </span>
+          )}
           {openCount > 0 && (
             <a className="pill comments-pill" href="#comments">
               {openCount} open comment{openCount === 1 ? "" : "s"}
+            </a>
+          )}
+          {p.openBlockerCount > 0 && (
+            <a className="pill blocker-pill" href="#comments" title="Open comments marked blocker: the proof cannot be approved until they are resolved">
+              {p.openBlockerCount} blocker{p.openBlockerCount === 1 ? "" : "s"}
             </a>
           )}
           <span className="muted">

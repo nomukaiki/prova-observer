@@ -71,6 +71,9 @@ func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request) {
 		// Shown by the MCP server in its monitoring (hashed), never trusted for access.
 		"agent_id": g.AgentID.String(),
 		"team_id":  g.OrgID.String(),
+		// What the agent may do (ADR 0042): the MCP server lists only those tools. The API
+		// checks roles again on every call.
+		"roles": g.Roles,
 	})
 }
 
@@ -108,11 +111,13 @@ func (s *Server) subjectGrant(ctx context.Context, token string) (*Grant, error)
 	default:
 		return nil, nil
 	}
-	if _, err := s.o.Data.ActiveAgent(ctx, g.AgentID); errors.Is(err, store.ErrNotFound) {
+	a, err := s.o.Data.ActiveAgent(ctx, g.AgentID)
+	if errors.Is(err, store.ErrNotFound) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
 	}
+	g.Roles = a.Roles
 	return g, nil
 }
 

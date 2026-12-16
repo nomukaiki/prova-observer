@@ -20,6 +20,9 @@ service AccessService {
   rpc RotateAgentToken(RotateAgentTokenRequest) returns (RotateAgentTokenResponse) {}
   // Revokes an agent: its token and OAuth grants stop working.
   rpc RevokeAgent(RevokeAgentRequest) returns (RevokeAgentResponse) {}
+  // Sets what an MCP client may do: build (create proofs and evidence), review other
+  // clients' proofs, or both (ADR 0042). People only: its sponsor or a team owner.
+  rpc SetAgentRoles(SetAgentRolesRequest) returns (SetAgentRolesResponse) {}
   // The setup prompt for an MCP client, for OAuth sign-in or an agent token. It holds no
   // secret.
   rpc GetSetupPrompt(GetSetupPromptRequest) returns (GetSetupPromptResponse) {}
@@ -157,6 +160,11 @@ message Agent {
   google.protobuf.Timestamp create_time = 6;
   google.protobuf.Timestamp last_seen_time = 7;
   google.protobuf.Timestamp revoke_time = 8;
+  // What the client may do: "builder" (create proofs and evidence) and/or "reviewer"
+  // (review proofs other clients created) (ADR 0042).
+  repeated string roles = 9;
+  // Whether the caller may change roles (SetAgentRoles): its sponsor or a team owner.
+  bool can_edit = 10;
 }
 
 // Request of AccessService.CreateAgent.
@@ -166,6 +174,8 @@ message CreateAgentRequest {
   // The MCP client the setup prompt is tailored to: "claude-code", "codex", "cursor",
   // "gemini-cli", "copilot", or "" for any client. Unset, it is guessed from the name.
   optional string client = 2;
+  // "builder" and/or "reviewer"; empty means builder.
+  repeated string roles = 3;
 }
 
 // Response of AccessService.CreateAgent.
@@ -219,6 +229,18 @@ message RevokeAgentRequest {
 
 // Response of AccessService.RevokeAgent.
 message RevokeAgentResponse {}
+
+// Request of AccessService.SetAgentRoles.
+message SetAgentRolesRequest {
+  string id = 1;
+  // "builder" and/or "reviewer"; at least one.
+  repeated string roles = 2;
+}
+
+// Response of AccessService.SetAgentRoles.
+message SetAgentRolesResponse {
+  Agent agent = 1;
+}
 
 // A long-lived token for CI systems that cannot use OIDC.
 message ApiToken {

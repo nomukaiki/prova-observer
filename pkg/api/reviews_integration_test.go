@@ -30,7 +30,7 @@ func TestReviews(t *testing.T) {
 	}
 	old := create.Msg.GetProof()
 
-	// Agents never review, not even their own work.
+	// Builder agents (every existing client) never review, not even their own work.
 	if _, err := agent.ReviewProof(ctx, connect.NewRequest(&provav1.ReviewProofRequest{Id: old.GetId(), Verdict: provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED})); code(err) != connect.CodePermissionDenied {
 		t.Fatalf("agent approving: %v", err)
 	}

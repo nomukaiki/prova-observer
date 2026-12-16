@@ -42,7 +42,7 @@ var procedureScopes = map[string]string{
 	"MoveProofs":        auth.ScopeProofsWrite,
 	"LinkPullRequest":   auth.ScopeProofsWrite,
 	"UnlinkPullRequest": auth.ScopeProofsWrite,
-	// People only (reviews.go): agents read reviews but never give them (ADR 0024).
+	// People, and agents with the reviewer role (reviews.go, ADR 0042).
 	"ReviewProof": auth.ScopeProofsWrite,
 	"CloseProof":  auth.ScopeProofsWrite,
 	"PostHandoff": auth.ScopeProofsWrite,
@@ -99,6 +99,36 @@ var procedureScopes = map[string]string{
 	"DisconnectSlack":         auth.ScopeAdmin,
 }
 
+// roleOfMethod maps RPC method names to the role an agent needs for them (ADR 0042):
+// builders create and change proofs and evidence, reviewers review. Methods not listed
+// need no role (reading, comments). People, CI and API tokens have no roles.
+var roleOfMethod = map[string]string{
+	"CreateProof":       auth.RoleBuilder,
+	"UpdateProof":       auth.RoleBuilder,
+	"SetProofStatus":    auth.RoleBuilder,
+	"DeleteProof":       auth.RoleBuilder,
+	"RestoreProof":      auth.RoleBuilder,
+	"MoveProofs":        auth.RoleBuilder,
+	"LinkPullRequest":   auth.RoleBuilder,
+	"UnlinkPullRequest": auth.RoleBuilder,
+	"ConnectRepository": auth.RoleBuilder,
+	"AddEvidence":       auth.RoleBuilder,
+	"CreateUpload":      auth.RoleBuilder,
+	"SetVideoMarkers":   auth.RoleBuilder,
+	"DeleteEvidence":    auth.RoleBuilder,
+
+	"ReviewProof": auth.RoleReviewer,
+}
+
+var roleWords = map[string]string{
+	auth.RoleBuilder:  "build (create proofs and evidence)",
+	auth.RoleReviewer: "review proofs",
+}
+
+func requiredRole(procedure string) string {
+	return roleOfMethod[procedure[strings.LastIndex(procedure, "/")+1:]]
+}
+
 func requiredScope(procedure string) string {
 	method := procedure[strings.LastIndex(procedure, "/")+1:]
 	if s, ok := procedureScopes[method]; ok {
@@ -117,6 +147,10 @@ func scopeInterceptor() connect.UnaryInterceptorFunc {
 			}
 			if scope := requiredScope(req.Spec().Procedure); scope != "" && !p.Can(scope) {
 				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this needs the "+scope+" scope"))
+			}
+			if role := requiredRole(req.Spec().Procedure); role != "" && !p.HasRole(role) {
+				return nil, connect.NewError(connect.CodePermissionDenied, errors.New(
+					"this MCP client may not "+roleWords[role]+": a person can give it the "+role+" role in Prova under Settings > MCP clients"))
 			}
 			return next(ctx, req)
 		}

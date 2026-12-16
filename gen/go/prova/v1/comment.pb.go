@@ -25,6 +25,126 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// How much a review thread matters (ADR 0042).
+type CommentSeverity int32
+
+const (
+	// Not set: an ordinary comment.
+	CommentSeverity_COMMENT_SEVERITY_UNSPECIFIED CommentSeverity = 0
+	// Must be fixed before the proof can be approved.
+	CommentSeverity_COMMENT_SEVERITY_BLOCKER CommentSeverity = 1
+	// Should be fixed in this change.
+	CommentSeverity_COMMENT_SEVERITY_MAJOR CommentSeverity = 2
+	// Worth fixing, does not hold the change up.
+	CommentSeverity_COMMENT_SEVERITY_MINOR CommentSeverity = 3
+)
+
+// Enum value maps for CommentSeverity.
+var (
+	CommentSeverity_name = map[int32]string{
+		0: "COMMENT_SEVERITY_UNSPECIFIED",
+		1: "COMMENT_SEVERITY_BLOCKER",
+		2: "COMMENT_SEVERITY_MAJOR",
+		3: "COMMENT_SEVERITY_MINOR",
+	}
+	CommentSeverity_value = map[string]int32{
+		"COMMENT_SEVERITY_UNSPECIFIED": 0,
+		"COMMENT_SEVERITY_BLOCKER":     1,
+		"COMMENT_SEVERITY_MAJOR":       2,
+		"COMMENT_SEVERITY_MINOR":       3,
+	}
+)
+
+func (x CommentSeverity) Enum() *CommentSeverity {
+	p := new(CommentSeverity)
+	*p = x
+	return p
+}
+
+func (x CommentSeverity) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CommentSeverity) Descriptor() protoreflect.EnumDescriptor {
+	return file_prova_v1_comment_proto_enumTypes[0].Descriptor()
+}
+
+func (CommentSeverity) Type() protoreflect.EnumType {
+	return &file_prova_v1_comment_proto_enumTypes[0]
+}
+
+func (x CommentSeverity) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CommentSeverity.Descriptor instead.
+func (CommentSeverity) EnumDescriptor() ([]byte, []int) {
+	return file_prova_v1_comment_proto_rawDescGZIP(), []int{0}
+}
+
+// What a review thread is about (ADR 0042).
+type CommentCategory int32
+
+const (
+	CommentCategory_COMMENT_CATEGORY_UNSPECIFIED CommentCategory = 0
+	// The flow does not work or does not make sense: wrong result, dead end, missing step.
+	CommentCategory_COMMENT_CATEGORY_FLOW CommentCategory = 1
+	// Layout, spacing, colour, alignment, brand.
+	CommentCategory_COMMENT_CATEGORY_VISUAL CommentCategory = 2
+	// Wording, labels, messages.
+	CommentCategory_COMMENT_CATEGORY_COPY CommentCategory = 3
+	// Contrast, focus, keyboard, screen readers.
+	CommentCategory_COMMENT_CATEGORY_ACCESSIBILITY CommentCategory = 4
+	CommentCategory_COMMENT_CATEGORY_OTHER         CommentCategory = 5
+)
+
+// Enum value maps for CommentCategory.
+var (
+	CommentCategory_name = map[int32]string{
+		0: "COMMENT_CATEGORY_UNSPECIFIED",
+		1: "COMMENT_CATEGORY_FLOW",
+		2: "COMMENT_CATEGORY_VISUAL",
+		3: "COMMENT_CATEGORY_COPY",
+		4: "COMMENT_CATEGORY_ACCESSIBILITY",
+		5: "COMMENT_CATEGORY_OTHER",
+	}
+	CommentCategory_value = map[string]int32{
+		"COMMENT_CATEGORY_UNSPECIFIED":   0,
+		"COMMENT_CATEGORY_FLOW":          1,
+		"COMMENT_CATEGORY_VISUAL":        2,
+		"COMMENT_CATEGORY_COPY":          3,
+		"COMMENT_CATEGORY_ACCESSIBILITY": 4,
+		"COMMENT_CATEGORY_OTHER":         5,
+	}
+)
+
+func (x CommentCategory) Enum() *CommentCategory {
+	p := new(CommentCategory)
+	*p = x
+	return p
+}
+
+func (x CommentCategory) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CommentCategory) Descriptor() protoreflect.EnumDescriptor {
+	return file_prova_v1_comment_proto_enumTypes[1].Descriptor()
+}
+
+func (CommentCategory) Type() protoreflect.EnumType {
+	return &file_prova_v1_comment_proto_enumTypes[1]
+}
+
+func (x CommentCategory) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CommentCategory.Descriptor instead.
+func (CommentCategory) EnumDescriptor() ([]byte, []int) {
+	return file_prova_v1_comment_proto_rawDescGZIP(), []int{1}
+}
+
 // A point on an image, relative to its size: (0, 0) is the top left corner and (1, 1) the
 // bottom right, so the point stays put at any zoom or display size.
 type Pin struct {
@@ -166,7 +286,10 @@ type Comment struct {
 	// Whether the caller may edit the comment: only its author.
 	CanEdit bool `protobuf:"varint,16,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
 	// Threads on a video: the stretch of it they are about; unset for the whole video.
-	TimeRange     *TimeRange `protobuf:"bytes,17,opt,name=time_range,json=timeRange,proto3" json:"time_range,omitempty"`
+	TimeRange *TimeRange `protobuf:"bytes,17,opt,name=time_range,json=timeRange,proto3" json:"time_range,omitempty"`
+	// Threads only: how much it matters and what it is about, when the reviewer said.
+	Severity      CommentSeverity `protobuf:"varint,18,opt,name=severity,proto3,enum=prova.v1.CommentSeverity" json:"severity,omitempty"`
+	Category      CommentCategory `protobuf:"varint,19,opt,name=category,proto3,enum=prova.v1.CommentCategory" json:"category,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -320,6 +443,20 @@ func (x *Comment) GetTimeRange() *TimeRange {
 	return nil
 }
 
+func (x *Comment) GetSeverity() CommentSeverity {
+	if x != nil {
+		return x.Severity
+	}
+	return CommentSeverity_COMMENT_SEVERITY_UNSPECIFIED
+}
+
+func (x *Comment) GetCategory() CommentCategory {
+	if x != nil {
+		return x.Category
+	}
+	return CommentCategory_COMMENT_CATEGORY_UNSPECIFIED
+}
+
 // Request of CommentService.ListComments.
 type ListCommentsRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -445,7 +582,10 @@ type AddCommentRequest struct {
 	// With parent_id: also resolve (true) the thread, for example after fixing what it asks.
 	Resolve bool `protobuf:"varint,6,opt,name=resolve,proto3" json:"resolve,omitempty"`
 	// With a video in evidence_id: the stretch of the video the thread is about.
-	TimeRange     *TimeRange `protobuf:"bytes,7,opt,name=time_range,json=timeRange,proto3" json:"time_range,omitempty"`
+	TimeRange *TimeRange `protobuf:"bytes,7,opt,name=time_range,json=timeRange,proto3" json:"time_range,omitempty"`
+	// New threads only: how much it matters and what it is about (ADR 0042).
+	Severity      CommentSeverity `protobuf:"varint,8,opt,name=severity,proto3,enum=prova.v1.CommentSeverity" json:"severity,omitempty"`
+	Category      CommentCategory `protobuf:"varint,9,opt,name=category,proto3,enum=prova.v1.CommentCategory" json:"category,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -527,6 +667,20 @@ func (x *AddCommentRequest) GetTimeRange() *TimeRange {
 		return x.TimeRange
 	}
 	return nil
+}
+
+func (x *AddCommentRequest) GetSeverity() CommentSeverity {
+	if x != nil {
+		return x.Severity
+	}
+	return CommentSeverity_COMMENT_SEVERITY_UNSPECIFIED
+}
+
+func (x *AddCommentRequest) GetCategory() CommentCategory {
+	if x != nil {
+		return x.Category
+	}
+	return CommentCategory_COMMENT_CATEGORY_UNSPECIFIED
 }
 
 // Response of CommentService.AddComment.
@@ -867,7 +1021,7 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\"=\n" +
 	"\tTimeRange\x12\x19\n" +
 	"\bstart_ms\x18\x01 \x01(\x03R\astartMs\x12\x15\n" +
-	"\x06end_ms\x18\x02 \x01(\x03R\x05endMs\"\x88\x05\n" +
+	"\x06end_ms\x18\x02 \x01(\x03R\x05endMs\"\xf6\x05\n" +
 	"\aComment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bproof_id\x18\x02 \x01(\tR\aproofId\x12\x1b\n" +
@@ -891,14 +1045,16 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\tedit_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\beditTime\x12\x19\n" +
 	"\bcan_edit\x18\x10 \x01(\bR\acanEdit\x122\n" +
 	"\n" +
-	"time_range\x18\x11 \x01(\v2\x13.prova.v1.TimeRangeR\ttimeRange\"M\n" +
+	"time_range\x18\x11 \x01(\v2\x13.prova.v1.TimeRangeR\ttimeRange\x125\n" +
+	"\bseverity\x18\x12 \x01(\x0e2\x19.prova.v1.CommentSeverityR\bseverity\x125\n" +
+	"\bcategory\x18\x13 \x01(\x0e2\x19.prova.v1.CommentCategoryR\bcategory\"M\n" +
 	"\x13ListCommentsRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x1b\n" +
 	"\topen_only\x18\x02 \x01(\bR\bopenOnly\"d\n" +
 	"\x14ListCommentsResponse\x12-\n" +
 	"\bcomments\x18\x01 \x03(\v2\x11.prova.v1.CommentR\bcomments\x12\x1d\n" +
 	"\n" +
-	"open_count\x18\x02 \x01(\x05R\topenCount\"\xef\x01\n" +
+	"open_count\x18\x02 \x01(\x05R\topenCount\"\xdd\x02\n" +
 	"\x11AddCommentRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x1b\n" +
 	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x1f\n" +
@@ -908,7 +1064,9 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\x04body\x18\x05 \x01(\tR\x04body\x12\x18\n" +
 	"\aresolve\x18\x06 \x01(\bR\aresolve\x122\n" +
 	"\n" +
-	"time_range\x18\a \x01(\v2\x13.prova.v1.TimeRangeR\ttimeRange\"A\n" +
+	"time_range\x18\a \x01(\v2\x13.prova.v1.TimeRangeR\ttimeRange\x125\n" +
+	"\bseverity\x18\b \x01(\x0e2\x19.prova.v1.CommentSeverityR\bseverity\x125\n" +
+	"\bcategory\x18\t \x01(\x0e2\x19.prova.v1.CommentCategoryR\bcategory\"A\n" +
 	"\x12AddCommentResponse\x12+\n" +
 	"\acomment\x18\x01 \x01(\v2\x11.prova.v1.CommentR\acomment\"C\n" +
 	"\x15ResolveCommentRequest\x12\x0e\n" +
@@ -923,7 +1081,19 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\acomment\x18\x01 \x01(\v2\x11.prova.v1.CommentR\acomment\"&\n" +
 	"\x14DeleteCommentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15DeleteCommentResponse2\xa5\x03\n" +
+	"\x15DeleteCommentResponse*\x89\x01\n" +
+	"\x0fCommentSeverity\x12 \n" +
+	"\x1cCOMMENT_SEVERITY_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18COMMENT_SEVERITY_BLOCKER\x10\x01\x12\x1a\n" +
+	"\x16COMMENT_SEVERITY_MAJOR\x10\x02\x12\x1a\n" +
+	"\x16COMMENT_SEVERITY_MINOR\x10\x03*\xc6\x01\n" +
+	"\x0fCommentCategory\x12 \n" +
+	"\x1cCOMMENT_CATEGORY_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15COMMENT_CATEGORY_FLOW\x10\x01\x12\x1b\n" +
+	"\x17COMMENT_CATEGORY_VISUAL\x10\x02\x12\x19\n" +
+	"\x15COMMENT_CATEGORY_COPY\x10\x03\x12\"\n" +
+	"\x1eCOMMENT_CATEGORY_ACCESSIBILITY\x10\x04\x12\x1a\n" +
+	"\x16COMMENT_CATEGORY_OTHER\x10\x052\xa5\x03\n" +
 	"\x0eCommentService\x12O\n" +
 	"\fListComments\x12\x1d.prova.v1.ListCommentsRequest\x1a\x1e.prova.v1.ListCommentsResponse\"\x00\x12I\n" +
 	"\n" +
@@ -944,54 +1114,61 @@ func file_prova_v1_comment_proto_rawDescGZIP() []byte {
 	return file_prova_v1_comment_proto_rawDescData
 }
 
+var file_prova_v1_comment_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_prova_v1_comment_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_prova_v1_comment_proto_goTypes = []any{
-	(*Pin)(nil),                    // 0: prova.v1.Pin
-	(*TimeRange)(nil),              // 1: prova.v1.TimeRange
-	(*Comment)(nil),                // 2: prova.v1.Comment
-	(*ListCommentsRequest)(nil),    // 3: prova.v1.ListCommentsRequest
-	(*ListCommentsResponse)(nil),   // 4: prova.v1.ListCommentsResponse
-	(*AddCommentRequest)(nil),      // 5: prova.v1.AddCommentRequest
-	(*AddCommentResponse)(nil),     // 6: prova.v1.AddCommentResponse
-	(*ResolveCommentRequest)(nil),  // 7: prova.v1.ResolveCommentRequest
-	(*ResolveCommentResponse)(nil), // 8: prova.v1.ResolveCommentResponse
-	(*EditCommentRequest)(nil),     // 9: prova.v1.EditCommentRequest
-	(*EditCommentResponse)(nil),    // 10: prova.v1.EditCommentResponse
-	(*DeleteCommentRequest)(nil),   // 11: prova.v1.DeleteCommentRequest
-	(*DeleteCommentResponse)(nil),  // 12: prova.v1.DeleteCommentResponse
-	(*Author)(nil),                 // 13: prova.v1.Author
-	(*timestamppb.Timestamp)(nil),  // 14: google.protobuf.Timestamp
+	(CommentSeverity)(0),           // 0: prova.v1.CommentSeverity
+	(CommentCategory)(0),           // 1: prova.v1.CommentCategory
+	(*Pin)(nil),                    // 2: prova.v1.Pin
+	(*TimeRange)(nil),              // 3: prova.v1.TimeRange
+	(*Comment)(nil),                // 4: prova.v1.Comment
+	(*ListCommentsRequest)(nil),    // 5: prova.v1.ListCommentsRequest
+	(*ListCommentsResponse)(nil),   // 6: prova.v1.ListCommentsResponse
+	(*AddCommentRequest)(nil),      // 7: prova.v1.AddCommentRequest
+	(*AddCommentResponse)(nil),     // 8: prova.v1.AddCommentResponse
+	(*ResolveCommentRequest)(nil),  // 9: prova.v1.ResolveCommentRequest
+	(*ResolveCommentResponse)(nil), // 10: prova.v1.ResolveCommentResponse
+	(*EditCommentRequest)(nil),     // 11: prova.v1.EditCommentRequest
+	(*EditCommentResponse)(nil),    // 12: prova.v1.EditCommentResponse
+	(*DeleteCommentRequest)(nil),   // 13: prova.v1.DeleteCommentRequest
+	(*DeleteCommentResponse)(nil),  // 14: prova.v1.DeleteCommentResponse
+	(*Author)(nil),                 // 15: prova.v1.Author
+	(*timestamppb.Timestamp)(nil),  // 16: google.protobuf.Timestamp
 }
 var file_prova_v1_comment_proto_depIdxs = []int32{
-	0,  // 0: prova.v1.Comment.pin:type_name -> prova.v1.Pin
-	13, // 1: prova.v1.Comment.author:type_name -> prova.v1.Author
-	13, // 2: prova.v1.Comment.resolved_by:type_name -> prova.v1.Author
-	14, // 3: prova.v1.Comment.resolve_time:type_name -> google.protobuf.Timestamp
-	14, // 4: prova.v1.Comment.create_time:type_name -> google.protobuf.Timestamp
-	2,  // 5: prova.v1.Comment.replies:type_name -> prova.v1.Comment
-	14, // 6: prova.v1.Comment.edit_time:type_name -> google.protobuf.Timestamp
-	1,  // 7: prova.v1.Comment.time_range:type_name -> prova.v1.TimeRange
-	2,  // 8: prova.v1.ListCommentsResponse.comments:type_name -> prova.v1.Comment
-	0,  // 9: prova.v1.AddCommentRequest.pin:type_name -> prova.v1.Pin
-	1,  // 10: prova.v1.AddCommentRequest.time_range:type_name -> prova.v1.TimeRange
-	2,  // 11: prova.v1.AddCommentResponse.comment:type_name -> prova.v1.Comment
-	2,  // 12: prova.v1.ResolveCommentResponse.comment:type_name -> prova.v1.Comment
-	2,  // 13: prova.v1.EditCommentResponse.comment:type_name -> prova.v1.Comment
-	3,  // 14: prova.v1.CommentService.ListComments:input_type -> prova.v1.ListCommentsRequest
-	5,  // 15: prova.v1.CommentService.AddComment:input_type -> prova.v1.AddCommentRequest
-	7,  // 16: prova.v1.CommentService.ResolveComment:input_type -> prova.v1.ResolveCommentRequest
-	9,  // 17: prova.v1.CommentService.EditComment:input_type -> prova.v1.EditCommentRequest
-	11, // 18: prova.v1.CommentService.DeleteComment:input_type -> prova.v1.DeleteCommentRequest
-	4,  // 19: prova.v1.CommentService.ListComments:output_type -> prova.v1.ListCommentsResponse
-	6,  // 20: prova.v1.CommentService.AddComment:output_type -> prova.v1.AddCommentResponse
-	8,  // 21: prova.v1.CommentService.ResolveComment:output_type -> prova.v1.ResolveCommentResponse
-	10, // 22: prova.v1.CommentService.EditComment:output_type -> prova.v1.EditCommentResponse
-	12, // 23: prova.v1.CommentService.DeleteComment:output_type -> prova.v1.DeleteCommentResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	2,  // 0: prova.v1.Comment.pin:type_name -> prova.v1.Pin
+	15, // 1: prova.v1.Comment.author:type_name -> prova.v1.Author
+	15, // 2: prova.v1.Comment.resolved_by:type_name -> prova.v1.Author
+	16, // 3: prova.v1.Comment.resolve_time:type_name -> google.protobuf.Timestamp
+	16, // 4: prova.v1.Comment.create_time:type_name -> google.protobuf.Timestamp
+	4,  // 5: prova.v1.Comment.replies:type_name -> prova.v1.Comment
+	16, // 6: prova.v1.Comment.edit_time:type_name -> google.protobuf.Timestamp
+	3,  // 7: prova.v1.Comment.time_range:type_name -> prova.v1.TimeRange
+	0,  // 8: prova.v1.Comment.severity:type_name -> prova.v1.CommentSeverity
+	1,  // 9: prova.v1.Comment.category:type_name -> prova.v1.CommentCategory
+	4,  // 10: prova.v1.ListCommentsResponse.comments:type_name -> prova.v1.Comment
+	2,  // 11: prova.v1.AddCommentRequest.pin:type_name -> prova.v1.Pin
+	3,  // 12: prova.v1.AddCommentRequest.time_range:type_name -> prova.v1.TimeRange
+	0,  // 13: prova.v1.AddCommentRequest.severity:type_name -> prova.v1.CommentSeverity
+	1,  // 14: prova.v1.AddCommentRequest.category:type_name -> prova.v1.CommentCategory
+	4,  // 15: prova.v1.AddCommentResponse.comment:type_name -> prova.v1.Comment
+	4,  // 16: prova.v1.ResolveCommentResponse.comment:type_name -> prova.v1.Comment
+	4,  // 17: prova.v1.EditCommentResponse.comment:type_name -> prova.v1.Comment
+	5,  // 18: prova.v1.CommentService.ListComments:input_type -> prova.v1.ListCommentsRequest
+	7,  // 19: prova.v1.CommentService.AddComment:input_type -> prova.v1.AddCommentRequest
+	9,  // 20: prova.v1.CommentService.ResolveComment:input_type -> prova.v1.ResolveCommentRequest
+	11, // 21: prova.v1.CommentService.EditComment:input_type -> prova.v1.EditCommentRequest
+	13, // 22: prova.v1.CommentService.DeleteComment:input_type -> prova.v1.DeleteCommentRequest
+	6,  // 23: prova.v1.CommentService.ListComments:output_type -> prova.v1.ListCommentsResponse
+	8,  // 24: prova.v1.CommentService.AddComment:output_type -> prova.v1.AddCommentResponse
+	10, // 25: prova.v1.CommentService.ResolveComment:output_type -> prova.v1.ResolveCommentResponse
+	12, // 26: prova.v1.CommentService.EditComment:output_type -> prova.v1.EditCommentResponse
+	14, // 27: prova.v1.CommentService.DeleteComment:output_type -> prova.v1.DeleteCommentResponse
+	23, // [23:28] is the sub-list for method output_type
+	18, // [18:23] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_comment_proto_init() }
@@ -1005,13 +1182,14 @@ func file_prova_v1_comment_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_comment_proto_rawDesc), len(file_prova_v1_comment_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      2,
 			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_prova_v1_comment_proto_goTypes,
 		DependencyIndexes: file_prova_v1_comment_proto_depIdxs,
+		EnumInfos:         file_prova_v1_comment_proto_enumTypes,
 		MessageInfos:      file_prova_v1_comment_proto_msgTypes,
 	}.Build()
 	File_prova_v1_comment_proto = out.File
