@@ -464,3 +464,65 @@ func TestEmbedLinks(t *testing.T) {
 		t.Fatalf("deleted evidence still served: %d", resp.StatusCode)
 	}
 }
+
+// TestStorageFullKeepsAgentsWorking: past the limit, evidence is accepted but not kept, and
+// an upload's bytes are read and discarded (ADR 0043).
+func TestStorageFullKeepsAgentsWorking(t *testing.T) {
+	var asked []int64
+	e := setup(t, func(o *api.Options) {
+		o.StorageFull = func(_ context.Context, _ uuid.UUID, n int64) (bool, error) {
+			asked = append(asked, n)
+			return true, nil
+		}
+	})
+	ctx := context.Background()
+	p := e.createProof(t, "a.test", e.agentA, "acme/web"+e.suffix)
+	ev := e.evidence("a.test", e.agentA)
+	shot, err := ev.AddEvidence(ctx, connect.NewRequest(&provav1.AddEvidenceRequest{
+		ProofId: p.GetId(), Kind: provav1.EvidenceKind_EVIDENCE_KIND_SCREENSHOT, Title: "Home",
+		DataSource: provav1.DataSource_DATA_SOURCE_SYNTHETIC, Content: []byte("\x89PNG\r\n\x1a\n0000"), ContentType: "image/png",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := shot.Msg.GetEvidence(); g.GetState() != provav1.EvidenceState_EVIDENCE_STATE_NOT_STORED || g.GetUrl() != "" || g.GetSizeBytes() != 0 {
+		t.Fatalf("screenshot %+v", g)
+	}
+	note, err := ev.AddEvidence(ctx, connect.NewRequest(&provav1.AddEvidenceRequest{
+		ProofId: p.GetId(), Kind: provav1.EvidenceKind_EVIDENCE_KIND_NOTE, Text: "hello",
+	}))
+	if err != nil || note.Msg.GetEvidence().GetText() != "" || note.Msg.GetEvidence().GetState() != provav1.EvidenceState_EVIDENCE_STATE_NOT_STORED {
+		t.Fatalf("note: %v %+v", err, note)
+	}
+	content := []byte("0123456789")
+	up, err := ev.CreateUpload(ctx, connect.NewRequest(&provav1.CreateUploadRequest{
+		ProofId: p.GetId(), Kind: provav1.EvidenceKind_EVIDENCE_KIND_VIDEO, DataSource: provav1.DataSource_DATA_SOURCE_SYNTHETIC,
+		Filename: "run.mp4", SizeBytes: int64(len(content)),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodPatch, e.srv.URL+strings.TrimPrefix(up.Msg.GetUploadUrl(), "http://a.test"), bytes.NewReader(content))
+	req.Header.Set("Tus-Resumable", "1.0.0")
+	req.Header.Set("Authorization", "Bearer "+up.Msg.GetUploadToken())
+	req.Header.Set("Content-Type", "application/offset+octet-stream")
+	req.Header.Set("Upload-Offset", "0")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("Upload-Offset") != "10" {
+		t.Fatalf("patch: %d %s", resp.StatusCode, resp.Header.Get("Upload-Offset"))
+	}
+	st, err := ev.GetUpload(ctx, connect.NewRequest(&provav1.GetUploadRequest{UploadId: up.Msg.GetUploadId()}))
+	if err != nil || st.Msg.GetState() != provav1.EvidenceState_EVIDENCE_STATE_NOT_STORED || st.Msg.GetOffset() != 10 {
+		t.Fatalf("upload: %v %+v", err, st)
+	}
+	if n, err := e.st.TeamStorageBytes(ctx, e.orgA); err != nil || n != 0 {
+		t.Fatalf("team storage %d %v", n, err)
+	}
+	if len(asked) != 3 || asked[2] != 10 {
+		t.Fatalf("hook asked %v", asked)
+	}
+}

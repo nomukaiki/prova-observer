@@ -91,7 +91,14 @@ func (s *Server) tusPatch(w http.ResponseWriter, r *http.Request, u store.Upload
 		http.Error(w, "request body is larger than the rest of the upload or the part limit ("+strconv.FormatInt(s.o.Limits.MaxPartBytes, 10)+" bytes)", http.StatusRequestEntityTooLarge)
 		return
 	}
-	n, err := s.o.Blob.WritePart(ctx, u.StorageKey, u.Parts, io.LimitReader(r.Body, remaining))
+	var n int64
+	if u.EvidenceState == "not_stored" {
+		// The team's storage was full when the upload began (ADR 0043): read the bytes so the
+		// client finishes normally, and keep none of them.
+		n, err = io.Copy(io.Discard, io.LimitReader(r.Body, remaining))
+	} else {
+		n, err = s.o.Blob.WritePart(ctx, u.StorageKey, u.Parts, io.LimitReader(r.Body, remaining))
+	}
 	if err != nil {
 		s.log.Warn("upload part", "upload", u.ID, "err", err)
 		http.Error(w, "part not stored; send HEAD and retry from the returned offset", http.StatusInternalServerError)
@@ -107,7 +114,12 @@ func (s *Server) tusPatch(w http.ResponseWriter, r *http.Request, u store.Upload
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	if newOffset == u.Total {
+	if newOffset == u.Total && u.EvidenceState == "not_stored" {
+		if err := store.CompleteUpload(ctx, tx, u, 0, ""); err != nil {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+	} else if newOffset == u.Total {
 		info, err := s.o.Blob.Complete(ctx, u.StorageKey, u.Parts+1, u.ContentType)
 		if err != nil {
 			s.log.Error("complete upload", "upload", u.ID, "err", err)

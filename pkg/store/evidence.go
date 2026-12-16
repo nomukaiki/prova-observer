@@ -192,8 +192,9 @@ type Upload struct {
 	CompletedAt *time.Time
 	ExpiresAt   time.Time
 	// From the evidence row.
-	StorageKey  string
-	ContentType string
+	StorageKey    string
+	ContentType   string
+	EvidenceState string
 }
 
 // CreateUpload stores an upload session for an evidence item in state uploading.
@@ -206,11 +207,11 @@ func (s *Store) CreateUpload(ctx context.Context, org, evidenceID uuid.UUID, tot
 	return s.GetUpload(ctx, org, id)
 }
 
-const uploadCols = `u.id, u.org_id, u.evidence_id, u.offset_bytes, u.total_bytes, u.parts, u.completed_at, u.expires_at, e.storage_key, e.content_type`
+const uploadCols = `u.id, u.org_id, u.evidence_id, u.offset_bytes, u.total_bytes, u.parts, u.completed_at, u.expires_at, e.storage_key, e.content_type, e.state`
 
 func scanUpload(row pgx.Row) (Upload, error) {
 	var u Upload
-	err := row.Scan(&u.ID, &u.OrgID, &u.EvidenceID, &u.Offset, &u.Total, &u.Parts, &u.CompletedAt, &u.ExpiresAt, &u.StorageKey, &u.ContentType)
+	err := row.Scan(&u.ID, &u.OrgID, &u.EvidenceID, &u.Offset, &u.Total, &u.Parts, &u.CompletedAt, &u.ExpiresAt, &u.StorageKey, &u.ContentType, &u.EvidenceState)
 	return u, notFound(err)
 }
 
@@ -251,7 +252,7 @@ func CompleteUpload(ctx context.Context, tx pgx.Tx, u Upload, size int64, sha st
 	if _, err := tx.Exec(ctx, `UPDATE uploads SET completed_at = now() WHERE id = $1`, u.ID); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `UPDATE evidence SET state = 'ready', size_bytes = $2, sha256 = $3 WHERE id = $1`, u.EvidenceID, size, sha)
+	_, err := tx.Exec(ctx, `UPDATE evidence SET state = 'ready', size_bytes = $2, sha256 = $3 WHERE id = $1 AND state = 'uploading'`, u.EvidenceID, size, sha)
 	return err
 }
 

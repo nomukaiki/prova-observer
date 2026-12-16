@@ -180,7 +180,11 @@ func (s *Server) AddEvidence(ctx context.Context, req *connect.Request[provav1.A
 			return nil, err
 		}
 		e.StorageKey, e.ContentType = storageKey(pr.OrgID, pr.ID, e.ID), ct
-		info, err := s.o.Blob.Put(ctx, e.StorageKey, bytes.NewReader(content), ct)
+	}
+	if s.storageFull(ctx, pr.OrgID, inlineSize(m)) {
+		e = notStored(e)
+	} else if e.Kind != "note" && e.Kind != "http_exchange" && !(e.Kind == "log" && len(m.GetContent()) == 0) {
+		info, err := s.o.Blob.Put(ctx, e.StorageKey, bytes.NewReader(m.GetContent()), e.ContentType)
 		if err != nil {
 			s.log.Error("store evidence", "err", err)
 			return nil, connect.NewError(connect.CodeUnavailable, errors.New("storage unavailable"))
@@ -226,6 +230,9 @@ func (s *Server) CreateUpload(ctx context.Context, req *connect.Request[provav1.
 		e.Title = m.GetFilename()
 	}
 	e.StorageKey, e.ContentType, e.State, e.SizeBytes = storageKey(pr.OrgID, pr.ID, e.ID), ct, "uploading", m.GetSizeBytes()
+	if s.storageFull(ctx, pr.OrgID, m.GetSizeBytes()) {
+		e = notStored(e)
+	}
 	saved, err := s.st.CreateEvidence(ctx, e)
 	if err != nil {
 		return nil, storeErr(err, "proof")
@@ -259,7 +266,10 @@ func (s *Server) GetUpload(ctx context.Context, req *connect.Request[provav1.Get
 		return nil, storeErr(err, "upload")
 	}
 	state := provav1.EvidenceState_EVIDENCE_STATE_UPLOADING
-	if u.CompletedAt != nil {
+	switch {
+	case u.EvidenceState == "not_stored":
+		state = provav1.EvidenceState_EVIDENCE_STATE_NOT_STORED
+	case u.CompletedAt != nil:
 		state = provav1.EvidenceState_EVIDENCE_STATE_READY
 	}
 	return connect.NewResponse(&provav1.GetUploadResponse{UploadId: u.ID.String(), EvidenceId: u.EvidenceID.String(), Offset: u.Offset, SizeBytes: u.Total, State: state}), nil
@@ -338,4 +348,34 @@ func (s *Server) DeleteEvidence(ctx context.Context, req *connect.Request[provav
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "evidence.delete", id.String(), nil)
 	s.touch(ctx, e.ProofID)
 	return connect.NewResponse(&provav1.DeleteEvidenceResponse{}), nil
+}
+
+// storageFull asks the distribution whether addBytes more would not fit the team's storage
+// (ADR 0043). Without the hook, or when it fails, the evidence is stored.
+func (s *Server) storageFull(ctx context.Context, org uuid.UUID, addBytes int64) bool {
+	if s.o.StorageFull == nil {
+		return false
+	}
+	full, err := s.o.StorageFull(ctx, org, addBytes)
+	if err != nil {
+		s.log.Error("storage check", "team", org, "err", err)
+		return false
+	}
+	return full
+}
+
+// notStored turns evidence about to be created into a record without content: the team's
+// storage is full (ADR 0043).
+func notStored(e store.Evidence) store.Evidence {
+	e.State, e.StorageKey, e.SizeBytes, e.SHA256, e.Text, e.HTTP = "not_stored", "", 0, "", "", nil
+	return e
+}
+
+// inlineSize is what AddEvidence would store.
+func inlineSize(m *provav1.AddEvidenceRequest) int64 {
+	n := int64(len(m.GetContent()) + len(m.GetText()))
+	if x := m.GetHttpExchange(); x != nil {
+		n += int64(len(x.GetRequestBody()) + len(x.GetResponseBody()) + len(x.GetUrl()))
+	}
+	return n
 }

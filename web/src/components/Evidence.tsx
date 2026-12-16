@@ -44,6 +44,8 @@ function HttpView({ x }: { x: HttpExchange }) {
 
 function Body({ e }: { e: Evidence }) {
   if (e.state === EvidenceState.UPLOADING) return <p className="muted">Upload in progress…</p>;
+  if (e.state === EvidenceState.NOT_STORED)
+    return <p className="muted not-stored">Not stored: the team's storage was full when this was added.</p>;
   switch (e.kind) {
     case EvidenceKind.SCREENSHOT:
       return e.url ? (

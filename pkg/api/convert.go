@@ -190,9 +190,12 @@ func (s *Server) toEvidence(origin string, e store.Evidence) *provav1.Evidence {
 		Text:        e.Text,
 		CreateTime:  ts(e.CreatedAt),
 	}
-	if e.State == "uploading" {
+	switch e.State {
+	case "uploading":
 		out.State = provav1.EvidenceState_EVIDENCE_STATE_UPLOADING
-	} else {
+	case "not_stored":
+		out.State = provav1.EvidenceState_EVIDENCE_STATE_NOT_STORED
+	default:
 		out.State = provav1.EvidenceState_EVIDENCE_STATE_READY
 		if e.StorageKey != "" {
 			out.Url = s.signBlobURL(origin, e.ID, time.Now().Add(blobURLTTL))

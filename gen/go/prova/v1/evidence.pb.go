@@ -148,6 +148,9 @@ const (
 	EvidenceState_EVIDENCE_STATE_UNSPECIFIED EvidenceState = 0
 	EvidenceState_EVIDENCE_STATE_UPLOADING   EvidenceState = 1
 	EvidenceState_EVIDENCE_STATE_READY       EvidenceState = 2
+	// Accepted but not kept: the team's storage was full when it was added (ADR 0043). It
+	// has no content and no URL; an upload to it is read and discarded.
+	EvidenceState_EVIDENCE_STATE_NOT_STORED EvidenceState = 3
 )
 
 // Enum value maps for EvidenceState.
@@ -156,11 +159,13 @@ var (
 		0: "EVIDENCE_STATE_UNSPECIFIED",
 		1: "EVIDENCE_STATE_UPLOADING",
 		2: "EVIDENCE_STATE_READY",
+		3: "EVIDENCE_STATE_NOT_STORED",
 	}
 	EvidenceState_value = map[string]int32{
 		"EVIDENCE_STATE_UNSPECIFIED": 0,
 		"EVIDENCE_STATE_UPLOADING":   1,
 		"EVIDENCE_STATE_READY":       2,
+		"EVIDENCE_STATE_NOT_STORED":  3,
 	}
 )
 
@@ -1472,11 +1477,12 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"DataSource\x12\x1b\n" +
 	"\x17DATA_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15DATA_SOURCE_SYNTHETIC\x10\x01\x12\x1a\n" +
-	"\x16DATA_SOURCE_PRODUCTION\x10\x02*g\n" +
+	"\x16DATA_SOURCE_PRODUCTION\x10\x02*\x86\x01\n" +
 	"\rEvidenceState\x12\x1e\n" +
 	"\x1aEVIDENCE_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18EVIDENCE_STATE_UPLOADING\x10\x01\x12\x18\n" +
-	"\x14EVIDENCE_STATE_READY\x10\x022\xf7\x03\n" +
+	"\x14EVIDENCE_STATE_READY\x10\x02\x12\x1d\n" +
+	"\x19EVIDENCE_STATE_NOT_STORED\x10\x032\xf7\x03\n" +
 	"\x0fEvidenceService\x12L\n" +
 	"\vAddEvidence\x12\x1c.prova.v1.AddEvidenceRequest\x1a\x1d.prova.v1.AddEvidenceResponse\"\x00\x12O\n" +
 	"\fCreateUpload\x12\x1d.prova.v1.CreateUploadRequest\x1a\x1e.prova.v1.CreateUploadResponse\"\x00\x12F\n" +

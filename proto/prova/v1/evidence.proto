@@ -53,6 +53,9 @@ enum EvidenceState {
   EVIDENCE_STATE_UNSPECIFIED = 0;
   EVIDENCE_STATE_UPLOADING = 1;
   EVIDENCE_STATE_READY = 2;
+  // Accepted but not kept: the team's storage was full when it was added (ADR 0043). It
+  // has no content and no URL; an upload to it is read and discarded.
+  EVIDENCE_STATE_NOT_STORED = 3;
 }
 
 // Key/value pair of an HTTP header.

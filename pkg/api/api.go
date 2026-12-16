@@ -102,6 +102,13 @@ type Options struct {
 	// (Interceptors, Middleware), which can read the team's total with
 	// store.TeamStorageBytes.
 	StorageQuota func(ctx context.Context, org uuid.UUID) (StorageQuota, error)
+	// StorageFull reports whether new evidence of addBytes would not fit the team's storage
+	// (ADR 0043). When it does not, AddEvidence and CreateUpload still succeed, so agents
+	// carry on without an error, but the evidence is recorded as not stored: no content is
+	// kept and an upload's bytes are read and discarded. Telling the team (for example by
+	// e-mail to its admins) is the distribution's. Nil: everything is stored. An error is
+	// logged and the evidence is stored.
+	StorageFull func(ctx context.Context, org uuid.UUID, addBytes int64) (bool, error)
 	// TeamAddress lets team admins change the address of their team on a distribution
 	// that gives each team its own (ADR 0032). Nil: teams have no address of their own
 	// and only the name can change.
