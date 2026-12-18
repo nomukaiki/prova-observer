@@ -16,12 +16,13 @@ with one action that resolves it (atlassian.design/components/section-message).
 - **Old proof page.** A "Replaced by a newer proof" section message sits first, above the
   title and the review actions: iris left rule, the newest replacing proof (title, status,
   review, age) and one primary button, "Open newer proof". The status row gains a solid
-  "replaced" lozenge and the title is muted. Actions stay available: the proof is kept for the
+  "replaced" lozenge and the title is muted. Diagonal stripes mark it as out of date at a
+  glance: bold iris stripes around the message, faint ones behind the whole page. Actions stay available: the proof is kept for the
   record and can still be closed, moved or deleted.
 - **New proof page.** Next to "Round n", a "← Replaces <title>" pill links back to the proof
   it replaced (still listed in Details too).
 - **Lists.** A replaced row has a solid "replaced by newer proof →" lozenge that opens the
-  newer proof; its title is muted and its screenshots faded, so the current version stands
-  out. The "new version" lozenge on the newer proof is unchanged.
+  newer proof; its title is muted, its screenshots faded and its background striped, so the
+  current version stands out. The "new version" lozenge on the newer proof is unchanged.
 
 No API change: `Proof.supersedes` and `Proof.superseded_by` already carry what the UI needs.

@@ -848,9 +848,15 @@ a.badge.superseded:hover { background: var(--accent); color: var(--on-accent); }
 .proof-row.replaced .row-title { color: var(--muted); }
 .proof-row.replaced .row-summary { opacity: 0.75; }
 .proof-row.replaced .row-shots img { opacity: 0.45; filter: grayscale(1); }
-.replaced-banner { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem; padding: 0.85rem 1rem; border-radius: var(--radius); background: var(--accent-soft); border-left: 4px solid var(--accent); }
-.replaced-main { flex: 1; min-width: 16rem; }
-.replaced-title { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 1.02rem; color: var(--accent-ink); }
+/* Stripes say "out of date" at a glance (Joao 2026-12-18: "even more aggressive, a background
+   with stripes"): bold ones on the banner, faint ones behind the whole page and the list row. */
+.replaced-banner { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem; padding: 1rem 1.25rem; border-radius: var(--radius); border: 2px solid var(--accent);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--accent) 16%, var(--surface)) 0 12px, color-mix(in srgb, var(--accent) 30%, var(--surface)) 12px 24px); }
+.replaced-main { flex: 1; min-width: 16rem; background: var(--surface); border-radius: 8px; padding: 0.6rem 0.85rem; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+body:has(.proof.is-replaced) { background: repeating-linear-gradient(-45deg, var(--bg) 0 16px, color-mix(in srgb, var(--accent) 9%, var(--bg)) 16px 32px) fixed; }
+.proof-row.replaced { background: repeating-linear-gradient(-45deg, var(--surface) 0 12px, color-mix(in srgb, var(--accent) 8%, var(--surface)) 12px 24px); }
+.replaced-title { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 1.15rem; color: var(--accent-ink); text-transform: uppercase; letter-spacing: 0.04em; }
+.replaced-title .replaced-icon { width: 20px; height: 20px; }
 .replaced-text { margin: 0.2rem 0 0.45rem; color: var(--text-2); }
 .replaced-go { flex: none; }
 .proof-head.is-replaced h1 { color: var(--text-2); }

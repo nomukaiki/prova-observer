@@ -158,7 +158,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const shown: Tab = tabs.some((t) => t.id === tab) ? tab : "evidence";
 
   return (
-    <article className="proof" onClickCapture={toComments}>
+    <article className={`proof${p.supersededBy.length > 0 ? " is-replaced" : ""}`} onClickCapture={toComments}>
       {/* Page header (Atlassian page header pattern): where the proof lives, its title, the
           few labels that say where it stands, then its actions. Everything else waits in
           the Details tab. */}
