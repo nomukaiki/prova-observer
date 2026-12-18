@@ -997,6 +997,9 @@ h3.sub { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
 .video-bubble-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 0.8rem; }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .video-bubble { animation: none; } }
+.video-hint { display: flex; align-items: center; gap: 0.4rem; margin: 0; padding: 0.15rem 1rem 0; background: var(--surface); color: var(--muted); font-size: 0.8rem; }
+.video-hint-close { font: inherit; font-size: 1rem; line-height: 1; border: 0; background: none; color: inherit; cursor: pointer; padding: 0.1rem 0.3rem; border-radius: 4px; }
+.video-hint-close:hover { color: var(--text); background: var(--bg); }
 .video-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; padding: 0.5rem 1rem 0.2rem; background: var(--surface); border-top: 1px solid var(--border); }
 .video-buttons { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
 .video-play { min-width: 3rem; justify-content: center; }
@@ -1041,6 +1044,7 @@ h3.sub { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
 @media (max-width: 720px) {
   .hide-sm + .show-sm { display: inline; }
   .video-controls { padding: 0.4rem 0.6rem 0.2rem; }
+  .video-hint { padding: 0.1rem 0.6rem 0; }
   .timeline { padding: 0.3rem 0.6rem 0.6rem; }
   .video-bubble { max-width: 10rem; }
 }

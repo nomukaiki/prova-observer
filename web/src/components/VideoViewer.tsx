@@ -27,6 +27,18 @@ const typing = (t: EventTarget | null) =>
 const sec = (ms: bigint | number) => Number(ms) / 1000;
 const ms = (s: number) => BigInt(Math.max(0, Math.round(s * 1000)));
 
+// The hint about clicking and keys sits under the controls, never over the video, and stays
+// hidden once someone closes it. Phones get the tap hint only: they have no keyboard.
+const HINT_KEY = "prova.videoHint";
+const touch = () => typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
+const hintWanted = () => {
+  try {
+    return localStorage.getItem(HINT_KEY) !== "hidden";
+  } catch {
+    return true;
+  }
+};
+
 const savedRate = () => {
   try {
     const r = Number(localStorage.getItem(RATE_KEY));
@@ -71,7 +83,15 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
   const [selected, setSelected] = useState<string | undefined>(focus);
   const [panel, setPanel] = useState(() => window.innerWidth >= 1100);
   const [showResolved, setShowResolved] = useState(false);
-  const [hint, setHint] = useState(true);
+  const [hint, setHint] = useState(hintWanted);
+  const closeHint = () => {
+    setHint(false);
+    try {
+      localStorage.setItem(HINT_KEY, "hidden");
+    } catch {
+      /* private mode: hidden for this visit only */
+    }
+  };
   const focusPending = useRef(focus);
   const finding = useRef<AbortController | null>(null);
 
@@ -468,7 +488,6 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
                 </div>
               </>
             )}
-            {hint && !draft && <div className="viewer-hint">Click the video to comment on that moment · Space plays and pauses · J / L previous and next step</div>}
           </div>
           <div className="video-controls" role="group" aria-label="Playback">
             <div className="video-buttons">
@@ -506,6 +525,14 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
               )}
             </div>
           </div>
+          {hint && !draft && (
+            <p className="video-hint">
+              <span>{touch() ? "Tap the video to comment on that moment" : "Click the video to comment on that moment · Space plays and pauses · J / L previous and next step"}</span>
+              <button type="button" className="video-hint-close" onClick={closeHint} aria-label="Hide this hint" title="Hide this hint">
+                ×
+              </button>
+            </p>
+          )}
           <Timeline
             duration={duration}
             t={t}

@@ -50,13 +50,34 @@ the team built. Its step choices:
    - logs and short explanations with `add_evidence` kind `log` or `note`;
    - videos and large files with `start_upload`, then run the command it returns (the
      `prova upload` CLI or curl). It resumes if interrupted; check with `get_upload_status`.
-   - **Videos get step markers.** While recording a flow, note the time each step starts,
-     in seconds from the start of the recording (for example, with Playwright's
-     `recordVideo`, take `Date.now()` when the page is created and before each step). Send
-     them as `markers` (`at_seconds`, `title`, and the proof `step` it shows) with
-     `add_evidence` or `start_upload`, or later with `set_video_markers`. Reviewers see the
-     markers on the video's timeline, jump between steps, slow playback down and pause at
-     each step.
+   - **Videos are tagged with their steps.** While recording a flow, note the time before
+     each action, in seconds from the start of the recording, and send them as `markers`
+     (`at_seconds`, a `title` naming the action such as "Click Delete account", and the
+     proof `step` it shows) with `add_evidence` or `start_upload`. A video needs at least
+     two markers (the screen it starts on and each action or result), or Prova refuses it;
+     fix an attached video's steps with `set_video_markers`. Reviewers see the markers on
+     the video's timeline, jump between steps, slow playback down and pause at each step.
+   - **Record at a person's pace.** A reviewer watches the video at normal speed, so don't
+     let automation race through it: wait about 1 s before each action, click and type
+     visibly, and keep each result on screen for 2 s or more. Prova warns when two markers
+     are less than 1.5 s apart. With Playwright:
+
+     ```js
+     const browser = await chromium.launch({ slowMo: 300 });
+     const context = await browser.newContext({ recordVideo: { dir: "videos" } });
+     const page = await context.newPage();
+     const t0 = Date.now(), markers = [];
+     const step = async (title, n, action) => {
+       await page.waitForTimeout(1000); // let the viewer see the screen first
+       markers.push({ at_seconds: (Date.now() - t0) / 1000, title, step: n });
+       await action();
+       await page.waitForTimeout(2000); // keep the result on screen
+     };
+     await step("Settings open", 1, () => page.goto(url + "/settings"));
+     await step("Type the team name", 1, () => page.getByLabel("Name").pressSequentially("Acme", { delay: 80 }));
+     await step("Click Save", 2, () => page.getByRole("button", { name: "Save" }).click());
+     await context.close(); // the video is written on close
+     ```
 4. **Flag the data.** Set `data_source: synthetic` on every item that only uses test,
    seeded or fake data. Anything not flagged makes the whole proof "possibly sensitive".
    Use `production` if real customer data is visible, and prefer re-recording with
