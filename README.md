@@ -124,7 +124,7 @@ reviewer tools R; the rest are for both.
 | `reply_to_comment` | Reply to a comment thread, optionally resolving it |
 | `resolve_comment` | Resolve or reopen a comment thread |
 | `add_comment` | Start a comment thread, optionally pinned to a point on a screenshot, with a severity and category |
-| `set_video_markers` (B) | Where each step starts in a video |
+| `set_video_markers` (B) | Where each action starts in a video (videos need at least 2 markers) |
 | `wait_for_review` (B) | Wait up to 50 seconds for a reviewer's verdict on a proof |
 | `view_evidence` | A screenshot (tall pages in parts, or a zoomed region) or video frames, as images |
 | `review_proof` (R) | Approve, request changes or reject, with items: severity (blocker, major, minor) and category (flow, visual, copy, accessibility); in a review lane with its criteria |

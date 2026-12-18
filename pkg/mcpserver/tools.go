@@ -19,7 +19,8 @@ import (
 const instructions = `Prova stores proofs that a change works: a test scenario (steps, expected and actual result, pass/fail) with evidence such as screenshots, videos, HTTP exchanges and logs, linked to the pull request it verifies.
 Before opening a pull request, call get_workflow for the repository: under "draft" or "draft-automerge", open a draft, never mark it ready for review or merge it yourself, and push feedback rounds to the draft.
 Typical flow: create_proof (with the pull request in pull_requests) -> add_evidence for each step (start_upload for files over 8 MiB) -> set_proof_status -> put the returned pull_request_section in the pull request description.
-When you record a video, note the time each step starts (seconds from the start of the recording) and send them as markers with the video: reviewers see them on its timeline, jump between steps and slow playback down there.
+Videos must be tagged with their steps: while recording, note the time before each action (seconds from the start of the recording) and send them as markers with the video, at least two, each titled with the action (e.g. "Open Settings", "Click Delete account", "Confirmation shown") and the proof step it shows. add_evidence and start_upload refuse a video without them. Reviewers see the markers on its timeline, jump between steps and slow playback down there.
+Record videos at a person's pace, never as fast as automation allows: wait about 1 s before each action, type and click visibly (e.g. Playwright slowMo 250-500 ms, typing with a delay) and keep each result on screen for 2 s or more. A step a reviewer cannot follow proves nothing.
 Always add that "## Proof" section to the pull request description (proof links, screenshots embedded, video linked), replacing an earlier one; get_pull_request_section returns it again. Do not rely on Prova's pull request comment: it only appears where the Prova GitHub App is installed.
 Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.
 Reviewers comment on proofs, often pinned to a point on a screenshot or on a stretch of a video (from/to times). When asked to address a proof's comments: list_comments -> make the changes -> resolve_comment on each thread you addressed. Reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something.
@@ -151,7 +152,7 @@ type AddEvidenceIn struct {
 	HTTPExchange  *HTTPExchangeIn `json:"http_exchange,omitempty" jsonschema:"for kind http_exchange"`
 	ContentBase64 string          `json:"content_base64,omitempty" jsonschema:"file content, base64, at most 8 MiB decoded; use start_upload for larger files"`
 	ContentType   string          `json:"content_type,omitempty" jsonschema:"e.g. image/png; detected when empty"`
-	Markers       []MarkerIn      `json:"markers,omitempty" jsonschema:"videos: where each step starts, so reviewers can jump between steps on the video's timeline"`
+	Markers       []MarkerIn      `json:"markers,omitempty" jsonschema:"required for videos, at least 2: where each action starts (one per click, entry or result shown), so reviewers jump between steps on the video's timeline"`
 }
 
 // MarkerIn is where a step starts in a video (a chapter).
@@ -174,7 +175,7 @@ func toMarkers(in []MarkerIn) ([]*provav1.VideoMarker, error) {
 
 type SetMarkersIn struct {
 	EvidenceID string     `json:"evidence_id" jsonschema:"the video's evidence id (from add_evidence, start_upload or get_proof)"`
-	Markers    []MarkerIn `json:"markers" jsonschema:"where each step starts; replaces the video's markers (empty removes them)"`
+	Markers    []MarkerIn `json:"markers" jsonschema:"where each action starts, at least 2; replaces the video's markers"`
 }
 
 type StartUploadIn struct {
@@ -187,7 +188,7 @@ type StartUploadIn struct {
 	Step        int        `json:"step,omitempty"`
 	Title       string     `json:"title,omitempty"`
 	Description string     `json:"description,omitempty"`
-	Markers     []MarkerIn `json:"markers,omitempty" jsonschema:"videos: where each step starts, so reviewers can jump between steps on the video's timeline"`
+	Markers     []MarkerIn `json:"markers,omitempty" jsonschema:"required for videos, at least 2: where each action starts (one per click, entry or result shown), so reviewers jump between steps on the video's timeline"`
 }
 
 type UploadStatusIn struct {
@@ -239,6 +240,7 @@ type SectionOut struct {
 
 type EvidenceOut struct {
 	Evidence evidenceView `json:"evidence"`
+	Warnings []string     `json:"warnings,omitempty"`
 }
 
 type UploadOut struct {
@@ -248,6 +250,7 @@ type UploadOut struct {
 	UploadToken string       `json:"upload_token"`
 	ExpiresAt   string       `json:"expires_at"`
 	HowTo       string       `json:"how_to"`
+	Warnings    []string     `json:"warnings,omitempty"`
 }
 
 type UploadStatusOut struct {
@@ -421,7 +424,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "add_evidence", Title: "Add evidence",
-		Description: "Attach evidence to a proof: a note or log as text, an HTTP request/response as http_exchange, or a screenshot, video or file as content_base64 (at most 8 MiB; use start_upload for larger files). Always set data_source. For a video, send markers: where each step starts, so reviewers jump between steps on its timeline.",
+		Description: "Attach evidence to a proof: a note or log as text, an HTTP request/response as http_exchange, or a screenshot, video or file as content_base64 (at most 8 MiB; use start_upload for larger files). Always set data_source. A video must come with markers (at least 2): where each action starts, titled with the action, so reviewers jump between steps on its timeline; record it at a person's pace (pauses of 1-2 s between actions), not as a fast blur.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in AddEvidenceIn) (*mcp.CallToolResult, EvidenceOut, error) {
 		kind, ok := evidenceKinds[strings.ToLower(in.Kind)]
@@ -431,6 +434,9 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		ds, ok := dataSources[strings.ToLower(in.DataSource)]
 		if !ok {
 			return nil, EvidenceOut{}, errors.New("data_source must be synthetic, production or unknown")
+		}
+		if err := checkVideoMarkers(kind, in.Markers); err != nil {
+			return nil, EvidenceOut{}, err
 		}
 		markers, err := toMarkers(in.Markers)
 		if err != nil {
@@ -459,11 +465,11 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		if err != nil {
 			return nil, EvidenceOut{}, apiErr(err)
 		}
-		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence())}, nil
+		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence()), Warnings: markerWarnings(in.Markers)}, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "start_upload", Title: "Start upload",
-		Description: "Start a resumable upload for a large screenshot, video, log or file. Returns an upload URL and token; send the bytes with the tus protocol (the how_to field shows a ready command). The evidence becomes ready when the last byte arrives. For a video, send markers: where each step starts.",
+		Description: "Start a resumable upload for a large screenshot, video, log or file. Returns an upload URL and token; send the bytes with the tus protocol (the how_to field shows a ready command). The evidence becomes ready when the last byte arrives. A video must come with markers (at least 2): where each action starts, titled with the action; record it at a person's pace (pauses of 1-2 s between actions), not as a fast blur.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in StartUploadIn) (*mcp.CallToolResult, UploadOut, error) {
 		kind, ok := evidenceKinds[strings.ToLower(in.Kind)]
@@ -473,6 +479,9 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		ds, ok := dataSources[strings.ToLower(in.DataSource)]
 		if !ok {
 			return nil, UploadOut{}, errors.New("data_source must be synthetic, production or unknown")
+		}
+		if err := checkVideoMarkers(kind, in.Markers); err != nil {
+			return nil, UploadOut{}, err
 		}
 		markers, err := toMarkers(in.Markers)
 		if err != nil {
@@ -494,13 +503,17 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			HowTo: "Run: PROVA_UPLOAD_TOKEN=" + m.GetUploadToken() + " go run github.com/nomukaiki/prova-observer/cmd/prova@latest upload " + m.GetUploadUrl() + " " + shellQuote(name) + "\n" +
 				"Or send it in one request: curl -X PATCH -H 'Tus-Resumable: 1.0.0' -H 'Upload-Offset: 0' -H 'Content-Type: application/offset+octet-stream' -H 'Authorization: Bearer " + m.GetUploadToken() + "' --data-binary @" + shellQuote(name) + " " + m.GetUploadUrl() + "\n" +
 				"If it is interrupted, call get_upload_status for the offset and resume from there.",
+			Warnings: markerWarnings(in.Markers),
 		}, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "set_video_markers", Title: "Set video markers",
-		Description: "Set where each step starts in a video already attached to a proof (replaces its markers). Reviewers see the markers on the video's timeline, jump between steps and pin comments to stretches of it. Prefer sending markers with add_evidence or start_upload.",
+		Description: "Set where each action starts in a video already attached to a proof (replaces its markers; at least 2, each titled with the action). Reviewers see the markers on the video's timeline, jump between steps and pin comments to stretches of it. Use it to fix a video whose steps are missing or wrong; send markers with add_evidence or start_upload in the first place.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SetMarkersIn) (*mcp.CallToolResult, EvidenceOut, error) {
+		if err := checkVideoMarkers(provav1.EvidenceKind_EVIDENCE_KIND_VIDEO, in.Markers); err != nil {
+			return nil, EvidenceOut{}, err
+		}
 		markers, err := toMarkers(in.Markers)
 		if err != nil {
 			return nil, EvidenceOut{}, err
@@ -509,7 +522,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		if err != nil {
 			return nil, EvidenceOut{}, apiErr(err)
 		}
-		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence())}, nil
+		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence()), Warnings: markerWarnings(in.Markers)}, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "get_upload_status", Title: "Get upload status",
@@ -708,7 +721,7 @@ const proveChange = `Prove that the change in %s works, and publish the proof to
 
 1. Read the change and decide the scenarios a reviewer would want to see working (usually one to three). One proof per scenario.
 2. For each scenario, call create_proof with a one-line title, the steps you will follow, the expected result, the environment (local, preview or ci) and the pull request in pull_requests.
-3. Run the scenario for real. Capture evidence as you go: screenshots or a short video for UI, http_exchange for API calls (leave out Authorization headers and cookies), logs for background work. Attach each with add_evidence (start_upload for files over 8 MiB), pointing at the step it shows. For a video, note when each step starts and send those times as markers. Set data_source to synthetic only if every value in it is test data.
+3. Run the scenario for real. Capture evidence as you go: screenshots or a short video for UI, http_exchange for API calls (leave out Authorization headers and cookies), logs for background work. Attach each with add_evidence (start_upload for files over 8 MiB), pointing at the step it shows. For a video, record at a person's pace (about 1 s before each action, 2 s on each result), note when each action starts and send those times as markers (at least 2, titled with the action). Set data_source to synthetic only if every value in it is test data.
 4. Call set_proof_status with passed, failed or blocked and a one-sentence actual_result. Read the warnings it returns and fix what you can.
 5. Put the pull_request_section it returns (or get_pull_request_section's markdown) in the pull request description, replacing any earlier "## Proof" section. Do this even when Prova comments on the pull request.
 6. Reply with the proof urls.

@@ -408,6 +408,9 @@ func statusWarnings(status string, p *provav1.Proof) []string {
 	}
 	unflagged, uploading := 0, 0
 	for _, e := range p.GetEvidence() {
+		if e.GetKind() == provav1.EvidenceKind_EVIDENCE_KIND_VIDEO && len(e.GetMarkers()) < 2 {
+			w = append(w, fmt.Sprintf("Video %q has %d step marker(s): reviewers cannot jump between its steps. Add one marker per action it shows with set_video_markers.", e.GetTitle(), len(e.GetMarkers())))
+		}
 		if e.GetState() == provav1.EvidenceState_EVIDENCE_STATE_UPLOADING {
 			uploading++
 		}
