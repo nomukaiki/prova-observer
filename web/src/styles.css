@@ -839,11 +839,25 @@ button.barlist-row:hover .barlist-name { color: var(--accent-ink); }
 .button.reject { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); font-weight: 600; }
 .badge.review-approved { background: var(--good-bg); color: var(--good); }
 .badge.review-rejected { background: var(--bad-bg); color: var(--bad); }
-.badge.superseded { background: var(--neutral-bg); color: var(--muted); }
+/* Replaced proofs (ADR 0047): a newer proof took over, so the old one says so loudly and
+   steps back (muted title, faded screenshots); the badge and banner lead to the newer one. */
+.badge.superseded { display: inline-flex; align-items: center; gap: 0.3rem; background: var(--text-2); color: var(--bg); font-weight: 600; text-decoration: none; }
+a.badge.superseded:hover { background: var(--accent); color: var(--on-accent); }
 .badge.replaces { background: var(--accent-soft); color: var(--accent-ink); }
-.banner.info { background: var(--accent-soft); color: var(--text); }
-.supersede { display: grid; gap: 0.4rem; margin-bottom: 1rem; }
-.supersede .banner { margin-bottom: 0; }
+.replaced-icon { flex: none; vertical-align: -0.15em; }
+.proof-row.replaced .row-title { color: var(--muted); }
+.proof-row.replaced .row-summary { opacity: 0.75; }
+.proof-row.replaced .row-shots img { opacity: 0.45; filter: grayscale(1); }
+.replaced-banner { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem; padding: 0.85rem 1rem; border-radius: var(--radius); background: var(--accent-soft); border-left: 4px solid var(--accent); }
+.replaced-main { flex: 1; min-width: 16rem; }
+.replaced-title { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 1.02rem; color: var(--accent-ink); }
+.replaced-text { margin: 0.2rem 0 0.45rem; color: var(--text-2); }
+.replaced-go { flex: none; }
+.proof-head.is-replaced h1 { color: var(--text-2); }
+.replaces-pill { display: inline-flex; align-items: center; gap: 0.3rem; max-width: 22rem; color: var(--accent-ink); text-decoration: none; }
+.replaces-pill:hover { border-color: var(--accent); }
+.replaces-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--text-2); }
+@media (max-width: 640px) { .replaced-go { width: 100%; justify-content: center; } .replaces-pill { max-width: 100%; } }
 .supersede-row { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 .ref-link { display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
 @media (max-width: 640px) {

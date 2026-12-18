@@ -454,23 +454,55 @@ function RefLink({ r }: { r: ProofRef }) {
 
 /** The earlier proof this one replaces, and the later proofs that replace it. */
 export function SupersedeLinks({ p, newer = true, earlier = true }: { p: Proof; newer?: boolean; earlier?: boolean }) {
-  const latest = newer ? p.supersededBy[p.supersededBy.length - 1] : undefined;
   const before = earlier ? p.supersedes : undefined;
-  if (!latest && !before) return null;
   return (
-    <div className="supersede">
-      {latest && (
-        <div className="banner info supersede-row">
-          <strong>A newer proof replaces this one:</strong> <RefLink r={latest} />
-          {p.supersededBy.length > 1 && <span className="muted small"> (and {p.supersededBy.length - 1} more)</span>}
-        </div>
-      )}
+    <>
+      {newer && <ReplacedBanner p={p} />}
       {before && (
         <div className="supersede-row muted">
           {newer ? "Replaces an earlier proof: " : ""}
           <RefLink r={before} />
         </div>
       )}
-    </div>
+    </>
+  );
+}
+
+/** The newest proof that replaces this one (the last of supersededBy). */
+export const replacement = (p: Proof): ProofRef | undefined => p.supersededBy[p.supersededBy.length - 1];
+
+/** On a proof a newer proof replaces: says so first, before anything asks for a review, and
+ *  takes the reader to the newer proof in one click. The old proof stays for the record. */
+export function ReplacedBanner({ p }: { p: Proof }) {
+  const latest = replacement(p);
+  if (!latest) return null;
+  const others = p.supersededBy.length - 1;
+  return (
+    <section className="replaced-banner" role="status" aria-label="Replaced by a newer proof">
+      <div className="replaced-main">
+        <strong className="replaced-title">
+          <ReplacedIcon /> Replaced by a newer proof
+        </strong>
+        <p className="replaced-text">
+          This proof is kept for the record. Review the newer one instead
+          {others > 0 && <> ({others} other {others === 1 ? "proof also replaces" : "proofs also replace"} it)</>}.
+        </p>
+        <div className="replaced-ref">
+          <RefLink r={latest} />
+        </div>
+      </div>
+      <Link to={`/proofs/${latest.id}`} className="button primary replaced-go">
+        Open newer proof <span aria-hidden>→</span>
+      </Link>
+    </section>
+  );
+}
+
+/** Two arrows chasing each other: one version handing over to the next. */
+export function ReplacedIcon() {
+  return (
+    <svg className="replaced-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2.5 5.5h9l-2.5-2.5M13.5 10.5h-9l2.5 2.5" />
+    </svg>
   );
 }

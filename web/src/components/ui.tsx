@@ -27,9 +27,9 @@ export function SensitivityBadge({ sensitivity }: { sensitivity: Sensitivity }) 
   );
 }
 
-export function Link({ to, children, className }: { to: string; children: ReactNode; className?: string }) {
+export function Link({ to, children, className, title }: { to: string; children: ReactNode; className?: string; title?: string }) {
   return (
-    <a href={to} onClick={linkTo(to)} className={className}>
+    <a href={to} onClick={linkTo(to)} className={className} title={title}>
       {children}
     </a>
   );
