@@ -67,8 +67,11 @@ export function ReviewButtons({ p, canReview, onAsk, onChange }: { p: Proof; can
       <button className="button small approve" disabled={busy} onClick={() => review(ReviewVerdict.APPROVED)}>
         <span aria-hidden>✓</span> Approve
       </button>
-      <button className="button small changes" disabled={busy} onClick={() => onAsk(ReviewVerdict.CHANGES_REQUESTED)}>
-        <span aria-hidden>±</span> Request changes…
+      <button className="button small changes" disabled={busy} onClick={() => onAsk(ReviewVerdict.CHANGES_REQUESTED)} aria-label="Request changes…">
+        <span aria-hidden>±</span> <span className="label-long">Request changes…</span>
+        <span className="label-short" aria-hidden>
+          Changes…
+        </span>
       </button>
       <button className="button small reject" disabled={busy} onClick={() => onAsk(ReviewVerdict.REJECTED)}>
         <span aria-hidden>✕</span> Reject…
@@ -147,6 +150,18 @@ export function ReviewBanner({ p }: { p: Proof }) {
   );
 }
 
+/** Whether the hand-off box has anything for the coding agent: the proof was sent back
+ *  (changes requested or rejected), it has open comments, or it was approved and the
+ *  approval can go to (or went to) an open pull request. A proof not reviewed yet with no
+ *  comments, or one approved with nowhere to post, shows no box. A proof a newer one
+ *  replaces shows it only to say where the review was posted. */
+export function agentBoxNeeded(p: Proof, openComments: number): boolean {
+  const h = p.handoff;
+  if (p.supersededBy.length > 0) return (sentBack(p) || p.review?.verdict === ReviewVerdict.APPROVED) && !!h?.posted.length;
+  if (sentBack(p) || openComments > 0) return true;
+  return p.review?.verdict === ReviewVerdict.APPROVED && openPulls(p).length > 0 && !!(h?.available || h?.posted.length);
+}
+
 /** What the prompt for the coding agent carries (the review, the open comments, what to do
  *  next), with the prompt itself and a button to copy it. */
 export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proof; openComments: number; admin?: boolean; onChange?: () => void }) {
@@ -156,7 +171,11 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
   const replaced = p.supersededBy.length > 0;
   const by = r?.reviewer?.displayName || "a reviewer";
   const items: { icon: string; cls?: string; text: React.ReactNode }[] = [];
-  if (r?.verdict === ReviewVerdict.CHANGES_REQUESTED) items.push({ icon: "±", cls: "review-changes", text: <>Changes requested by {by}{r.note && <>: “{r.note}”</>}</> });
+  // A proof sent back shows its verdict and note in the banner just above, so the list
+  // starts with what the agent has to do.
+  if (back) {
+    /* the review banner says it */
+  } else if (r?.verdict === ReviewVerdict.CHANGES_REQUESTED) items.push({ icon: "±", cls: "review-changes", text: <>Changes requested by {by}{r.note && <>: “{r.note}”</>}</> });
   else if (r?.verdict === ReviewVerdict.REJECTED) items.push({ icon: "✕", cls: "review-rejected", text: <>Rejected by {by}{r.note && <>: “{r.note}”</>}</> });
   else if (r?.verdict === ReviewVerdict.APPROVED) items.push({ icon: "✓", cls: "review-approved", text: <>Approved by {by}: nothing to change</> });
   else items.push({ icon: "○", text: "Not reviewed yet" });
@@ -197,7 +216,7 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
                 {prompt && (
                   <div className="handoff-option">
                     <h4>Prompt</h4>
-                    <code className="prompt-preview">{prompt}</code>
+                    <PromptPreview prompt={prompt} />
                     <div className="agent-box-actions">
                       <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
                         Copy prompt
@@ -220,7 +239,7 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
               </div>
             ) : prompt ? (
               <>
-                <code className="prompt-preview">{prompt}</code>
+                <PromptPreview prompt={prompt} />
                 <div className="agent-box-actions">
                   <CopyPromptButton proofId={p.id} prompt={prompt} className="button primary">
                     Copy prompt
@@ -234,6 +253,16 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
         )}
       </div>
     </section>
+  );
+}
+
+/** The prompt itself, folded away: the Copy prompt button is what most people need. */
+function PromptPreview({ prompt }: { prompt: string }) {
+  return (
+    <details className="prompt-details">
+      <summary>Show the prompt</summary>
+      <code className="prompt-preview">{prompt}</code>
+    </details>
   );
 }
 
@@ -413,43 +442,6 @@ function HandoffStatus({ p, replaced = false }: { p: Proof; replaced?: boolean }
   );
 }
 
-/** Close (move to Closed, separate from review) or Reopen a proof a person closed. */
-export function CloseButton({ p, onChange }: { p: Proof; onChange: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const closed = !!p.closeTime;
-  const toggle = async () => {
-    setBusy(true);
-    try {
-      await api.closeProof({ id: p.id, reopen: closed });
-      onChange();
-    } catch (e) {
-      window.alert(errorMessage(e));
-    }
-    setBusy(false);
-  };
-  if (closed)
-    return (
-      <button className="button small" disabled={busy} onClick={toggle} title="Reopen: back to the inbox">
-        Reopen
-      </button>
-    );
-  return (
-    <button className="button small icon-only" disabled={busy} onClick={toggle} title="Close: move it to Closed, whatever its review" aria-label="Close proof">
-      <CloseIcon />
-    </button>
-  );
-}
-
-/** Close: a circle with a slash, as for closing a pull request or an issue. */
-function CloseIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
-      <circle cx="8" cy="8" r="6.25" />
-      <path d="M3.6 12.4 12.4 3.6" />
-    </svg>
-  );
-}
-
 function RefLink({ r }: { r: ProofRef }) {
   return (
     <span className="ref-link">
@@ -461,9 +453,10 @@ function RefLink({ r }: { r: ProofRef }) {
 }
 
 /** The earlier proof this one replaces, and the later proofs that replace it. */
-export function SupersedeLinks({ p }: { p: Proof }) {
-  if (!p.supersedes && p.supersededBy.length === 0) return null;
-  const latest = p.supersededBy[p.supersededBy.length - 1];
+export function SupersedeLinks({ p, newer = true, earlier = true }: { p: Proof; newer?: boolean; earlier?: boolean }) {
+  const latest = newer ? p.supersededBy[p.supersededBy.length - 1] : undefined;
+  const before = earlier ? p.supersedes : undefined;
+  if (!latest && !before) return null;
   return (
     <div className="supersede">
       {latest && (
@@ -472,9 +465,10 @@ export function SupersedeLinks({ p }: { p: Proof }) {
           {p.supersededBy.length > 1 && <span className="muted small"> (and {p.supersededBy.length - 1} more)</span>}
         </div>
       )}
-      {p.supersedes && (
+      {before && (
         <div className="supersede-row muted">
-          Replaces an earlier proof: <RefLink r={p.supersedes} />
+          {newer ? "Replaces an earlier proof: " : ""}
+          <RefLink r={before} />
         </div>
       )}
     </div>
