@@ -154,6 +154,24 @@ export function GitHubAppSettings({ me }: { me: GetMeResponse }) {
   );
 }
 
+function FirewallRequest({ url }: { url: string }) {
+  return (
+    <>
+      <p className="muted small">
+        If Prova is behind a firewall, GitHub must be let in to this URL. Copy
+        the request below into a ticket, a message to your network team or an
+        AI agent: it says what to open and how to check it.
+      </p>
+      <CopyField
+        label="Request to open the firewall"
+        value={firewallRequest(url)}
+        multiline
+        primary="Copy request"
+      />
+    </>
+  );
+}
+
 /** A ready-to-send request for whoever opens the firewall: a ticket, a team or an agent. */
 export function firewallRequest(url: string) {
   return `Please let GitHub reach our Prova server's webhook.
@@ -197,17 +215,15 @@ function GitHubNetworkAccess({ url, last }: { url: string; last?: Timestamp }) {
           <span className="pill warn">No events from GitHub yet</span>
         )}
       </p>
-      <p className="muted small">
-        If Prova is behind a firewall, GitHub must be let in to this URL. Copy
-        the request below into a ticket, a message to your network team or an
-        AI agent: it says what to open and how to check it.
-      </p>
-      <CopyField
-        label="Request to open the firewall"
-        value={firewallRequest(url)}
-        multiline
-        primary="Copy request"
-      />
+      {seen ? (
+        // GitHub gets through: the firewall request is there for later, folded away.
+        <details className="prompt-details github-firewall">
+          <summary>How to open the firewall for GitHub</summary>
+          <FirewallRequest url={url} />
+        </details>
+      ) : (
+        <FirewallRequest url={url} />
+      )}
     </div>
   );
 }
