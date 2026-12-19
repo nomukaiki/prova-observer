@@ -154,6 +154,23 @@ export function GitHubAppSettings({ me }: { me: GetMeResponse }) {
   );
 }
 
+/** A ready-to-send request for whoever opens the firewall: a ticket, a team or an agent. */
+export function firewallRequest(url: string) {
+  return `Please let GitHub reach our Prova server's webhook.
+
+Prova runs a GitHub App. GitHub sends the App's events (installations, pull requests opened, pushed, merged or closed) as HTTPS POST requests to:
+
+${url}
+
+What is needed:
+1. Allow inbound HTTPS POST requests to that URL from GitHub's webhook IP ranges: the "hooks" list at https://api.github.com/meta. The ranges change, so keep the rule in sync with that endpoint rather than copying the addresses once.
+2. Allow outbound HTTPS from the Prova server to api.github.com.
+
+Only the /github/webhook path needs to be reachable from GitHub; the rest of Prova can stay internal. Requests are signed with the App's webhook secret, and Prova rejects unsigned ones.
+
+How to check: in the GitHub App's settings on GitHub, open Advanced > Recent deliveries and redeliver an event. It should get a 204 response, and Prova's Settings > GitHub should show "Last event from GitHub" with the time.`;
+}
+
 /**
  * Where GitHub calls this server, for whoever opens the firewall, and whether GitHub gets
  * through (ADR 0048). Not shown where the hosting service runs the App.
@@ -180,25 +197,17 @@ function GitHubNetworkAccess({ url, last }: { url: string; last?: Timestamp }) {
           <span className="pill warn">No events from GitHub yet</span>
         )}
       </p>
-      <p className="muted small">If Prova is behind a firewall, ask your network team to:</p>
-      <ul className="muted small">
-        <li>
-          allow inbound HTTPS <code>POST</code> requests to this URL from
-          GitHub's webhook addresses (the <code>hooks</code> list at{" "}
-          <a href="https://api.github.com/meta" target="_blank" rel="noreferrer">
-            api.github.com/meta
-          </a>
-          ; the list changes, so use it rather than copying the addresses);
-        </li>
-        <li>
-          allow outbound HTTPS from Prova to <code>api.github.com</code>.
-        </li>
-      </ul>
       <p className="muted small">
-        Only the webhook needs to be reachable from GitHub. To check it, open
-        the App on GitHub, go to <em>Advanced → Recent deliveries</em> and
-        redeliver one: this page then shows when the event arrived.
+        If Prova is behind a firewall, GitHub must be let in to this URL. Copy
+        the request below into a ticket, a message to your network team or an
+        AI agent: it says what to open and how to check it.
       </p>
+      <CopyField
+        label="Request to open the firewall"
+        value={firewallRequest(url)}
+        multiline
+        primary="Copy request"
+      />
     </div>
   );
 }

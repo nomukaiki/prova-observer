@@ -1248,3 +1248,4 @@ a.pill.blocker-pill { text-decoration: none; }
 .repo-pick-list .check { min-height: 1.75rem; }
 .repo-none { margin: 0.25rem 0; }
 .section-search { width: min(18rem, 100%); margin-bottom: 0.75rem; }
+.github-network .copy-box pre { white-space: pre-wrap; word-break: break-word; max-height: 16rem; }
