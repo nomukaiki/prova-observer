@@ -161,8 +161,9 @@ pre { background: var(--code-bg); padding: 0.75rem; border-radius: 8px; overflow
 .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; }
 .link { font: inherit; background: none; border: none; color: var(--accent-ink); cursor: pointer; padding: 0; }
 .link.danger { color: var(--bad); }
-input, select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.42rem 0.6rem; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.42rem 0.6rem; }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+textarea { resize: vertical; }
 .field { display: grid; gap: 0.3rem; margin-bottom: 0.75rem; }
 .field span { font-weight: 600; }
 .inline-form { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
@@ -177,6 +178,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 dialog:focus { outline: none; }
 .dialog::backdrop { background: rgba(14, 17, 18, 0.5); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; }
+.dialog-head { margin-bottom: 0.75rem; }
 .dialog-head h2 { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .dialog details { margin-top: 0.75rem; }

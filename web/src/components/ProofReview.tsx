@@ -102,12 +102,6 @@ export function ReviewDialog({ p, verdict, onClose, onDone }: { p: Proof; verdic
   return (
     <Dialog title={reject ? "Reject this proof?" : "Request changes?"} onClose={onClose}>
       <form onSubmit={submit}>
-        <p className="muted">
-          {reject
-            ? "Reject when the proof does not show the change works: the wrong scenario, or evidence that is missing or unconvincing."
-            : "Request changes when the change itself needs work."}{" "}
-          The proof stays as it is; your coding agent reads the note and the comments, then publishes a new proof that replaces this one.
-        </p>
         <label className="field">
           <span>{reject ? "Why doesn't it prove the change? (optional)" : "What should change? (optional)"}</span>
           <textarea
@@ -115,7 +109,6 @@ export function ReviewDialog({ p, verdict, onClose, onDone }: { p: Proof; verdic
             onChange={(e) => setNote(e.target.value)}
             rows={4}
             maxLength={4000}
-            placeholder={reject ? "The screenshots show the old checkout, not the new one." : "Lower-case codes (save10) should work too."}
             autoFocus
           />
         </label>

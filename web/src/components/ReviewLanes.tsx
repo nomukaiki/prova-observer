@@ -526,7 +526,6 @@ function LaneNoteDialog({ lane, onClose, onSubmit }: { lane: ProofLane; onClose:
           onSubmit(note.trim());
         }}
       >
-        <p className="muted">A required lane that asks for changes sends the proof back at once; the agent answers with a new proof.</p>
         <label className="field">
           <span>What should change? (optional)</span>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={4000} autoFocus />
