@@ -521,8 +521,14 @@ type GetGitHubAppResponse struct {
 	InstallUrl string `protobuf:"bytes,1,opt,name=install_url,json=installUrl,proto3" json:"install_url,omitempty"`
 	// The App's installations linked to the team.
 	Installations []*GitHubInstallation `protobuf:"bytes,2,rep,name=installations,proto3" json:"installations,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Where GitHub sends the App's events (<public URL>/github/webhook), for the App's settings
+	// and the firewall. Empty where the hosting service runs the App for its teams (ADR 0048).
+	WebhookUrl string `protobuf:"bytes,3,opt,name=webhook_url,json=webhookUrl,proto3" json:"webhook_url,omitempty"`
+	// When this server last received an event from GitHub with a valid signature; unset when
+	// it never has, or when webhook_url is empty.
+	LastWebhookTime *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_webhook_time,json=lastWebhookTime,proto3" json:"last_webhook_time,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetGitHubAppResponse) Reset() {
@@ -565,6 +571,20 @@ func (x *GetGitHubAppResponse) GetInstallUrl() string {
 func (x *GetGitHubAppResponse) GetInstallations() []*GitHubInstallation {
 	if x != nil {
 		return x.Installations
+	}
+	return nil
+}
+
+func (x *GetGitHubAppResponse) GetWebhookUrl() string {
+	if x != nil {
+		return x.WebhookUrl
+	}
+	return ""
+}
+
+func (x *GetGitHubAppResponse) GetLastWebhookTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastWebhookTime
 	}
 	return nil
 }
@@ -1293,11 +1313,14 @@ const file_prova_v1_repository_proto_rawDesc = "" +
 	"\x17ListRepositoriesRequest\"T\n" +
 	"\x18ListRepositoriesResponse\x128\n" +
 	"\frepositories\x18\x01 \x03(\v2\x14.prova.v1.RepositoryR\frepositories\"\x15\n" +
-	"\x13GetGitHubAppRequest\"{\n" +
+	"\x13GetGitHubAppRequest\"\xe4\x01\n" +
 	"\x14GetGitHubAppResponse\x12\x1f\n" +
 	"\vinstall_url\x18\x01 \x01(\tR\n" +
 	"installUrl\x12B\n" +
-	"\rinstallations\x18\x02 \x03(\v2\x1c.prova.v1.GitHubInstallationR\rinstallations\"d\n" +
+	"\rinstallations\x18\x02 \x03(\v2\x1c.prova.v1.GitHubInstallationR\rinstallations\x12\x1f\n" +
+	"\vwebhook_url\x18\x03 \x01(\tR\n" +
+	"webhookUrl\x12F\n" +
+	"\x11last_webhook_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastWebhookTime\"d\n" +
 	"\x12GitHubInstallation\x12#\n" +
 	"\raccount_login\x18\x01 \x01(\tR\faccountLogin\x12)\n" +
 	"\x10repository_count\x18\x02 \x01(\x05R\x0frepositoryCount\"\x8f\x01\n" +
@@ -1391,32 +1414,33 @@ var file_prova_v1_repository_proto_depIdxs = []int32{
 	19, // 0: prova.v1.PullRequest.update_time:type_name -> google.protobuf.Timestamp
 	1,  // 1: prova.v1.ListRepositoriesResponse.repositories:type_name -> prova.v1.Repository
 	7,  // 2: prova.v1.GetGitHubAppResponse.installations:type_name -> prova.v1.GitHubInstallation
-	0,  // 3: prova.v1.LinkPullRequestRequest.pull_request:type_name -> prova.v1.PullRequestRef
-	2,  // 4: prova.v1.LinkPullRequestResponse.pull_request:type_name -> prova.v1.PullRequest
-	0,  // 5: prova.v1.UnlinkPullRequestRequest.pull_request:type_name -> prova.v1.PullRequestRef
-	0,  // 6: prova.v1.GetPullRequestRequest.pull_request:type_name -> prova.v1.PullRequestRef
-	2,  // 7: prova.v1.GetPullRequestResponse.pull_request:type_name -> prova.v1.PullRequest
-	2,  // 8: prova.v1.ListPullRequestsResponse.pull_requests:type_name -> prova.v1.PullRequest
-	16, // 9: prova.v1.GetPullRequestWorkflowResponse.workflow:type_name -> prova.v1.PullRequestWorkflow
-	3,  // 10: prova.v1.RepositoryService.ListRepositories:input_type -> prova.v1.ListRepositoriesRequest
-	8,  // 11: prova.v1.RepositoryService.LinkPullRequest:input_type -> prova.v1.LinkPullRequestRequest
-	10, // 12: prova.v1.RepositoryService.UnlinkPullRequest:input_type -> prova.v1.UnlinkPullRequestRequest
-	12, // 13: prova.v1.RepositoryService.GetPullRequest:input_type -> prova.v1.GetPullRequestRequest
-	14, // 14: prova.v1.RepositoryService.ListPullRequests:input_type -> prova.v1.ListPullRequestsRequest
-	5,  // 15: prova.v1.RepositoryService.GetGitHubApp:input_type -> prova.v1.GetGitHubAppRequest
-	17, // 16: prova.v1.RepositoryService.GetPullRequestWorkflow:input_type -> prova.v1.GetPullRequestWorkflowRequest
-	4,  // 17: prova.v1.RepositoryService.ListRepositories:output_type -> prova.v1.ListRepositoriesResponse
-	9,  // 18: prova.v1.RepositoryService.LinkPullRequest:output_type -> prova.v1.LinkPullRequestResponse
-	11, // 19: prova.v1.RepositoryService.UnlinkPullRequest:output_type -> prova.v1.UnlinkPullRequestResponse
-	13, // 20: prova.v1.RepositoryService.GetPullRequest:output_type -> prova.v1.GetPullRequestResponse
-	15, // 21: prova.v1.RepositoryService.ListPullRequests:output_type -> prova.v1.ListPullRequestsResponse
-	6,  // 22: prova.v1.RepositoryService.GetGitHubApp:output_type -> prova.v1.GetGitHubAppResponse
-	18, // 23: prova.v1.RepositoryService.GetPullRequestWorkflow:output_type -> prova.v1.GetPullRequestWorkflowResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	19, // 3: prova.v1.GetGitHubAppResponse.last_webhook_time:type_name -> google.protobuf.Timestamp
+	0,  // 4: prova.v1.LinkPullRequestRequest.pull_request:type_name -> prova.v1.PullRequestRef
+	2,  // 5: prova.v1.LinkPullRequestResponse.pull_request:type_name -> prova.v1.PullRequest
+	0,  // 6: prova.v1.UnlinkPullRequestRequest.pull_request:type_name -> prova.v1.PullRequestRef
+	0,  // 7: prova.v1.GetPullRequestRequest.pull_request:type_name -> prova.v1.PullRequestRef
+	2,  // 8: prova.v1.GetPullRequestResponse.pull_request:type_name -> prova.v1.PullRequest
+	2,  // 9: prova.v1.ListPullRequestsResponse.pull_requests:type_name -> prova.v1.PullRequest
+	16, // 10: prova.v1.GetPullRequestWorkflowResponse.workflow:type_name -> prova.v1.PullRequestWorkflow
+	3,  // 11: prova.v1.RepositoryService.ListRepositories:input_type -> prova.v1.ListRepositoriesRequest
+	8,  // 12: prova.v1.RepositoryService.LinkPullRequest:input_type -> prova.v1.LinkPullRequestRequest
+	10, // 13: prova.v1.RepositoryService.UnlinkPullRequest:input_type -> prova.v1.UnlinkPullRequestRequest
+	12, // 14: prova.v1.RepositoryService.GetPullRequest:input_type -> prova.v1.GetPullRequestRequest
+	14, // 15: prova.v1.RepositoryService.ListPullRequests:input_type -> prova.v1.ListPullRequestsRequest
+	5,  // 16: prova.v1.RepositoryService.GetGitHubApp:input_type -> prova.v1.GetGitHubAppRequest
+	17, // 17: prova.v1.RepositoryService.GetPullRequestWorkflow:input_type -> prova.v1.GetPullRequestWorkflowRequest
+	4,  // 18: prova.v1.RepositoryService.ListRepositories:output_type -> prova.v1.ListRepositoriesResponse
+	9,  // 19: prova.v1.RepositoryService.LinkPullRequest:output_type -> prova.v1.LinkPullRequestResponse
+	11, // 20: prova.v1.RepositoryService.UnlinkPullRequest:output_type -> prova.v1.UnlinkPullRequestResponse
+	13, // 21: prova.v1.RepositoryService.GetPullRequest:output_type -> prova.v1.GetPullRequestResponse
+	15, // 22: prova.v1.RepositoryService.ListPullRequests:output_type -> prova.v1.ListPullRequestsResponse
+	6,  // 23: prova.v1.RepositoryService.GetGitHubApp:output_type -> prova.v1.GetGitHubAppResponse
+	18, // 24: prova.v1.RepositoryService.GetPullRequestWorkflow:output_type -> prova.v1.GetPullRequestWorkflowResponse
+	18, // [18:25] is the sub-list for method output_type
+	11, // [11:18] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_repository_proto_init() }

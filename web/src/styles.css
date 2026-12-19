@@ -1211,3 +1211,8 @@ a.pill.blocker-pill { text-decoration: none; }
 .prompt-details summary { cursor: pointer; color: var(--accent-ink); font-size: 0.875rem; font-weight: 500; width: max-content; }
 .prompt-details[open] summary { margin-bottom: 0.5rem; }
 @media (max-width: 640px) { .proof-tab { padding: 0.5rem 0.5rem 0.6rem; } }
+.github-network { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.github-network h3 { margin: 0 0 0.4rem; }
+.github-network ul { margin: 0.2rem 0 0.8rem; padding-left: 1.2rem; }
+.github-network li { margin: 0.2rem 0; }
+.github-network-status { margin: 0.4rem 0 1rem; }

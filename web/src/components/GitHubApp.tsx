@@ -1,6 +1,8 @@
 import { repos } from "../api";
 import { useAsync } from "../useAsync";
-import { ErrorBox, Link, Loading } from "./ui";
+import { CopyField, ErrorBox, Link, Loading } from "./ui";
+import { ago } from "../format";
+import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { useLocation, navigate } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
@@ -90,7 +92,7 @@ export function GitHubAppSettings({ me }: { me: GetMeResponse }) {
   const app = useAsync(() => repos.getGitHubApp({}), [], ["apps"]);
   if (app.error) return <ErrorBox error={app.error} retry={app.reload} />;
   if (!app.data) return <Loading />;
-  const { installUrl, installations } = app.data;
+  const { installUrl, installations, webhookUrl, lastWebhookTime } = app.data;
   return (
     <section>
       <GitHubConnectedBanner />
@@ -147,7 +149,57 @@ export function GitHubAppSettings({ me }: { me: GetMeResponse }) {
           </p>
         </>
       )}
+      {webhookUrl && <GitHubNetworkAccess url={webhookUrl} last={lastWebhookTime} />}
     </section>
+  );
+}
+
+/**
+ * Where GitHub calls this server, for whoever opens the firewall, and whether GitHub gets
+ * through (ADR 0048). Not shown where the hosting service runs the App.
+ */
+function GitHubNetworkAccess({ url, last }: { url: string; last?: Timestamp }) {
+  const seen = last ? timestampDate(last) : undefined;
+  return (
+    <div className="github-network">
+      <h3>Network access</h3>
+      <p className="muted">
+        GitHub sends the App's events (installations, and pull requests opened,
+        pushed, merged or closed) to this address. Without them Prova doesn't
+        learn which repositories the App covers, so it can't post review
+        outcomes on pull requests or run the proof check. It is
+        also the App's <em>Webhook URL</em> in its GitHub settings.
+      </p>
+      <CopyField label="Webhook URL" value={url} />
+      <p className="github-network-status">
+        {seen ? (
+          <span className="pill good" title={seen.toLocaleString()}>
+            Last event from GitHub {ago(seen)}
+          </span>
+        ) : (
+          <span className="pill warn">No events from GitHub yet</span>
+        )}
+      </p>
+      <p className="muted small">If Prova is behind a firewall, ask your network team to:</p>
+      <ul className="muted small">
+        <li>
+          allow inbound HTTPS <code>POST</code> requests to this URL from
+          GitHub's webhook addresses (the <code>hooks</code> list at{" "}
+          <a href="https://api.github.com/meta" target="_blank" rel="noreferrer">
+            api.github.com/meta
+          </a>
+          ; the list changes, so use it rather than copying the addresses);
+        </li>
+        <li>
+          allow outbound HTTPS from Prova to <code>api.github.com</code>.
+        </li>
+      </ul>
+      <p className="muted small">
+        Only the webhook needs to be reachable from GitHub. To check it, open
+        the App on GitHub, go to <em>Advanced → Recent deliveries</em> and
+        redeliver one: this page then shows when the event arrived.
+      </p>
+    </div>
   );
 }
 
