@@ -181,7 +181,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         {action === "delete" && <DeleteDialog proofs={[p]} onClose={() => setAction("")} onDone={back} />}
         {action === "purge" && <PurgeDialog proofs={[p]} onClose={() => setAction("")} onDone={back} />}
         {asking !== ReviewVerdict.UNSPECIFIED && (
-          <ReviewDialog p={p} verdict={asking} onClose={() => setAsking(ReviewVerdict.UNSPECIFIED)} onDone={() => (setAsking(ReviewVerdict.UNSPECIFIED), res.reload())} />
+          <ReviewDialog p={p} verdict={asking} threads={threads} onClose={() => setAsking(ReviewVerdict.UNSPECIFIED)} onDone={() => (setAsking(ReviewVerdict.UNSPECIFIED), res.reload())} />
         )}
         <div className="proof-status">
           <StatusBadge status={p.status} />
