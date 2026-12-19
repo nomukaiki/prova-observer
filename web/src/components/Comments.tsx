@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { comments as api, date, errorMessage } from "../api";
 import { ago, rangeLabel } from "../format";
 import { categoryLabels, severityLabels } from "../roles";
@@ -6,6 +6,8 @@ import { LanePill } from "./LanePill";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
 import { AuthorKind } from "../gen/prova/v1/proof_pb";
+import { copyText } from "../clipboard";
+import { Dialog } from "./ui";
 
 /** The prompt a person pastes into their coding agent to address a proof's comments. */
 export function agentPrompt(proofId: string): string {
@@ -30,20 +32,45 @@ export function reviewPrompt(proofId: string, verdict: "changes requested" | "re
 /** Copies the agent prompt; shows "Copied" for a moment. */
 export function CopyPromptButton({ proofId, prompt, className = "button small", children }: { proofId: string; prompt?: string; className?: string; children?: ReactNode }) {
   const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
   const text = prompt ?? agentPrompt(proofId);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch {
-      window.prompt("Copy this prompt for your agent", text);
-    }
+    } else setManual(true);
   };
   return (
-    <button type="button" className={className} onClick={copy} title={text}>
-      {copied ? "Copied" : (children ?? "Copy prompt for your agent")}
-    </button>
+    <>
+      <button type="button" className={className} onClick={copy} title={text}>
+        {copied ? "Copied" : (children ?? "Copy prompt for your agent")}
+      </button>
+      {manual && <CopyByHandDialog text={text} onClose={() => setManual(false)} />}
+    </>
+  );
+}
+
+/** When the browser won't let Prova copy: the prompt, selected, to copy with ⌘C or Ctrl+C. */
+function CopyByHandDialog({ text, onClose }: { text: string; onClose: () => void }) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  // After the dialog has opened (it takes focus itself), select the prompt.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      box.current?.focus();
+      box.current?.select();
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return (
+    <Dialog title="Copy the prompt" onClose={onClose}>
+      <p className="muted small">This browser didn't let Prova copy it. Press ⌘C (Ctrl+C) to copy the selected text.</p>
+      <textarea className="copy-by-hand" readOnly value={text} rows={5} ref={box} onFocus={(e) => e.currentTarget.select()} />
+      <div className="dialog-actions">
+        <button type="button" className="button" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </Dialog>
   );
 }
 

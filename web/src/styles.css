@@ -1250,3 +1250,5 @@ a.pill.blocker-pill { text-decoration: none; }
 .section-search { width: min(18rem, 100%); margin-bottom: 0.75rem; }
 .github-network .copy-box pre { white-space: pre-wrap; word-break: break-word; max-height: 16rem; }
 .github-firewall { margin-top: 0.5rem; }
+/* Copy prompt fallback when the browser refuses the clipboard: the text, selected. */
+.copy-by-hand { width: 100%; box-sizing: border-box; font-family: var(--mono, ui-monospace, monospace); font-size: 0.85rem; }

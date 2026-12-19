@@ -3,6 +3,7 @@ import { ProofStatus, type ProofLink, type Sensitivity } from "../gen/prova/v1/p
 import { statusLabel, isSensitive } from "../format";
 import { errorMessage, signInPath } from "../api";
 import { linkTo } from "../router";
+import { copyText } from "../clipboard";
 
 const statusIcon: Record<string, string> = { passed: "✓", failed: "✕", blocked: "⦸", draft: "○" };
 
@@ -88,7 +89,7 @@ export function DoneMark() {
 function useCopy(value: string) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    await navigator.clipboard.writeText(value);
+    if (!(await copyText(value))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
