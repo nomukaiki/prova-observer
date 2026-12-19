@@ -2,7 +2,7 @@ import type { Proof } from "../gen/prova/v1/proof_pb";
 import { date } from "../api";
 import { ago, envLabel } from "../format";
 import { Link, RepoLinks, SensitivityBadge, StatusBadge } from "./ui";
-import { ReviewBadge } from "./ProofReview";
+import { replacement, ReplacedIcon, ReviewBadge } from "./ProofReview";
 import { markdownToText } from "./Markdown";
 
 /** Selection of proofs in a list, for moving or deleting several at once. */
@@ -102,8 +102,9 @@ function ProofRow({ p, showLinks, selection, showApp, fresh }: { p: Proof; showL
   const on = !!selection?.ids.has(p.id);
   const env = envLabel[p.environment?.kind ?? 0];
   const more = p.evidenceCount - p.previews.length;
+  const newer = replacement(p);
   return (
-    <li className={`proof-row ${on ? "selected" : ""} ${selection ? "selectable" : ""} ${fresh ? "unviewed" : ""}`}>
+    <li className={`proof-row ${on ? "selected" : ""} ${selection ? "selectable" : ""} ${fresh ? "unviewed" : ""} ${newer ? "replaced" : ""}`}>
       {selection && <input type="checkbox" className="row-check" checked={on} onChange={() => selection.set([p.id], !on)} aria-label={`Select ${p.title}`} />}
       <div className="row-main">
         <div className="row-top">
@@ -114,10 +115,10 @@ function ProofRow({ p, showLinks, selection, showApp, fresh }: { p: Proof; showL
               closed
             </span>
           )}
-          {p.supersededBy.length > 0 && (
-            <span className="badge superseded" title={`Replaced by “${p.supersededBy[p.supersededBy.length - 1].title}”`}>
-              replaced
-            </span>
+          {newer && (
+            <Link to={`/proofs/${newer.id}`} className="badge superseded" title={`Replaced by “${newer.title}”: open the newer proof`}>
+              <ReplacedIcon /> replaced by newer proof <span aria-hidden>→</span>
+            </Link>
           )}
           {p.supersedes && (
             <span className="badge replaces" title={`Replaces “${p.supersedes.title}”`}>

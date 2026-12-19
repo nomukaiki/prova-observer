@@ -9,7 +9,7 @@ import { VideoViewer } from "../components/VideoViewer";
 import { CommentsSection } from "../components/Comments";
 import { ProofLanes } from "../components/ReviewLanes";
 import { LaneNames } from "../components/LanePill";
-import { AgentBox, agentBoxNeeded, ReviewBanner, ReviewButtons, ReviewDialog, SupersedeLinks } from "../components/ProofReview";
+import { AgentBox, agentBoxNeeded, ReplacedBanner, ReplacedIcon, ReviewBanner, ReviewButtons, ReviewDialog, SupersedeLinks } from "../components/ProofReview";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
 import { ProofFolder, ProofStatus, ReviewVerdict, type Proof } from "../gen/prova/v1/proof_pb";
@@ -158,14 +158,17 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const shown: Tab = tabs.some((t) => t.id === tab) ? tab : "evidence";
 
   return (
-    <article className="proof" onClickCapture={toComments}>
+    <article className={`proof${p.supersededBy.length > 0 ? " is-replaced" : ""}`} onClickCapture={toComments}>
       {/* Page header (Atlassian page header pattern): where the proof lives, its title, the
           few labels that say where it stands, then its actions. Everything else waits in
           the Details tab. */}
       <nav className="crumbs proof-crumbs" aria-label="Breadcrumb">
         {p.app ? <Link to={home}>{p.app}</Link> : <Link to="/proofs">All proofs</Link>}
       </nav>
-      <header className="proof-head">
+      {/* A replaced proof says so before anything else on the page, so nobody reviews it by
+          mistake (ADR 0047). */}
+      <ReplacedBanner p={p} />
+      <header className={`proof-head${p.supersededBy.length > 0 ? " is-replaced" : ""}`}>
         <h1>{p.title}</h1>
         {trashed && (
           <div className="banner warn trash-banner" role="status">
@@ -187,10 +190,20 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
               closed
             </span>
           )}
+          {p.supersededBy.length > 0 && (
+            <span className="badge superseded" title="A newer proof replaces this one">
+              <ReplacedIcon /> replaced
+            </span>
+          )}
           {p.round > 1 && (
             <span className="pill" title="How many times this change has been proven: one more than the proof it replaces">
               Round {p.round}
             </span>
+          )}
+          {p.supersedes && (
+            <Link to={`/proofs/${p.supersedes.id}`} className="pill replaces-pill" title={`Replaces “${p.supersedes.title}”`}>
+              <span aria-hidden>←</span> Replaces <span className="replaces-title">{p.supersedes.title}</span>
+            </Link>
           )}
           {p.openBlockerCount > 0 && (
             <a className="pill blocker-pill" href="#comments" title="Open comments marked blocker: the proof cannot be approved until they are resolved">
@@ -200,7 +213,6 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
           <PullChips p={p} />
         </div>
         {bar("top")}
-        <SupersedeLinks p={p} earlier={false} />
         <ReviewBanner p={p} />
         <ProofLanes p={p} canReview={person && !trashed} onChange={res.reload} />
         {handoff && <AgentBox p={p} openComments={openCount} admin={admin} onChange={res.reload} />}
