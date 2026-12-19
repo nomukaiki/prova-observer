@@ -3,6 +3,7 @@ import { access, date, errorMessage } from "../api";
 import { CopyField, DoneMark, SecretField, openModal } from "./ui";
 import { ClientIcon } from "./ClientIcon";
 import { roleChoices } from "../roles";
+import { copyText } from "../clipboard";
 
 /**
  * "Add MCP client": one dialog in two panes. On the left the client (Claude, ChatGPT, the
@@ -165,7 +166,7 @@ function BrandButton({ icon, children, href, copy, newTab }: { icon: string; chi
       className="brand-button"
       disabled={!copy}
       onClick={async () => {
-        await navigator.clipboard.writeText(copy ?? "");
+        if (!(await copyText(copy ?? ""))) return;
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
