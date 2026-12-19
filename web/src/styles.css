@@ -1211,3 +1211,20 @@ a.pill.blocker-pill { text-decoration: none; }
 .prompt-details summary { cursor: pointer; color: var(--accent-ink); font-size: 0.875rem; font-weight: 500; width: max-content; }
 .prompt-details[open] summary { margin-bottom: 0.5rem; }
 @media (max-width: 640px) { .proof-tab { padding: 0.5rem 0.5rem 0.6rem; } }
+
+/* Repository picker: search, selected-first, count (long GitHub org installs). */
+.repo-picker-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.repo-picker-head .muted { font-weight: 400; font-size: 0.85rem; }
+.repo-picker-head .link { font-size: 0.85rem; margin-left: auto; }
+.repo-picker .check span, .repo-picked span { font-weight: 400; }
+.repo-picker .check span { overflow-wrap: anywhere; }
+.repo-picked { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.repo-picked li { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); border-radius: 999px; padding: 0.1rem 0.35rem 0.1rem 0.65rem; max-width: 100%; }
+.repo-picked li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-picked .link { color: inherit; padding: 0 0.2rem; line-height: 1; }
+.repo-search { width: 100%; }
+.repo-pick-list { display: grid; gap: 0.3rem; }
+.repo-pick-list.scroll { max-height: min(18rem, 38vh); overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.6rem; overscroll-behavior: contain; }
+.repo-pick-list .check { min-height: 1.75rem; }
+.repo-none { margin: 0.25rem 0; }
+.section-search { width: min(18rem, 100%); margin-bottom: 0.75rem; }

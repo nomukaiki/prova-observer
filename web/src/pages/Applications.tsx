@@ -26,6 +26,7 @@ import {
   Loading,
 } from "../components/ui";
 import { Welcome } from "../components/Welcome";
+import { matchesRepo, RepoPicker } from "../components/RepoPicker";
 import {
   FolderNav,
   ProofFilters,
@@ -274,6 +275,8 @@ function Unassigned({
   const [error, setError] = useState("");
   // The repository whose "New application…" dialog is open.
   const [creatingFor, setCreatingFor] = useState("");
+  const [query, setQuery] = useState("");
+  const shown = query ? repos.filter((r) => matchesRepo(r.fullName, query)) : repos;
   const assign = async (repository: string, applicationId: string) => {
     setError("");
     try {
@@ -295,6 +298,18 @@ function Unassigned({
             Proofs in these repositories are not filed under an app.
           </p>
         </div>
+        {repos.length >= 8 && (
+          <input
+            type="search"
+            className="repo-search section-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search ${repos.length} repositories`}
+            aria-label="Search repositories without an application"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        )}
       </div>
       {error && <p className="error-text">{error}</p>}
       <div className="card flush">
@@ -308,7 +323,14 @@ function Unassigned({
             </tr>
           </thead>
           <tbody>
-            {repos.map((r) => (
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={manage ? 4 : 3} className="muted">
+                  No repository matches “{query}”.
+                </td>
+              </tr>
+            )}
+            {shown.map((r) => (
               <tr key={r.id}>
                 <td className="strong primary">{r.fullName}</td>
                 <td data-label="Pull requests">
@@ -418,27 +440,7 @@ function CreateDialog({
           />
         </label>
         {repos.length > 0 && (
-          <fieldset className="field plain">
-            <span>Repositories</span>
-            {repos.map((r) => (
-              <label key={r.id} className="check">
-                <input
-                  type="checkbox"
-                  checked={picked.has(r.fullName)}
-                  onChange={(e) =>
-                    setPicked((s) => {
-                      const n = new Set(s);
-                      e.target.checked
-                        ? n.add(r.fullName)
-                        : n.delete(r.fullName);
-                      return n;
-                    })
-                  }
-                />
-                {r.fullName}
-              </label>
-            ))}
-          </fieldset>
+          <RepoPicker repos={repos} picked={picked} onChange={setPicked} />
         )}
         <label className="field">
           <span>{repos.length ? "Other repositories" : "Repositories"}</span>
@@ -895,6 +897,10 @@ function StepHead({
 
 function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
   const [repo, setRepo] = useState("");
+  // Repositories without an app, suggested as the person types (the browser filters them).
+  const list = useAsync(() => applications.listApplications({}), [], ["apps"]);
+  const known = list.data?.unassignedRepositories ?? [];
+  const listId = `repos-${a.id}`;
   const [error, setError] = useState("");
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -915,10 +921,22 @@ function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
       <input
         value={repo}
         onChange={(e) => setRepo(e.target.value)}
-        placeholder="owner/name"
+        placeholder={
+          known.length ? `Search ${known.length} repositories or owner/name` : "owner/name"
+        }
         aria-label="Repository"
+        list={known.length ? listId : undefined}
+        autoComplete="off"
+        spellCheck={false}
         required
       />
+      {known.length > 0 && (
+        <datalist id={listId}>
+          {known.map((r) => (
+            <option key={r.id} value={r.fullName} />
+          ))}
+        </datalist>
+      )}
       <button className="button">Add repository</button>
       {error && <p className="error-text">{error}</p>}
     </form>
