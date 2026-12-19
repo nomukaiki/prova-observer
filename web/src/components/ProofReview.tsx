@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { applications, date, errorMessage, proofs as api } from "../api";
 import { ago } from "../format";
 import { AuthorKind, ProofFolder, ReviewVerdict, type Proof, type ProofRef } from "../gen/prova/v1/proof_pb";
+import type { Comment } from "../gen/prova/v1/comment_pb";
 import { agentPrompt, CopyPromptButton, reviewPrompt } from "./Comments";
 import { Dialog, Link, StatusBadge } from "./ui";
 
@@ -82,11 +83,16 @@ export function ReviewButtons({ p, canReview, onAsk, onChange }: { p: Proof; can
 }
 
 /** Asks what should change, then requests changes or rejects the proof. */
-export function ReviewDialog({ p, verdict, onClose, onDone }: { p: Proof; verdict: ReviewVerdict; onClose: () => void; onDone: () => void }) {
+/** Request changes or Reject. The proof's open comments go to the agent with the review, so
+ * the dialog lists them; a note is optional and opens only when asked for (on a phone the
+ * keyboard then comes up for it, not before). */
+export function ReviewDialog({ p, verdict, threads, onClose, onDone }: { p: Proof; verdict: ReviewVerdict; threads: Comment[]; onClose: () => void; onDone: () => void }) {
   const [note, setNote] = useState("");
+  const [writing, setWriting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const reject = verdict === ReviewVerdict.REJECTED;
+  const open = threads.filter((t) => !t.resolved);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -101,24 +107,31 @@ export function ReviewDialog({ p, verdict, onClose, onDone }: { p: Proof; verdic
   };
   return (
     <Dialog title={reject ? "Reject this proof?" : "Request changes?"} onClose={onClose}>
-      <form onSubmit={submit}>
-        <p className="muted">
-          {reject
-            ? "Reject when the proof does not show the change works: the wrong scenario, or evidence that is missing or unconvincing."
-            : "Request changes when the change itself needs work."}{" "}
-          The proof stays as it is; your coding agent reads the note and the comments, then publishes a new proof that replaces this one.
-        </p>
-        <label className="field">
-          <span>{reject ? "Why doesn't it prove the change? (optional)" : "What should change? (optional)"}</span>
-          <textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={4}
-            maxLength={4000}
-            placeholder={reject ? "The screenshots show the old checkout, not the new one." : "Lower-case codes (save10) should work too."}
-            autoFocus
-          />
-        </label>
+      <form onSubmit={submit} className="review-form">
+        {open.length > 0 && (
+          <>
+            <p className="review-sends">
+              Sends {open.length === 1 ? "your comment" : `${open.length} comments`}:
+            </p>
+            <ol className="review-comments">
+              {open.map((t) => (
+                <li key={t.id}>
+                  <span className="pin-badge" aria-label={`Comment ${t.number}`}>
+                    {t.number}
+                  </span>
+                  <span className="review-comment-body">{t.body}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        {writing ? (
+          <textarea className="review-note" aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={4000} autoFocus />
+        ) : (
+          <button type="button" className="link review-add-note" onClick={() => setWriting(true)}>
+            + Add a note
+          </button>
+        )}
         {error && <p className="error-text">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="button" onClick={onClose}>

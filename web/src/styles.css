@@ -161,8 +161,9 @@ pre { background: var(--code-bg); padding: 0.75rem; border-radius: 8px; overflow
 .button.small { padding: 0.2rem 0.6rem; font-size: 0.85rem; }
 .link { font: inherit; background: none; border: none; color: var(--accent-ink); cursor: pointer; padding: 0; }
 .link.danger { color: var(--bad); }
-input, select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.42rem 0.6rem; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.42rem 0.6rem; }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+textarea { resize: vertical; }
 .field { display: grid; gap: 0.3rem; margin-bottom: 0.75rem; }
 .field span { font-weight: 600; }
 .inline-form { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
@@ -177,6 +178,19 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 dialog:focus { outline: none; }
 .dialog::backdrop { background: rgba(14, 17, 18, 0.5); }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; }
+.dialog-head { margin-bottom: 0.75rem; }
+/* Request changes / Reject: the open comments that go with the review, then an optional note. */
+.dialog[open]:has(.review-form) { display: flex; flex-direction: column; }
+/* When the dialog is short of room (phone keyboard open), the list of comments scrolls and the
+ * note and buttons stay in view. */
+.review-form { display: flex; flex-direction: column; min-height: 0; }
+.review-sends { margin: 0 0 0.4rem; color: var(--muted); font-size: 0.9rem; }
+.review-comments { list-style: none; margin: 0 0 0.75rem; padding: 0; display: grid; gap: 0.35rem; max-height: 40vh; overflow-y: auto; min-height: 2.6rem; flex: 0 1 auto; }
+.review-comments li { display: flex; gap: 0.5rem; align-items: flex-start; }
+.review-comments .pin-badge { flex: none; }
+.review-comment-body { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.review-note { width: 100%; box-sizing: border-box; flex: none; }
+.review-add-note { align-self: flex-start; }
 .dialog-head h2 { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .dialog details { margin-top: 0.75rem; }

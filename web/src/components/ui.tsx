@@ -177,12 +177,53 @@ export function openModal(d: HTMLDialogElement | null, fields = true) {
   (field ?? d).focus({ preventScroll: true });
 }
 
+/** On phones the on-screen keyboard shrinks only the visual viewport, so a dialog centred in
+ * the page ends up behind it. While the keyboard is open, this sits the dialog just above
+ * it, inside what the person can see, and lets it scroll if it is taller than that. With
+ * the keyboard closed (or the page pinch-zoomed) the dialog keeps its usual place. */
+export function keepAboveKeyboard(d: HTMLDialogElement | null): () => void {
+  const vv = window.visualViewport;
+  if (!d || !vv) return () => {};
+  const gap = 8;
+  const reset = () => {
+    for (const p of ["top", "bottom", "margin-top", "margin-bottom", "max-height", "overflow-y"]) d.style.removeProperty(p);
+  };
+  const fit = () => {
+    const layout = document.documentElement.clientHeight;
+    const keyboard = layout - vv.height > 80 && vv.scale < 1.01;
+    if (!keyboard) return reset();
+    const room = vv.height - 2 * gap;
+    d.style.maxHeight = `${room}px`;
+    d.style.overflowY = "auto";
+    d.style.marginTop = "0";
+    d.style.marginBottom = "0";
+    d.style.bottom = "auto";
+    const h = Math.min(d.offsetHeight, room);
+    d.style.top = `${vv.offsetTop + vv.height - gap - h}px`;
+  };
+  fit();
+  vv.addEventListener("resize", fit);
+  vv.addEventListener("scroll", fit);
+  const ro = new ResizeObserver(fit);
+  ro.observe(d);
+  return () => {
+    vv.removeEventListener("resize", fit);
+    vv.removeEventListener("scroll", fit);
+    ro.disconnect();
+    reset();
+  };
+}
+
 export function Dialog({ title, onClose, children, done, wide }: { title: string; onClose: () => void; children: ReactNode; done?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
     openModal(d);
-    return () => d?.close();
+    const unfit = keepAboveKeyboard(d);
+    return () => {
+      unfit();
+      d?.close();
+    };
   }, []);
   return (
     <dialog ref={ref} tabIndex={-1} className={`dialog ${wide ? "wide" : ""}`} onClose={onClose} onCancel={onClose}>
