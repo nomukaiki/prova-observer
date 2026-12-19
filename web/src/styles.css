@@ -189,7 +189,7 @@ dialog:focus { outline: none; }
 .review-comments li { display: flex; gap: 0.5rem; align-items: flex-start; }
 .review-comments .pin-badge { flex: none; }
 .review-comment-body { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.review-note { width: 100%; box-sizing: border-box; }
+.review-note { width: 100%; box-sizing: border-box; flex: none; }
 .review-add-note { align-self: flex-start; }
 .dialog-head h2 { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
