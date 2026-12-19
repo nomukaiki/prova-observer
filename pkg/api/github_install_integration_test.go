@@ -198,7 +198,8 @@ func TestGitHubInstallButton(t *testing.T) {
 	// Settings > GitHub lists the team's installation with its repositories.
 	gha, err := provav1connect.NewRepositoryServiceClient(e.asPerson("a.test", memberA), e.srv.URL+"/api").GetGitHubApp(ctx, connect.NewRequest(&provav1.GetGitHubAppRequest{}))
 	if err != nil || gha.Msg.GetInstallUrl() != "http://a.test/github/install" || len(gha.Msg.GetInstallations()) != 1 ||
-		gha.Msg.GetInstallations()[0].GetAccountLogin() != "acme" || gha.Msg.GetInstallations()[0].GetRepositoryCount() != 1 {
+		gha.Msg.GetInstallations()[0].GetAccountLogin() != "acme" || gha.Msg.GetInstallations()[0].GetRepositoryCount() != 1 ||
+		gha.Msg.GetWebhookUrl() != "" || gha.Msg.GetLastWebhookTime() != nil { // the hosting service runs the App (ADR 0048)
 		t.Fatalf("github app = %v, %v", gha, err)
 	}
 	if gb, err := provav1connect.NewRepositoryServiceClient(e.asPerson("b.test", adminB), e.srv.URL+"/api").GetGitHubApp(ctx, connect.NewRequest(&provav1.GetGitHubAppRequest{})); err != nil || len(gb.Msg.GetInstallations()) != 0 {

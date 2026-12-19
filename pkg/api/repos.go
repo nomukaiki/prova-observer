@@ -59,6 +59,19 @@ func (s *Server) GetGitHubApp(ctx context.Context, _ *connect.Request[provav1.Ge
 		return nil, storeErr(err, "github installations")
 	}
 	out := &provav1.GetGitHubAppResponse{InstallUrl: s.installURL(ctx)}
+	// A deployment that runs its own App for its one team shows where GitHub calls it, so its
+	// firewall can let GitHub in. A hosting service that picks teams for installations runs
+	// the App itself; its teams have nothing to open (ADR 0048).
+	if s.o.InstallationOrg == nil {
+		out.WebhookUrl = s.publicURL(ctx) + "/github/webhook"
+		last, err := s.st.LastGitHubWebhook(ctx)
+		if err != nil {
+			return nil, storeErr(err, "github webhook")
+		}
+		if !last.IsZero() {
+			out.LastWebhookTime = tsp(&last)
+		}
+	}
 	for _, in := range list {
 		out.Installations = append(out.Installations, &provav1.GitHubInstallation{AccountLogin: in.AccountLogin, RepositoryCount: int32(in.RepositoryCount)})
 	}

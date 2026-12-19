@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -381,4 +382,24 @@ func (s *Store) StalePullRequests(ctx context.Context, before time.Time, limit, 
 		var p StalePullRequest
 		return p, r.Scan(&p.ID, &p.Installed)
 	})
+}
+
+// SawGitHubWebhook records that a GitHub App event with a valid signature arrived. It writes
+// at most once a minute.
+func (s *Store) SawGitHubWebhook(ctx context.Context) error {
+	_, err := s.PG.Exec(ctx, `INSERT INTO github_webhook_status (id, last_delivery_at) VALUES (true, now())
+		ON CONFLICT (id) DO UPDATE SET last_delivery_at = now()
+		WHERE github_webhook_status.last_delivery_at < now() - interval '1 minute'`)
+	return err
+}
+
+// LastGitHubWebhook returns when the deployment last received a GitHub App event; the zero
+// time when it never has.
+func (s *Store) LastGitHubWebhook(ctx context.Context) (time.Time, error) {
+	var t time.Time
+	err := s.PG.QueryRow(ctx, `SELECT last_delivery_at FROM github_webhook_status`).Scan(&t)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	return t, err
 }

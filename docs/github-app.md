@@ -28,6 +28,16 @@ deployment's team. On every installation event Prova asks GitHub for the install
 list of repositories (webhook payloads for *All repositories* name only a few), and a pull
 request in a repository it has not seen yet records that repository too.
 
+### Firewall
+
+GitHub must reach `<PROVA_PUBLIC_URL>/github/webhook` over HTTPS (POST). Behind a firewall,
+allow inbound requests to that path from GitHub's webhook addresses (the `hooks` list at
+https://api.github.com/meta), and outbound HTTPS from Prova to `api.github.com`. Settings >
+GitHub shows the exact URL and when the last event from GitHub arrived; redeliver one from
+the App's *Advanced → Recent deliveries* to check (ADR 0048). Without the webhook,
+installations are never linked, so Prova posts no comments or review hand-offs and runs no
+proof check.
+
 ### Optional: Install on GitHub returns to Prova
 
 By default *Install on GitHub* opens GitHub's install page in a new tab and the webhook

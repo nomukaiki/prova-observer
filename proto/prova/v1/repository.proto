@@ -105,6 +105,12 @@ message GetGitHubAppResponse {
   string install_url = 1;
   // The App's installations linked to the team.
   repeated GitHubInstallation installations = 2;
+  // Where GitHub sends the App's events (<public URL>/github/webhook), for the App's settings
+  // and the firewall. Empty where the hosting service runs the App for its teams (ADR 0048).
+  string webhook_url = 3;
+  // When this server last received an event from GitHub with a valid signature; unset when
+  // it never has, or when webhook_url is empty.
+  google.protobuf.Timestamp last_webhook_time = 4;
 }
 
 // An installation of the GitHub App linked to the team.

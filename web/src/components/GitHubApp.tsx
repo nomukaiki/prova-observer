@@ -1,6 +1,8 @@
 import { repos } from "../api";
 import { useAsync } from "../useAsync";
-import { ErrorBox, Link, Loading } from "./ui";
+import { CopyField, ErrorBox, Link, Loading } from "./ui";
+import { ago } from "../format";
+import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { useLocation, navigate } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 
@@ -90,7 +92,7 @@ export function GitHubAppSettings({ me }: { me: GetMeResponse }) {
   const app = useAsync(() => repos.getGitHubApp({}), [], ["apps"]);
   if (app.error) return <ErrorBox error={app.error} retry={app.reload} />;
   if (!app.data) return <Loading />;
-  const { installUrl, installations } = app.data;
+  const { installUrl, installations, webhookUrl, lastWebhookTime } = app.data;
   return (
     <section>
       <GitHubConnectedBanner />
@@ -147,7 +149,82 @@ export function GitHubAppSettings({ me }: { me: GetMeResponse }) {
           </p>
         </>
       )}
+      {webhookUrl && <GitHubNetworkAccess url={webhookUrl} last={lastWebhookTime} />}
     </section>
+  );
+}
+
+function FirewallRequest({ url }: { url: string }) {
+  return (
+    <>
+      <p className="muted small">
+        If Prova is behind a firewall, GitHub must be let in to this URL. Copy
+        the request below into a ticket, a message to your network team or an
+        AI agent: it says what to open and how to check it.
+      </p>
+      <CopyField
+        label="Request to open the firewall"
+        value={firewallRequest(url)}
+        multiline
+        primary="Copy request"
+      />
+    </>
+  );
+}
+
+/** A ready-to-send request for whoever opens the firewall: a ticket, a team or an agent. */
+export function firewallRequest(url: string) {
+  return `Please let GitHub reach our Prova server's webhook.
+
+Prova runs a GitHub App. GitHub sends the App's events (installations, pull requests opened, pushed, merged or closed) as HTTPS POST requests to:
+
+${url}
+
+What is needed:
+1. Allow inbound HTTPS POST requests to that URL from GitHub's webhook IP ranges: the "hooks" list at https://api.github.com/meta. The ranges change, so keep the rule in sync with that endpoint rather than copying the addresses once.
+2. Allow outbound HTTPS from the Prova server to api.github.com.
+
+Only the /github/webhook path needs to be reachable from GitHub; the rest of Prova can stay internal. Requests are signed with the App's webhook secret, and Prova rejects unsigned ones.
+
+How to check: in the GitHub App's settings on GitHub, open Advanced > Recent deliveries and redeliver an event. It should get a 204 response, and Prova's Settings > GitHub should show "Last event from GitHub" with the time.`;
+}
+
+/**
+ * Where GitHub calls this server, for whoever opens the firewall, and whether GitHub gets
+ * through (ADR 0048). Not shown where the hosting service runs the App.
+ */
+function GitHubNetworkAccess({ url, last }: { url: string; last?: Timestamp }) {
+  const seen = last ? timestampDate(last) : undefined;
+  return (
+    <div className="github-network">
+      <h3>Network access</h3>
+      <p className="muted">
+        GitHub sends the App's events (installations, and pull requests opened,
+        pushed, merged or closed) to this address. Without them Prova doesn't
+        learn which repositories the App covers, so it can't post review
+        outcomes on pull requests or run the proof check. It is
+        also the App's <em>Webhook URL</em> in its GitHub settings.
+      </p>
+      <CopyField label="Webhook URL" value={url} />
+      <p className="github-network-status">
+        {seen ? (
+          <span className="pill good" title={seen.toLocaleString()}>
+            Last event from GitHub {ago(seen)}
+          </span>
+        ) : (
+          <span className="pill warn">No events from GitHub yet</span>
+        )}
+      </p>
+      {seen ? (
+        // GitHub gets through: the firewall request is there for later, folded away.
+        <details className="prompt-details github-firewall">
+          <summary>How to open the firewall for GitHub</summary>
+          <FirewallRequest url={url} />
+        </details>
+      ) : (
+        <FirewallRequest url={url} />
+      )}
+    </div>
   );
 }
 

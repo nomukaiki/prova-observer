@@ -65,6 +65,10 @@ func (s *Server) webhook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return
 	}
+	// Settings > GitHub shows that GitHub gets through (ADR 0048).
+	if err := s.st.SawGitHubWebhook(r.Context()); err != nil {
+		s.log.Warn("record github webhook", "err", err)
+	}
 	var ev ghEvent
 	if err := json.Unmarshal(body, &ev); err != nil {
 		http.Error(w, "bad payload", http.StatusBadRequest)

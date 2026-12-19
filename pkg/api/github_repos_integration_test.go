@@ -18,7 +18,12 @@ import (
 
 	"github.com/google/uuid"
 
+	"connectrpc.com/connect"
+
+	provav1 "github.com/nomukaiki/prova-observer/gen/go/prova/v1"
+	"github.com/nomukaiki/prova-observer/gen/go/prova/v1/provav1connect"
 	"github.com/nomukaiki/prova-observer/pkg/api"
+	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
 // pagedGitHub answers installation inst's GET /installation/repositories with repos, 100 per
@@ -142,5 +147,38 @@ func TestWebhookRecordsAllInstallationRepositories(t *testing.T) {
 		"pull_request": map[string]any{"number": 1, "state": "closed", "head": map[string]string{"sha": strings.Repeat("a", 40)}}})
 	if n := count(); n != 163 {
 		t.Fatalf("repositories after pull request = %d, want 163", n)
+	}
+
+	// Settings > GitHub shows where GitHub calls this server and that its events get through
+	// (ADR 0048). The row is shared by the database's tests and written at most once a minute.
+	gha, err := provav1connect.NewRepositoryServiceClient(e.asPerson("a.test", e.join(t, e.orgA, store.RoleMember)), e.srv.URL+"/api").
+		GetGitHubApp(ctx, connect.NewRequest(&provav1.GetGitHubAppRequest{}))
+	if err != nil || gha.Msg.GetWebhookUrl() != "http://a.test/github/webhook" || gha.Msg.GetLastWebhookTime() == nil ||
+		time.Since(gha.Msg.GetLastWebhookTime().AsTime()) > 2*time.Minute {
+		t.Fatalf("github app = %v, %v", gha, err)
+	}
+}
+
+// TestWebhookWithBadSignatureIsNotRecorded: only a delivery signed with the App's secret
+// counts as GitHub getting through.
+func TestWebhookWithBadSignatureIsNotRecorded(t *testing.T) {
+	e := setup(t, func(o *api.Options) { o.GitHub = newTestApp(t, "http://127.0.0.1:1") })
+	ctx := context.Background()
+	if _, err := e.st.PG.Exec(ctx, `DELETE FROM github_webhook_status`); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequest(http.MethodPost, e.srv.URL+"/github/webhook", strings.NewReader(`{"zen":"hi"}`))
+	req.Header.Set("X-GitHub-Event", "ping")
+	req.Header.Set("X-Hub-Signature-256", "sha256="+strings.Repeat("0", 64))
+	res, err := e.http("a.test", "").Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("bad signature = %d", res.StatusCode)
+	}
+	if last, err := e.st.LastGitHubWebhook(ctx); err != nil || !last.IsZero() {
+		t.Fatalf("last webhook = %v, %v; want none", last, err)
 	}
 }
