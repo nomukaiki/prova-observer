@@ -2,7 +2,7 @@ import { proofs, comments, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { keepEvidenceUrls } from "../stableUrls";
 import { ago, envLabel, isSensitive, shortSha } from "../format";
-import { Link, Loading, MoveIcon, PRState, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon } from "../components/ui";
+import { Link, Loading, MoveIcon, PRState, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon, useMenu } from "../components/ui";
 import { EvidenceGroup, isMedia } from "../components/Evidence";
 import { ImageViewer } from "../components/ImageViewer";
 import { VideoViewer } from "../components/VideoViewer";
@@ -13,6 +13,7 @@ import { AgentBox, agentBoxNeeded, ReplacedBanner, ReplacedIcon, ReviewBanner, R
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
 import { ProofFolder, ProofStatus, ReviewVerdict, type Proof } from "../gen/prova/v1/proof_pb";
+import { ProofApp } from "../components/ProofApp";
 import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
 import { cameFrom, navigate, useLocation } from "../router";
 import { useEffect, useRef, useState } from "react";
@@ -162,9 +163,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
       {/* Page header (Atlassian page header pattern): where the proof lives, its title, the
           few labels that say where it stands, then its actions. Everything else waits in
           the Details tab. */}
-      <nav className="crumbs proof-crumbs" aria-label="Breadcrumb">
-        {p.app ? <Link to={home}>{p.app}</Link> : <Link to="/proofs">All proofs</Link>}
-      </nav>
+      <ProofApp p={p} me={me} canAssign={person && !trashed} onChange={res.reload} />
       {/* A replaced proof says so before anything else on the page, so nobody reviews it by
           mistake (ADR 0047). */}
       <ReplacedBanner p={p} />
@@ -562,21 +561,7 @@ function ActionBar({
 
 /** Close or Reopen, Move and Delete behind one "…" button. */
 function MoreMenu({ p, person, onAction, onChange }: { p: Proof; person: boolean; onAction: (a: "move" | "delete") => void; onChange: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    ref.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
+  const { open, setOpen, ref } = useMenu();
   const closed = !!p.closeTime;
   const toggleClosed = async () => {
     setOpen(false);
