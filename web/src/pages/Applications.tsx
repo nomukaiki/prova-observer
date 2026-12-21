@@ -26,7 +26,8 @@ import {
   Loading,
 } from "../components/ui";
 import { Welcome } from "../components/Welcome";
-import { matchesRepo, RepoPicker } from "../components/RepoPicker";
+import { canManage, CreateDialog } from "../components/CreateApplication";
+import { matchesRepo } from "../components/RepoPicker";
 import {
   FolderNav,
   ProofFilters,
@@ -79,13 +80,6 @@ export function ConnectionBadge({ connection }: { connection: string }) {
       <span className="conn-dot" aria-hidden />
       {c.label}
     </span>
-  );
-}
-
-function canManage(me: GetMeResponse) {
-  return (
-    (me.kind === "user" || me.kind === "operator") &&
-    me.scopes.includes("admin")
   );
 }
 
@@ -378,89 +372,6 @@ function Unassigned({
         />
       )}
     </section>
-  );
-}
-
-function CreateDialog({
-  repos,
-  initial = [],
-  onClose,
-  onCreated,
-}: {
-  repos: Repository[];
-  /** Repositories ticked when the dialog opens. */
-  initial?: string[];
-  onClose: () => void;
-  onCreated: (a: Application) => void;
-}) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(initial));
-  const [extra, setExtra] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    const repositories = [...picked, ...extra.split(/[\s,]+/).filter(Boolean)];
-    try {
-      const res = await applications.createApplication({
-        name: name.trim(),
-        description: description.trim(),
-        repositories,
-      });
-      onCreated(res.application!);
-    } catch (err) {
-      setError(errorMessage(err));
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog title="New application" onClose={onClose}>
-      <form onSubmit={submit}>
-        <label className="field">
-          <span>Name</span>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={64}
-            placeholder="e.g. Ailama, Checkout, Admin site"
-            required
-            autoFocus
-          />
-        </label>
-        <label className="field">
-          <span>Description</span>
-          <input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={500}
-            placeholder="Optional"
-          />
-        </label>
-        {repos.length > 0 && (
-          <RepoPicker repos={repos} picked={picked} onChange={setPicked} />
-        )}
-        <label className="field">
-          <span>{repos.length ? "Other repositories" : "Repositories"}</span>
-          <input
-            value={extra}
-            onChange={(e) => setExtra(e.target.value)}
-            placeholder="owner/name, owner/other"
-          />
-        </label>
-        {error && <p className="error-text">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" className="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="button primary" disabled={busy || !name.trim()}>
-            {busy ? "Creating…" : "Create"}
-          </button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 
