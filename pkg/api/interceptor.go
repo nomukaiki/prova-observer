@@ -95,6 +95,14 @@ var procedureScopes = map[string]string{
 	"SetMonitoring":        auth.ScopeAdmin,
 	"DisconnectMonitoring": auth.ScopeAdmin,
 
+	// MCP events (ADR 0051): people read the switch and team admins set it; agents subscribe
+	// to what they may read (agent_events.go).
+	"GetEventSettings":  auth.ScopeAdmin,
+	"SetEventSettings":  auth.ScopeAdmin,
+	"PollEvents":        auth.ScopeProofsRead,
+	"SubscribeEvents":   auth.ScopeProofsRead,
+	"UnsubscribeEvents": auth.ScopeProofsRead,
+
 	// Review lanes (ADR 0044): anyone who reads the app reads its lanes (reviewer agents
 	// fetch their brief); people who edit the app change them (lanes.go).
 	"ListReviewLanes":  auth.ScopeProofsRead,
@@ -147,6 +155,11 @@ var permissionOf = map[string]auth.Permission{
 	"ListTrustedIssuers": auth.PermRead,
 	"GetMonitoring":      auth.PermRead,
 	"GetSlackSettings":   auth.PermRead,
+	"GetEventSettings":   auth.PermRead,
+	// Events are about proofs the agent may read (agent_events.go).
+	"PollEvents":        auth.PermRead,
+	"SubscribeEvents":   auth.PermRead,
+	"UnsubscribeEvents": auth.PermRead,
 	// Anyone may leave the team; removing someone else needs PermTeam (members.go).
 	"RemoveMember": auth.PermRead,
 	// People may change or stop messages sent to themselves; the rest needs PermApps
@@ -217,6 +230,7 @@ var permissionOf = map[string]auth.Permission{
 	"RemoveTrustedIssuer":       auth.PermTeam,
 	"SetMonitoring":             auth.PermTeam,
 	"DisconnectMonitoring":      auth.PermTeam,
+	"SetEventSettings":          auth.PermTeam,
 	"DisconnectSlack":           auth.PermTeam,
 }
 

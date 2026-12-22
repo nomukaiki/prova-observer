@@ -86,3 +86,6 @@ Sancho (`SANCHO_TOKEN`, `SANCHO_ENDPOINT`; arguments and results are never sent,
 team ids are hashed). Without any configuration, team admins can also send their team's MCP
 usage to their own Sancho server from Settings > Sancho (ADR 0042);
 `PROVA_SANCHO_DEFAULT_ENDPOINT` changes the collector offered there.
+
+MCP clients can subscribe to events once a team admin turns them on ([mcp-events.md](mcp-events.md)).
+Webhooks are sent by the api process, which then needs outbound https.

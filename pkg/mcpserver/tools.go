@@ -328,13 +328,22 @@ type RepoListOut struct {
 func (s *Server) newServer(ctx context.Context, origin string, ti *auth.TokenInfo) *mcp.Server {
 	token, team := "", ""
 	var roles []string
+	eventsOn := false
 	if ti != nil {
 		token, _ = ti.Extra["api_token"].(string)
 		team, _ = ti.Extra["team_id"].(string)
 		roles, _ = ti.Extra["roles"].([]string)
+		eventsOn, _ = ti.Extra["events"].(bool)
+	}
+	instr := instructionsFor(roles)
+	if eventsOn {
+		instr += "\n" + eventInstructions
 	}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "prova", Title: "Prova", Version: s.o.Version, WebsiteURL: origin,
-		Icons: serverIcons(origin)}, &mcp.ServerOptions{Instructions: instructionsFor(roles)})
+		Icons: serverIcons(origin)}, &mcp.ServerOptions{Instructions: instr})
+	if eventsOn {
+		srv.AddReceivingMiddleware(advertiseEvents)
+	}
 	if s.o.Sancho != nil {
 		srv.AddReceivingMiddleware(s.o.Sancho.Middleware())
 	}

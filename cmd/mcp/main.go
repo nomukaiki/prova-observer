@@ -76,6 +76,7 @@ func main() {
 		defer cancel()
 		srv.ShutdownTeamMonitoring(sctx)
 	}()
+	go func() { <-ctx.Done(); srv.EndEventStreams() }() // else they hold up the shutdown
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", srv.Handler())
 	if err := httpserver.Run(ctx, config.String("PROVA_MCP_ADDR", ":8081"), mux, nil); err != nil {

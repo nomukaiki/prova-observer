@@ -23,6 +23,9 @@ import (
 var lowestRole = map[string]string{
 	"GetMe": store.TeamViewer,
 
+	"GetEventSettings": store.TeamViewer, "PollEvents": store.TeamViewer, "SubscribeEvents": store.TeamViewer, "UnsubscribeEvents": store.TeamViewer,
+	"SetEventSettings": store.RoleOwner,
+
 	"GetProof": store.TeamViewer, "GetDeletedProof": store.TeamViewer, "ListProofs": store.TeamViewer, "SetProofsViewed": store.TeamViewer,
 	"GetEvidence": store.TeamViewer, "GetUpload": store.TeamViewer,
 	"ListRepositories": store.TeamViewer, "ListApps": store.TeamViewer, "GetPullRequest": store.TeamViewer, "ListPullRequests": store.TeamViewer,
