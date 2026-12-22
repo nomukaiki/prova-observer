@@ -439,7 +439,10 @@ function Members({ me }: { me: GetMeResponse }) {
   const hosted = !!me.accountUrl;
   // A distribution that signs people in itself either takes invitations here
   // (teamInvitations) or on its account site.
-  const inviteHere = isAdmin && (!hosted || me.teamInvitations);
+  // Roles come from the identity provider: nobody is invited or promoted here (ADR 0050).
+  const fromProvider = !!list.data?.providerRoles;
+  const inviteHere =
+    isAdmin && !!list.data && !fromProvider && (!hosted || me.teamInvitations);
   const [link, setLink] = useState<{ email: string; url: string } | null>(null);
   const run = async (f: () => Promise<unknown>, done?: () => void) => {
     setError("");
@@ -473,7 +476,7 @@ function Members({ me }: { me: GetMeResponse }) {
   const remove = (id: string, label: string, self: boolean) => {
     const q = self
       ? "Leave this team? You lose access to its proofs straight away."
-      : `Remove ${label} from the team? They are signed out now, and the MCP clients and API tokens they created stop working.`;
+      : `Remove ${label} from the team? They are signed out now, and the MCP clients and API tokens they created stop working.${fromProvider ? " They can sign in again while your identity provider gives them a role: remove it there too." : ""}`;
     if (confirm(q))
       run(
         () => access.removeMember({ userId: id }),
@@ -489,8 +492,9 @@ function Members({ me }: { me: GetMeResponse }) {
           <h2>People</h2>
           <p className="muted">
             Everyone here can see and publish this team's proofs.{" "}
-            {isAdmin ? "As an admin you" : "Team admins"} invite, remove and
-            promote people.
+            {fromProvider
+              ? "Roles come from your identity provider and are updated each time a person signs in."
+              : `${isAdmin ? "As an admin you" : "Team admins"} invite, remove and promote people.`}
           </p>
         </div>
         {hosted && isAdmin && !me.teamInvitations && (
@@ -566,12 +570,17 @@ function Members({ me }: { me: GetMeResponse }) {
                       </td>
                       <td data-label="Role">
                         {m.role === "owner" ? "Admin" : "Member"}
+                        {fromProvider && !m.rolesConfirmTime && (
+                          <div className="muted small">
+                            Given in Prova, checked at next sign-in
+                          </div>
+                        )}
                       </td>
                       <td className="muted" data-label="Last sign-in">
                         {ago(date(m.lastSignInTime)) || "never"}
                       </td>
                       <td className="actions">
-                        {isAdmin && !lastOwner && (
+                        {isAdmin && !lastOwner && !fromProvider && (
                           <button
                             className="link"
                             onClick={() =>
@@ -607,7 +616,8 @@ function Members({ me }: { me: GetMeResponse }) {
                       </div>
                     </td>
                     <td data-label="Role">
-                      {i.role === "owner" ? "Admin" : "Member"} (invited)
+                      {i.role === "owner" ? "Admin" : "Member"}{" "}
+                      {fromProvider ? "(invitation not used)" : "(invited)"}
                     </td>
                     <td className="muted">
                       expires {date(i.expireTime)?.toLocaleDateString()}

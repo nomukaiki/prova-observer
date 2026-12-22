@@ -41,6 +41,14 @@ type SessionsOptions struct {
 	TTL   time.Duration // default 14 days
 	Log   *slog.Logger
 
+	// Scopes are requested besides openid, email and profile, for providers that need one
+	// to return roles or groups.
+	Scopes []string
+	// Roles takes team and application roles from a claim of the provider on every sign-in
+	// (store.AdmitProvider), instead of invitations, AllowedDomains and the first person
+	// becoming owner (ADR 0050). Nil leaves roles to Prova. Not with SignInURL.
+	Roles *RolesOptions
+
 	// SignInURL hands sign-in to another origin, such as a distribution's account service
 	// that serves many teams. When set, no OIDC client is configured here: /auth/login
 	// redirects to SignInURL(r, returnTo), /auth/callback is not served, and the other
@@ -71,6 +79,17 @@ func NewSessions(ctx context.Context, o SessionsOptions) (*Sessions, error) {
 		o.Log = slog.Default()
 	}
 	pub := strings.TrimSuffix(o.PublicURL, "/")
+	if o.Roles != nil {
+		if o.SignInURL != nil {
+			return nil, errors.New("auth: Roles needs sign-in here, not SignInURL")
+		}
+		if err := o.Roles.check(); err != nil {
+			return nil, fmt.Errorf("auth: %w", err)
+		}
+		if !o.Roles.hasOwner() {
+			o.Log.Warn("auth: PROVA_OIDC_ROLE_MAP makes nobody an owner: nobody new can manage the team")
+		}
+	}
 	if o.SignInURL != nil {
 		return &Sessions{o: o, secure: strings.HasPrefix(pub, "https://")}, nil
 	}
@@ -84,11 +103,17 @@ func NewSessions(ctx context.Context, o SessionsOptions) (*Sessions, error) {
 	if err != nil {
 		return nil, fmt.Errorf("auth: discover %s: %w", o.Issuer, err)
 	}
+	scopes := []string{oidc.ScopeOpenID, "email", "profile"}
+	for _, sc := range o.Scopes {
+		if !slices.Contains(scopes, sc) {
+			scopes = append(scopes, sc)
+		}
+	}
 	return &Sessions{
 		o: o, provider: p, secure: strings.HasPrefix(pub, "https://"),
 		oauth: oauth2.Config{
 			ClientID: o.ClientID, ClientSecret: o.ClientSecret, Endpoint: p.Endpoint(),
-			RedirectURL: pub + "/auth/callback", Scopes: []string{oidc.ScopeOpenID, "email", "profile"},
+			RedirectURL: pub + "/auth/callback", Scopes: scopes,
 		},
 	}, nil
 }
@@ -243,17 +268,25 @@ func (s *Sessions) callback(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
 		return
 	}
-	u, role, err := s.o.Store.Admit(ctx, org, store.User{Issuer: idt.Issuer, Subject: idt.Subject, Email: claims.Email, EmailVerified: true, Name: claims.Name, AvatarURL: claims.Picture},
-		store.Admission{DomainAllowed: slices.Contains(s.o.AllowedDomains, domain)})
-	if errors.Is(err, store.ErrNotInvited) {
-		s.o.Log.Info("auth: sign-in refused, not invited", "domain", domain)
-		s.fail(w, http.StatusForbidden, "You are not a member of this Prova team. Ask a team admin to invite "+claims.Email+", then sign in again.")
-		return
-	}
-	if err != nil {
-		s.o.Log.Error("auth: admit", "err", err)
-		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
-		return
+	u := store.User{Issuer: idt.Issuer, Subject: idt.Subject, Email: claims.Email, EmailVerified: true, Name: claims.Name, AvatarURL: claims.Picture}
+	var role string
+	if s.o.Roles != nil {
+		var ok bool
+		if role, ok = s.admitProvider(w, r, org, &u, tok, idt, domain); !ok {
+			return
+		}
+	} else {
+		u, role, err = s.o.Store.Admit(ctx, org, u, store.Admission{DomainAllowed: slices.Contains(s.o.AllowedDomains, domain)})
+		if errors.Is(err, store.ErrNotInvited) {
+			s.o.Log.Info("auth: sign-in refused, not invited", "domain", domain)
+			s.fail(w, http.StatusForbidden, "You are not a member of this Prova team. Ask a team admin to invite "+claims.Email+", then sign in again.")
+			return
+		}
+		if err != nil {
+			s.o.Log.Error("auth: admit", "err", err)
+			s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")
+			return
+		}
 	}
 	if err := s.issue(w, r, u.ID, org); err != nil {
 		s.fail(w, http.StatusServiceUnavailable, "Sign-in is unavailable. Try again later.")

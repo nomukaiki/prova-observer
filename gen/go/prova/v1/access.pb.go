@@ -2006,8 +2006,11 @@ type Member struct {
 	Role           string                 `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
 	JoinTime       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=join_time,json=joinTime,proto3" json:"join_time,omitempty"`
 	LastSignInTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_sign_in_time,json=lastSignInTime,proto3" json:"last_sign_in_time,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// When the identity provider last gave the person their role (ADR 0050); unset when the
+	// role was given in Prova.
+	RolesConfirmTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=roles_confirm_time,json=rolesConfirmTime,proto3" json:"roles_confirm_time,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Member) Reset() {
@@ -2085,6 +2088,13 @@ func (x *Member) GetJoinTime() *timestamppb.Timestamp {
 func (x *Member) GetLastSignInTime() *timestamppb.Timestamp {
 	if x != nil {
 		return x.LastSignInTime
+	}
+	return nil
+}
+
+func (x *Member) GetRolesConfirmTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RolesConfirmTime
 	}
 	return nil
 }
@@ -2215,9 +2225,12 @@ func (*ListMembersRequest) Descriptor() ([]byte, []int) {
 
 // Response of AccessService.ListMembers.
 type ListMembersResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Members       []*Member              `protobuf:"bytes,1,rep,name=members,proto3" json:"members,omitempty"`
-	Invitations   []*Invitation          `protobuf:"bytes,2,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Members     []*Member              `protobuf:"bytes,1,rep,name=members,proto3" json:"members,omitempty"`
+	Invitations []*Invitation          `protobuf:"bytes,2,rep,name=invitations,proto3" json:"invitations,omitempty"`
+	// Roles come from the identity provider at sign-in (ADR 0050): inviting people and
+	// changing their role is refused, and open invitations are not used.
+	ProviderRoles bool `protobuf:"varint,3,opt,name=provider_roles,json=providerRoles,proto3" json:"provider_roles,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2264,6 +2277,13 @@ func (x *ListMembersResponse) GetInvitations() []*Invitation {
 		return x.Invitations
 	}
 	return nil
+}
+
+func (x *ListMembersResponse) GetProviderRoles() bool {
+	if x != nil {
+		return x.ProviderRoles
+	}
+	return false
 }
 
 // Request of AccessService.CreateInvitation.
@@ -3852,7 +3872,7 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\bpolicies\x18\x01 \x03(\v2\x15.prova.v1.TrustPolicyR\bpolicies\"*\n" +
 	"\x18DeleteTrustPolicyRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1b\n" +
-	"\x19DeleteTrustPolicyResponse\"\x8d\x02\n" +
+	"\x19DeleteTrustPolicyResponse\"\xd7\x02\n" +
 	"\x06Member\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12!\n" +
@@ -3861,7 +3881,8 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"avatar_url\x18\x04 \x01(\tR\tavatarUrl\x12\x12\n" +
 	"\x04role\x18\x05 \x01(\tR\x04role\x127\n" +
 	"\tjoin_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinTime\x12E\n" +
-	"\x11last_sign_in_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0elastSignInTime\"\xdf\x01\n" +
+	"\x11last_sign_in_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0elastSignInTime\x12H\n" +
+	"\x12roles_confirm_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x10rolesConfirmTime\"\xdf\x01\n" +
 	"\n" +
 	"Invitation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
@@ -3873,10 +3894,11 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"createTime\x12;\n" +
 	"\vexpire_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"expireTime\"\x14\n" +
-	"\x12ListMembersRequest\"y\n" +
+	"\x12ListMembersRequest\"\xa0\x01\n" +
 	"\x13ListMembersResponse\x12*\n" +
 	"\amembers\x18\x01 \x03(\v2\x10.prova.v1.MemberR\amembers\x126\n" +
-	"\vinvitations\x18\x02 \x03(\v2\x14.prova.v1.InvitationR\vinvitations\"C\n" +
+	"\vinvitations\x18\x02 \x03(\v2\x14.prova.v1.InvitationR\vinvitations\x12%\n" +
+	"\x0eprovider_roles\x18\x03 \x01(\bR\rproviderRoles\"C\n" +
 	"\x17CreateInvitationRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\"d\n" +
@@ -4099,80 +4121,81 @@ var file_prova_v1_access_proto_depIdxs = []int32{
 	26, // 19: prova.v1.ListTrustPoliciesResponse.policies:type_name -> prova.v1.TrustPolicy
 	66, // 20: prova.v1.Member.join_time:type_name -> google.protobuf.Timestamp
 	66, // 21: prova.v1.Member.last_sign_in_time:type_name -> google.protobuf.Timestamp
-	66, // 22: prova.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
-	66, // 23: prova.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
-	33, // 24: prova.v1.ListMembersResponse.members:type_name -> prova.v1.Member
-	34, // 25: prova.v1.ListMembersResponse.invitations:type_name -> prova.v1.Invitation
-	34, // 26: prova.v1.CreateInvitationResponse.invitation:type_name -> prova.v1.Invitation
-	5,  // 27: prova.v1.UpdateTeamResponse.team_address:type_name -> prova.v1.TeamAddress
-	66, // 28: prova.v1.JoinLink.create_time:type_name -> google.protobuf.Timestamp
-	47, // 29: prova.v1.GetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
-	47, // 30: prova.v1.SetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
-	66, // 31: prova.v1.TrustedIssuer.create_time:type_name -> google.protobuf.Timestamp
-	52, // 32: prova.v1.ListTrustedIssuersResponse.issuers:type_name -> prova.v1.TrustedIssuer
-	52, // 33: prova.v1.AddTrustedIssuerResponse.issuer:type_name -> prova.v1.TrustedIssuer
-	66, // 34: prova.v1.Monitoring.update_time:type_name -> google.protobuf.Timestamp
-	59, // 35: prova.v1.GetMonitoringResponse.monitoring:type_name -> prova.v1.Monitoring
-	59, // 36: prova.v1.SetMonitoringResponse.monitoring:type_name -> prova.v1.Monitoring
-	0,  // 37: prova.v1.AccessService.GetMe:input_type -> prova.v1.GetMeRequest
-	7,  // 38: prova.v1.AccessService.CreateAgent:input_type -> prova.v1.CreateAgentRequest
-	9,  // 39: prova.v1.AccessService.ListAgents:input_type -> prova.v1.ListAgentsRequest
-	11, // 40: prova.v1.AccessService.RotateAgentToken:input_type -> prova.v1.RotateAgentTokenRequest
-	15, // 41: prova.v1.AccessService.RevokeAgent:input_type -> prova.v1.RevokeAgentRequest
-	17, // 42: prova.v1.AccessService.SetAgentRoles:input_type -> prova.v1.SetAgentRolesRequest
-	13, // 43: prova.v1.AccessService.GetSetupPrompt:input_type -> prova.v1.GetSetupPromptRequest
-	20, // 44: prova.v1.AccessService.CreateApiToken:input_type -> prova.v1.CreateApiTokenRequest
-	22, // 45: prova.v1.AccessService.ListApiTokens:input_type -> prova.v1.ListApiTokensRequest
-	24, // 46: prova.v1.AccessService.RevokeApiToken:input_type -> prova.v1.RevokeApiTokenRequest
-	27, // 47: prova.v1.AccessService.CreateTrustPolicy:input_type -> prova.v1.CreateTrustPolicyRequest
-	29, // 48: prova.v1.AccessService.ListTrustPolicies:input_type -> prova.v1.ListTrustPoliciesRequest
-	31, // 49: prova.v1.AccessService.DeleteTrustPolicy:input_type -> prova.v1.DeleteTrustPolicyRequest
-	35, // 50: prova.v1.AccessService.ListMembers:input_type -> prova.v1.ListMembersRequest
-	37, // 51: prova.v1.AccessService.CreateInvitation:input_type -> prova.v1.CreateInvitationRequest
-	39, // 52: prova.v1.AccessService.RevokeInvitation:input_type -> prova.v1.RevokeInvitationRequest
-	41, // 53: prova.v1.AccessService.RemoveMember:input_type -> prova.v1.RemoveMemberRequest
-	43, // 54: prova.v1.AccessService.SetMemberRole:input_type -> prova.v1.SetMemberRoleRequest
-	45, // 55: prova.v1.AccessService.UpdateTeam:input_type -> prova.v1.UpdateTeamRequest
-	48, // 56: prova.v1.AccessService.GetJoinLink:input_type -> prova.v1.GetJoinLinkRequest
-	50, // 57: prova.v1.AccessService.SetJoinLink:input_type -> prova.v1.SetJoinLinkRequest
-	53, // 58: prova.v1.AccessService.ListTrustedIssuers:input_type -> prova.v1.ListTrustedIssuersRequest
-	55, // 59: prova.v1.AccessService.AddTrustedIssuer:input_type -> prova.v1.AddTrustedIssuerRequest
-	57, // 60: prova.v1.AccessService.RemoveTrustedIssuer:input_type -> prova.v1.RemoveTrustedIssuerRequest
-	60, // 61: prova.v1.AccessService.GetMonitoring:input_type -> prova.v1.GetMonitoringRequest
-	62, // 62: prova.v1.AccessService.SetMonitoring:input_type -> prova.v1.SetMonitoringRequest
-	64, // 63: prova.v1.AccessService.DisconnectMonitoring:input_type -> prova.v1.DisconnectMonitoringRequest
-	1,  // 64: prova.v1.AccessService.GetMe:output_type -> prova.v1.GetMeResponse
-	8,  // 65: prova.v1.AccessService.CreateAgent:output_type -> prova.v1.CreateAgentResponse
-	10, // 66: prova.v1.AccessService.ListAgents:output_type -> prova.v1.ListAgentsResponse
-	12, // 67: prova.v1.AccessService.RotateAgentToken:output_type -> prova.v1.RotateAgentTokenResponse
-	16, // 68: prova.v1.AccessService.RevokeAgent:output_type -> prova.v1.RevokeAgentResponse
-	18, // 69: prova.v1.AccessService.SetAgentRoles:output_type -> prova.v1.SetAgentRolesResponse
-	14, // 70: prova.v1.AccessService.GetSetupPrompt:output_type -> prova.v1.GetSetupPromptResponse
-	21, // 71: prova.v1.AccessService.CreateApiToken:output_type -> prova.v1.CreateApiTokenResponse
-	23, // 72: prova.v1.AccessService.ListApiTokens:output_type -> prova.v1.ListApiTokensResponse
-	25, // 73: prova.v1.AccessService.RevokeApiToken:output_type -> prova.v1.RevokeApiTokenResponse
-	28, // 74: prova.v1.AccessService.CreateTrustPolicy:output_type -> prova.v1.CreateTrustPolicyResponse
-	30, // 75: prova.v1.AccessService.ListTrustPolicies:output_type -> prova.v1.ListTrustPoliciesResponse
-	32, // 76: prova.v1.AccessService.DeleteTrustPolicy:output_type -> prova.v1.DeleteTrustPolicyResponse
-	36, // 77: prova.v1.AccessService.ListMembers:output_type -> prova.v1.ListMembersResponse
-	38, // 78: prova.v1.AccessService.CreateInvitation:output_type -> prova.v1.CreateInvitationResponse
-	40, // 79: prova.v1.AccessService.RevokeInvitation:output_type -> prova.v1.RevokeInvitationResponse
-	42, // 80: prova.v1.AccessService.RemoveMember:output_type -> prova.v1.RemoveMemberResponse
-	44, // 81: prova.v1.AccessService.SetMemberRole:output_type -> prova.v1.SetMemberRoleResponse
-	46, // 82: prova.v1.AccessService.UpdateTeam:output_type -> prova.v1.UpdateTeamResponse
-	49, // 83: prova.v1.AccessService.GetJoinLink:output_type -> prova.v1.GetJoinLinkResponse
-	51, // 84: prova.v1.AccessService.SetJoinLink:output_type -> prova.v1.SetJoinLinkResponse
-	54, // 85: prova.v1.AccessService.ListTrustedIssuers:output_type -> prova.v1.ListTrustedIssuersResponse
-	56, // 86: prova.v1.AccessService.AddTrustedIssuer:output_type -> prova.v1.AddTrustedIssuerResponse
-	58, // 87: prova.v1.AccessService.RemoveTrustedIssuer:output_type -> prova.v1.RemoveTrustedIssuerResponse
-	61, // 88: prova.v1.AccessService.GetMonitoring:output_type -> prova.v1.GetMonitoringResponse
-	63, // 89: prova.v1.AccessService.SetMonitoring:output_type -> prova.v1.SetMonitoringResponse
-	65, // 90: prova.v1.AccessService.DisconnectMonitoring:output_type -> prova.v1.DisconnectMonitoringResponse
-	64, // [64:91] is the sub-list for method output_type
-	37, // [37:64] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	66, // 22: prova.v1.Member.roles_confirm_time:type_name -> google.protobuf.Timestamp
+	66, // 23: prova.v1.Invitation.create_time:type_name -> google.protobuf.Timestamp
+	66, // 24: prova.v1.Invitation.expire_time:type_name -> google.protobuf.Timestamp
+	33, // 25: prova.v1.ListMembersResponse.members:type_name -> prova.v1.Member
+	34, // 26: prova.v1.ListMembersResponse.invitations:type_name -> prova.v1.Invitation
+	34, // 27: prova.v1.CreateInvitationResponse.invitation:type_name -> prova.v1.Invitation
+	5,  // 28: prova.v1.UpdateTeamResponse.team_address:type_name -> prova.v1.TeamAddress
+	66, // 29: prova.v1.JoinLink.create_time:type_name -> google.protobuf.Timestamp
+	47, // 30: prova.v1.GetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
+	47, // 31: prova.v1.SetJoinLinkResponse.join_link:type_name -> prova.v1.JoinLink
+	66, // 32: prova.v1.TrustedIssuer.create_time:type_name -> google.protobuf.Timestamp
+	52, // 33: prova.v1.ListTrustedIssuersResponse.issuers:type_name -> prova.v1.TrustedIssuer
+	52, // 34: prova.v1.AddTrustedIssuerResponse.issuer:type_name -> prova.v1.TrustedIssuer
+	66, // 35: prova.v1.Monitoring.update_time:type_name -> google.protobuf.Timestamp
+	59, // 36: prova.v1.GetMonitoringResponse.monitoring:type_name -> prova.v1.Monitoring
+	59, // 37: prova.v1.SetMonitoringResponse.monitoring:type_name -> prova.v1.Monitoring
+	0,  // 38: prova.v1.AccessService.GetMe:input_type -> prova.v1.GetMeRequest
+	7,  // 39: prova.v1.AccessService.CreateAgent:input_type -> prova.v1.CreateAgentRequest
+	9,  // 40: prova.v1.AccessService.ListAgents:input_type -> prova.v1.ListAgentsRequest
+	11, // 41: prova.v1.AccessService.RotateAgentToken:input_type -> prova.v1.RotateAgentTokenRequest
+	15, // 42: prova.v1.AccessService.RevokeAgent:input_type -> prova.v1.RevokeAgentRequest
+	17, // 43: prova.v1.AccessService.SetAgentRoles:input_type -> prova.v1.SetAgentRolesRequest
+	13, // 44: prova.v1.AccessService.GetSetupPrompt:input_type -> prova.v1.GetSetupPromptRequest
+	20, // 45: prova.v1.AccessService.CreateApiToken:input_type -> prova.v1.CreateApiTokenRequest
+	22, // 46: prova.v1.AccessService.ListApiTokens:input_type -> prova.v1.ListApiTokensRequest
+	24, // 47: prova.v1.AccessService.RevokeApiToken:input_type -> prova.v1.RevokeApiTokenRequest
+	27, // 48: prova.v1.AccessService.CreateTrustPolicy:input_type -> prova.v1.CreateTrustPolicyRequest
+	29, // 49: prova.v1.AccessService.ListTrustPolicies:input_type -> prova.v1.ListTrustPoliciesRequest
+	31, // 50: prova.v1.AccessService.DeleteTrustPolicy:input_type -> prova.v1.DeleteTrustPolicyRequest
+	35, // 51: prova.v1.AccessService.ListMembers:input_type -> prova.v1.ListMembersRequest
+	37, // 52: prova.v1.AccessService.CreateInvitation:input_type -> prova.v1.CreateInvitationRequest
+	39, // 53: prova.v1.AccessService.RevokeInvitation:input_type -> prova.v1.RevokeInvitationRequest
+	41, // 54: prova.v1.AccessService.RemoveMember:input_type -> prova.v1.RemoveMemberRequest
+	43, // 55: prova.v1.AccessService.SetMemberRole:input_type -> prova.v1.SetMemberRoleRequest
+	45, // 56: prova.v1.AccessService.UpdateTeam:input_type -> prova.v1.UpdateTeamRequest
+	48, // 57: prova.v1.AccessService.GetJoinLink:input_type -> prova.v1.GetJoinLinkRequest
+	50, // 58: prova.v1.AccessService.SetJoinLink:input_type -> prova.v1.SetJoinLinkRequest
+	53, // 59: prova.v1.AccessService.ListTrustedIssuers:input_type -> prova.v1.ListTrustedIssuersRequest
+	55, // 60: prova.v1.AccessService.AddTrustedIssuer:input_type -> prova.v1.AddTrustedIssuerRequest
+	57, // 61: prova.v1.AccessService.RemoveTrustedIssuer:input_type -> prova.v1.RemoveTrustedIssuerRequest
+	60, // 62: prova.v1.AccessService.GetMonitoring:input_type -> prova.v1.GetMonitoringRequest
+	62, // 63: prova.v1.AccessService.SetMonitoring:input_type -> prova.v1.SetMonitoringRequest
+	64, // 64: prova.v1.AccessService.DisconnectMonitoring:input_type -> prova.v1.DisconnectMonitoringRequest
+	1,  // 65: prova.v1.AccessService.GetMe:output_type -> prova.v1.GetMeResponse
+	8,  // 66: prova.v1.AccessService.CreateAgent:output_type -> prova.v1.CreateAgentResponse
+	10, // 67: prova.v1.AccessService.ListAgents:output_type -> prova.v1.ListAgentsResponse
+	12, // 68: prova.v1.AccessService.RotateAgentToken:output_type -> prova.v1.RotateAgentTokenResponse
+	16, // 69: prova.v1.AccessService.RevokeAgent:output_type -> prova.v1.RevokeAgentResponse
+	18, // 70: prova.v1.AccessService.SetAgentRoles:output_type -> prova.v1.SetAgentRolesResponse
+	14, // 71: prova.v1.AccessService.GetSetupPrompt:output_type -> prova.v1.GetSetupPromptResponse
+	21, // 72: prova.v1.AccessService.CreateApiToken:output_type -> prova.v1.CreateApiTokenResponse
+	23, // 73: prova.v1.AccessService.ListApiTokens:output_type -> prova.v1.ListApiTokensResponse
+	25, // 74: prova.v1.AccessService.RevokeApiToken:output_type -> prova.v1.RevokeApiTokenResponse
+	28, // 75: prova.v1.AccessService.CreateTrustPolicy:output_type -> prova.v1.CreateTrustPolicyResponse
+	30, // 76: prova.v1.AccessService.ListTrustPolicies:output_type -> prova.v1.ListTrustPoliciesResponse
+	32, // 77: prova.v1.AccessService.DeleteTrustPolicy:output_type -> prova.v1.DeleteTrustPolicyResponse
+	36, // 78: prova.v1.AccessService.ListMembers:output_type -> prova.v1.ListMembersResponse
+	38, // 79: prova.v1.AccessService.CreateInvitation:output_type -> prova.v1.CreateInvitationResponse
+	40, // 80: prova.v1.AccessService.RevokeInvitation:output_type -> prova.v1.RevokeInvitationResponse
+	42, // 81: prova.v1.AccessService.RemoveMember:output_type -> prova.v1.RemoveMemberResponse
+	44, // 82: prova.v1.AccessService.SetMemberRole:output_type -> prova.v1.SetMemberRoleResponse
+	46, // 83: prova.v1.AccessService.UpdateTeam:output_type -> prova.v1.UpdateTeamResponse
+	49, // 84: prova.v1.AccessService.GetJoinLink:output_type -> prova.v1.GetJoinLinkResponse
+	51, // 85: prova.v1.AccessService.SetJoinLink:output_type -> prova.v1.SetJoinLinkResponse
+	54, // 86: prova.v1.AccessService.ListTrustedIssuers:output_type -> prova.v1.ListTrustedIssuersResponse
+	56, // 87: prova.v1.AccessService.AddTrustedIssuer:output_type -> prova.v1.AddTrustedIssuerResponse
+	58, // 88: prova.v1.AccessService.RemoveTrustedIssuer:output_type -> prova.v1.RemoveTrustedIssuerResponse
+	61, // 89: prova.v1.AccessService.GetMonitoring:output_type -> prova.v1.GetMonitoringResponse
+	63, // 90: prova.v1.AccessService.SetMonitoring:output_type -> prova.v1.SetMonitoringResponse
+	65, // 91: prova.v1.AccessService.DisconnectMonitoring:output_type -> prova.v1.DisconnectMonitoringResponse
+	65, // [65:92] is the sub-list for method output_type
+	38, // [38:65] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_access_proto_init() }

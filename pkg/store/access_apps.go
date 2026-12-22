@@ -51,15 +51,18 @@ type AppMember struct {
 	UserID      uuid.UUID
 	Email, Name string
 	Role        string
+	Source      string // AppRoleManual or AppRoleProvider
 }
 
 // AppRole returns the person's role on the team's app called name (case-insensitive):
 // AppEditor for apps that are not restricted (and for a name no app has), the member's
-// role on a restricted app, or "" when the person is not a member of it.
+// role on a restricted app (the higher one when they have a role from Prova and one from
+// the identity provider), or "" when the person is not a member of it.
 func (s *Store) AppRole(ctx context.Context, org uuid.UUID, name string, user uuid.UUID) (string, error) {
 	var restricted bool
 	var role *string
-	err := s.PG.QueryRow(ctx, `SELECT a.restricted, (SELECT m.role FROM app_members m WHERE m.app_id = a.id AND m.user_id = $3)
+	err := s.PG.QueryRow(ctx, `SELECT a.restricted, (SELECT m.role FROM app_members m WHERE m.app_id = a.id AND m.user_id = $3
+			ORDER BY m.role = 'editor' DESC LIMIT 1)
 		FROM apps a WHERE a.org_id = $1 AND lower(a.name) = lower($2)`, org, name, user).Scan(&restricted, &role)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -74,22 +77,25 @@ func (s *Store) AppRole(ctx context.Context, org uuid.UUID, name string, user uu
 	return "", nil
 }
 
-// AppMembers returns the members of an app, by name.
+// AppMembers returns the members of an app, by name: one entry per source for a person with
+// a role from Prova and one from the identity provider.
 func (s *Store) AppMembers(ctx context.Context, org, app uuid.UUID) ([]AppMember, error) {
-	rows, err := s.PG.Query(ctx, `SELECT u.id, u.email, u.name, m.role FROM app_members m JOIN apps a ON a.id = m.app_id JOIN users u ON u.id = m.user_id
-		WHERE a.org_id = $1 AND a.id = $2 ORDER BY lower(u.name), u.email`, org, app)
+	rows, err := s.PG.Query(ctx, `SELECT u.id, u.email, u.name, m.role, m.source FROM app_members m JOIN apps a ON a.id = m.app_id JOIN users u ON u.id = m.user_id
+		WHERE a.org_id = $1 AND a.id = $2 ORDER BY lower(u.name), u.email, u.id, m.source`, org, app)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (AppMember, error) {
 		var m AppMember
-		return m, r.Scan(&m.UserID, &m.Email, &m.Name, &m.Role)
+		return m, r.Scan(&m.UserID, &m.Email, &m.Name, &m.Role, &m.Source)
 	})
 }
 
-// SetAppAccess sets whether an app is restricted and replaces its members. Every member
-// must belong to the team.
-func (s *Store) SetAppAccess(ctx context.Context, org, app uuid.UUID, restricted bool, members []AppMember) error {
+// SetAppAccess sets whether an app is restricted and replaces the members given in Prova.
+// Every member must belong to the team. With keepProvider, roles from the identity provider
+// stay: only sign-in changes them. Without it (the provider does not manage roles, or no
+// longer does) they are replaced too.
+func (s *Store) SetAppAccess(ctx context.Context, org, app uuid.UUID, restricted bool, members []AppMember, keepProvider bool) error {
 	tx, err := s.PG.Begin(ctx)
 	if err != nil {
 		return err
@@ -102,7 +108,7 @@ func (s *Store) SetAppAccess(ctx context.Context, org, app uuid.UUID, restricted
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM app_members WHERE app_id = $1`, app); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM app_members WHERE app_id = $1 AND (source = 'manual' OR NOT $2)`, app, keepProvider); err != nil {
 		return err
 	}
 	for _, m := range members {
@@ -111,7 +117,7 @@ func (s *Store) SetAppAccess(ctx context.Context, org, app uuid.UUID, restricted
 		}
 		tag, err := tx.Exec(ctx, `INSERT INTO app_members (app_id, user_id, role)
 			SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM memberships WHERE org_id = $4 AND user_id = $2)
-			ON CONFLICT (app_id, user_id) DO UPDATE SET role = EXCLUDED.role`, app, m.UserID, m.Role, org)
+			ON CONFLICT (app_id, user_id, source) DO UPDATE SET role = EXCLUDED.role`, app, m.UserID, m.Role, org)
 		if err != nil {
 			return err
 		}

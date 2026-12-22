@@ -4,7 +4,7 @@ Every request resolves to one principal acting in one team.
 
 | Principal | How it signs in | Scopes |
 |---|---|---|
-| **Person** | Browser sign-in with OIDC (Google by default). The first person to sign in becomes owner (team admin); later people need an invitation from an admin or an e-mail domain in `PROVA_ALLOWED_DOMAINS` (ADR 0012). Session cookie `__Host-prova_session`; unsafe requests echo the `prova_csrf` cookie in `X-Prova-CSRF`. | all |
+| **Person** | Browser sign-in with OIDC (Google by default). The first person to sign in becomes owner (team admin); later people need an invitation from an admin or an e-mail domain in `PROVA_ALLOWED_DOMAINS` (ADR 0012), unless [roles come from the provider](#roles-from-the-identity-provider). Session cookie `__Host-prova_session`; unsafe requests echo the `prova_csrf` cookie in `X-Prova-CSRF`. | all |
 | **Agent** (MCP client) | OAuth sign-in from an MCP client (Settings → *Add MCP client*, the default), or a named agent token `prova_agt_…` from the same dialog for CI and headless use. | `proofs:read`, `proofs:write`, `evidence:write` |
 | **CI workload** | A GitHub Actions OIDC token matched against a trust policy (issuer, audience, repositories, ref pattern). | the policy's scopes |
 | **API token** | `prova_tok_…`, optionally limited to repositories, expires (default 90 days). | the token's scopes |
@@ -20,6 +20,80 @@ verified address and one team and lasts 14 days. Removing someone signs them out
 team at once and revokes the MCP clients and API tokens they created. The last admin
 cannot be removed or demoted. Every check runs on the server (`pkg/api/members.go`,
 `store.Admit`).
+
+## Roles from the identity provider
+
+By default Prova keeps its own list of people. With these settings a claim from your OpenID
+Connect provider decides instead who gets in and as what (ADR 0050):
+
+| Setting | Meaning |
+|---|---|
+| `PROVA_OIDC_ROLES_CLAIM` | JSON Pointer to a string or a list of strings, for example `/groups`. Turns it on. In a key, `/` is written `~1` and `~` is written `~0`: `/https:~1~1example.com~1roles`. |
+| `PROVA_OIDC_ROLE_MAP` | JSON list of what each value gives (below). Required with the claim. |
+| `PROVA_OIDC_ROLES_SOURCE` | Where the claim is: `id_token` (default), `userinfo` or `access_token` (a JWT issued to this client). |
+| `PROVA_OIDC_SCOPES` | Scopes to request besides `openid email profile`, separated by spaces or commas. |
+
+```json
+[
+  {"value": "prova-admin",    "team_role": "owner"},
+  {"value": "prova-user",     "team_role": "member"},
+  {"value": "checkout-team",  "team_role": "member", "app": "Checkout", "app_role": "editor"},
+  {"value": "checkout-guest", "team_role": "member", "app": "Checkout", "app_role": "viewer"}
+]
+```
+
+- `team_role` is `owner` (team admin) or `member`. Values match exactly, letter case included.
+  A person without any `team_role` cannot sign in. Invitations, `PROVA_ALLOWED_DOMAINS` and
+  "the first person becomes owner" do not apply.
+- `app` and `app_role` (`viewer` or `editor`) give access to a
+  [restricted application](adr/0018-application-access.md), by its name. They matter only
+  while it is restricted. Applications are not created; an unknown name is logged. When you
+  rename an application, change the map too.
+- The highest matching role wins. People can still be given access to an application in Prova;
+  the higher of the two roles applies.
+- Every sign-in applies the current roles, up and down. **A member who signs in without a team
+  role is removed**, and their MCP clients and API tokens are revoked for good.
+- When the claim cannot be read (wrong type, a failed userinfo request, an access token that
+  does not verify), sign-in is refused and nothing changes; the api log says why. A claim that
+  is *missing* means no roles.
+- Someone's role changes only when they sign in. To cut access at once, also remove them in
+  Settings > People.
+
+**Before you turn it on:** check with your provider's token preview that your own token holds a
+value you map to `owner`. Then review Settings > People: members who no longer sign in, or who
+came from another provider, keep their role until you remove them. `PROVA_ADMIN_TOKEN` keeps
+working if you lock yourself out.
+
+### Example: Keycloak client roles
+
+On the client `prova`, create the roles `prova-admin` and `prova-user` and assign them to
+people or groups. Client roles are in the `resource_access` claim; to have it in the ID token,
+turn on **Add to ID token** in the *client roles* mapper of the client scope `roles`.
+
+```bash
+PROVA_OIDC_ISSUER=https://keycloak.example.com/realms/acme
+PROVA_OIDC_CLIENT_ID=prova
+PROVA_OIDC_ROLES_CLAIM=/resource_access/prova/roles
+PROVA_OIDC_ROLE_MAP='[{"value":"prova-admin","team_role":"owner"},{"value":"prova-user","team_role":"member"}]'
+```
+
+Without changing the mapper, set `PROVA_OIDC_ROLES_SOURCE=access_token` instead.
+
+### Example: Okta groups
+
+In the application's sign-on settings, add a groups claim named `groups` with a filter such as
+*Starts with* `prova-`, so only the groups Prova needs are sent.
+
+```bash
+PROVA_OIDC_ISSUER=https://acme.okta.com
+PROVA_OIDC_CLIENT_ID=0oa1example
+PROVA_OIDC_SCOPES=groups
+PROVA_OIDC_ROLES_CLAIM=/groups
+PROVA_OIDC_ROLE_MAP='[{"value":"prova-admins","team_role":"owner"},{"value":"prova-users","team_role":"member"}]'
+```
+
+Google does not put groups in its tokens. Microsoft Entra ID does not send `email_verified`,
+which Prova requires from every provider, so signing in with it does not work yet.
 
 ## People never act through MCP
 

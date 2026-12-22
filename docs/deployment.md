@@ -71,6 +71,10 @@ The chart runs migrations as a pre-install/pre-upgrade hook and exposes only the
 | `PROVA_OIDC_CLIENT_ID`, `PROVA_OIDC_CLIENT_SECRET` | Browser sign-in (redirect URI `<origin>/auth/callback`) |
 | `PROVA_ALLOWED_DOMAINS` | E-mail domains whose people join without an invitation (empty: admins invite everyone after the first person) |
 
+To take team and application roles from your identity provider instead of inviting people, set
+`PROVA_OIDC_ROLES_CLAIM` and `PROVA_OIDC_ROLE_MAP` ([auth.md](auth.md#roles-from-the-identity-provider)).
+A mistake in them stops the api at startup with a message that names the setting.
+
 Without sign-in and without `PROVA_ADMIN_TOKEN` the api only starts on localhost.
 
 `PROVA_EVIDENCE_EMBEDS=false` turns off embed links (ADR 0016): long-lived links to

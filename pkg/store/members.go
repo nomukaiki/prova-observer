@@ -65,12 +65,7 @@ func (s *Store) Admit(ctx context.Context, org uuid.UUID, u User, a Admission) (
 	if _, err := tx.Exec(ctx, `SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE`, org); err != nil {
 		return u, "", err
 	}
-	err = tx.QueryRow(ctx, `INSERT INTO users (id, oidc_issuer, oidc_subject, email, email_verified, name, avatar_url, last_login_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, now())
-		ON CONFLICT (oidc_issuer, oidc_subject) DO UPDATE SET email = EXCLUDED.email, email_verified = EXCLUDED.email_verified,
-			name = EXCLUDED.name, avatar_url = EXCLUDED.avatar_url, last_login_at = now()
-		RETURNING id`, newID(), u.Issuer, u.Subject, u.Email, u.EmailVerified, u.Name, u.AvatarURL).Scan(&u.ID)
-	if err != nil {
+	if u.ID, err = upsertSignIn(ctx, tx, u); err != nil {
 		return u, "", err
 	}
 	var role string
@@ -115,6 +110,17 @@ func (s *Store) Admit(ctx context.Context, org uuid.UUID, u User, a Admission) (
 	return u, role, tx.Commit(ctx)
 }
 
+// upsertSignIn stores the person who is signing in and returns their id.
+func upsertSignIn(ctx context.Context, tx pgx.Tx, u User) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := tx.QueryRow(ctx, `INSERT INTO users (id, oidc_issuer, oidc_subject, email, email_verified, name, avatar_url, last_login_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+		ON CONFLICT (oidc_issuer, oidc_subject) DO UPDATE SET email = EXCLUDED.email, email_verified = EXCLUDED.email_verified,
+			name = EXCLUDED.name, avatar_url = EXCLUDED.avatar_url, last_login_at = now()
+		RETURNING id`, newID(), u.Issuer, u.Subject, u.Email, u.EmailVerified, u.Name, u.AvatarURL).Scan(&id)
+	return id, err
+}
+
 // Member is a person in a team.
 type Member struct {
 	UserID    uuid.UUID
@@ -124,11 +130,14 @@ type Member struct {
 	Role      string
 	JoinedAt  time.Time
 	LastLogin *time.Time
+	// RolesConfirmed is when the identity provider last gave the person their role
+	// (AdmitProvider); nil when it was given in Prova.
+	RolesConfirmed *time.Time
 }
 
 // ListMembers returns the team's members, owners first.
 func (s *Store) ListMembers(ctx context.Context, org uuid.UUID) ([]Member, error) {
-	rows, err := s.PG.Query(ctx, `SELECT u.id, u.email, u.name, u.avatar_url, m.role, m.created_at, u.last_login_at
+	rows, err := s.PG.Query(ctx, `SELECT u.id, u.email, u.name, u.avatar_url, m.role, m.created_at, u.last_login_at, m.roles_confirmed_at
 		FROM memberships m JOIN users u ON u.id = m.user_id
 		WHERE m.org_id = $1 ORDER BY m.role = 'owner' DESC, lower(u.email)`, org)
 	if err != nil {
@@ -138,7 +147,7 @@ func (s *Store) ListMembers(ctx context.Context, org uuid.UUID) ([]Member, error
 	var out []Member
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.UserID, &m.Email, &m.Name, &m.AvatarURL, &m.Role, &m.JoinedAt, &m.LastLogin); err != nil {
+		if err := rows.Scan(&m.UserID, &m.Email, &m.Name, &m.AvatarURL, &m.Role, &m.JoinedAt, &m.LastLogin, &m.RolesConfirmed); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -209,6 +218,14 @@ func (s *Store) RemoveMember(ctx context.Context, org, user uuid.UUID) error {
 	if role == RoleOwner && owners <= 1 {
 		return ErrLastOwner
 	}
+	if err := removeMember(ctx, tx, org, user); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// removeMember deletes the membership and every way the person acted in the team, in tx.
+func removeMember(ctx context.Context, tx pgx.Tx, org, user uuid.UUID) error {
 	for _, q := range []string{
 		`DELETE FROM memberships WHERE org_id = $1 AND user_id = $2`,
 		`DELETE FROM sessions WHERE org_id = $1 AND user_id = $2`,
@@ -225,7 +242,7 @@ func (s *Store) RemoveMember(ctx context.Context, org, user uuid.UUID) error {
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 // Invitation is an invitation to join a team, bound to one e-mail address.

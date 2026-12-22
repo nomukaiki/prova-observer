@@ -11,6 +11,8 @@
 //	PROVA_SIGNING_KEY         32+ random bytes (hex or text) signing evidence links
 //	PROVA_ADMIN_TOKEN         operator bearer token
 //	PROVA_OIDC_*              browser sign-in (Google by default)
+//	PROVA_OIDC_ROLES_CLAIM, PROVA_OIDC_ROLES_SOURCE, PROVA_OIDC_ROLE_MAP, PROVA_OIDC_SCOPES
+//	                          roles from the identity provider (docs/auth.md, ADR 0050)
 //	PROVA_MCP_CLIENT_SECRET   shared with the MCP server for token exchange
 //	PROVA_MCP_UPSTREAM        MCP server address (default http://localhost:8081)
 //	PROVA_STORAGE             local (default) or gcs
@@ -92,12 +94,20 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 
 	adminToken := os.Getenv("PROVA_ADMIN_TOKEN")
+	roles, err := auth.ParseRoles(os.Getenv("PROVA_OIDC_ROLES_CLAIM"), os.Getenv("PROVA_OIDC_ROLES_SOURCE"), os.Getenv("PROVA_OIDC_ROLE_MAP"))
+	if err != nil {
+		return fmt.Errorf("sign-in: %w", err)
+	}
+	if roles != nil && os.Getenv("PROVA_OIDC_CLIENT_ID") == "" {
+		return errors.New("sign-in: PROVA_OIDC_ROLES_CLAIM needs sign-in: set PROVA_OIDC_CLIENT_ID and PROVA_OIDC_CLIENT_SECRET")
+	}
 	var sessions *auth.Sessions
 	if id := os.Getenv("PROVA_OIDC_CLIENT_ID"); id != "" {
 		sessions, err = auth.NewSessions(ctx, auth.SessionsOptions{
 			Store: st, PublicURL: publicURL, Issuer: os.Getenv("PROVA_OIDC_ISSUER"), ClientID: id,
 			ClientSecret: os.Getenv("PROVA_OIDC_CLIENT_SECRET"), AllowedDomains: list(os.Getenv("PROVA_ALLOWED_DOMAINS")),
 			OrgID: orgID, TTL: config.Duration("PROVA_SESSION_TTL", 0), Log: log,
+			Scopes: strings.FieldsFunc(os.Getenv("PROVA_OIDC_SCOPES"), func(r rune) bool { return r == ' ' || r == ',' }), Roles: roles,
 		})
 		if err != nil {
 			return fmt.Errorf("sign-in: %w", err)
@@ -178,7 +188,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	log.Info("starting", "version", buildinfo.Version, "public_url", publicURL, "team", org.Name, "sign_in", sessions != nil, "github_app", gh != nil, "slack", sl != nil)
+	log.Info("starting", "version", buildinfo.Version, "public_url", publicURL, "team", org.Name, "sign_in", sessions != nil, "provider_roles", sessions.ManagesRoles(), "github_app", gh != nil, "slack", sl != nil)
 	return httpserver.Run(ctx, config.String("PROVA_ADDR", ":8080"), h, func(ctx context.Context) error { return pg.Ping(ctx) })
 }
 

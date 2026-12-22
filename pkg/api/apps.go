@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -91,7 +92,17 @@ func (s *Server) fullApplication(ctx context.Context, a store.App, repos []store
 			return nil, storeErr(err, "members")
 		}
 		for _, m := range ms {
-			out.Members = append(out.Members, &provav1.ApplicationMember{UserId: m.UserID.String(), Email: m.Email, Name: m.Name, Role: m.Role})
+			x := &provav1.ApplicationMember{UserId: m.UserID.String(), Email: m.Email, Name: m.Name, Role: m.Role}
+			switch {
+			case m.Source == store.AppRoleProvider && s.providerRoles():
+				out.ProviderMembers = append(out.ProviderMembers, x)
+			case len(out.Members) > 0 && out.Members[len(out.Members)-1].UserId == x.UserId:
+				// The provider no longer manages roles, but gave this person one while it did.
+				last := out.Members[len(out.Members)-1]
+				last.Role = store.HigherAppRole(last.Role, x.Role)
+			default:
+				out.Members = append(out.Members, x)
+			}
 		}
 	}
 	return out, nil
@@ -408,6 +419,20 @@ func (s *Server) ConnectRepository(ctx context.Context, req *connect.Request[pro
 	return connect.NewResponse(out), nil
 }
 
+// providerEditor reports whether the identity provider makes the person an editor of the app.
+func (s *Server) providerEditor(ctx context.Context, org, app, user uuid.UUID) (bool, error) {
+	if !s.providerRoles() {
+		return false, nil
+	}
+	ms, err := s.st.AppMembers(ctx, org, app)
+	if err != nil {
+		return false, storeErr(err, "members")
+	}
+	return slices.ContainsFunc(ms, func(m store.AppMember) bool {
+		return m.UserID == user && m.Source == store.AppRoleProvider && m.Role == store.AppEditor
+	}), nil
+}
+
 // SetApplicationAccess implements ApplicationService.
 func (s *Server) SetApplicationAccess(ctx context.Context, req *connect.Request[provav1.SetApplicationAccessRequest]) (*connect.Response[provav1.SetApplicationAccessResponse], error) {
 	m := req.Msg
@@ -440,15 +465,23 @@ func (s *Server) SetApplicationAccess(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	if m.GetRestricted() && rd.Limited() && !seen[rd.UserID] {
-		members = append(members, store.AppMember{UserID: rd.UserID, Role: store.AppEditor})
-	}
-	for i, x := range members {
-		if m.GetRestricted() && rd.Limited() && x.UserID == rd.UserID && x.Role != store.AppEditor {
-			members[i].Role = store.AppEditor
+	// An editor's role from the identity provider already does that; a role given here on
+	// top of it would outlive it.
+	if m.GetRestricted() && rd.Limited() {
+		has, err := s.providerEditor(ctx, p.OrgID, a.ID, rd.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if !has && !seen[rd.UserID] {
+			members = append(members, store.AppMember{UserID: rd.UserID})
+		}
+		for i := range members {
+			if !has && members[i].UserID == rd.UserID {
+				members[i].Role = store.AppEditor
+			}
 		}
 	}
-	if err := s.st.SetAppAccess(ctx, p.OrgID, a.ID, m.GetRestricted(), members); err != nil {
+	if err := s.st.SetAppAccess(ctx, p.OrgID, a.ID, m.GetRestricted(), members, s.providerRoles()); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, invalid("every member must belong to the team")
 		}
