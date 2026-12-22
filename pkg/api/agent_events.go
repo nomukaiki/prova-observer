@@ -154,10 +154,6 @@ func (s *Server) PollEvents(ctx context.Context, req *connect.Request[provav1.Po
 	if err := s.checkSelected(ctx, f); err != nil {
 		return nil, err
 	}
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return nil, err
-	}
 	limit := int(m.GetMaxEvents())
 	if limit <= 0 {
 		limit = 50
@@ -189,7 +185,7 @@ func (s *Server) PollEvents(ctx context.Context, req *connect.Request[provav1.Po
 		if out.StartCursor == "" || truncated {
 			out.StartCursor = events.Cursor(pos)
 		}
-		list, err := s.st.ListEvents(ctx, store.EventQuery{Org: p.OrgID, Agent: p.AgentID, Reader: rd, Name: name, Filter: f, After: pos, To: last, Limit: limit + 1})
+		list, err := s.st.ListEvents(ctx, store.EventQuery{Org: p.OrgID, Agent: p.AgentID, Reader: reader(ctx), Name: name, Filter: f, After: pos, To: last, Limit: limit + 1})
 		if err != nil {
 			return nil, storeErr(err, "events")
 		}

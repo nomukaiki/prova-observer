@@ -1,6 +1,6 @@
 # 0051. Events for MCP clients
 
-Status: Proposed (2026-12-22)
+Status: Accepted (2026-12-22)
 
 ## Context
 An agent that publishes a proof has to call `wait_for_review` again and again to learn the

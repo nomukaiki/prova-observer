@@ -15,7 +15,7 @@ import {
   Link,
 } from "../components/ui";
 import { useLocation } from "../router";
-import { roleChoices, roleValue } from "../roles";
+import { can, roleChoices, roleValue, teamRoleLabel, teamRoles } from "../roles";
 import { SideLayout } from "./Proofs";
 import { AgentReady } from "../components/AgentSetup";
 import { SlackSettings } from "../components/Slack";
@@ -111,6 +111,14 @@ function Agents({ me }: { me: GetMeResponse }) {
             identity and a role: builders publish proofs, reviewers review
             other clients' proofs.
           </p>
+          {!can(me, "publish") && (
+            <p className="muted">
+              A client never does more than the person who adds it. You are a{" "}
+              {teamRoleLabel(me.role).toLowerCase()}, so yours can{" "}
+              {can(me, "review") ? "read, comment and review" : "read and comment"}, but not
+              publish.
+            </p>
+          )}
         </div>
         {active.length > 0 && (
           <button className="button primary" onClick={() => setAdding(true)}>
@@ -126,7 +134,7 @@ function Agents({ me }: { me: GetMeResponse }) {
         // Nothing connected yet: show the ways to add one right here, as if Add MCP
         // client had been pressed.
         <div className="card flush">
-          <ConnectClient mcpUrl={me.mcpUrl} onChange={list.reload} />
+          <ConnectClient mcpUrl={me.mcpUrl} permissions={me.permissions} onChange={list.reload} />
         </div>
       ) : (
         <div className="card flush">
@@ -156,7 +164,7 @@ function Agents({ me }: { me: GetMeResponse }) {
                     {ago(date(a.lastSeenTime)) || "never"}
                   </td>
                   <td className="actions">
-                    {a.source === "token" && (
+                    {a.canEdit && a.source === "token" && (
                       <button
                         className="link"
                         onClick={() => rotate(a.id, a.name)}
@@ -164,12 +172,14 @@ function Agents({ me }: { me: GetMeResponse }) {
                         New token
                       </button>
                     )}
-                    <button
-                      className="link danger"
-                      onClick={() => revoke(a.id, a.name)}
-                    >
-                      Revoke
-                    </button>
+                    {a.canEdit && (
+                      <button
+                        className="link danger"
+                        onClick={() => revoke(a.id, a.name)}
+                      >
+                        Revoke
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -182,6 +192,7 @@ function Agents({ me }: { me: GetMeResponse }) {
       {adding && active.length > 0 && (
         <AddClientDialog
           mcpUrl={me.mcpUrl}
+          permissions={me.permissions}
           onClose={close}
           onCreated={list.reload}
         />
@@ -253,7 +264,7 @@ function TeamDetails({ me }: { me: GetMeResponse }) {
             </>
           )}
           <dt>Your role</dt>
-          <dd>{me.role === "owner" ? "Admin" : "Member"}</dd>
+          <dd>{teamRoleLabel(me.role)}</dd>
         </dl>
         {isAdmin && (
           <a className="button" href={me.teamSettingsUrl}>
@@ -433,7 +444,7 @@ function Team({ me, onSaved }: { me: GetMeResponse; onSaved: () => void }) {
 function Members({ me }: { me: GetMeResponse }) {
   const list = useAsync(() => access.listMembers({}), []);
   const [email, setEmail] = useState("");
-  const [admin, setAdmin] = useState(false);
+  const [role, setRole] = useState("member");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const isAdmin =
@@ -464,10 +475,10 @@ function Members({ me }: { me: GetMeResponse }) {
     run(async () => {
       const res = await access.createInvitation({
         email: to,
-        role: admin ? "owner" : "member",
+        role,
       });
       setEmail("");
-      setAdmin(false);
+      setRole("member");
       if (res.link) setLink({ email: to, url: res.link });
       else
         setNotice(
@@ -485,6 +496,20 @@ function Members({ me }: { me: GetMeResponse }) {
         self ? () => window.location.assign("/") : undefined,
       );
   };
+  // Lowering your own role takes the page's controls away, so it asks first and reloads.
+  const setMember = (id: string, to: string, self: boolean) => {
+    if (
+      self &&
+      !confirm(
+        `Change your own role to ${teamRoleLabel(to)}? Only another admin can change it back.`,
+      )
+    )
+      return;
+    run(
+      () => access.setMemberRole({ userId: id, role: to }),
+      self ? () => window.location.reload() : undefined,
+    );
+  };
   const owners =
     list.data?.members.filter((m) => m.role === "owner").length ?? 0;
   return (
@@ -493,11 +518,23 @@ function Members({ me }: { me: GetMeResponse }) {
         <div>
           <h2>People</h2>
           <p className="muted">
-            Everyone here can see and publish this team's proofs.{" "}
+            Everyone here can see this team's proofs; their role says what else
+            they can do.{" "}
             {fromProvider
               ? "Roles come from your identity provider and are updated each time a person signs in."
-              : `${isAdmin ? "As an admin you" : "Team admins"} invite, remove and promote people.`}
+              : `${isAdmin ? "As an admin you" : "Team admins"} invite and remove people and change their role.`}
           </p>
+          <details className="role-help">
+            <summary>What each role can do</summary>
+            <dl>
+              {teamRoles.map((r) => (
+                <div key={r.value}>
+                  <dt>{r.label}</dt>
+                  <dd>{r.hint}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
         </div>
         {hosted && isAdmin && !me.teamInvitations && (
           <a className="button primary" href={`${me.accountUrl}/invite`}>
@@ -517,14 +554,17 @@ function Members({ me }: { me: GetMeResponse }) {
             required
             maxLength={320}
           />
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={admin}
-              onChange={(e) => setAdmin(e.target.checked)}
-            />{" "}
-            Admin
-          </label>
+          <select
+            aria-label="Role"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          >
+            {teamRoles.map((r) => (
+              <option key={r.value} value={r.value} title={r.hint}>
+                {r.label}
+              </option>
+            ))}
+          </select>
           <button className="button">Invite</button>
         </form>
       )}
@@ -571,7 +611,28 @@ function Members({ me }: { me: GetMeResponse }) {
                         )}
                       </td>
                       <td data-label="Role">
-                        {m.role === "owner" ? "Admin" : "Member"}
+                        {isAdmin && !lastOwner && !fromProvider ? (
+                          <select
+                            className="role-select"
+                            aria-label={`Role of ${m.displayName || m.email}`}
+                            value={m.role}
+                            onChange={(e) =>
+                              setMember(m.userId, e.target.value, self)
+                            }
+                          >
+                            {teamRoles.map((r) => (
+                              <option
+                                key={r.value}
+                                value={r.value}
+                                title={r.hint}
+                              >
+                                {r.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          teamRoleLabel(m.role)
+                        )}
                         {fromProvider && !m.rolesConfirmTime && (
                           <div className="muted small">
                             Given in Prova, checked at next sign-in
@@ -582,21 +643,6 @@ function Members({ me }: { me: GetMeResponse }) {
                         {ago(date(m.lastSignInTime)) || "never"}
                       </td>
                       <td className="actions">
-                        {isAdmin && !lastOwner && !fromProvider && (
-                          <button
-                            className="link"
-                            onClick={() =>
-                              run(() =>
-                                access.setMemberRole({
-                                  userId: m.userId,
-                                  role: m.role === "owner" ? "member" : "owner",
-                                }),
-                              )
-                            }
-                          >
-                            {m.role === "owner" ? "Make member" : "Make admin"}
-                          </button>
-                        )}
                         {(isAdmin || self) && !lastOwner && (
                           <button
                             className="link danger"
@@ -618,7 +664,7 @@ function Members({ me }: { me: GetMeResponse }) {
                       </div>
                     </td>
                     <td data-label="Role">
-                      {i.role === "owner" ? "Admin" : "Member"}{" "}
+                      {teamRoleLabel(i.role)}{" "}
                       {fromProvider ? "(invitation not used)" : "(invited)"}
                     </td>
                     <td className="muted">

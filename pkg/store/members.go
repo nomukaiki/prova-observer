@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,11 +16,29 @@ import (
 // Team membership: who may sign in to a team, invitations and removal
 // (docs/adr/0012-team-membership.md).
 
-// Roles. An owner is a team admin: only owners invite, remove and promote people.
+// Team roles, highest first (ADR 0052; auth.RolePermissions says what each may do). An owner
+// is a team admin: only owners invite, remove and promote people. A person who reviews has
+// TeamReviewer; RoleReviewer is an MCP client's role (agents.go).
 const (
-	RoleOwner  = "owner"
-	RoleMember = "member"
+	RoleOwner    = "owner"
+	RoleMember   = "member"
+	TeamReviewer = "reviewer"
+	TeamViewer   = "viewer"
 )
+
+// TeamRoles are the team roles, lowest first.
+var TeamRoles = []string{TeamViewer, TeamReviewer, RoleMember, RoleOwner}
+
+// ValidTeamRole reports whether role is a team role.
+func ValidTeamRole(role string) bool { return slices.Contains(TeamRoles, role) }
+
+// HigherTeamRole returns the higher of two team roles; "" is lower than any.
+func HigherTeamRole(a, b string) string {
+	if slices.Index(TeamRoles, b) > slices.Index(TeamRoles, a) {
+		return b
+	}
+	return a
+}
 
 // InvitationTTL is how long a team invitation stays open.
 const InvitationTTL = 14 * 24 * time.Hour
@@ -172,7 +191,7 @@ func lockOwners(ctx context.Context, tx pgx.Tx, org uuid.UUID) (int, error) {
 
 // SetMemberRole changes a member's role. Demoting the last owner returns ErrLastOwner.
 func (s *Store) SetMemberRole(ctx context.Context, org, user uuid.UUID, role string) error {
-	if role != RoleOwner && role != RoleMember {
+	if !ValidTeamRole(role) {
 		return errors.New("store: unknown role " + role)
 	}
 	tx, err := s.PG.Begin(ctx)
@@ -262,7 +281,7 @@ func (s *Store) CreateInvitation(ctx context.Context, org, inviter uuid.UUID, em
 	if err != nil {
 		return Invitation{}, err
 	}
-	if role != RoleOwner && role != RoleMember {
+	if !ValidTeamRole(role) {
 		return Invitation{}, errors.New("store: unknown role " + role)
 	}
 	tx, err := s.PG.Begin(ctx)

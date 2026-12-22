@@ -52,10 +52,7 @@ func toApplication(a store.App, repos []store.Repository) *provav1.Application {
 
 func (s *Server) loadApp(ctx context.Context, ref string) (store.App, []store.Repository, error) {
 	p := principal(ctx)
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return store.App{}, nil, err
-	}
+	rd := reader(ctx)
 	a, err := s.st.GetApp(ctx, p.OrgID, strings.TrimSpace(ref), viewer(p), rd)
 	if err != nil {
 		return a, nil, storeErr(err, "application")
@@ -129,10 +126,7 @@ func appStoreErr(err error) error {
 // ListApplications implements ApplicationService.
 func (s *Server) ListApplications(ctx context.Context, _ *connect.Request[provav1.ListApplicationsRequest]) (*connect.Response[provav1.ListApplicationsResponse], error) {
 	p := principal(ctx)
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return nil, err
-	}
+	rd := reader(ctx)
 	apps, err := s.st.ListApps(ctx, p.OrgID, viewer(p), rd)
 	if err != nil {
 		return nil, storeErr(err, "applications")
@@ -461,10 +455,7 @@ func (s *Server) SetApplicationAccess(ctx context.Context, req *connect.Request[
 		}
 	}
 	// A person who restricts an app they only see as a member keeps editing it.
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return nil, err
-	}
+	rd := reader(ctx)
 	// An editor's role from the identity provider already does that; a role given here on
 	// top of it would outlive it.
 	if m.GetRestricted() && rd.Limited() {

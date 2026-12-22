@@ -105,6 +105,8 @@ message Comment {
   // (ADR 0044).
   string lane_id = 20;
   string criterion = 21;
+  // Threads only: whether the caller may resolve or reopen it.
+  bool can_resolve = 22;
 }
 
 // Request of CommentService.ListComments.

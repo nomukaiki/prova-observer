@@ -45,7 +45,7 @@ service AccessService {
   // they created are revoked. Owners remove anyone; members can only leave themselves. The
   // last owner cannot be removed.
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {}
-  // Makes a person an owner (admin) or a member. Team owners only; the last owner cannot
+  // Changes a person's team role (ADR 0052). Team owners only; the last owner cannot
   // be demoted.
   rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse) {}
   // Renames the team and, on a deployment that gives each team its own address
@@ -84,7 +84,8 @@ message GetMeResponse {
   string id = 2;
   string display_name = 3;
   string email = 4;
-  // owner or member, for people.
+  // The person's team role: owner, member, reviewer or viewer. For agents and API tokens, the
+  // role of the person they act for; empty when there is none.
   string role = 5;
   string team_id = 6;
   string team_name = 7;
@@ -118,6 +119,10 @@ message GetMeResponse {
   // glance which team they are in. Set by a distribution that lets admins upload one; empty:
   // none.
   string team_icon_url = 19;
+  // What the caller's team role allows (ADR 0052): read, comment, review, publish, apps,
+  // clients, all_clients, ci, team. An agent or API token never exceeds the person it acts
+  // for; its scopes and roles limit it further, and so does access to each application.
+  repeated string permissions = 20;
 }
 
 // What a distribution adds to the menu under the person's name.
@@ -136,7 +141,7 @@ message AccountMenuTeam {
   // Where the team opens.
   string url = 2;
   bool current = 3;
-  // owner or member.
+  // owner, member, reviewer or viewer.
   string role = 4;
 }
 
@@ -171,7 +176,8 @@ message Agent {
   // What the client may do: "builder" (create proofs and evidence) and/or "reviewer"
   // (review proofs other clients created) (ADR 0043).
   repeated string roles = 9;
-  // Whether the caller may change roles (SetAgentRoles): its sponsor or a team owner.
+  // Whether the caller may change its roles, make a new token or revoke it: its sponsor or a
+  // team owner.
   bool can_edit = 10;
 }
 
@@ -345,7 +351,7 @@ message Member {
   string email = 2;
   string display_name = 3;
   string avatar_url = 4;
-  // owner (team admin) or member.
+  // owner (team admin), member, reviewer or viewer (ADR 0052).
   string role = 5;
   google.protobuf.Timestamp join_time = 6;
   google.protobuf.Timestamp last_sign_in_time = 7;
@@ -358,7 +364,7 @@ message Member {
 message Invitation {
   string id = 1;
   string email = 2;
-  // owner or member: the role the person gets when they join.
+  // owner, member, reviewer or viewer: the role the person gets when they join.
   string role = 3;
   // E-mail address of the person who sent it.
   string invited_by = 4;
@@ -381,7 +387,7 @@ message ListMembersResponse {
 // Request of AccessService.CreateInvitation.
 message CreateInvitationRequest {
   string email = 1;
-  // owner or member (default member).
+  // owner, member, reviewer or viewer (default member).
   string role = 2;
 }
 
@@ -412,7 +418,7 @@ message RemoveMemberResponse {}
 // Request of AccessService.SetMemberRole.
 message SetMemberRoleRequest {
   string user_id = 1;
-  // owner or member.
+  // owner, member, reviewer or viewer.
   string role = 2;
 }
 

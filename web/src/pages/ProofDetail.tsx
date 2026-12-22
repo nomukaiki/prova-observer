@@ -1,3 +1,4 @@
+import { can } from "../roles";
 import { proofs, comments, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { keepEvidenceUrls } from "../stableUrls";
@@ -57,6 +58,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const threads = thread.data?.comments ?? [];
   // Opening a proof marks it viewed for this person.
   const person = me.kind === "user" || me.kind === "operator";
+  const canReview = person && can(me, "review");
+  const canPublish = person && can(me, "publish");
   const admin = me.kind === "operator" || (me.kind === "user" && me.role === "owner");
   const loaded = res.data?.proof;
   useEffect(() => {
@@ -135,7 +138,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
     <ActionBar
       where={where}
       p={p}
-      person={person}
+      canReview={canReview}
+      canPublish={canPublish}
       trashed={trashed}
       onAction={setAction}
       onAsk={(v) => ((actedAtEnd.current = where === "bottom"), setAsking(v))}
@@ -163,7 +167,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
       {/* Page header (Atlassian page header pattern): where the proof lives, its title, the
           few labels that say where it stands, then its actions. Everything else waits in
           the Details tab. */}
-      <ProofApp p={p} me={me} canAssign={person && !trashed} onChange={res.reload} />
+      <ProofApp p={p} me={me} canAssign={canPublish && !trashed} onChange={res.reload} />
       {/* A replaced proof says so before anything else on the page, so nobody reviews it by
           mistake (ADR 0047). */}
       <ReplacedBanner p={p} />
@@ -213,8 +217,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
         </div>
         {bar("top")}
         <ReviewBanner p={p} />
-        <ProofLanes p={p} canReview={person && !trashed} onChange={res.reload} />
-        {handoff && <AgentBox p={p} openComments={openCount} admin={admin} onChange={res.reload} />}
+        <ProofLanes p={p} canReview={canReview && !trashed} onChange={res.reload} />
+        {handoff && <AgentBox p={p} openComments={openCount} admin={admin} canPost={canReview} onChange={res.reload} />}
       </header>
 
       {isSensitive(p.sensitivity) && p.evidence.length > 0 && (
@@ -345,7 +349,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
           {p.review && !trashed && (
             <section className="end-status" aria-label="Review outcome">
               <ReviewBanner p={p} />
-              {handoff && <AgentBox p={p} openComments={openCount} admin={admin} onChange={res.reload} />}
+              {handoff && <AgentBox p={p} openComments={openCount} admin={admin} canPost={canReview} onChange={res.reload} />}
             </section>
           )}
         </>
@@ -520,7 +524,8 @@ function Details({ p }: { p: Proof }) {
 function ActionBar({
   where,
   p,
-  person,
+  canReview,
+  canPublish,
   trashed,
   onAction,
   onAsk,
@@ -529,16 +534,20 @@ function ActionBar({
 }: {
   where: "top" | "bottom";
   p: Proof;
-  person: boolean;
+  canReview: boolean;
+  canPublish: boolean;
   trashed: boolean;
   onAction: (a: "move" | "delete" | "purge") => void;
   onAsk: (v: ReviewVerdict) => void;
   onRestore: () => void;
   onChange: () => void;
 }) {
+  // A viewer has nothing to do here, so show no empty bar; a review's outcome still shows.
+  const reviewed = !!p.review && p.review.verdict !== ReviewVerdict.UNSPECIFIED;
+  if (trashed ? !p.canDelete : !(canReview || canPublish || p.canDelete || reviewed)) return null;
   return (
     <div className={`action-bar ${where}`} role="toolbar" aria-label={where === "top" ? "Proof actions" : "Proof actions (end of proof)"}>
-      {!trashed ? <ReviewButtons p={p} canReview={person} onAsk={onAsk} onChange={onChange} /> : <div />}
+      {!trashed ? <ReviewButtons p={p} canReview={canReview} onAsk={onAsk} onChange={onChange} /> : <div />}
       <div className="action-bar-right">
         {trashed ? (
           p.canDelete && (
@@ -552,7 +561,7 @@ function ActionBar({
             </>
           )
         ) : (
-          <MoreMenu p={p} person={person} onAction={onAction} onChange={onChange} />
+          (canReview || canPublish || p.canDelete) && <MoreMenu p={p} canClose={canReview} canMove={canPublish} onAction={onAction} onChange={onChange} />
         )}
       </div>
     </div>
@@ -560,7 +569,7 @@ function ActionBar({
 }
 
 /** Close or Reopen, Move and Delete behind one "…" button. */
-function MoreMenu({ p, person, onAction, onChange }: { p: Proof; person: boolean; onAction: (a: "move" | "delete") => void; onChange: () => void }) {
+function MoreMenu({ p, canClose, canMove, onAction, onChange }: { p: Proof; canClose: boolean; canMove: boolean; onAction: (a: "move" | "delete") => void; onChange: () => void }) {
   const { open, setOpen, ref } = useMenu();
   const closed = !!p.closeTime;
   const toggleClosed = async () => {
@@ -587,8 +596,8 @@ function MoreMenu({ p, person, onAction, onChange }: { p: Proof; person: boolean
       </button>
       {open && (
         <div className="more-pop" role="menu" aria-label="More actions">
-          {person && item(closed ? "Reopen" : "Close proof", closed ? "Back to the inbox" : "Move it to Closed, whatever its review", toggleClosed, <CloseIcon />)}
-          {item(p.app ? "Move to another app…" : "Add to an app…", "Change the application this proof belongs to", () => onAction("move"), <MoveIcon />)}
+          {canClose && item(closed ? "Reopen" : "Close proof", closed ? "Back to the inbox" : "Move it to Closed, whatever its review", toggleClosed, <CloseIcon />)}
+          {canMove && item(p.app ? "Move to another app…" : "Add to an app…", "Change the application this proof belongs to", () => onAction("move"), <MoveIcon />)}
           {p.canDelete && item("Delete…", "Move it to Deleted for 30 days", () => onAction("delete"), <TrashIcon />, "danger")}
         </div>
       )}

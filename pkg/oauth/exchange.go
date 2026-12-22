@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/nomukaiki/prova-observer/pkg/auth"
 	"github.com/nomukaiki/prova-observer/pkg/store"
 	"github.com/nomukaiki/prova-observer/pkg/tokens"
 )
@@ -124,7 +125,21 @@ func (s *Server) subjectGrant(ctx context.Context, token string) (*Grant, error)
 	} else if err != nil {
 		return nil, err
 	}
-	g.Roles = a.Roles
+	var teamRole string
+	if a.SponsorUserID != uuid.Nil {
+		if teamRole, err = s.o.Data.Role(ctx, a.OrgID, a.SponsorUserID); err != nil {
+			return nil, err
+		}
+	}
+	// Only the roles its person may give it (ADR 0052): a viewer's client lists no tools that
+	// publish. Never nil, which would mean "unknown".
+	p := &auth.Principal{Kind: auth.KindAgent, UserID: a.SponsorUserID, Role: teamRole}
+	g.Roles = []string{}
+	for _, r := range a.Roles {
+		if (r == store.RoleBuilder && p.Has(auth.PermPublish)) || (r == store.RoleReviewer && p.Has(auth.PermReview)) {
+			g.Roles = append(g.Roles, r)
+		}
+	}
 	return g, nil
 }
 

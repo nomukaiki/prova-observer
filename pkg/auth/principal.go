@@ -43,13 +43,16 @@ type Principal struct {
 	Kind  Kind
 	ID    string // user, agent, token or policy id; "operator"
 	OrgID uuid.UUID
-	// UserID is the person (for agents: the sponsor).
+	// UserID is the person (for agents: the sponsor; for API tokens: who created it);
+	// uuid.Nil when there is none.
 	UserID  uuid.UUID
 	AgentID uuid.UUID
 	Name    string
 	Email   string
-	Role    string // owner or member, for people
-	Scopes  []string
+	// Role is the team role of the person UserID (ADR 0052), also for agents and API tokens,
+	// which never do more than their person (Has).
+	Role   string
+	Scopes []string
 	// Repositories limits writes to these "owner/name" repositories; nil means all.
 	Repositories []string
 	// SessionCSRF is the CSRF token of a browser session (empty for bearer tokens).

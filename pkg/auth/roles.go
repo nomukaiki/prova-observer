@@ -90,8 +90,8 @@ func (o *RolesOptions) check() error {
 		switch {
 		case g.Value == "":
 			return bad("value is required")
-		case g.TeamRole != "" && g.TeamRole != store.RoleOwner && g.TeamRole != store.RoleMember:
-			return bad("team_role must be owner or member")
+		case g.TeamRole != "" && !store.ValidTeamRole(g.TeamRole):
+			return bad("team_role must be owner, member, reviewer or viewer")
 		case (g.App == "") != (g.AppRole == ""):
 			return bad("app and app_role go together")
 		case g.App != strings.TrimSpace(g.App):
@@ -131,9 +131,7 @@ func (o *RolesOptions) roles(values []string) store.ProviderRoles {
 		if !has[g.Value] {
 			continue
 		}
-		if g.TeamRole != "" && out.TeamRole != store.RoleOwner {
-			out.TeamRole = g.TeamRole
-		}
+		out.TeamRole = store.HigherTeamRole(out.TeamRole, g.TeamRole)
 		if g.App != "" {
 			out.Apps[g.App] = store.HigherAppRole(out.Apps[g.App], g.AppRole)
 		}

@@ -145,7 +145,7 @@ func (s *Server) slackScope(ctx context.Context, appRef string) (slackScope, err
 	if err != nil {
 		return slackScope{}, err
 	}
-	return slackScope{app: a, canManage: role == store.AppEditor}, nil
+	return slackScope{app: a, canManage: role == store.AppEditor && principal(ctx).Has(auth.PermApps)}, nil
 }
 
 func (s *Server) slackOff() error {
@@ -217,10 +217,7 @@ func (s *Server) GetSlackSettings(ctx context.Context, req *connect.Request[prov
 		ConnectTime: timestamppb.New(ws.CreatedAt)}
 	if sc.app.ID == uuid.Nil {
 		// The overview: every application the caller can see, read-only.
-		rd, err := s.reader(ctx)
-		if err != nil {
-			return nil, err
-		}
+		rd := reader(ctx)
 		apps, err := s.st.ListApps(ctx, p.OrgID, viewer(p), rd)
 		if err != nil {
 			return nil, storeErr(err, "applications")

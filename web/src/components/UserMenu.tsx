@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
-
-function roleLabel(role: string): string {
-  return role === "owner" ? "Admin" : role === "member" ? "Member" : "";
-}
+import { teamRoleLabel } from "../roles";
 
 function Tick() {
   return (
@@ -71,7 +68,7 @@ export function UserMenu({ me, onSignOut }: { me: GetMeResponse; onSignOut?: () 
               {teams.map((t) => (
                 <a key={t.url} role="menuitem" href={t.url} className={t.current ? "current" : ""} aria-current={t.current || undefined}>
                   <span>{t.name}</span>
-                  {t.current ? <Tick /> : <span className="muted small">{roleLabel(t.role)}</span>}
+                  {t.current ? <Tick /> : <span className="muted small">{teamRoleLabel(t.role)}</span>}
                 </a>
               ))}
             </>

@@ -1261,3 +1261,11 @@ a.pill.blocker-pill { text-decoration: none; }
 .github-firewall { margin-top: 0.5rem; }
 /* Copy prompt fallback when the browser refuses the clipboard: the text, selected. */
 .copy-by-hand { width: 100%; box-sizing: border-box; font-family: var(--mono, ui-monospace, monospace); font-size: 0.85rem; }
+
+/* What each team role can do, folded under the People heading. */
+.role-help summary { cursor: pointer; color: var(--accent-ink); width: max-content; }
+.role-help dl { margin: 0.5rem 0 0.25rem; display: grid; gap: 0.3rem; }
+.role-help dl > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); }
+.role-help dt { font-weight: 600; }
+.role-help dd { margin: 0; color: var(--muted); }
+.role-help { margin-top: 0.35rem; }

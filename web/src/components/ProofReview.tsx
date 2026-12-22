@@ -177,7 +177,7 @@ export function agentBoxNeeded(p: Proof, openComments: number): boolean {
 
 /** What the prompt for the coding agent carries (the review, the open comments, what to do
  *  next), with the prompt itself and a button to copy it. */
-export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proof; openComments: number; admin?: boolean; onChange?: () => void }) {
+export function AgentBox({ p, openComments, admin = false, canPost, onChange }: { p: Proof; openComments: number; admin?: boolean; canPost: boolean; onChange?: () => void }) {
   const r = p.review;
   const back = sentBack(p);
   const approved = r?.verdict === ReviewVerdict.APPROVED;
@@ -243,7 +243,7 @@ export function AgentBox({ p, openComments, admin = false, onChange }: { p: Proo
                     <>
                       <CommentPreview md={p.handoff.comment} />
                       <div className="agent-box-actions">
-                        <PostHandoffButton p={p} admin={admin} onChange={onChange} />
+                        {canPost && <PostHandoffButton p={p} admin={admin} onChange={onChange} />}
                       </div>
                     </>
                   ) : null}

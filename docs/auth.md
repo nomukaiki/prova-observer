@@ -15,11 +15,29 @@ Agents never get `admin`: they cannot create tokens or manage the team.
 ## People and admins
 
 Settings → People lists the team. Admins (role `owner`) invite people by e-mail address,
-remove them and make others admins; members can only leave. An invitation is for one
+remove them and set their [role](#what-each-role-can-do); everyone else can only leave. An invitation is for one
 verified address and one team and lasts 14 days. Removing someone signs them out of the
 team at once and revokes the MCP clients and API tokens they created. The last admin
 cannot be removed or demoted. Every check runs on the server (`pkg/api/members.go`,
 `store.Admit`).
+
+## What each role can do
+
+| | Viewer | Reviewer | Member | Admin (`owner`) |
+|---|---|---|---|---|
+| Read proofs, applications and settings; comment | yes | yes | yes | yes |
+| Connect their own MCP clients, create their own API tokens | yes | yes | yes | yes |
+| Approve, reject and close proofs; resolve any thread | | yes | yes | yes |
+| Publish and change proofs and evidence | | | yes | yes |
+| Set up applications, review lanes and their Slack messages | | | yes | yes |
+| Manage everyone's MCP clients and API tokens | | | | yes |
+| Manage CI trust policies | | | | yes |
+| Manage people, team settings and integrations | | | | yes |
+
+An MCP client or API token never does more than the person behind it, whatever its own roles
+and scopes: a viewer's client reads and comments. A change of role applies to them at once. On
+a [restricted application](adr/0018-application-access.md) a person needs both the team role and
+the application role (ADR 0052).
 
 ## Roles from the identity provider
 
@@ -42,7 +60,7 @@ Connect provider decides instead who gets in and as what (ADR 0050):
 ]
 ```
 
-- `team_role` is `owner` (team admin) or `member`. Values match exactly, letter case included.
+- `team_role` is `owner` (team admin), `member`, `reviewer` or `viewer`. Values match exactly, letter case included.
   A person without any `team_role` cannot sign in. Invitations, `PROVA_ALLOWED_DOMAINS` and
   "the first person becomes owner" do not apply.
 - `app` and `app_role` (`viewer` or `editor`) give access to a
@@ -164,7 +182,7 @@ twice or for people outside the team are refused.
 
 ## CI with GitHub Actions
 
-Create a trust policy with `AccessService.CreateTrustPolicy` for the repositories (and
+As a team admin, create a trust policy with `AccessService.CreateTrustPolicy` for the repositories (and
 optionally a ref pattern such as `refs/heads/main`); the web UI no longer offers it
 (ADR 0035). The workflow requests an OIDC token with
 `permissions: id-token: write` and audience `PROVA_PUBLIC_URL`; `prova login --github-oidc`

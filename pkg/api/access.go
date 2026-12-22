@@ -23,7 +23,7 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[provav1.GetMeRequ
 	p := principal(ctx)
 	origin := s.publicURL(ctx)
 	out := &provav1.GetMeResponse{
-		Kind: string(p.Kind), Id: p.ID, DisplayName: p.Name, Email: p.Email, Role: p.Role,
+		Kind: string(p.Kind), Id: p.ID, DisplayName: p.Name, Email: p.Email, Role: p.Role, Permissions: p.Permissions(),
 		TeamId: p.OrgID.String(), Scopes: p.Scopes, PublicUrl: origin, McpUrl: origin + "/mcp",
 		AccountUrl: s.o.AccountURL, Version: buildinfo.Version,
 	}
@@ -54,16 +54,26 @@ func toAgent(p *auth.Principal, a store.Agent) *provav1.Agent {
 	}
 }
 
-// canEditAgent reports whether p may change an agent's roles: the person who sponsors it,
-// a team owner or the operator (ADR 0043).
+// canEditAgent reports whether p may change an agent's roles and credentials: the person who sponsors it,
+// a team admin or the operator (ADR 0043, 0052).
 func canEditAgent(p *auth.Principal, a store.Agent) bool {
 	if p == nil || !p.Can(auth.ScopeAdmin) {
 		return false
 	}
-	if p.Kind == auth.KindOperator || p.Role == store.RoleOwner {
-		return true
+	return p.Has(auth.PermAllClients) || (p.Kind == auth.KindUser && p.UserID != uuid.Nil && a.SponsorUserID == p.UserID)
+}
+
+// editableAgent loads an agent whose credentials the caller may change (canEditAgent).
+func (s *Server) editableAgent(ctx context.Context, id uuid.UUID) (store.Agent, error) {
+	p := principal(ctx)
+	a, err := s.st.GetAgent(ctx, p.OrgID, id)
+	if err != nil {
+		return a, storeErr(err, "agent")
 	}
-	return p.Kind == auth.KindUser && p.UserID != uuid.Nil && a.SponsorUserID == p.UserID
+	if !canEditAgent(p, a) {
+		return a, connect.NewError(connect.CodePermissionDenied, errors.New("only the person who connected this MCP client or a team admin can change it"))
+	}
+	return a, nil
 }
 
 // agentRoles checks roles for an agent: "builder" and/or "reviewer", each once, in that
@@ -168,6 +178,10 @@ func (s *Server) RotateAgentToken(ctx context.Context, req *connect.Request[prov
 	if err != nil {
 		return nil, err
 	}
+	a, err := s.editableAgent(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	tok, err := tokens.New(tokens.Agent)
 	if err != nil {
 		return nil, storeErr(err, "agent")
@@ -176,11 +190,7 @@ func (s *Server) RotateAgentToken(ctx context.Context, req *connect.Request[prov
 		return nil, storeErr(err, "agent")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "agent.rotate", id.String(), nil)
-	var name string
-	if a, err := s.st.GetAgent(ctx, p.OrgID, id); err == nil {
-		name = a.Name
-	}
-	return connect.NewResponse(&provav1.RotateAgentTokenResponse{Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, setup.ClientFromName(name), true)}), nil
+	return connect.NewResponse(&provav1.RotateAgentTokenResponse{Token: tok.String(), SetupPrompt: s.setupPrompt(ctx, setup.ClientFromName(a.Name), true)}), nil
 }
 
 // RevokeAgent implements AccessService.
@@ -188,6 +198,9 @@ func (s *Server) RevokeAgent(ctx context.Context, req *connect.Request[provav1.R
 	p := principal(ctx)
 	id, err := parseID("id", req.Msg.GetId())
 	if err != nil {
+		return nil, err
+	}
+	if _, err := s.editableAgent(ctx, id); err != nil {
 		return nil, err
 	}
 	if err := s.st.RevokeAgent(ctx, p.OrgID, id); err != nil {
@@ -212,15 +225,12 @@ func (s *Server) SetAgentRoles(ctx context.Context, req *connect.Request[provav1
 	if err != nil {
 		return nil, err
 	}
-	a, err := s.st.GetAgent(ctx, p.OrgID, id)
+	a, err := s.editableAgent(ctx, id)
 	if err != nil {
-		return nil, storeErr(err, "agent")
+		return nil, err
 	}
 	if a.RevokedAt != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this MCP client was revoked"))
-	}
-	if !canEditAgent(p, a) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the person who connected this MCP client or a team admin can change its roles"))
 	}
 	if err := s.st.SetAgentRoles(ctx, p.OrgID, id, roles); err != nil {
 		return nil, storeErr(err, "agent")
@@ -313,6 +323,13 @@ func (s *Server) RevokeApiToken(ctx context.Context, req *connect.Request[provav
 	id, err := parseID("id", req.Msg.GetId())
 	if err != nil {
 		return nil, err
+	}
+	t, err := s.st.GetAPIToken(ctx, p.OrgID, id)
+	if err != nil {
+		return nil, storeErr(err, "token")
+	}
+	if !p.Has(auth.PermAllClients) && (p.UserID == uuid.Nil || t.CreatedBy != p.UserID) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the person who created this API token or a team admin can revoke it"))
 	}
 	if err := s.st.RevokeAPIToken(ctx, p.OrgID, id); err != nil {
 		return nil, storeErr(err, "token")
