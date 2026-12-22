@@ -25,7 +25,7 @@ var ErrNoProviderRole = errors.New("no role from the identity provider")
 
 // ProviderRoles is what the identity provider says a person may do.
 type ProviderRoles struct {
-	// TeamRole is RoleOwner, RoleMember or "" (not in the team).
+	// TeamRole is one of TeamRoles, or "" (not in the team).
 	TeamRole string
 	// Apps maps application names to AppViewer or AppEditor.
 	Apps map[string]string
@@ -49,7 +49,7 @@ type ProviderSync struct {
 // audit log in the same transaction.
 func (s *Store) AdmitProvider(ctx context.Context, org uuid.UUID, u User, r ProviderRoles) (User, ProviderSync, error) {
 	var out ProviderSync
-	if r.TeamRole != "" && r.TeamRole != RoleOwner && r.TeamRole != RoleMember {
+	if r.TeamRole != "" && !ValidTeamRole(r.TeamRole) {
 		return u, out, errors.New("store: unknown role " + r.TeamRole)
 	}
 	tx, err := s.PG.Begin(ctx)

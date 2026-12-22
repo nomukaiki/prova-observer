@@ -153,10 +153,7 @@ func (s *Server) ListPullRequests(ctx context.Context, req *connect.Request[prov
 			return nil, invalid("repository must be OWNER/REPO")
 		}
 	}
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return nil, err
-	}
+	rd := reader(ctx)
 	prs, err := s.st.ListPullRequests(ctx, principal(ctx).OrgID, owner, name, req.Msg.GetPageSize(), rd)
 	if err != nil {
 		return nil, storeErr(err, "pull requests")

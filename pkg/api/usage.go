@@ -48,10 +48,7 @@ func (s *Server) GetUsage(ctx context.Context, req *connect.Request[provav1.GetU
 	case days < 7 || days > 400:
 		return nil, invalid("days must be 7 to 400")
 	}
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return nil, err
-	}
+	rd := reader(ctx)
 	f := store.UsageFilter{Reader: rd}
 	if ref := req.Msg.GetApplicationId(); ref != "" {
 		id, err := parseID("application_id", ref)

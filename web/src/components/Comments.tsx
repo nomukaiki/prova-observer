@@ -256,9 +256,11 @@ export function Thread({ t, onChange, active, onSelect, image }: {
           <button type="button" className="link small" onClick={() => { setEditing(""); setReplying(true); }}>
             Reply
           </button>
-          <button type="button" className="link small" disabled={busy} onClick={() => act(() => api.resolveComment({ id: t.id, resolved: !t.resolved }))}>
-            {t.resolved ? "Reopen" : "Resolve"}
-          </button>
+          {t.canResolve && (
+            <button type="button" className="link small" disabled={busy} onClick={() => act(() => api.resolveComment({ id: t.id, resolved: !t.resolved }))}>
+              {t.resolved ? "Reopen" : "Resolve"}
+            </button>
+          )}
           {edit(t)}
           {t.canDelete && (
             <button type="button" className="link small muted-link" disabled={busy} onClick={() => del(t)}>

@@ -18,7 +18,7 @@ import (
 
 // isTeamAdmin reports whether p may invite, remove and promote people in its team.
 func isTeamAdmin(p *auth.Principal) bool {
-	return p.Kind == auth.KindOperator || (p.Kind == auth.KindUser && p.Role == store.RoleOwner)
+	return p.Kind == auth.KindOperator || (p.Kind == auth.KindUser && p.Has(auth.PermTeam))
 }
 
 func needTeamAdmin(p *auth.Principal) error {
@@ -51,14 +51,18 @@ func memberErr(err error, what string) error {
 	return storeErr(err, what)
 }
 
+func errRole() error { return invalid("role must be owner, member, reviewer or viewer") }
+
 func role(r string) (string, error) {
 	switch r {
 	case "", store.RoleMember:
 		return store.RoleMember, nil
 	case store.RoleOwner, "admin":
 		return store.RoleOwner, nil
+	case store.TeamViewer, store.TeamReviewer:
+		return r, nil
 	}
-	return "", invalid("role must be owner or member")
+	return "", errRole()
 }
 
 // ListMembers implements AccessService.
@@ -187,7 +191,7 @@ func (s *Server) SetMemberRole(ctx context.Context, req *connect.Request[provav1
 		return nil, err
 	}
 	if req.Msg.GetRole() == "" {
-		return nil, invalid("role must be owner or member")
+		return nil, errRole()
 	}
 	r, err := role(req.Msg.GetRole())
 	if err != nil {

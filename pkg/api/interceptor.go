@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/nomukaiki/prova-observer/pkg/auth"
+	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
 // procedureScopes maps RPC method names to the scope they need. Methods that are not
@@ -112,6 +113,145 @@ var procedureScopes = map[string]string{
 	"DisconnectSlack":         auth.ScopeAdmin,
 }
 
+// permissionOf maps RPC method names to the permission a person needs for them, and so the
+// agents and API tokens that act for that person (ADR 0052). It comes on top of the scopes
+// above; handlers also check ownership and access to the application. A method that is not
+// listed is closed to every person until it is classified here (a test fails too).
+var permissionOf = map[string]auth.Permission{
+	"GetMe": "",
+
+	"GetProof":                 auth.PermRead,
+	"GetDeletedProof":          auth.PermRead,
+	"ListProofs":               auth.PermRead,
+	"SetProofsViewed":          auth.PermRead,
+	"GetEvidence":              auth.PermRead,
+	"GetUpload":                auth.PermRead,
+	"ListRepositories":         auth.PermRead,
+	"ListApps":                 auth.PermRead,
+	"GetPullRequest":           auth.PermRead,
+	"ListPullRequests":         auth.PermRead,
+	"GetGitHubApp":             auth.PermRead,
+	"GetPullRequestWorkflow":   auth.PermRead,
+	"ListPullRequestWorkflows": auth.PermRead,
+	"ListApplications":         auth.PermRead,
+	"GetApplication":           auth.PermRead,
+	"GetUsage":                 auth.PermRead,
+	"ListComments":             auth.PermRead,
+	"ListReviewLanes":          auth.PermRead,
+	"GetReviewLane":            auth.PermRead,
+	// The team's settings are readable; changing them needs more.
+	"ListMembers":        auth.PermRead,
+	"ListAgents":         auth.PermRead,
+	"ListApiTokens":      auth.PermRead,
+	"ListTrustPolicies":  auth.PermRead,
+	"ListTrustedIssuers": auth.PermRead,
+	"GetMonitoring":      auth.PermRead,
+	"GetSlackSettings":   auth.PermRead,
+	// Anyone may leave the team; removing someone else needs PermTeam (members.go).
+	"RemoveMember": auth.PermRead,
+	// People may change or stop messages sent to themselves; the rest needs PermApps
+	// (slack.go).
+	"UpdateSlackSubscription": auth.PermRead,
+	"RemoveSlackSubscription": auth.PermRead,
+
+	// Changing other people's comments and threads needs more (comments.go).
+	"AddComment":     auth.PermComment,
+	"ResolveComment": auth.PermComment,
+	"EditComment":    auth.PermComment,
+	"DeleteComment":  auth.PermComment,
+
+	"ReviewProof": auth.PermReview,
+	"CloseProof":  auth.PermReview,
+	"PostHandoff": auth.PermReview,
+
+	"CreateProof":       auth.PermPublish,
+	"UpdateProof":       auth.PermPublish,
+	"SetProofStatus":    auth.PermPublish,
+	"DeleteProof":       auth.PermPublish,
+	"RestoreProof":      auth.PermPublish,
+	"MoveProofs":        auth.PermPublish,
+	"LinkPullRequest":   auth.PermPublish,
+	"UnlinkPullRequest": auth.PermPublish,
+	"AddEvidence":       auth.PermPublish,
+	"CreateUpload":      auth.PermPublish,
+	"SetVideoMarkers":   auth.PermPublish,
+	"DeleteEvidence":    auth.PermPublish,
+	"ConnectRepository": auth.PermPublish,
+
+	"CreateApplication":        auth.PermApps,
+	"UpdateApplication":        auth.PermApps,
+	"DeleteApplication":        auth.PermApps,
+	"MergeApplication":         auth.PermApps,
+	"SetRepositoryApplication": auth.PermApps,
+	"SetApplicationAccess":     auth.PermApps,
+	"SetPullRequestWorkflow":   auth.PermApps,
+	"SaveReviewLane":           auth.PermApps,
+	"DeleteReviewLane":         auth.PermApps,
+	"PreviewExpert":            auth.PermApps,
+	"InstallExpert":            auth.PermApps,
+	"ListSlackChannels":        auth.PermApps,
+	"AddSlackSubscription":     auth.PermApps,
+
+	// Their own; someone else's needs PermAllClients (access.go).
+	"GetSetupPrompt":   auth.PermClients,
+	"CreateAgent":      auth.PermClients,
+	"RotateAgentToken": auth.PermClients,
+	"RevokeAgent":      auth.PermClients,
+	"SetAgentRoles":    auth.PermClients,
+	"CreateApiToken":   auth.PermClients,
+	"RevokeApiToken":   auth.PermClients,
+
+	"CreateTrustPolicy": auth.PermCI,
+	"DeleteTrustPolicy": auth.PermCI,
+
+	// The team's own workflows are shared by its applications.
+	"SavePullRequestWorkflow":   auth.PermTeam,
+	"DeletePullRequestWorkflow": auth.PermTeam,
+	"CreateInvitation":          auth.PermTeam,
+	"RevokeInvitation":          auth.PermTeam,
+	"SetMemberRole":             auth.PermTeam,
+	"UpdateTeam":                auth.PermTeam,
+	"GetJoinLink":               auth.PermTeam,
+	"SetJoinLink":               auth.PermTeam,
+	"AddTrustedIssuer":          auth.PermTeam,
+	"RemoveTrustedIssuer":       auth.PermTeam,
+	"SetMonitoring":             auth.PermTeam,
+	"DisconnectMonitoring":      auth.PermTeam,
+	"DisconnectSlack":           auth.PermTeam,
+}
+
+var permissionWords = map[auth.Permission]string{
+	auth.PermRead:       "read this team",
+	auth.PermComment:    "comment",
+	auth.PermReview:     "review proofs",
+	auth.PermPublish:    "create or change proofs and evidence",
+	auth.PermApps:       "set up applications",
+	auth.PermClients:    "connect MCP clients or create API tokens",
+	auth.PermAllClients: "manage other people's MCP clients and API tokens",
+	auth.PermCI:         "manage CI trust policies",
+	auth.PermTeam:       "manage people, team settings and integrations",
+}
+
+// needPermission returns permission_denied, in words, unless p may do perm.
+func needPermission(p *auth.Principal, perm auth.Permission) error {
+	if p.Has(perm) {
+		return nil
+	}
+	what := permissionWords[perm]
+	if what == "" {
+		what = "do this"
+	}
+	role := p.Role
+	if role == store.RoleOwner {
+		role = "admin"
+	}
+	who := "your role in this team (" + role + ")"
+	if p.Kind != auth.KindUser {
+		who = "the person this credential acts for (team role " + role + ")"
+	}
+	return connect.NewError(connect.CodePermissionDenied, errors.New(who+" may not "+what))
+}
+
 // roleOfMethod maps RPC method names to the role an agent needs for them (ADR 0043):
 // builders create and change proofs and evidence, reviewers review. Methods not listed
 // need no role (reading, comments). People, CI and API tokens have no roles.
@@ -142,6 +282,13 @@ func requiredRole(procedure string) string {
 	return roleOfMethod[procedure[strings.LastIndex(procedure, "/")+1:]]
 }
 
+// requiredPermission returns the method's permission and whether it needs one. An unlisted
+// method needs one nobody has.
+func requiredPermission(procedure string) (auth.Permission, bool) {
+	perm, ok := permissionOf[procedure[strings.LastIndex(procedure, "/")+1:]]
+	return perm, !ok || perm != ""
+}
+
 func requiredScope(procedure string) string {
 	method := procedure[strings.LastIndex(procedure, "/")+1:]
 	if s, ok := procedureScopes[method]; ok {
@@ -150,7 +297,7 @@ func requiredScope(procedure string) string {
 	return auth.ScopeAdmin
 }
 
-// scopeInterceptor rejects calls whose principal lacks the method's scope.
+// scopeInterceptor rejects calls whose principal lacks the method's scope, permission or role.
 func scopeInterceptor() connect.UnaryInterceptorFunc {
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
@@ -160,6 +307,11 @@ func scopeInterceptor() connect.UnaryInterceptorFunc {
 			}
 			if scope := requiredScope(req.Spec().Procedure); scope != "" && !p.Can(scope) {
 				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this needs the "+scope+" scope"))
+			}
+			if perm, needed := requiredPermission(req.Spec().Procedure); needed {
+				if err := needPermission(p, perm); err != nil {
+					return nil, err
+				}
 			}
 			if role := requiredRole(req.Spec().Procedure); role != "" && !p.HasRole(role) {
 				return nil, connect.NewError(connect.CodePermissionDenied, errors.New(

@@ -17,38 +17,12 @@ import (
 // see every app.
 
 // reader returns whose app access limits what the caller sees.
-func (s *Server) reader(ctx context.Context) (store.Reader, error) {
+func reader(ctx context.Context) store.Reader {
 	p := principal(ctx)
-	user := p.UserID
-	if p.Kind == auth.KindToken {
-		// An API token acts with the access of the person who created it.
-		if id, err := uuid.Parse(p.ID); err == nil {
-			by, err := s.st.APITokenCreator(ctx, p.OrgID, id)
-			if err != nil && !errors.Is(err, store.ErrNotFound) {
-				return store.Reader{}, storeErr(err, "token")
-			}
-			user = by
-		}
+	if p.Kind == auth.KindOperator || p.UserID == uuid.Nil || p.Role == store.RoleOwner {
+		return store.Reader{All: true}
 	}
-	if p.Kind == auth.KindOperator || user == uuid.Nil {
-		return store.Reader{All: true}, nil
-	}
-	role := p.Role
-	if p.Kind != auth.KindUser {
-		r, err := s.st.MemberRole(ctx, p.OrgID, user)
-		if errors.Is(err, store.ErrNotFound) {
-			// The sponsor left the team: no person to act for, so nothing restricted.
-			return store.Reader{UserID: uuid.New()}, nil
-		}
-		if err != nil {
-			return store.Reader{}, storeErr(err, "member")
-		}
-		role = r
-	}
-	if role == store.RoleOwner {
-		return store.Reader{All: true}, nil
-	}
-	return store.Reader{UserID: user}, nil
+	return store.Reader{UserID: p.UserID}
 }
 
 // appRole is the caller's role on the app called name: store.AppEditor when the app is not
@@ -57,10 +31,7 @@ func (s *Server) appRole(ctx context.Context, name string) (string, error) {
 	if name == "" {
 		return store.AppEditor, nil
 	}
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return "", err
-	}
+	rd := reader(ctx)
 	if !rd.Limited() {
 		return store.AppEditor, nil
 	}
