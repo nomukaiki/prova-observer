@@ -2186,6 +2186,24 @@ function Access({
                   <td />
                 </tr>
               ))}
+              {a.providerMembers.map((m) => (
+                <tr key={`provider-${m.userId}`}>
+                  <td className="strong primary">
+                    {m.name || m.email}{" "}
+                    <span className="muted small">{m.email}</span>
+                    {m.userId === me.id && (
+                      <span className="muted small"> (you)</span>
+                    )}
+                  </td>
+                  <td data-label="Access">
+                    {m.role === "editor" ? "Editor" : "Viewer"}
+                    <div className="muted small">
+                      From your identity provider
+                    </div>
+                  </td>
+                  <td />
+                </tr>
+              ))}
               {members.map((m) => (
                 <tr key={m.userId}>
                   <td className="strong primary">

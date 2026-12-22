@@ -349,6 +349,9 @@ message Member {
   string role = 5;
   google.protobuf.Timestamp join_time = 6;
   google.protobuf.Timestamp last_sign_in_time = 7;
+  // When the identity provider last gave the person their role (ADR 0050); unset when the
+  // role was given in Prova.
+  google.protobuf.Timestamp roles_confirm_time = 8;
 }
 
 // An open invitation to join the team.
@@ -370,6 +373,9 @@ message ListMembersRequest {}
 message ListMembersResponse {
   repeated Member members = 1;
   repeated Invitation invitations = 2;
+  // Roles come from the identity provider at sign-in (ADR 0050): inviting people and
+  // changing their role is refused, and open invitations are not used.
+  bool provider_roles = 3;
 }
 
 // Request of AccessService.CreateInvitation.

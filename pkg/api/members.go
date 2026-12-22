@@ -28,6 +28,17 @@ func needTeamAdmin(p *auth.Principal) error {
 	return nil
 }
 
+// providerRoles reports whether roles come from the identity provider (ADR 0050).
+func (s *Server) providerRoles() bool { return s.o.Sessions.ManagesRoles() }
+
+// rolesInProva refuses to invite or promote people while the identity provider decides.
+func (s *Server) rolesInProva() error {
+	if s.providerRoles() {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("roles come from your identity provider: give the person a role there and they get it the next time they sign in"))
+	}
+	return nil
+}
+
 func memberErr(err error, what string) error {
 	switch {
 	case errors.Is(err, store.ErrLastOwner):
@@ -66,11 +77,11 @@ func (s *Server) ListMembers(ctx context.Context, _ *connect.Request[provav1.Lis
 	if err != nil {
 		return nil, storeErr(err, "invitations")
 	}
-	out := &provav1.ListMembersResponse{}
+	out := &provav1.ListMembersResponse{ProviderRoles: s.providerRoles()}
 	for _, m := range members {
 		out.Members = append(out.Members, &provav1.Member{
 			UserId: m.UserID.String(), Email: m.Email, DisplayName: m.Name, AvatarUrl: m.AvatarURL, Role: m.Role,
-			JoinTime: ts(m.JoinedAt), LastSignInTime: tsp(m.LastLogin),
+			JoinTime: ts(m.JoinedAt), LastSignInTime: tsp(m.LastLogin), RolesConfirmTime: tsp(m.RolesConfirmed),
 		})
 	}
 	for _, i := range invs {
@@ -87,6 +98,9 @@ func toInvitation(i store.Invitation) *provav1.Invitation {
 func (s *Server) CreateInvitation(ctx context.Context, req *connect.Request[provav1.CreateInvitationRequest]) (*connect.Response[provav1.CreateInvitationResponse], error) {
 	p := principal(ctx)
 	if err := needTeamAdmin(p); err != nil {
+		return nil, err
+	}
+	if err := s.rolesInProva(); err != nil {
 		return nil, err
 	}
 	r, err := role(req.Msg.GetRole())
@@ -163,6 +177,9 @@ func (s *Server) RemoveMember(ctx context.Context, req *connect.Request[provav1.
 func (s *Server) SetMemberRole(ctx context.Context, req *connect.Request[provav1.SetMemberRoleRequest]) (*connect.Response[provav1.SetMemberRoleResponse], error) {
 	p := principal(ctx)
 	if err := needTeamAdmin(p); err != nil {
+		return nil, err
+	}
+	if err := s.rolesInProva(); err != nil {
 		return nil, err
 	}
 	id, err := parseID("user_id", req.Msg.GetUserId())

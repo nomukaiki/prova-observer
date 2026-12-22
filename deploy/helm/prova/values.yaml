@@ -28,6 +28,13 @@ config:
   PROVA_OIDC_ISSUER: https://accounts.google.com
   PROVA_OIDC_CLIENT_ID: ""
   PROVA_ALLOWED_DOMAINS: ""
+  # Roles from the identity provider instead of invitations (docs/auth.md), for example
+  # PROVA_OIDC_ROLES_CLAIM: /groups
+  # PROVA_OIDC_ROLE_MAP: '[{"value":"prova-admins","team_role":"owner"},{"value":"prova-users","team_role":"member"}]'
+  PROVA_OIDC_ROLES_CLAIM: ""
+  PROVA_OIDC_ROLES_SOURCE: ""   # id_token (default), userinfo or access_token
+  PROVA_OIDC_ROLE_MAP: ""
+  PROVA_OIDC_SCOPES: ""
   PROVA_GITHUB_APP_ID: ""
   PROVA_SLACK_CLIENT_ID: ""
   PROVA_SLACK_REDIRECT_URL: ""

@@ -103,6 +103,10 @@ message Application {
   // Prova writes the mode to the Actions variable PR_WORKFLOW on the application's
   // repositories (off by default): never over a value someone else set.
   bool set_pr_workflow_variable = 15;
+  // People with a role on a restricted application from the identity provider (ADR 0050,
+  // GetApplication only). Only their sign-in changes it. Someone may also be in members; the
+  // higher role applies.
+  repeated ApplicationMember provider_members = 16;
 }
 
 // How to set up agents to publish proofs for an application.
@@ -212,7 +216,7 @@ message SetRepositoryApplicationRequest {
 message SetApplicationAccessRequest {
   string id = 1;
   bool restricted = 2;
-  // Replaces the members; each needs user_id and role.
+  // Replaces the members; each needs user_id and role. provider_members are kept.
   repeated ApplicationMember members = 3;
 }
 

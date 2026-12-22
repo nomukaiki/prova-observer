@@ -208,8 +208,12 @@ type Application struct {
 	// Prova writes the mode to the Actions variable PR_WORKFLOW on the application's
 	// repositories (off by default): never over a value someone else set.
 	SetPrWorkflowVariable bool `protobuf:"varint,15,opt,name=set_pr_workflow_variable,json=setPrWorkflowVariable,proto3" json:"set_pr_workflow_variable,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// People with a role on a restricted application from the identity provider (ADR 0050,
+	// GetApplication only). Only their sign-in changes it. Someone may also be in members; the
+	// higher role applies.
+	ProviderMembers []*ApplicationMember `protobuf:"bytes,16,rep,name=provider_members,json=providerMembers,proto3" json:"provider_members,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Application) Reset() {
@@ -345,6 +349,13 @@ func (x *Application) GetSetPrWorkflowVariable() bool {
 		return x.SetPrWorkflowVariable
 	}
 	return false
+}
+
+func (x *Application) GetProviderMembers() []*ApplicationMember {
+	if x != nil {
+		return x.ProviderMembers
+	}
+	return nil
 }
 
 // How to set up agents to publish proofs for an application.
@@ -1122,7 +1133,7 @@ type SetApplicationAccessRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Restricted bool                   `protobuf:"varint,2,opt,name=restricted,proto3" json:"restricted,omitempty"`
-	// Replaces the members; each needs user_id and role.
+	// Replaces the members; each needs user_id and role. provider_members are kept.
 	Members       []*ApplicationMember `protobuf:"bytes,3,rep,name=members,proto3" json:"members,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1852,7 +1863,7 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\vproof_check\x18\x04 \x01(\tR\n" +
 	"proofCheck\x12\x1d\n" +
 	"\n" +
-	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\x8d\x05\n" +
+	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\xd5\x05\n" +
 	"\vApplication\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1877,7 +1888,8 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\amy_role\x18\r \x01(\tR\x06myRole\x12\x1f\n" +
 	"\vpr_workflow\x18\x0e \x01(\tR\n" +
 	"prWorkflow\x127\n" +
-	"\x18set_pr_workflow_variable\x18\x0f \x01(\bR\x15setPrWorkflowVariable\"\xb7\x02\n" +
+	"\x18set_pr_workflow_variable\x18\x0f \x01(\bR\x15setPrWorkflowVariable\x12F\n" +
+	"\x10provider_members\x18\x10 \x03(\v2\x1b.prova.v1.ApplicationMemberR\x0fproviderMembers\"\xb7\x02\n" +
 	"\x10ApplicationSetup\x12\x1d\n" +
 	"\n" +
 	"agent_rule\x18\x01 \x01(\tR\tagentRule\x12(\n" +
@@ -2047,55 +2059,56 @@ var file_prova_v1_application_proto_depIdxs = []int32{
 	32, // 2: prova.v1.Application.create_time:type_name -> google.protobuf.Timestamp
 	32, // 3: prova.v1.Application.last_proof_time:type_name -> google.protobuf.Timestamp
 	0,  // 4: prova.v1.Application.members:type_name -> prova.v1.ApplicationMember
-	2,  // 5: prova.v1.ListApplicationsResponse.applications:type_name -> prova.v1.Application
-	31, // 6: prova.v1.ListApplicationsResponse.unassigned_repositories:type_name -> prova.v1.Repository
-	2,  // 7: prova.v1.GetApplicationResponse.application:type_name -> prova.v1.Application
-	3,  // 8: prova.v1.GetApplicationResponse.setup:type_name -> prova.v1.ApplicationSetup
-	2,  // 9: prova.v1.CreateApplicationResponse.application:type_name -> prova.v1.Application
-	1,  // 10: prova.v1.UpdateApplicationRequest.automation:type_name -> prova.v1.ApplicationAutomation
-	2,  // 11: prova.v1.UpdateApplicationResponse.application:type_name -> prova.v1.Application
-	2,  // 12: prova.v1.MergeApplicationResponse.application:type_name -> prova.v1.Application
-	0,  // 13: prova.v1.SetApplicationAccessRequest.members:type_name -> prova.v1.ApplicationMember
-	2,  // 14: prova.v1.SetApplicationAccessResponse.application:type_name -> prova.v1.Application
-	31, // 15: prova.v1.SetRepositoryApplicationResponse.repository:type_name -> prova.v1.Repository
-	31, // 16: prova.v1.ConnectRepositoryResponse.repository:type_name -> prova.v1.Repository
-	2,  // 17: prova.v1.ConnectRepositoryResponse.application:type_name -> prova.v1.Application
-	22, // 18: prova.v1.SetPullRequestWorkflowRequest.repositories:type_name -> prova.v1.RepositoryWorkflow
-	33, // 19: prova.v1.ListPullRequestWorkflowsResponse.workflows:type_name -> prova.v1.PullRequestWorkflow
-	33, // 20: prova.v1.SavePullRequestWorkflowRequest.workflow:type_name -> prova.v1.PullRequestWorkflow
-	33, // 21: prova.v1.SavePullRequestWorkflowResponse.workflow:type_name -> prova.v1.PullRequestWorkflow
-	2,  // 22: prova.v1.SetPullRequestWorkflowResponse.application:type_name -> prova.v1.Application
-	4,  // 23: prova.v1.ApplicationService.ListApplications:input_type -> prova.v1.ListApplicationsRequest
-	6,  // 24: prova.v1.ApplicationService.GetApplication:input_type -> prova.v1.GetApplicationRequest
-	8,  // 25: prova.v1.ApplicationService.CreateApplication:input_type -> prova.v1.CreateApplicationRequest
-	10, // 26: prova.v1.ApplicationService.UpdateApplication:input_type -> prova.v1.UpdateApplicationRequest
-	12, // 27: prova.v1.ApplicationService.DeleteApplication:input_type -> prova.v1.DeleteApplicationRequest
-	14, // 28: prova.v1.ApplicationService.MergeApplication:input_type -> prova.v1.MergeApplicationRequest
-	16, // 29: prova.v1.ApplicationService.SetRepositoryApplication:input_type -> prova.v1.SetRepositoryApplicationRequest
-	17, // 30: prova.v1.ApplicationService.SetApplicationAccess:input_type -> prova.v1.SetApplicationAccessRequest
-	20, // 31: prova.v1.ApplicationService.ConnectRepository:input_type -> prova.v1.ConnectRepositoryRequest
-	23, // 32: prova.v1.ApplicationService.SetPullRequestWorkflow:input_type -> prova.v1.SetPullRequestWorkflowRequest
-	24, // 33: prova.v1.ApplicationService.ListPullRequestWorkflows:input_type -> prova.v1.ListPullRequestWorkflowsRequest
-	26, // 34: prova.v1.ApplicationService.SavePullRequestWorkflow:input_type -> prova.v1.SavePullRequestWorkflowRequest
-	28, // 35: prova.v1.ApplicationService.DeletePullRequestWorkflow:input_type -> prova.v1.DeletePullRequestWorkflowRequest
-	5,  // 36: prova.v1.ApplicationService.ListApplications:output_type -> prova.v1.ListApplicationsResponse
-	7,  // 37: prova.v1.ApplicationService.GetApplication:output_type -> prova.v1.GetApplicationResponse
-	9,  // 38: prova.v1.ApplicationService.CreateApplication:output_type -> prova.v1.CreateApplicationResponse
-	11, // 39: prova.v1.ApplicationService.UpdateApplication:output_type -> prova.v1.UpdateApplicationResponse
-	13, // 40: prova.v1.ApplicationService.DeleteApplication:output_type -> prova.v1.DeleteApplicationResponse
-	15, // 41: prova.v1.ApplicationService.MergeApplication:output_type -> prova.v1.MergeApplicationResponse
-	19, // 42: prova.v1.ApplicationService.SetRepositoryApplication:output_type -> prova.v1.SetRepositoryApplicationResponse
-	18, // 43: prova.v1.ApplicationService.SetApplicationAccess:output_type -> prova.v1.SetApplicationAccessResponse
-	21, // 44: prova.v1.ApplicationService.ConnectRepository:output_type -> prova.v1.ConnectRepositoryResponse
-	30, // 45: prova.v1.ApplicationService.SetPullRequestWorkflow:output_type -> prova.v1.SetPullRequestWorkflowResponse
-	25, // 46: prova.v1.ApplicationService.ListPullRequestWorkflows:output_type -> prova.v1.ListPullRequestWorkflowsResponse
-	27, // 47: prova.v1.ApplicationService.SavePullRequestWorkflow:output_type -> prova.v1.SavePullRequestWorkflowResponse
-	29, // 48: prova.v1.ApplicationService.DeletePullRequestWorkflow:output_type -> prova.v1.DeletePullRequestWorkflowResponse
-	36, // [36:49] is the sub-list for method output_type
-	23, // [23:36] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	0,  // 5: prova.v1.Application.provider_members:type_name -> prova.v1.ApplicationMember
+	2,  // 6: prova.v1.ListApplicationsResponse.applications:type_name -> prova.v1.Application
+	31, // 7: prova.v1.ListApplicationsResponse.unassigned_repositories:type_name -> prova.v1.Repository
+	2,  // 8: prova.v1.GetApplicationResponse.application:type_name -> prova.v1.Application
+	3,  // 9: prova.v1.GetApplicationResponse.setup:type_name -> prova.v1.ApplicationSetup
+	2,  // 10: prova.v1.CreateApplicationResponse.application:type_name -> prova.v1.Application
+	1,  // 11: prova.v1.UpdateApplicationRequest.automation:type_name -> prova.v1.ApplicationAutomation
+	2,  // 12: prova.v1.UpdateApplicationResponse.application:type_name -> prova.v1.Application
+	2,  // 13: prova.v1.MergeApplicationResponse.application:type_name -> prova.v1.Application
+	0,  // 14: prova.v1.SetApplicationAccessRequest.members:type_name -> prova.v1.ApplicationMember
+	2,  // 15: prova.v1.SetApplicationAccessResponse.application:type_name -> prova.v1.Application
+	31, // 16: prova.v1.SetRepositoryApplicationResponse.repository:type_name -> prova.v1.Repository
+	31, // 17: prova.v1.ConnectRepositoryResponse.repository:type_name -> prova.v1.Repository
+	2,  // 18: prova.v1.ConnectRepositoryResponse.application:type_name -> prova.v1.Application
+	22, // 19: prova.v1.SetPullRequestWorkflowRequest.repositories:type_name -> prova.v1.RepositoryWorkflow
+	33, // 20: prova.v1.ListPullRequestWorkflowsResponse.workflows:type_name -> prova.v1.PullRequestWorkflow
+	33, // 21: prova.v1.SavePullRequestWorkflowRequest.workflow:type_name -> prova.v1.PullRequestWorkflow
+	33, // 22: prova.v1.SavePullRequestWorkflowResponse.workflow:type_name -> prova.v1.PullRequestWorkflow
+	2,  // 23: prova.v1.SetPullRequestWorkflowResponse.application:type_name -> prova.v1.Application
+	4,  // 24: prova.v1.ApplicationService.ListApplications:input_type -> prova.v1.ListApplicationsRequest
+	6,  // 25: prova.v1.ApplicationService.GetApplication:input_type -> prova.v1.GetApplicationRequest
+	8,  // 26: prova.v1.ApplicationService.CreateApplication:input_type -> prova.v1.CreateApplicationRequest
+	10, // 27: prova.v1.ApplicationService.UpdateApplication:input_type -> prova.v1.UpdateApplicationRequest
+	12, // 28: prova.v1.ApplicationService.DeleteApplication:input_type -> prova.v1.DeleteApplicationRequest
+	14, // 29: prova.v1.ApplicationService.MergeApplication:input_type -> prova.v1.MergeApplicationRequest
+	16, // 30: prova.v1.ApplicationService.SetRepositoryApplication:input_type -> prova.v1.SetRepositoryApplicationRequest
+	17, // 31: prova.v1.ApplicationService.SetApplicationAccess:input_type -> prova.v1.SetApplicationAccessRequest
+	20, // 32: prova.v1.ApplicationService.ConnectRepository:input_type -> prova.v1.ConnectRepositoryRequest
+	23, // 33: prova.v1.ApplicationService.SetPullRequestWorkflow:input_type -> prova.v1.SetPullRequestWorkflowRequest
+	24, // 34: prova.v1.ApplicationService.ListPullRequestWorkflows:input_type -> prova.v1.ListPullRequestWorkflowsRequest
+	26, // 35: prova.v1.ApplicationService.SavePullRequestWorkflow:input_type -> prova.v1.SavePullRequestWorkflowRequest
+	28, // 36: prova.v1.ApplicationService.DeletePullRequestWorkflow:input_type -> prova.v1.DeletePullRequestWorkflowRequest
+	5,  // 37: prova.v1.ApplicationService.ListApplications:output_type -> prova.v1.ListApplicationsResponse
+	7,  // 38: prova.v1.ApplicationService.GetApplication:output_type -> prova.v1.GetApplicationResponse
+	9,  // 39: prova.v1.ApplicationService.CreateApplication:output_type -> prova.v1.CreateApplicationResponse
+	11, // 40: prova.v1.ApplicationService.UpdateApplication:output_type -> prova.v1.UpdateApplicationResponse
+	13, // 41: prova.v1.ApplicationService.DeleteApplication:output_type -> prova.v1.DeleteApplicationResponse
+	15, // 42: prova.v1.ApplicationService.MergeApplication:output_type -> prova.v1.MergeApplicationResponse
+	19, // 43: prova.v1.ApplicationService.SetRepositoryApplication:output_type -> prova.v1.SetRepositoryApplicationResponse
+	18, // 44: prova.v1.ApplicationService.SetApplicationAccess:output_type -> prova.v1.SetApplicationAccessResponse
+	21, // 45: prova.v1.ApplicationService.ConnectRepository:output_type -> prova.v1.ConnectRepositoryResponse
+	30, // 46: prova.v1.ApplicationService.SetPullRequestWorkflow:output_type -> prova.v1.SetPullRequestWorkflowResponse
+	25, // 47: prova.v1.ApplicationService.ListPullRequestWorkflows:output_type -> prova.v1.ListPullRequestWorkflowsResponse
+	27, // 48: prova.v1.ApplicationService.SavePullRequestWorkflow:output_type -> prova.v1.SavePullRequestWorkflowResponse
+	29, // 49: prova.v1.ApplicationService.DeletePullRequestWorkflow:output_type -> prova.v1.DeletePullRequestWorkflowResponse
+	37, // [37:50] is the sub-list for method output_type
+	24, // [24:37] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_application_proto_init() }
