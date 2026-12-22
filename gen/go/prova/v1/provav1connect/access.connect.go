@@ -154,7 +154,7 @@ type AccessServiceClient interface {
 	// they created are revoked. Owners remove anyone; members can only leave themselves. The
 	// last owner cannot be removed.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
-	// Changes a person's team role (ADR 0051). Team owners only; the last owner cannot
+	// Changes a person's team role (ADR 0052). Team owners only; the last owner cannot
 	// be demoted.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 	// Renames the team and, on a deployment that gives each team its own address
@@ -562,7 +562,7 @@ type AccessServiceHandler interface {
 	// they created are revoked. Owners remove anyone; members can only leave themselves. The
 	// last owner cannot be removed.
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
-	// Changes a person's team role (ADR 0051). Team owners only; the last owner cannot
+	// Changes a person's team role (ADR 0052). Team owners only; the last owner cannot
 	// be demoted.
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 	// Renames the team and, on a deployment that gives each team its own address

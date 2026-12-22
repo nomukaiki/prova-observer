@@ -105,7 +105,7 @@ type GetMeResponse struct {
 	// glance which team they are in. Set by a distribution that lets admins upload one; empty:
 	// none.
 	TeamIconUrl string `protobuf:"bytes,19,opt,name=team_icon_url,json=teamIconUrl,proto3" json:"team_icon_url,omitempty"`
-	// What the caller's team role allows (ADR 0051): read, comment, review, publish, apps,
+	// What the caller's team role allows (ADR 0052): read, comment, review, publish, apps,
 	// clients, all_clients, ci, team. An agent or API token never exceeds the person it acts
 	// for; its scopes and roles limit it further, and so does access to each application.
 	Permissions   []string `protobuf:"bytes,20,rep,name=permissions,proto3" json:"permissions,omitempty"`
@@ -2015,7 +2015,7 @@ type Member struct {
 	Email       string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
 	DisplayName string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	AvatarUrl   string                 `protobuf:"bytes,4,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
-	// owner (team admin), member, reviewer or viewer (ADR 0051).
+	// owner (team admin), member, reviewer or viewer (ADR 0052).
 	Role           string                 `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
 	JoinTime       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=join_time,json=joinTime,proto3" json:"join_time,omitempty"`
 	LastSignInTime *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_sign_in_time,json=lastSignInTime,proto3" json:"last_sign_in_time,omitempty"`

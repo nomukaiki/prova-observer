@@ -45,7 +45,7 @@ service AccessService {
   // they created are revoked. Owners remove anyone; members can only leave themselves. The
   // last owner cannot be removed.
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {}
-  // Changes a person's team role (ADR 0051). Team owners only; the last owner cannot
+  // Changes a person's team role (ADR 0052). Team owners only; the last owner cannot
   // be demoted.
   rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse) {}
   // Renames the team and, on a deployment that gives each team its own address
@@ -119,7 +119,7 @@ message GetMeResponse {
   // glance which team they are in. Set by a distribution that lets admins upload one; empty:
   // none.
   string team_icon_url = 19;
-  // What the caller's team role allows (ADR 0051): read, comment, review, publish, apps,
+  // What the caller's team role allows (ADR 0052): read, comment, review, publish, apps,
   // clients, all_clients, ci, team. An agent or API token never exceeds the person it acts
   // for; its scopes and roles limit it further, and so does access to each application.
   repeated string permissions = 20;
@@ -351,7 +351,7 @@ message Member {
   string email = 2;
   string display_name = 3;
   string avatar_url = 4;
-  // owner (team admin), member, reviewer or viewer (ADR 0051).
+  // owner (team admin), member, reviewer or viewer (ADR 0052).
   string role = 5;
   google.protobuf.Timestamp join_time = 6;
   google.protobuf.Timestamp last_sign_in_time = 7;
