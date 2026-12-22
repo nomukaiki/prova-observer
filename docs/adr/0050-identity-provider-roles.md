@@ -1,6 +1,6 @@
 # 0050. Roles from the identity provider
 
-Status: Proposed (2026-12-22). Part 1 is implemented with this ADR; parts 2 and 3 are plans.
+Status: Accepted (2026-12-22). Part 1 is implemented with this ADR; parts 2 and 3 follow in their own pull requests.
 Extends ADR 0012, 0018 and 0043.
 
 ## Context
