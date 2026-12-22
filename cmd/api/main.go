@@ -25,6 +25,8 @@
 //	                          https://app.sancho.observer, ADR 0042)
 //	PROVA_SANCHO_ALLOW_PRIVATE_ENDPOINTS  local development only: let teams' Sancho
 //	                          endpoints be http:// or private addresses (default false)
+//	PROVA_EVENTS_ALLOW_PRIVATE_CALLBACKS  local development only: let MCP clients receive
+//	                          events at http:// or private addresses (default false, ADR 0051)
 //	PROVA_GITHUB_API_URL, PROVA_GITHUB_WEB_URL  GitHub Enterprise Server (default github.com)
 //
 // Without sign-in and without an admin token the deployment is open (local development
@@ -54,6 +56,7 @@ import (
 	"github.com/nomukaiki/prova-observer/pkg/buildinfo"
 	"github.com/nomukaiki/prova-observer/pkg/config"
 	"github.com/nomukaiki/prova-observer/pkg/db"
+	"github.com/nomukaiki/prova-observer/pkg/events"
 	"github.com/nomukaiki/prova-observer/pkg/github"
 	"github.com/nomukaiki/prova-observer/pkg/httpserver"
 	"github.com/nomukaiki/prova-observer/pkg/live"
@@ -163,13 +166,24 @@ func run(ctx context.Context, log *slog.Logger) error {
 	hub := live.NewHub(pg, log)
 	go hub.Run(ctx)
 
+	key := signingKey(log)
+	ev, err := events.NewDispatcher(events.Options{Store: st, SigningKey: key, PublicURL: publicURL,
+		AllowPrivateCallbacks: config.Bool("PROVA_EVENTS_ALLOW_PRIVATE_CALLBACKS", false), Logger: log})
+	if err != nil {
+		return err
+	}
+	evDone := make(chan struct{})
+	evCtx, stopEvents := context.WithCancel(ctx)
+	go func() { defer close(evDone); ev.Run(evCtx) }()
+	defer func() { stopEvents(); <-evDone }()
+
 	webFS := web.FS()
 	if dir := os.Getenv("PROVA_WEB_DIR"); dir != "" {
 		webFS = os.DirFS(dir)
 	}
 	sl := slack.New(os.Getenv("PROVA_SLACK_CLIENT_ID"), os.Getenv("PROVA_SLACK_CLIENT_SECRET"), os.Getenv("PROVA_SLACK_REDIRECT_URL")).WithBaseURL(os.Getenv("PROVA_SLACK_URL"))
 	h, err := api.NewHandler(api.Options{
-		Store: st, Blob: blobs, PublicURL: publicURL, ResolveOrganization: orgID, SigningKey: signingKey(log),
+		Store: st, Blob: blobs, PublicURL: publicURL, ResolveOrganization: orgID, SigningKey: key,
 		NoEmbeds: !config.Bool("PROVA_EVIDENCE_EMBEDS", true),
 		Auth:     authn, OAuth: oa, Sessions: sessions, GitHub: gh, Slack: sl,
 		MCPUpstream: config.String("PROVA_MCP_UPSTREAM", "http://localhost:8081"), Web: webFS,
@@ -183,6 +197,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 			AllowPrivateEndpoints: config.Bool("PROVA_SANCHO_ALLOW_PRIVATE_ENDPOINTS", false),
 		},
 		Live:   hub,
+		Events: ev,
 		Logger: log,
 	})
 	if err != nil {

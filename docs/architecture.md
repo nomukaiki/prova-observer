@@ -55,6 +55,7 @@ gRPC-Web or JSON over HTTP:
 - `UsageService` — storage now, its daily history, breakdowns (application, evidence type,
   repository, age, largest proofs) and proof activity, for the applications the caller sees
   (ADR 0019).
+- `EventService` — the events switch, and events for MCP clients (ADR 0051).
 - `AccessService` — current identity, agents (MCP clients), API tokens, CI trust policies.
 
 Every handler acts in the caller's team. A scope interceptor checks the method's scope
@@ -69,6 +70,15 @@ Database triggers send a Postgres notification (`prova_live`) with the team and 
 process. Each api process listens once (`pkg/live`) and streams the topics of the caller's team
 to open pages over server-sent events at `GET /api/events`; pages reload through the API.
 Events carry no ids or content (ADR 0025).
+
+## Events for MCP clients
+
+While a team has events on, database triggers also write reviews, comments and proofs ready for
+review to `proof_events`, numbered per team. The MCP server offers them as the MCP events
+extension: it answers `events/*` in front of the SDK by calling `EventService` as the agent.
+Streams are long polls of `PollEvents`. Webhooks are posted by `events.Dispatcher` in the api
+process, which checks the agent's access before every delivery. See [mcp-events.md](mcp-events.md)
+and ADR 0051.
 
 ## Uploads and downloads
 

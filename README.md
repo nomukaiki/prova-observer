@@ -142,6 +142,11 @@ checks a package before you share it.
 Also a `prova://proofs/{id}` resource, the builder's `prove_change`, `address_comments` and
 `address_rejection` prompts and the reviewer's `review_proof` prompt.
 
+**Events** (beta): MCP clients that support the MCP events extension can subscribe to
+`proof.reviewed`, `comment.created` and `proof.ready_for_review`, so an agent wakes up when one
+happens. A team admin turns this on in Settings > MCP clients; see
+[docs/mcp-events.md](docs/mcp-events.md).
+
 ## Repository layout
 
 | Path | |

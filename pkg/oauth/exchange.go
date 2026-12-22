@@ -53,6 +53,11 @@ func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "the subject token is about to expire")
 		return
 	}
+	// Only what the MCP server offers depends on this; the API checks the switch itself.
+	eventsOn, err := s.o.Data.EventsEnabled(r.Context(), g.OrgID)
+	if err != nil {
+		s.log.Warn("oauth: read the team's events switch", "err", err)
+	}
 	out, err := s.o.Store.issue(r.Context(), tokenRow{
 		family: uuid.New(), clientID: s.o.ExchangeClientID, scope: strings.Join(g.Scopes, " "),
 		resource: s.apiResource, orgID: g.OrgID, agentID: g.AgentID,
@@ -74,6 +79,8 @@ func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request) {
 		// What the agent may do (ADR 0043): the MCP server lists only those tools. The API
 		// checks roles again on every call.
 		"roles": g.Roles,
+		// Whether the team's agents may subscribe to events (ADR 0051).
+		"events": eventsOn,
 	})
 }
 

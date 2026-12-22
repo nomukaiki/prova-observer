@@ -69,6 +69,11 @@ type Server struct {
 	cache map[string]exchanged
 
 	monitors teamMonitors
+
+	// streams counts open event streams per agent (events.go); done ends them all.
+	streams map[string]int
+	done    chan struct{}
+	endOnce sync.Once
 }
 
 type exchanged struct {
@@ -77,7 +82,9 @@ type exchanged struct {
 	teamID  string
 	scopes  []string
 	// roles of the agent ("builder", "reviewer"); nil when the API does not say.
-	roles   []string
+	roles []string
+	// events: the agent's team lets its MCP clients subscribe to events (ADR 0051).
+	events  bool
 	expires time.Time
 	at      time.Time
 }
@@ -113,7 +120,7 @@ func New(o Options) (*Server, error) {
 	case "":
 		o.FFmpeg, _ = exec.LookPath("ffmpeg")
 	}
-	return &Server{o: o, log: o.Logger, cache: map[string]exchanged{}}, nil
+	return &Server{o: o, log: o.Logger, cache: map[string]exchanged{}, streams: map[string]int{}, done: make(chan struct{})}, nil
 }
 
 // Identify reports the agent and team behind a request to Sancho (hashed by the SDK).
@@ -141,6 +148,7 @@ func (s *Server) Handler() http.Handler {
 		ti := auth.TokenInfoFromContext(r.Context())
 		return s.newServer(r.Context(), s.origin(r), ti)
 	}, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: s.log})
+	withEvents := s.eventsHandler(mcpHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := s.origin(r)
 		verify := func(ctx context.Context, token string, _ *http.Request) (*auth.TokenInfo, error) {
@@ -148,7 +156,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		auth.RequireBearerToken(verify, &auth.RequireBearerTokenOptions{
 			ResourceMetadataURL: origin + "/.well-known/oauth-protected-resource/mcp",
-		})(mcpHandler).ServeHTTP(w, r)
+		})(withEvents).ServeHTTP(w, r)
 	})
 }
 
@@ -184,7 +192,7 @@ func (s *Server) verify(ctx context.Context, origin, token string) (*auth.TokenI
 	}
 	return &auth.TokenInfo{
 		Scopes: ex.scopes, Expiration: ex.expires, UserID: ex.agentID,
-		Extra: map[string]any{"api_token": ex.token, "team_id": ex.teamID, "origin": origin, "roles": ex.roles},
+		Extra: map[string]any{"api_token": ex.token, "team_id": ex.teamID, "origin": origin, "roles": ex.roles, "events": ex.events},
 	}, nil
 }
 
@@ -216,13 +224,15 @@ func (s *Server) exchange(ctx context.Context, origin, token string) (exchanged,
 		TeamID      string `json:"team_id"`
 		// Roles are the agent's roles (ADR 0043); absent from older APIs.
 		Roles []string `json:"roles"`
-		Error string   `json:"error"`
+		// Events is absent from older APIs, which have none.
+		Events bool   `json:"events"`
+		Error  string `json:"error"`
 	}
 	_ = json.NewDecoder(resp.Body).Decode(&body)
 	switch {
 	case resp.StatusCode == http.StatusOK && body.AccessToken != "":
 		return exchanged{
-			token: body.AccessToken, agentID: body.AgentID, teamID: body.TeamID, scopes: strings.Fields(body.Scope), roles: body.Roles, at: time.Now(),
+			token: body.AccessToken, agentID: body.AgentID, teamID: body.TeamID, scopes: strings.Fields(body.Scope), roles: body.Roles, events: body.Events, at: time.Now(),
 			expires: time.Now().Add(time.Duration(body.ExpiresIn) * time.Second),
 		}, nil
 	case body.Error == "invalid_grant":

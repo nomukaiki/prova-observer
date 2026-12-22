@@ -94,6 +94,14 @@ var procedureScopes = map[string]string{
 	"SetMonitoring":        auth.ScopeAdmin,
 	"DisconnectMonitoring": auth.ScopeAdmin,
 
+	// MCP events (ADR 0051): people read the switch and team admins set it; agents subscribe
+	// to what they may read (agent_events.go).
+	"GetEventSettings":  auth.ScopeAdmin,
+	"SetEventSettings":  auth.ScopeAdmin,
+	"PollEvents":        auth.ScopeProofsRead,
+	"SubscribeEvents":   auth.ScopeProofsRead,
+	"UnsubscribeEvents": auth.ScopeProofsRead,
+
 	// Review lanes (ADR 0044): anyone who reads the app reads its lanes (reviewer agents
 	// fetch their brief); people who edit the app change them (lanes.go).
 	"ListReviewLanes":  auth.ScopeProofsRead,

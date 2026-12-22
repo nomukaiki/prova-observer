@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -127,7 +128,8 @@ func (s *Sealer) gcm() (cipher.AEAD, error) {
 	return cipher.NewGCM(block)
 }
 
-// PublicOnlyClient is the HTTP client for team-chosen Sancho endpoints: every connection's
+// PublicOnlyClient is the HTTP client for addresses that teams and their agents choose (Sancho
+// endpoints, event callbacks): every connection's
 // address is checked after DNS resolution (so rebinding does not help), redirects are not
 // followed and proxies are not used, so a team cannot point Prova at private networks.
 func PublicOnlyClient(timeout time.Duration) *http.Client {
@@ -157,12 +159,25 @@ func PublicOnlyClient(timeout time.Duration) *http.Client {
 	}
 }
 
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+// notPublic are special-purpose ranges (IANA registries) that netip has no predicate for:
+// "this network", carrier NAT, protocol assignments, documentation, benchmarking, reserved,
+// and the IPv6 ranges that embed an IPv4 address and so could reach a private one.
+var notPublic = func() []netip.Prefix {
+	var out []netip.Prefix
+	for _, p := range []string{
+		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
+		"64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20", "5f00::/16", "fec0::/10",
+	} {
+		out = append(out, netip.MustParsePrefix(p))
+	}
+	return out
+}()
 
 func isPublicAddr(a netip.Addr) bool {
 	a = a.Unmap()
 	return a.IsGlobalUnicast() && !a.IsPrivate() && !a.IsLoopback() && !a.IsLinkLocalUnicast() &&
-		!a.IsMulticast() && !a.IsUnspecified() && !cgnat.Contains(a)
+		!a.IsMulticast() && !a.IsUnspecified() &&
+		!slices.ContainsFunc(notPublic, func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
 // ErrRejected means the collector answered but refused the token.
