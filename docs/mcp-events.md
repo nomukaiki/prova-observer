@@ -61,6 +61,9 @@ For webhooks:
 Subscriptions end when events are turned off, the client is revoked or gets a new token, or the
 person it belongs to leaves the team.
 
+While that person is paused (`PROVA_OIDC_ROLES_MAX_AGE`, see [auth.md](auth.md)), webhooks wait and
+are sent after the next sign-in, if the subscription has not expired by then.
+
 ## Self-hosting
 
 There is nothing to configure. The api process delivers webhooks, so it needs outbound https; it

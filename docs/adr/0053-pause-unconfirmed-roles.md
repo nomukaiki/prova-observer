@@ -24,6 +24,10 @@ scope.
   settings. `Store.Role` and `Store.ActiveAgent` apply it on every request, and everything that
   acts for a person goes through them: sessions, agent tokens, API tokens, exchanged tokens, and
   the token endpoint's code, refresh, exchange and Claude auto-connect grants.
+- **Event webhooks wait** (ADR 0051). Nobody presents a credential for those, so the delivery
+  queries check the pause themselves. The subscription stays, and what happened meanwhile is
+  delivered after the next sign-in, unless the subscription or the event expired first. Event
+  streams and polling end like any other request.
 - **Not affected**: the operator, CI workloads, and clients and tokens the operator made. They
   have no person whose roles could be confirmed.
 - Settings > People and > MCP clients show who and what is paused (`Member.paused`,

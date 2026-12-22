@@ -217,6 +217,13 @@ const eventSubAllowed = `(EXISTS (SELECT 1 FROM team_events t WHERE t.org_id = s
 	AND CASE a.source WHEN 'token' THEN a.token_public_id IS NOT DISTINCT FROM s.credential
 		ELSE EXISTS (SELECT 1 FROM oauth_tokens o WHERE o.agent_id = a.id AND o.client_id = a.client_id AND o.revoked_at IS NULL) END)`
 
+// eventSubFresh is true while the sponsor of agent a is not paused; the arg placeholder takes
+// Store.RolesMaxAge. A pause only holds events back (ADR 0053), so it is not part of
+// eventSubAllowed, which ends subscriptions.
+func eventSubFresh(arg string) string {
+	return `(a.sponsor_user_id IS NULL OR EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = a.org_id AND m.user_id = a.sponsor_user_id AND ` + rolesFresh(arg) + `))`
+}
+
 // eventSubReader is the person whose app access limits subscription s, or NULL when its agent
 // sees every app: it has no sponsor, or the sponsor is a team admin.
 const eventSubReader = `(SELECT m.user_id FROM memberships m WHERE m.org_id = a.org_id AND m.user_id = a.sponsor_user_id AND m.role <> 'owner')`
@@ -293,8 +300,8 @@ func (s *Store) DeleteEventSubscription(ctx context.Context, id string) (bool, e
 // QueueEventDeliveries queues new events for the subscriptions they match, for up to limit
 // subscriptions, and returns how many subscriptions it moved forward.
 func (s *Store) QueueEventDeliveries(ctx context.Context, limit int) (int, error) {
-	rows, err := s.PG.Query(ctx, `SELECT s.id FROM event_subscriptions s JOIN team_events t ON t.org_id = s.org_id
-		WHERE t.enabled AND s.active AND s.expires_at > now() AND s.position < t.last_seq LIMIT $1`, limit)
+	rows, err := s.PG.Query(ctx, `SELECT s.id FROM event_subscriptions s JOIN team_events t ON t.org_id = s.org_id JOIN agents a ON a.id = s.agent_id
+		WHERE t.enabled AND s.active AND s.expires_at > now() AND s.position < t.last_seq AND `+eventSubFresh("$2")+` LIMIT $1`, limit, s.RolesMaxAge)
 	if err != nil {
 		return 0, err
 	}
@@ -321,9 +328,9 @@ func (s *Store) queueEvents(ctx context.Context, id string) error {
 	var last int64
 	var user *uuid.UUID
 	sub, err := scanEventSub(tx.QueryRow(ctx, `SELECT `+eventSubCols+`, (SELECT last_seq FROM team_events t WHERE t.org_id = s.org_id), `+eventSubReader+`
-		FROM event_subscriptions s JOIN agents a ON a.id = s.agent_id WHERE s.id = $1 AND `+eventSubAllowed+` FOR UPDATE OF s SKIP LOCKED`, id), &last, &user)
+		FROM event_subscriptions s JOIN agents a ON a.id = s.agent_id WHERE s.id = $1 AND `+eventSubAllowed+` AND `+eventSubFresh("$2")+` FOR UPDATE OF s SKIP LOCKED`, id, s.RolesMaxAge), &last, &user)
 	if errors.Is(err, ErrNotFound) {
-		return nil // another process has it, or it ended
+		return nil // another process has it, it ended or it is paused
 	}
 	if err != nil {
 		return err
@@ -352,9 +359,9 @@ func (s *Store) queueEvents(ctx context.Context, id string) error {
 // DueEventSubscriptions lists subscriptions with deliveries due that nobody is working on,
 // longest waiting first, with their teams.
 func (s *Store) DueEventSubscriptions(ctx context.Context, limit int) (ids []string, orgs []uuid.UUID, err error) {
-	rows, err := s.PG.Query(ctx, `SELECT s.id, s.org_id FROM event_subscriptions s JOIN event_deliveries d ON d.subscription_id = s.id
-		WHERE d.run_at <= now() AND s.active AND s.expires_at > now() AND s.leased_until <= now()
-		GROUP BY s.id ORDER BY min(d.run_at) LIMIT $1`, limit)
+	rows, err := s.PG.Query(ctx, `SELECT s.id, s.org_id FROM event_subscriptions s JOIN event_deliveries d ON d.subscription_id = s.id JOIN agents a ON a.id = s.agent_id
+		WHERE d.run_at <= now() AND s.active AND s.expires_at > now() AND s.leased_until <= now() AND `+eventSubFresh("$2")+`
+		GROUP BY s.id ORDER BY min(d.run_at) LIMIT $1`, limit, s.RolesMaxAge)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -371,12 +378,12 @@ func (s *Store) DueEventSubscriptions(ctx context.Context, limit int) (ids []str
 }
 
 // ClaimEventSubscription gives the caller a subscription to deliver for until the lease ends.
-// ErrNotFound: someone else has it, or it may no longer receive events.
+// ErrNotFound: someone else has it, or it may not receive events now.
 func (s *Store) ClaimEventSubscription(ctx context.Context, id string, lease time.Duration) (EventSubscription, error) {
 	var user *uuid.UUID
 	sub, err := scanEventSub(s.PG.QueryRow(ctx, `UPDATE event_subscriptions s SET leased_until = now() + make_interval(secs => $2) FROM agents a
-		WHERE s.id = $1 AND a.id = s.agent_id AND s.leased_until <= now() AND s.active AND s.expires_at > now() AND `+eventSubAllowed+`
-		RETURNING `+eventSubCols+`, `+eventSubReader, id, lease.Seconds()), &user)
+		WHERE s.id = $1 AND a.id = s.agent_id AND s.leased_until <= now() AND s.active AND s.expires_at > now() AND `+eventSubAllowed+` AND `+eventSubFresh("$3")+`
+		RETURNING `+eventSubCols+`, `+eventSubReader, id, lease.Seconds(), s.RolesMaxAge), &user)
 	sub.Reader = readerOf(user)
 	return sub, err
 }

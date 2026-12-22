@@ -889,3 +889,60 @@ func TestEventsWebhookEnds(t *testing.T) {
 		t.Fatalf("event about a deleted proof: %+v", got)
 	}
 }
+
+// TestEventsWebhookPaused: while the roles of the agent's sponsor are unconfirmed (ADR 0053),
+// events wait, queued or not; the subscription goes on, and a sign-in delivers them.
+func TestEventsWebhookPaused(t *testing.T) {
+	x := setupEvents(t)
+	ctx := context.Background()
+	x.turn(t, true)
+	sponsor := x.join(t, x.orgA, store.RoleMember)
+	tok, _ := x.mintAgent(t, x.orgA, sponsor.id, "Builder")
+	recv := newReceiver(t)
+	x.must(t, tok, "events/subscribe", hookTo(recv.URL, secretA, "proof.reviewed", nil))
+	reviewed := func() string {
+		t.Helper()
+		p := x.createProof(t, evHost, tok, "acme/web"+x.suffix)
+		x.ready(t, tok, p.GetId())
+		x.review(t, x.owner, p.GetId(), provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED)
+		return p.GetId()
+	}
+	confirmed := func(ago string) {
+		t.Helper()
+		if _, err := x.st.PG.Exec(ctx, `UPDATE memberships SET roles_confirmed_at = now() - $2::interval WHERE user_id = $1`, sponsor.id, ago); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queued := reviewed()
+	if _, err := x.st.QueueEventDeliveries(ctx, 200); err != nil {
+		t.Fatal(err)
+	}
+	waiting := reviewed()
+	recv.take() // the verification
+
+	confirmed("61 minutes")
+	x.st.RolesMaxAge = time.Hour
+	t.Cleanup(func() { x.st.RolesMaxAge = 0 })
+	x.deliver(t)
+	if got := recv.take(); len(got) != 0 {
+		t.Fatalf("sent while paused: %+v", got)
+	}
+	if n, err := x.st.QueueEventDeliveries(ctx, 200); err != nil || n != 0 {
+		t.Fatalf("a paused subscription keeps the dispatcher busy: %d %v", n, err)
+	}
+	if ids, _, err := x.st.DueEventSubscriptions(ctx, 200); err != nil || len(ids) != 0 {
+		t.Fatalf("a paused subscription is due: %v %v", ids, err)
+	}
+
+	confirmed("0 minutes")
+	x.deliver(t)
+	got := recv.take()
+	if len(got) != 2 {
+		t.Fatalf("want both events after the pause, got %+v", got)
+	}
+	for i, id := range []string{queued, waiting} {
+		if b, _ := json.Marshal(got[i].body); !strings.Contains(string(b), id) {
+			t.Errorf("event %d is not about proof %s: %s", i, id, b)
+		}
+	}
+}
