@@ -161,6 +161,11 @@ function Agents({ me }: { me: GetMeResponse }) {
                   <td data-label="Sponsor">{a.sponsorEmail || "operator"}</td>
                   <td className="muted" data-label="Last used">
                     {ago(date(a.lastSeenTime)) || "never"}
+                    {a.paused && (
+                      <div className="small">
+                        Paused until its sponsor signs in again
+                      </div>
+                    )}
                   </td>
                   <td className="actions">
                     {a.canEdit && a.source === "token" && (
@@ -631,7 +636,7 @@ function Members({ me }: { me: GetMeResponse }) {
                         ) : (
                           teamRoleLabel(m.role)
                         )}
-                        {fromProvider && !m.rolesConfirmTime && (
+                        {fromProvider && !m.rolesConfirmTime && !m.paused && (
                           <div className="muted small">
                             Given in Prova, checked at next sign-in
                           </div>
@@ -639,6 +644,9 @@ function Members({ me }: { me: GetMeResponse }) {
                       </td>
                       <td className="muted" data-label="Last sign-in">
                         {ago(date(m.lastSignInTime)) || "never"}
+                        {m.paused && (
+                          <div className="small">Paused until they sign in again</div>
+                        )}
                       </td>
                       <td className="actions">
                         {(isAdmin || self) && !lastOwner && (

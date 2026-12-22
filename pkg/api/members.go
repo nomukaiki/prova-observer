@@ -85,7 +85,7 @@ func (s *Server) ListMembers(ctx context.Context, _ *connect.Request[provav1.Lis
 	for _, m := range members {
 		out.Members = append(out.Members, &provav1.Member{
 			UserId: m.UserID.String(), Email: m.Email, DisplayName: m.Name, AvatarUrl: m.AvatarURL, Role: m.Role,
-			JoinTime: ts(m.JoinedAt), LastSignInTime: tsp(m.LastLogin), RolesConfirmTime: tsp(m.RolesConfirmed),
+			JoinTime: ts(m.JoinedAt), LastSignInTime: tsp(m.LastLogin), RolesConfirmTime: tsp(m.RolesConfirmed), Paused: m.Paused,
 		})
 	}
 	for _, i := range invs {

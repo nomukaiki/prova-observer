@@ -152,13 +152,15 @@ type Member struct {
 	// RolesConfirmed is when the identity provider last gave the person their role
 	// (AdmitProvider); nil when it was given in Prova.
 	RolesConfirmed *time.Time
+	// Paused is set while the roles are unconfirmed for longer than Store.RolesMaxAge.
+	Paused bool
 }
 
 // ListMembers returns the team's members, owners first.
 func (s *Store) ListMembers(ctx context.Context, org uuid.UUID) ([]Member, error) {
-	rows, err := s.PG.Query(ctx, `SELECT u.id, u.email, u.name, u.avatar_url, m.role, m.created_at, u.last_login_at, m.roles_confirmed_at
+	rows, err := s.PG.Query(ctx, `SELECT u.id, u.email, u.name, u.avatar_url, m.role, m.created_at, u.last_login_at, m.roles_confirmed_at, NOT `+rolesFresh("$2")+`
 		FROM memberships m JOIN users u ON u.id = m.user_id
-		WHERE m.org_id = $1 ORDER BY m.role = 'owner' DESC, lower(u.email)`, org)
+		WHERE m.org_id = $1 ORDER BY m.role = 'owner' DESC, lower(u.email)`, org, s.RolesMaxAge)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +168,7 @@ func (s *Store) ListMembers(ctx context.Context, org uuid.UUID) ([]Member, error
 	var out []Member
 	for rows.Next() {
 		var m Member
-		if err := rows.Scan(&m.UserID, &m.Email, &m.Name, &m.AvatarURL, &m.Role, &m.JoinedAt, &m.LastLogin, &m.RolesConfirmed); err != nil {
+		if err := rows.Scan(&m.UserID, &m.Email, &m.Name, &m.AvatarURL, &m.Role, &m.JoinedAt, &m.LastLogin, &m.RolesConfirmed, &m.Paused); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

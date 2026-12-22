@@ -23,6 +23,16 @@ var ErrNotFound = errors.New("not found")
 // Store wraps the connection pool.
 type Store struct {
 	PG *pgxpool.Pool
+	// RolesMaxAge pauses people whose roles the identity provider has not confirmed for this
+	// long, with their MCP clients and API tokens (ADR 0053). Nothing is revoked: signing in
+	// confirms the roles and ends the pause. 0 never pauses. auth.NewSessions sets it.
+	RolesMaxAge time.Duration
+}
+
+// rolesFresh is the SQL condition that membership m is not paused; the arg placeholder takes
+// RolesMaxAge. A membership the provider never confirmed is paused too.
+func rolesFresh(arg string) string {
+	return `(` + arg + `::interval = interval '0' OR COALESCE(m.roles_confirmed_at > now() - ` + arg + `::interval, false))`
 }
 
 // New returns a Store.
@@ -114,10 +124,11 @@ func (s *Store) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 	return u, notFound(err)
 }
 
-// Role returns the user's role in the team, or "" when they are not a member.
+// Role returns the user's role in the team, or "" when they are not a member or are paused
+// (RolesMaxAge).
 func (s *Store) Role(ctx context.Context, org, user uuid.UUID) (string, error) {
 	var role string
-	err := s.PG.QueryRow(ctx, `SELECT role FROM memberships WHERE org_id = $1 AND user_id = $2`, org, user).Scan(&role)
+	err := s.PG.QueryRow(ctx, `SELECT m.role FROM memberships m WHERE m.org_id = $1 AND m.user_id = $2 AND `+rolesFresh("$3"), org, user, s.RolesMaxAge).Scan(&role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}

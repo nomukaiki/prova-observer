@@ -179,6 +179,8 @@ message Agent {
   // Whether the caller may change its roles, make a new token or revoke it: its sponsor or a
   // team owner.
   bool can_edit = 10;
+  // Its sponsor is paused, and so is the client: see Member.paused.
+  bool paused = 11;
 }
 
 // Request of AccessService.CreateAgent.
@@ -358,6 +360,9 @@ message Member {
   // When the identity provider last gave the person their role (ADR 0050); unset when the
   // role was given in Prova.
   google.protobuf.Timestamp roles_confirm_time = 8;
+  // The identity provider has not confirmed the role for too long, so the person, their MCP
+  // clients and API tokens are paused until they sign in again (ADR 0053).
+  bool paused = 9;
 }
 
 // An open invitation to join the team.

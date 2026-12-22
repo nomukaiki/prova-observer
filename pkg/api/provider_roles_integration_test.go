@@ -17,7 +17,7 @@ import (
 // providerRoles makes the deployment take roles from its identity provider.
 func providerRoles(t *testing.T) func(*api.Options) {
 	return func(o *api.Options) {
-		roles, err := auth.ParseRoles("/groups", "", `[{"value":"admins","team_role":"owner"}]`)
+		roles, err := auth.ParseRoles("/groups", "", `[{"value":"admins","team_role":"owner"}]`, "")
 		if err != nil {
 			t.Fatal(err)
 		}

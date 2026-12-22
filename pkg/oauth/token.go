@@ -5,12 +5,15 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/google/uuid"
+
+	"github.com/nomukaiki/prova-observer/pkg/store"
 )
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -97,6 +100,11 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
 	f, ctx := r.PostForm, r.Context()
+	// A paused person's client keeps its refresh token, so that it works again after they
+	// sign in (ADR 0053). Check before the token is used up.
+	if t, err := s.o.Store.peekRefresh(ctx, f.Get("refresh_token")); err == nil && t != nil && !s.agentActive(w, r, t.agentID) {
+		return
+	}
 	t, reused, err := s.o.Store.useRefresh(ctx, f.Get("refresh_token"))
 	if err != nil {
 		s.log.Error("oauth: refresh", "err", err)
@@ -130,9 +138,24 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
 	s.issue(w, r, *t)
 }
 
+// agentActive reports whether the agent may still get tokens, and answers the request when it
+// may not.
+func (s *Server) agentActive(w http.ResponseWriter, r *http.Request, agent uuid.UUID) bool {
+	_, err := s.o.Data.ActiveAgent(r.Context(), agent)
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, store.ErrNotFound):
+		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "the agent was revoked, or its sponsor left the team or has to sign in to Prova again")
+	default:
+		s.log.Error("oauth: agent", "err", err)
+		writeOAuthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "try again later")
+	}
+	return false
+}
+
 func (s *Server) issue(w http.ResponseWriter, r *http.Request, t tokenRow) {
-	if _, err := s.o.Data.ActiveAgent(r.Context(), t.agentID); err != nil {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "the agent was revoked or its sponsor left the team")
+	if !s.agentActive(w, r, t.agentID) {
 		return
 	}
 	out, err := s.o.Store.issue(r.Context(), t, "pat_", s.o.AccessTTL, s.o.RefreshTTL)

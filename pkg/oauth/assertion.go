@@ -142,8 +142,7 @@ func (s *Server) assertionGrant(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "try again later")
 		return
 	}
-	if _, err := s.o.Data.ActiveAgent(ctx, t.agentID); err != nil {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "the agent was revoked or its sponsor left the team")
+	if !s.agentActive(w, r, t.agentID) {
 		return
 	}
 	out, err := s.o.Store.issue(ctx, *t, "pat_", s.o.AccessTTL, 0)
@@ -273,6 +272,12 @@ func (s *Server) validateAssertion(ctx context.Context, org uuid.UUID, raw, clie
 	}
 	if !verified {
 		return nil, refuse("access_denied", "Prova has not verified %s: sign in to Prova with it once", c.Email)
+	}
+	// Claude vouches for the person, but only the identity provider says which roles they have.
+	if role, err := s.o.Data.Role(ctx, org, user); err != nil {
+		return nil, err
+	} else if role == "" {
+		return nil, refuse("access_denied", "%s has to sign in to Prova again: its identity provider has not confirmed their roles recently", c.Email)
 	}
 	agent, err := s.o.Data.EnsureOAuthAgent(ctx, org, user, clientID, client.DisplayName())
 	if err != nil {

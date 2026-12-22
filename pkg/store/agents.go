@@ -94,12 +94,13 @@ func (s *Store) GetAgent(ctx context.Context, org, id uuid.UUID) (Agent, error) 
 	return scanAgent(s.PG.QueryRow(ctx, `SELECT `+agentCols+` FROM agents a LEFT JOIN users u ON u.id = a.sponsor_user_id WHERE a.org_id = $1 AND a.id = $2`, org, id))
 }
 
-// ActiveAgent returns an unrevoked agent whose sponsor (if any) is still a team member.
+// ActiveAgent returns an unrevoked agent whose sponsor (if any) is still a team member and
+// not paused (RolesMaxAge).
 // It also records that the agent was seen.
 func (s *Store) ActiveAgent(ctx context.Context, id uuid.UUID) (Agent, error) {
 	a, err := scanAgent(s.PG.QueryRow(ctx, `SELECT `+agentCols+` FROM agents a LEFT JOIN users u ON u.id = a.sponsor_user_id
 		WHERE a.id = $1 AND a.revoked_at IS NULL
-		AND (a.sponsor_user_id IS NULL OR EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = a.org_id AND m.user_id = a.sponsor_user_id))`, id))
+		AND (a.sponsor_user_id IS NULL OR EXISTS (SELECT 1 FROM memberships m WHERE m.org_id = a.org_id AND m.user_id = a.sponsor_user_id AND `+rolesFresh("$2")+`))`, id, s.RolesMaxAge))
 	if err == nil && (a.LastSeenAt == nil || time.Since(*a.LastSeenAt) > time.Minute) {
 		_, _ = s.PG.Exec(ctx, `UPDATE agents SET last_seen_at = now() WHERE id = $1`, id)
 	}

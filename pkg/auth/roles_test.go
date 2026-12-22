@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestClaimValues(t *testing.T) {
@@ -47,31 +48,38 @@ func TestClaimValues(t *testing.T) {
 
 func TestParseRoles(t *testing.T) {
 	const good = `[{"value":"a","team_role":"owner"}]`
-	if o, err := ParseRoles("", "", ""); o != nil || err != nil {
+	if o, err := ParseRoles("", "", "", ""); o != nil || err != nil {
 		t.Fatalf("nothing set: %v %v", o, err)
 	}
-	if o, err := ParseRoles("/groups", "", good); err != nil || len(o.Map) != 1 {
+	if o, err := ParseRoles("/groups", "", good, ""); err != nil || len(o.Map) != 1 {
 		t.Fatalf("minimal: %v %v", o, err)
 	}
-	for name, tc := range map[string]struct{ claim, source, roleMap, want string }{
-		"map without claim":    {"", "", good, "need PROVA_OIDC_ROLES_CLAIM"},
-		"source without claim": {"", "userinfo", "", "need PROVA_OIDC_ROLES_CLAIM"},
-		"claim without map":    {"/groups", "", "", "needs PROVA_OIDC_ROLE_MAP"},
-		"not a pointer":        {"groups", "", good, "starts with /"},
-		"bad escape":           {"/a~b", "", good, "~0"},
-		"source":               {"/groups", "saml", good, "PROVA_OIDC_ROLES_SOURCE"},
-		"not JSON":             {"/groups", "", "admins=owner", "not a JSON list"},
-		"trailing":             {"/groups", "", good + "x", "after the JSON list"},
-		"empty list":           {"/groups", "", "[]", "nobody"},
-		"typo in a key":        {"/groups", "", `[{"value":"a","teamrole":"owner"}]`, "unknown field"},
-		"no value":             {"/groups", "", `[{"team_role":"owner"}]`, "entry 1"},
-		"team role":            {"/groups", "", `[{"value":"a","team_role":"admin"}]`, "owner, member, reviewer or viewer"},
-		"app without role":     {"/groups", "", `[{"value":"a","team_role":"member","app":"X"}]`, "go together"},
-		"app role":             {"/groups", "", `[{"value":"a","team_role":"member","app":"X","app_role":"owner"}]`, "viewer or editor"},
-		"gives nothing":        {"/groups", "", `[{"value":"a"}]`, "give a team_role"},
-		"only app roles":       {"/groups", "", `[{"value":"a","app":"X","app_role":"viewer"}]`, "nobody a team_role"},
+	if o, err := ParseRoles("/groups", "", good, "12h"); err != nil || o.MaxAge != 12*time.Hour {
+		t.Fatalf("max age: %v %v", o, err)
+	}
+	for name, tc := range map[string]struct{ claim, source, roleMap, want, maxAge string }{
+		"map without claim":    {"", "", good, "need PROVA_OIDC_ROLES_CLAIM", ""},
+		"source without claim": {"", "userinfo", "", "need PROVA_OIDC_ROLES_CLAIM", ""},
+		"claim without map":    {"/groups", "", "", "needs PROVA_OIDC_ROLE_MAP", ""},
+		"not a pointer":        {"groups", "", good, "starts with /", ""},
+		"bad escape":           {"/a~b", "", good, "~0", ""},
+		"source":               {"/groups", "saml", good, "PROVA_OIDC_ROLES_SOURCE", ""},
+		"not JSON":             {"/groups", "", "admins=owner", "not a JSON list", ""},
+		"trailing":             {"/groups", "", good + "x", "after the JSON list", ""},
+		"empty list":           {"/groups", "", "[]", "nobody", ""},
+		"typo in a key":        {"/groups", "", `[{"value":"a","teamrole":"owner"}]`, "unknown field", ""},
+		"no value":             {"/groups", "", `[{"team_role":"owner"}]`, "entry 1", ""},
+		"team role":            {"/groups", "", `[{"value":"a","team_role":"admin"}]`, "owner, member, reviewer or viewer", ""},
+		"app without role":     {"/groups", "", `[{"value":"a","team_role":"member","app":"X"}]`, "go together", ""},
+		"app role":             {"/groups", "", `[{"value":"a","team_role":"member","app":"X","app_role":"owner"}]`, "viewer or editor", ""},
+		"gives nothing":        {"/groups", "", `[{"value":"a"}]`, "give a team_role", ""},
+		"age without claim":    {"", "", "", "need PROVA_OIDC_ROLES_CLAIM", "12h"},
+		"age not a duration":   {"/groups", "", good, "PROVA_OIDC_ROLES_MAX_AGE", "12"},
+		"age too short":        {"/groups", "", good, "at least 5m", "10s"},
+		"age negative":         {"/groups", "", good, "at least 5m", "-12h"},
+		"only app roles":       {"/groups", "", `[{"value":"a","app":"X","app_role":"viewer"}]`, "nobody a team_role", ""},
 	} {
-		if _, err := ParseRoles(tc.claim, tc.source, tc.roleMap); err == nil || !strings.Contains(err.Error(), tc.want) {
+		if _, err := ParseRoles(tc.claim, tc.source, tc.roleMap, tc.maxAge); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
