@@ -21,6 +21,8 @@ type APIToken struct {
 	ExpiresAt    time.Time
 	LastUsedAt   *time.Time
 	RevokedAt    *time.Time
+	// CreatedBy is the person it acts for; uuid.Nil when the operator made it.
+	CreatedBy uuid.UUID
 }
 
 // CreateAPIToken stores a token. Repositories are created when missing.
@@ -55,16 +57,22 @@ func (s *Store) CreateAPIToken(ctx context.Context, t APIToken, createdBy uuid.U
 
 const apiTokenCols = `t.id, t.org_id, t.name, t.public_id, t.secret_hash, t.scopes,
 	COALESCE((SELECT array_agg(r.owner || '/' || r.name ORDER BY r.owner, r.name) FROM repositories r WHERE r.id = ANY(t.repository_ids)), '{}'),
-	t.created_at, t.expires_at, t.last_used_at, t.revoked_at`
+	t.created_at, t.expires_at, t.last_used_at, t.revoked_at,
+	COALESCE(t.created_by, '00000000-0000-0000-0000-000000000000')`
 
 func scanAPIToken(row pgx.Row) (APIToken, error) {
 	var t APIToken
-	err := row.Scan(&t.ID, &t.OrgID, &t.Name, &t.PublicID, &t.SecretHash, &t.Scopes, &t.Repositories, &t.CreatedAt, &t.ExpiresAt, &t.LastUsedAt, &t.RevokedAt)
+	err := row.Scan(&t.ID, &t.OrgID, &t.Name, &t.PublicID, &t.SecretHash, &t.Scopes, &t.Repositories, &t.CreatedAt, &t.ExpiresAt, &t.LastUsedAt, &t.RevokedAt, &t.CreatedBy)
 	return t, notFound(err)
 }
 
 func (s *Store) getAPIToken(ctx context.Context, cond string, args ...any) (APIToken, error) {
 	return scanAPIToken(s.PG.QueryRow(ctx, `SELECT `+apiTokenCols+` FROM api_tokens t WHERE `+cond, args...))
+}
+
+// GetAPIToken returns an unrevoked token of the team.
+func (s *Store) GetAPIToken(ctx context.Context, org, id uuid.UUID) (APIToken, error) {
+	return s.getAPIToken(ctx, `t.org_id = $1 AND t.id = $2 AND t.revoked_at IS NULL`, org, id)
 }
 
 // APITokenByPublicID returns an active (unrevoked, unexpired) token and records its use.

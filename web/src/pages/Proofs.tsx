@@ -1,3 +1,4 @@
+import { can } from "../roles";
 import { useRef, useState, type ReactNode } from "react";
 import { ProofFolder, ProofStatus, ReviewFilter, Sensitivity, type Proof, type ProofCounts } from "../gen/prova/v1/proof_pb";
 import { access, date, proofs, repos } from "../api";
@@ -47,6 +48,7 @@ export function useProofQuery(me: GetMeResponse) {
     query,
     view,
     person,
+    canPublish: person && can(me, "publish"),
     repo: query.get("repo") ?? "",
     status: Number(query.get("status") ?? 0) as ProofStatus,
     sensitivity: Number(query.get("data") ?? 0) as Sensitivity,
@@ -261,9 +263,11 @@ export function ProofsPane({
                   <button className="button small" onClick={restore} disabled={!picked.some((p) => p.canDelete)}>
                     Restore
                   </button>
-                  <button className="button small" onClick={() => setAction("purge")}>
-                    Delete forever…
-                  </button>
+                  {pq.canPublish && (
+                    <button className="button small" onClick={() => setAction("purge")}>
+                      Delete forever…
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
@@ -277,12 +281,16 @@ export function ProofsPane({
                       Mark as new
                     </button>
                   )}
-                  <button className="button small" onClick={() => setAction("move")}>
-                    Move to app…
-                  </button>
-                  <button className="button small" onClick={() => setAction("delete")}>
-                    Delete…
-                  </button>
+                  {pq.canPublish && (
+                    <button className="button small" onClick={() => setAction("move")}>
+                      Move to app…
+                    </button>
+                  )}
+                  {pq.canPublish && (
+                    <button className="button small" onClick={() => setAction("delete")}>
+                      Delete…
+                    </button>
+                  )}
                 </>
               )}
               <button className="link" onClick={() => setSelected(new Set())}>

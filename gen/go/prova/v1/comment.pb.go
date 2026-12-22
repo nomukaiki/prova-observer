@@ -292,8 +292,10 @@ type Comment struct {
 	Category CommentCategory `protobuf:"varint,19,opt,name=category,proto3,enum=prova.v1.CommentCategory" json:"category,omitempty"`
 	// Threads only: the review lane, and the id of its criterion, the thread comes from
 	// (ADR 0044).
-	LaneId        string `protobuf:"bytes,20,opt,name=lane_id,json=laneId,proto3" json:"lane_id,omitempty"`
-	Criterion     string `protobuf:"bytes,21,opt,name=criterion,proto3" json:"criterion,omitempty"`
+	LaneId    string `protobuf:"bytes,20,opt,name=lane_id,json=laneId,proto3" json:"lane_id,omitempty"`
+	Criterion string `protobuf:"bytes,21,opt,name=criterion,proto3" json:"criterion,omitempty"`
+	// Threads only: whether the caller may resolve or reopen it.
+	CanResolve    bool `protobuf:"varint,22,opt,name=can_resolve,json=canResolve,proto3" json:"can_resolve,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -473,6 +475,13 @@ func (x *Comment) GetCriterion() string {
 		return x.Criterion
 	}
 	return ""
+}
+
+func (x *Comment) GetCanResolve() bool {
+	if x != nil {
+		return x.CanResolve
+	}
+	return false
 }
 
 // Request of CommentService.ListComments.
@@ -1057,7 +1066,7 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\x01y\x18\x02 \x01(\x01R\x01y\"=\n" +
 	"\tTimeRange\x12\x19\n" +
 	"\bstart_ms\x18\x01 \x01(\x03R\astartMs\x12\x15\n" +
-	"\x06end_ms\x18\x02 \x01(\x03R\x05endMs\"\xad\x06\n" +
+	"\x06end_ms\x18\x02 \x01(\x03R\x05endMs\"\xce\x06\n" +
 	"\aComment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bproof_id\x18\x02 \x01(\tR\aproofId\x12\x1b\n" +
@@ -1085,7 +1094,9 @@ const file_prova_v1_comment_proto_rawDesc = "" +
 	"\bseverity\x18\x12 \x01(\x0e2\x19.prova.v1.CommentSeverityR\bseverity\x125\n" +
 	"\bcategory\x18\x13 \x01(\x0e2\x19.prova.v1.CommentCategoryR\bcategory\x12\x17\n" +
 	"\alane_id\x18\x14 \x01(\tR\x06laneId\x12\x1c\n" +
-	"\tcriterion\x18\x15 \x01(\tR\tcriterion\"M\n" +
+	"\tcriterion\x18\x15 \x01(\tR\tcriterion\x12\x1f\n" +
+	"\vcan_resolve\x18\x16 \x01(\bR\n" +
+	"canResolve\"M\n" +
 	"\x13ListCommentsRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x1b\n" +
 	"\topen_only\x18\x02 \x01(\bR\bopenOnly\"d\n" +

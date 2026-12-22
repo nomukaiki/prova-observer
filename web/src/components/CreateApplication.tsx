@@ -3,6 +3,7 @@ import { applications, errorMessage } from "../api";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import type { Application } from "../gen/prova/v1/application_pb";
 import type { Repository } from "../gen/prova/v1/repository_pb";
+import { can } from "../roles";
 import { RepoPicker } from "./RepoPicker";
 import { Dialog } from "./ui";
 
@@ -10,7 +11,8 @@ import { Dialog } from "./ui";
 export function canManage(me: GetMeResponse) {
   return (
     (me.kind === "user" || me.kind === "operator") &&
-    me.scopes.includes("admin")
+    me.scopes.includes("admin") &&
+    can(me, "apps")
   );
 }
 

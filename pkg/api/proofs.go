@@ -168,10 +168,7 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 	if pr.ViewedAt, err = s.st.ProofViewedAt(ctx, viewer(p), id); err != nil {
 		return nil, storeErr(err, "proof")
 	}
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return nil, err
-	}
+	rd := reader(ctx)
 	one := []store.Proof{pr}
 	if err := s.st.ProofRefs(ctx, p.OrgID, one, rd); err != nil {
 		return nil, storeErr(err, "proof")
@@ -208,10 +205,10 @@ func viewer(p *auth.Principal) string {
 // delete any proof of the team; otherwise only its author, or the person who sponsors the
 // agent that authored it.
 func canDelete(p *auth.Principal, pr store.Proof) bool {
-	if p == nil || !p.Can(auth.ScopeProofsWrite) {
+	if p == nil || !p.Can(auth.ScopeProofsWrite) || !p.Has(auth.PermPublish) {
 		return false
 	}
-	if p.Kind == auth.KindOperator || (p.Kind == auth.KindUser && p.Role == store.RoleOwner) {
+	if isTeamAdmin(p) {
 		return true
 	}
 	if pr.AuthorKind == p.AuthorKind() && pr.AuthorID == p.ID {
@@ -481,10 +478,7 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	} else if f.PRNumber != 0 {
 		return nil, invalid("pull_request_number needs repository")
 	}
-	var err error
-	if f.Reader, err = s.reader(ctx); err != nil {
-		return nil, err
-	}
+	f.Reader = reader(ctx)
 	proofs, next, err := s.st.ListProofs(ctx, p.OrgID, f)
 	if err != nil {
 		if strings.Contains(err.Error(), "page token") {
@@ -521,10 +515,7 @@ func (s *Server) ListApps(ctx context.Context, req *connect.Request[provav1.List
 			return nil, invalid("repository must be OWNER/REPO")
 		}
 	}
-	rd, err := s.reader(ctx)
-	if err != nil {
-		return nil, err
-	}
+	rd := reader(ctx)
 	apps, err := s.st.ListAppLabels(ctx, principal(ctx).OrgID, owner, name, rd)
 	if err != nil {
 		return nil, storeErr(err, "apps")

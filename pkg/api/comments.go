@@ -94,6 +94,9 @@ func (s *Server) AddComment(ctx context.Context, req *connect.Request[provav1.Ad
 		if m.GetProofId() != "" && m.GetProofId() != parent.ProofID.String() {
 			return nil, invalid("parent_id is a comment on another proof")
 		}
+		if m.GetResolve() && !mayResolve(p, parent.AuthorKind, parent.AuthorID) {
+			return nil, errResolve()
+		}
 		c.ProofID, c.ParentID = parent.ProofID, parent.ID
 	} else {
 		if m.GetResolve() {
@@ -180,6 +183,9 @@ func (s *Server) ResolveComment(ctx context.Context, req *connect.Request[provav
 	if _, err := s.loadWritable(ctx, t.ProofID.String()); err != nil {
 		return nil, err
 	}
+	if !mayResolve(p, t.AuthorKind, t.AuthorID) {
+		return nil, errResolve()
+	}
 	if err := s.st.ResolveComment(ctx, p.OrgID, t.ID, req.Msg.GetResolved(), p.AuthorKind(), p.ID, p.Name); err != nil {
 		return nil, storeErr(err, "comment")
 	}
@@ -243,7 +249,7 @@ func (s *Server) DeleteComment(ctx context.Context, req *connect.Request[provav1
 		return nil, err
 	}
 	if !mayDelete(p, c.AuthorKind, c.AuthorID) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("agents and API tokens delete only their own comments; resolve the thread instead"))
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("you can delete only your own comments; resolve the thread instead"))
 	}
 	if err := s.st.DeleteComment(ctx, p.OrgID, id); err != nil {
 		return nil, storeErr(err, "comment")
@@ -281,14 +287,14 @@ func (s *Server) commentThread(ctx context.Context, idStr, field string) (store.
 
 func unit(v float64) bool { return !math.IsNaN(v) && v >= 0 && v <= 1 }
 
-// mayDelete: any person who can comment (and the operator) deletes any comment, so a
-// review can be tidied by whoever runs it; agents and API tokens delete only their own, so
-// they resolve a reviewer's comment instead of removing it (ADR 0037).
+// mayDelete: any person who reviews (and the operator) deletes any comment, so a review can
+// be tidied by whoever runs it; agents and API tokens delete only their own, so they resolve
+// a reviewer's comment instead of removing it (ADR 0037), and so do viewers (ADR 0052).
 func mayDelete(p *auth.Principal, kind, id string) bool {
 	if p == nil || !p.Can(auth.ScopeProofsWrite) {
 		return false
 	}
-	if p.Kind == auth.KindOperator || p.Kind == auth.KindUser {
+	if p.Kind == auth.KindOperator || (p.Kind == auth.KindUser && p.Has(auth.PermReview)) {
 		return true
 	}
 	return mayEdit(p, kind, id)
@@ -296,7 +302,20 @@ func mayDelete(p *auth.Principal, kind, id string) bool {
 
 // mayEdit: only the comment's author.
 func mayEdit(p *auth.Principal, kind, id string) bool {
-	return p != nil && p.Can(auth.ScopeProofsWrite) && kind == p.AuthorKind() && id == p.ID
+	return p != nil && p.Can(auth.ScopeProofsWrite) && p.Has(auth.PermComment) && kind == p.AuthorKind() && id == p.ID
+}
+
+// mayResolve: whoever reviews or changes proofs settles any thread; viewers only their own,
+// since open blockers hold an approval back (ADR 0052).
+func mayResolve(p *auth.Principal, kind, id string) bool {
+	if p == nil || !p.Can(auth.ScopeProofsWrite) {
+		return false
+	}
+	return p.Has(auth.PermReview) || p.Has(auth.PermPublish) || mayEdit(p, kind, id)
+}
+
+func errResolve() error {
+	return connect.NewError(connect.CodePermissionDenied, errors.New("your role in this team resolves only the threads you started"))
 }
 
 func (s *Server) toComment(p *auth.Principal, c store.Comment) *provav1.Comment {
@@ -310,6 +329,7 @@ func (s *Server) toComment(p *auth.Principal, c store.Comment) *provav1.Comment 
 		out.ParentId = c.ParentID.String()
 		return out
 	}
+	out.CanResolve = mayResolve(p, c.AuthorKind, c.AuthorID)
 	if c.EvidenceID != uuid.Nil {
 		out.EvidenceId = c.EvidenceID.String()
 		if c.Pinned {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { access, date, errorMessage } from "../api";
 import { CopyField, DoneMark, SecretField, openModal } from "./ui";
 import { ClientIcon } from "./ClientIcon";
-import { roleChoices } from "../roles";
+import { roleChoices, type Permission } from "../roles";
 import { copyText } from "../clipboard";
 
 /**
@@ -320,9 +320,13 @@ function AddApp({ c, mcpUrl }: { c: Client; mcpUrl: string }) {
 }
 
 /** A named agent token for CI and headless runs. */
-function CreateToken({ c, created, onCreated }: { c: Client; created?: { id: string; name: string; token: string }; onCreated: (a: { id: string; name: string; token: string }) => void }) {
+function CreateToken({ c, permissions, created, onCreated }: { c: Client; permissions?: string[]; created?: { id: string; name: string; token: string }; onCreated: (a: { id: string; name: string; token: string }) => void }) {
   const [name, setName] = useState(c.id === "other" ? "" : c.name);
-  const [role, setRole] = useState("builder");
+  // A client never does more than the person who adds it (ADR 0052): offer the roles that
+  // have an effect. A viewer's client only reads and comments, so there is nothing to pick.
+  const may = (p: Permission) => !permissions || permissions.includes(p);
+  const choices = roleChoices.filter((r) => (may("publish") || !r.roles.includes("builder")) && (may("review") || !r.roles.includes("reviewer")));
+  const [role, setRole] = useState(choices[0]?.value ?? "builder");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (created) {
@@ -357,16 +361,16 @@ function CreateToken({ c, created, onCreated }: { c: Client; created?: { id: str
           <span>Token name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={c.id === "other" ? "e.g. Aider, Windsurf, review bot" : `e.g. ${c.name} in CI`} required />
         </label>
-        <label className="field">
+        {choices.length > 0 && <label className="field">
           <span>Role</span>
           <select value={role} onChange={(e) => setRole(e.target.value)}>
-            {roleChoices.map((r) => (
+            {choices.map((r) => (
               <option key={r.value} value={r.value} title={r.hint}>
                 {r.label}
               </option>
             ))}
           </select>
-        </label>
+        </label>}
         <button className="button primary" disabled={busy || !name.trim()}>
           {busy ? "Creating…" : "Create token"}
         </button>
@@ -402,7 +406,7 @@ function Listening({ c, seen, onDone }: { c: Client; seen?: { name: string; sour
 
 /** The two panes. `onConnected` runs once when a client makes its first request or a token
  * is created, so lists can reload. */
-export function ConnectClient({ mcpUrl, onClose, onDone, onChange, initial = "claude-code" }: { mcpUrl: string; onClose?: () => void; onDone?: () => void; onChange?: () => void; initial?: string }) {
+export function ConnectClient({ mcpUrl, permissions, onClose, onDone, onChange, initial = "claude-code" }: { mcpUrl: string; permissions?: string[]; onClose?: () => void; onDone?: () => void; onChange?: () => void; initial?: string }) {
   const [id, setId] = useState(initial);
   const c = clients.find((x) => x.id === id) ?? clients[0];
   const [token, setToken] = useState(false);
@@ -470,6 +474,7 @@ export function ConnectClient({ mcpUrl, onClose, onDone, onChange, initial = "cl
             <>
               <Step n={1} title="Create a token" done={!!created}>
                 <CreateToken
+                  permissions={permissions}
                   c={c}
                   created={created}
                   onCreated={(a) => {
@@ -512,7 +517,7 @@ export function ConnectClient({ mcpUrl, onClose, onDone, onChange, initial = "cl
 }
 
 /** The dialog in Settings (also opened by /settings?add=mcp). */
-export function AddClientDialog({ mcpUrl, onClose, onCreated }: { mcpUrl: string; onClose: () => void; onCreated: () => void }) {
+export function AddClientDialog({ mcpUrl, permissions, onClose, onCreated }: { mcpUrl: string; permissions?: string[]; onClose: () => void; onCreated: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -521,7 +526,7 @@ export function AddClientDialog({ mcpUrl, onClose, onCreated }: { mcpUrl: string
   }, []);
   return (
     <dialog ref={ref} tabIndex={-1} className="dialog connect-dialog" onClose={onClose} onCancel={onClose} aria-label="Connect an MCP client">
-      <ConnectClient mcpUrl={mcpUrl} onClose={onClose} onChange={onCreated} />
+      <ConnectClient mcpUrl={mcpUrl} permissions={permissions} onClose={onClose} onChange={onCreated} />
     </dialog>
   );
 }

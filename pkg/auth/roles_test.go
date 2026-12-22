@@ -65,7 +65,7 @@ func TestParseRoles(t *testing.T) {
 		"empty list":           {"/groups", "", "[]", "nobody"},
 		"typo in a key":        {"/groups", "", `[{"value":"a","teamrole":"owner"}]`, "unknown field"},
 		"no value":             {"/groups", "", `[{"team_role":"owner"}]`, "entry 1"},
-		"team role":            {"/groups", "", `[{"value":"a","team_role":"admin"}]`, "owner or member"},
+		"team role":            {"/groups", "", `[{"value":"a","team_role":"admin"}]`, "owner, member, reviewer or viewer"},
 		"app without role":     {"/groups", "", `[{"value":"a","team_role":"member","app":"X"}]`, "go together"},
 		"app role":             {"/groups", "", `[{"value":"a","team_role":"member","app":"X","app_role":"owner"}]`, "viewer or editor"},
 		"gives nothing":        {"/groups", "", `[{"value":"a"}]`, "give a team_role"},
@@ -87,6 +87,12 @@ func TestHighestRoleWins(t *testing.T) {
 		r := o.roles(vs)
 		if r.TeamRole != "owner" || !reflect.DeepEqual(r.Apps, map[string]string{"Checkout": "editor", "Web": "viewer"}) {
 			t.Errorf("%v: %+v", vs, r)
+		}
+	}
+	o.Map = append(o.Map, RoleGrant{Value: "look", TeamRole: "viewer"}, RoleGrant{Value: "check", TeamRole: "reviewer"})
+	for want, vs := range map[string][]string{"viewer": {"look", "guest"}, "reviewer": {"check", "look"}, "member": {"look", "user", "check"}, "owner": {"admin", "look"}} {
+		if r := o.roles(vs); r.TeamRole != want {
+			t.Errorf("%v: %q, want %s", vs, r.TeamRole, want)
 		}
 	}
 	if r := o.roles([]string{"guest", "Admin"}); r.TeamRole != "" {

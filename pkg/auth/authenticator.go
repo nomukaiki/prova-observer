@@ -99,11 +99,18 @@ func (a *Authenticator) bearer(ctx context.Context, org uuid.UUID, tok string) (
 		if t.OrgID != org {
 			return nil, nil
 		}
+		var role string
+		if t.CreatedBy != uuid.Nil {
+			// It acts for the person who created it, and ends with their membership.
+			if role, err = a.Store.Role(ctx, org, t.CreatedBy); err != nil || role == "" {
+				return nil, err
+			}
+		}
 		var repos []string
 		if len(t.Repositories) > 0 {
 			repos = t.Repositories
 		}
-		return &Principal{Kind: KindToken, ID: t.ID.String(), OrgID: t.OrgID, Name: "API token " + t.Name, Scopes: t.Scopes, Repositories: repos}, nil
+		return &Principal{Kind: KindToken, ID: t.ID.String(), OrgID: t.OrgID, UserID: t.CreatedBy, Role: role, Name: "API token " + t.Name, Scopes: t.Scopes, Repositories: repos}, nil
 	case strings.HasPrefix(tok, "pat_") && a.APITokens != nil:
 		id, scopes, err := a.APITokens(ctx, tok)
 		if err != nil || id == uuid.Nil {
@@ -134,7 +141,13 @@ func (a *Authenticator) agent(ctx context.Context, org, id uuid.UUID, scopes []s
 	if ag.OrgID != org {
 		return nil, nil
 	}
-	return &Principal{Kind: KindAgent, ID: ag.ID.String(), AgentID: ag.ID, UserID: ag.SponsorUserID, OrgID: ag.OrgID, Name: AgentName(ag), Scopes: scopes, Roles: ag.Roles}, nil
+	var role string
+	if ag.SponsorUserID != uuid.Nil {
+		if role, err = a.Store.Role(ctx, org, ag.SponsorUserID); err != nil || role == "" {
+			return nil, err
+		}
+	}
+	return &Principal{Kind: KindAgent, ID: ag.ID.String(), AgentID: ag.ID, UserID: ag.SponsorUserID, Role: role, OrgID: ag.OrgID, Name: AgentName(ag), Scopes: scopes, Roles: ag.Roles}, nil
 }
 
 // AgentName is how an agent is named on what it does: "Claude (for Ana Lima)". The name is
