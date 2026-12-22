@@ -1,0 +1,146 @@
+syntax = "proto3";
+
+// Events: what happens to proofs, for agents that subscribe to it through MCP.
+package prova.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1";
+
+// Backs the MCP events extension (ADR 0051). A team admin turns events on in Settings; the
+// MCP server then offers them and calls this service as the agent. Events are "proof.reviewed",
+// "proof.ready_for_review" and "comment.created". They carry ids, never titles, notes or
+// comment text, and only about proofs the agent may read when they are sent.
+service EventService {
+  // Whether the team's MCP clients can subscribe to events. People only.
+  rpc GetEventSettings(GetEventSettingsRequest) returns (GetEventSettingsResponse) {}
+  // Turns events on or off. Turning them off ends every subscription. Team admins only.
+  rpc SetEventSettings(SetEventSettingsRequest) returns (SetEventSettingsResponse) {}
+  // Returns the events after a cursor, waiting for one when asked to. Agents only.
+  rpc PollEvents(PollEventsRequest) returns (PollEventsResponse) {}
+  // Creates or refreshes a webhook subscription, after checking that the callback URL
+  // answers a challenge. Agents only.
+  rpc SubscribeEvents(SubscribeEventsRequest) returns (SubscribeEventsResponse) {}
+  // Ends a webhook subscription; one that does not exist is not an error. Agents only.
+  rpc UnsubscribeEvents(UnsubscribeEventsRequest) returns (UnsubscribeEventsResponse) {}
+}
+
+// Request of EventService.GetEventSettings.
+message GetEventSettingsRequest {}
+
+// Response of EventService.GetEventSettings.
+message GetEventSettingsResponse {
+  // Whether this deployment can deliver events; when false they cannot be turned on.
+  bool available = 1;
+  bool enabled = 2;
+  // Webhook subscriptions that are live now.
+  int32 subscription_count = 3;
+  // Display name (or e-mail address) of the admin who last changed it.
+  string updated_by = 4;
+  google.protobuf.Timestamp update_time = 5;
+}
+
+// Request of EventService.SetEventSettings.
+message SetEventSettingsRequest {
+  bool enabled = 1;
+}
+
+// Response of EventService.SetEventSettings.
+message SetEventSettingsResponse {
+  bool enabled = 1;
+}
+
+// What an agent subscribes to: an event name and filters, all of which must match.
+message EventSelector {
+  string name = 1;
+  // An application's id or name.
+  string app = 2;
+  // OWNER/REPO of a linked pull request or commit.
+  string repository = 3;
+  // Needs repository.
+  int32 pull_request_number = 4;
+  string proof_id = 5;
+  // Only proofs the agent created. Unset means true for proof.reviewed and comment.created.
+  optional bool created_by_me = 6;
+}
+
+// One event as a subscriber sees it.
+message Event {
+  // Stable for this subscription, on retries and replays.
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp create_time = 3;
+  // The event's data as a JSON object.
+  string data_json = 4;
+  // Continues right after this event.
+  string cursor = 5;
+}
+
+// Request of EventService.PollEvents.
+message PollEventsRequest {
+  EventSelector selector = 1;
+  // Empty starts from now: no events, and a cursor to continue from.
+  string cursor = 2;
+  // Default 50, at most 100.
+  int32 max_events = 3;
+  // Skips events older than this; 0 means no limit.
+  int64 max_age_ms = 4;
+  // How long to wait for an event when there is none, at most 25 seconds. An event that
+  // happens meanwhile ends the wait with has_more set and no events: ask again for it.
+  int32 wait_ms = 5;
+}
+
+// Response of EventService.PollEvents.
+message PollEventsResponse {
+  repeated Event events = 1;
+  string cursor = 2;
+  // Events after the given cursor were skipped: they are no longer kept, or too old.
+  bool truncated = 3;
+  bool has_more = 4;
+  // Where this answer starts: the given cursor, or a later one when truncated.
+  string start_cursor = 5;
+}
+
+// Request of EventService.SubscribeEvents.
+message SubscribeEventsRequest {
+  EventSelector selector = 1;
+  // Where events are posted: a public https URL.
+  string url = 2;
+  // The subscriber's signing secret: "whsec_" and the base64 of 24 to 64 bytes.
+  string secret = 3;
+  // Where a new or lapsed subscription starts; empty means now.
+  string cursor = 4;
+  int64 max_age_ms = 5;
+  // Suggested lifetime; 0 means the default. The server grants between 5 minutes and a day.
+  int64 ttl_ms = 6;
+}
+
+// Response of EventService.SubscribeEvents.
+message SubscribeEventsResponse {
+  string id = 1;
+  // The subscription ends unless it is refreshed before this time.
+  google.protobuf.Timestamp refresh_before = 2;
+  string cursor = 3;
+  bool truncated = 4;
+  // How delivery is going; unset for a new subscription.
+  EventDeliveryStatus delivery_status = 5;
+}
+
+// How deliveries of a webhook subscription are going, as of before the refresh.
+message EventDeliveryStatus {
+  // False: delivery was suspended after lasting failures, and this refresh resumed it.
+  bool active = 1;
+  google.protobuf.Timestamp last_delivery_time = 2;
+  // connection_refused, timeout, tls_error, http_4xx, http_5xx or challenge_failed.
+  string last_error = 3;
+  google.protobuf.Timestamp failed_since = 4;
+}
+
+// Request of EventService.UnsubscribeEvents.
+message UnsubscribeEventsRequest {
+  EventSelector selector = 1;
+  string url = 2;
+}
+
+// Response of EventService.UnsubscribeEvents.
+message UnsubscribeEventsResponse {}

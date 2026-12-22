@@ -15,6 +15,7 @@ type apiClient struct {
 	comments provav1connect.CommentServiceClient
 	lanes    provav1connect.ReviewLaneServiceClient
 	access   provav1connect.AccessServiceClient
+	events   provav1connect.EventServiceClient
 }
 
 type bearerTransport struct {
@@ -49,5 +50,6 @@ func (s *Server) client(origin, token string) *apiClient {
 		comments: provav1connect.NewCommentServiceClient(hc, u),
 		lanes:    provav1connect.NewReviewLaneServiceClient(hc, u),
 		access:   provav1connect.NewAccessServiceClient(hc, u),
+		events:   provav1connect.NewEventServiceClient(hc, u),
 	}
 }

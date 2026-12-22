@@ -139,6 +139,11 @@ minor. A proof cannot be approved while blocker threads are open (`open_blockers
 reviewer agent reviews your proofs, call `wait_for_review` after `set_proof_status`: it
 waits up to 50 seconds and returns the verdict, or `waiting` (call it again).
 
+If your client can subscribe to MCP events and the Prova server offers them, subscribe to
+`proof.reviewed` with the proof's `proof_id` instead of waiting in a loop, and to
+`comment.created` to answer reviewers. An event only says what happened: read the proof with
+`get_proof` and the comments with `list_comments` before you act.
+
 ## Reviewing proofs (reviewer role)
 
 An MCP client has roles, set in Prova under Settings > MCP clients: a builder publishes

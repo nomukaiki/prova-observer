@@ -26,6 +26,7 @@ import (
 	"github.com/nomukaiki/prova-observer/gen/go/prova/v1/provav1connect"
 	"github.com/nomukaiki/prova-observer/pkg/auth"
 	"github.com/nomukaiki/prova-observer/pkg/blob"
+	"github.com/nomukaiki/prova-observer/pkg/events"
 	"github.com/nomukaiki/prova-observer/pkg/experts"
 	"github.com/nomukaiki/prova-observer/pkg/github"
 	"github.com/nomukaiki/prova-observer/pkg/live"
@@ -122,6 +123,9 @@ type Options struct {
 	// The caller runs it (Hub.Run). Nil turns live updates off: pages show what they
 	// loaded until reloaded.
 	Live *live.Hub
+	// Events delivers events to agents that subscribe through MCP (ADR 0051). The caller runs
+	// it (Dispatcher.Run). Nil: teams cannot turn events on.
+	Events *events.Dispatcher
 	// FetchExpert reads a review expert package for InstallExpert and PreviewExpert
 	// (ADR 0044). Nil fetches it from codeload.github.com.
 	FetchExpert func(ctx context.Context, l experts.Location) (experts.Fetched, error)
@@ -182,6 +186,7 @@ func NewHandler(o Options) (http.Handler, error) {
 	api.Handle(provav1connect.NewCommentServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewSlackServiceHandler(s, opts...))
 	api.Handle(provav1connect.NewReviewLaneServiceHandler(s, opts...))
+	api.Handle(provav1connect.NewEventServiceHandler(s, opts...))
 	api.HandleFunc("GET /events", s.events)
 
 	mux := http.NewServeMux()

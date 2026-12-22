@@ -4,6 +4,7 @@ import { access, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
 import { ago } from "../format";
 import { AddClientDialog, ConnectClient } from "../components/AddClient";
+import { AgentEvents } from "../components/AgentEvents";
 import { ClaudeAutoConnect } from "../components/ClaudeAutoConnect";
 import {
   CopyField,
@@ -187,6 +188,7 @@ function Agents({ me }: { me: GetMeResponse }) {
         </div>
       )}
       <ClaudeAutoConnect me={me} />
+      <AgentEvents me={me} />
       {adding && active.length > 0 && (
         <AddClientDialog
           mcpUrl={me.mcpUrl}
