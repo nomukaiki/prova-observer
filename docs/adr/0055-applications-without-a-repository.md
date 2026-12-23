@@ -13,8 +13,8 @@ only a merge archived them.
 
 ## Decision
 - An application says where its work lives: a GitHub repository or none
-  (`Application.without_repository`). The person picks it when they create the application,
-  on the setup card, or on its Repositories page.
+  (`Application.without_repository`). The person picks it on the setup card or on its
+  Repositories page. The New application dialog does not ask, because it can change over time.
 - The review takes the place of the merge. In such an application a proof without a pull
   request is finished once it is approved, or once a newer proof replaces it. Both move it
   to Archived; undoing the approval brings it back to Ready. A proof sent back stays in Ready
@@ -28,6 +28,9 @@ only a merge archived them.
   `list_proofs` with the review filter in a later one. `list_applications` lets an agent
   without a git remote find its application. Tool results say what to do next, and leave out
   the Proof section and the pull request warning.
+- Lists show replaced proofs as a tree under the newest proof that replaces them, which can be
+  collapsed. This applies to every application. A replaced proof whose replacement is not in
+  the same list keeps its own row.
 - Adding a repository needs no migration. New proofs then follow its pull requests and the
   setup text changes. The setting stays on, so proofs finished by review stay archived.
 

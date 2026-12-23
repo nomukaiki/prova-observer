@@ -72,22 +72,21 @@ export function CreateDialog({
   const [description, setDescription] = useState("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(initial));
   const [extra, setExtra] = useState("");
-  const [without, setWithout] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const repositories = without
-      ? []
-      : [...picked, ...extra.split(/[\s,]+/).filter(Boolean)];
+    const repositories = [
+      ...picked,
+      ...extra.split(/[\s,]+/).filter(Boolean),
+    ];
     try {
       const res = await applications.createApplication({
         name: name.trim(),
         description: description.trim(),
         repositories,
-        withoutRepository: without,
       });
       onCreated(res.application!);
     } catch (err) {
@@ -119,32 +118,17 @@ export function CreateDialog({
             placeholder="Optional"
           />
         </label>
-        <div className="field">
-          <span>Where the work lives</span>
-          <RepositoryChoice without={without} onChange={setWithout} />
-        </div>
-        {without ? (
-          <p className="muted small">
-            For work built in a conversation or a design tool. You review its
-            proofs here, and can add a repository later.
-          </p>
-        ) : (
-          <>
-            {repos.length > 0 && (
-              <RepoPicker repos={repos} picked={picked} onChange={setPicked} />
-            )}
-            <label className="field">
-              <span>
-                {repos.length ? "Other repositories" : "Repositories"}
-              </span>
-              <input
-                value={extra}
-                onChange={(e) => setExtra(e.target.value)}
-                placeholder="owner/name, owner/other"
-              />
-            </label>
-          </>
+        {repos.length > 0 && (
+          <RepoPicker repos={repos} picked={picked} onChange={setPicked} />
         )}
+        <label className="field">
+          <span>{repos.length ? "Other repositories" : "Repositories"}</span>
+          <input
+            value={extra}
+            onChange={(e) => setExtra(e.target.value)}
+            placeholder="Optional: owner/name, owner/other"
+          />
+        </label>
         {error && <p className="error-text">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="button" onClick={onClose}>

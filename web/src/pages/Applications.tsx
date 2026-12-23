@@ -1052,8 +1052,8 @@ function Repositories({
         <div className="add-repo">
           {without && (
             <p className="muted">
-              Moving to GitHub? Add the repository. New proofs then follow its
-              pull requests, and finished ones stay in Archived.
+              With a repository, proofs follow its pull requests: a merge
+              archives them instead of your approval.
             </p>
           )}
           <AddRepo a={a} onChange={onChange} />
