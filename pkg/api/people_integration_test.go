@@ -530,7 +530,7 @@ func TestSlackNamesReviewers(t *testing.T) {
 	}
 	deliver(t, x.env, w, x.orgA, store.SlackEventProof, p.GetId())
 	raw, _ := json.Marshal(f.take())
-	if s := string(raw); !strings.Contains(s, `Waiting for \u003c@UANA\u003e, *Carl `) || strings.Contains(s, `"channel":"C2"`) {
+	if s := string(raw); !strings.Contains(s, `Waiting for \u003c@UANA\u003e and *Carl `) || strings.Contains(s, `"channel":"C2"`) {
 		t.Errorf("new proof: %s", s)
 	}
 	for _, fresh := range []bool{true, false} {
@@ -553,5 +553,56 @@ func TestSlackNamesReviewers(t *testing.T) {
 	deliver(t, x.env, w, x.orgA, store.SlackEventRequest, p.GetId())
 	if posts := f.take(); len(posts) != 0 {
 		t.Errorf("request after the review: %v", fmt.Sprint(posts))
+	}
+}
+
+// When one reviewer of several is enough, any_of says so; it does not when all must approve,
+// or when one of them was asked by name and so must approve.
+func TestAnyReviewerIsEnough(t *testing.T) {
+	x := newPeopleEnv(t, setup(t), peopleRoles)
+	anyOf := func(id string) (n int) {
+		t.Helper()
+		res, err := x.builder.GetProof(context.Background(), connect.NewRequest(&provav1.GetProofRequest{Id: id}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range res.Msg.GetProof().GetReviewers() {
+			if r.GetAnyOf() {
+				n++
+			}
+		}
+		return n
+	}
+	if err := x.setPeople(store.ReviewRuleOne, x.reviewer("Ana"), x.reviewer("Carl")); err != nil {
+		t.Fatal(err)
+	}
+	p := x.prove(&provav1.CreateProofRequest{})
+	if n := anyOf(p.GetId()); n != 2 {
+		t.Errorf("one of two reviewers: any_of on %d, want 2", n)
+	}
+	asked := x.prove(&provav1.CreateProofRequest{Reviewers: []string{"Ana"}})
+	if n := anyOf(asked.GetId()); n != 0 {
+		t.Errorf("a reviewer asked by name: any_of on %d, want 0", n)
+	}
+	// Ana is one of the application's reviewers, so Carl is not needed as well.
+	res, err := x.by("Carl").ListProofs(context.Background(), connect.NewRequest(&provav1.ListProofsRequest{WaitingForMe: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ps := res.Msg.GetProofs(); len(ps) != 1 || ps[0].GetId() != p.GetId() {
+		t.Errorf("waiting for Carl: %d proofs, want only the one nobody was asked for by name", len(ps))
+	}
+	done, err := x.by("Ana").ReviewProof(context.Background(), connect.NewRequest(&provav1.ReviewProofRequest{Id: asked.GetId(), Verdict: vApprove}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := done.Msg.GetProof(); got.GetReview().GetVerdict() != vApprove || len(got.GetReviewers()) != 1 {
+		t.Errorf("after Ana: review %v, reviewers %v", got.GetReview(), got.GetReviewers())
+	}
+	if err := x.setPeople(store.ReviewRuleAll, x.reviewer("Ana"), x.reviewer("Carl")); err != nil {
+		t.Fatal(err)
+	}
+	if n := anyOf(p.GetId()); n != 0 {
+		t.Errorf("all reviewers: any_of on %d, want 0", n)
 	}
 }

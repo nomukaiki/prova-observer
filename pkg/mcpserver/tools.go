@@ -451,7 +451,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		case res.Msg.GetProof().GetWithoutRepository():
 			out.NextStep = askForReview
 			if w := waitingFor(res.Msg.GetProof()); len(w) > 0 {
-				out.NextStep = "It waits for " + strings.Join(w, ", ") + ". " + askForReview
+				out.NextStep = "It waits for " + strings.Join(w, " and ") + ". " + askForReview
 			}
 		default:
 			out.PullRequestSection, out.NextStep = proofSection(ctx, c, out.Proof)

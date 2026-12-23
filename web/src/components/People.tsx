@@ -39,7 +39,7 @@ const verdictMarks: Record<number, { icon: string; cls: string; label: string }>
 function stateOf(r: ProofReviewer): string {
   const v = r.review && verdictMarks[r.review.verdict];
   if (v) return `${v.label} ${ago(date(r.review!.reviewTime))}`;
-  return r.waiting ? "has not reviewed it yet" : "is not needed any more";
+  return r.waiting ? "has not reviewed it yet" : "is not needed";
 }
 
 /** The people asked to review a proof and what each said, with a menu to ask someone else. */

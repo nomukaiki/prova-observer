@@ -42,16 +42,20 @@ func (w *Worker) slackEvent(ctx context.Context, e store.SlackEvent) error {
 			w.log.Warn("slack: cannot open the workspace token; connect Slack again", "org", e.Org)
 			return nil, nil, nil
 		}
+		var all, one, allAt, oneAt []string
 		for _, p := range ps {
-			names = append(names, p.Name)
 			m := "*" + slack.Escape(p.Name) + "*"
 			// Someone Slack does not know, or cannot look up now, is named without a mention.
 			if sid, err := w.o.Slack.UserByEmail(ctx, tok, p.Email); err == nil && sid != "" {
 				m = "<@" + sid + ">"
 			}
-			mentions = append(mentions, m)
+			if p.AnyOf {
+				one, oneAt = append(one, p.Name), append(oneAt, m)
+			} else {
+				all, allAt = append(all, p.Name), append(allAt, m)
+			}
 		}
-		return names, mentions, nil
+		return store.EachReview(all, one), store.EachReview(allAt, oneAt), nil
 	}
 	var app store.App
 	var text string
@@ -223,7 +227,7 @@ func proofMessage(origin string, app store.App, pr store.Proof, reviewers []stri
 		body += "\n" + slack.Escape(s)
 	}
 	if len(reviewers) > 0 {
-		body += "\nWaiting for " + strings.Join(reviewers, ", ")
+		body += "\nWaiting for " + strings.Join(reviewers, " and ")
 	}
 	ctx := []string{fmt.Sprintf("New proof in *%s*", slack.Escape(app.Name))}
 	if l := statusLabel[pr.Status]; l != "" {
@@ -249,8 +253,8 @@ func proofMessage(origin string, app store.App, pr store.Proof, reviewers []stri
 func requestMessage(origin string, app store.App, pr store.Proof, names, mentions []string) (string, []any) {
 	link := fmt.Sprintf("%s/proofs/%s", origin, pr.ID)
 	title := clip(pr.Title, 200)
-	text := fmt.Sprintf("%s to review a proof in %s: %s", strings.Join(names, ", "), app.Name, title)
-	body := fmt.Sprintf("*<%s|%s>*\nWaiting for %s", link, slack.Escape(title), strings.Join(mentions, ", "))
+	text := fmt.Sprintf("%s to review a proof in %s: %s", strings.Join(names, " and "), app.Name, title)
+	body := fmt.Sprintf("*<%s|%s>*\nWaiting for %s", link, slack.Escape(title), strings.Join(mentions, " and "))
 	return text, []any{
 		map[string]any{"type": "context", "elements": []any{map[string]any{"type": "mrkdwn", "text": fmt.Sprintf("Review wanted in *%s*", slack.Escape(app.Name))}}},
 		map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": body}},

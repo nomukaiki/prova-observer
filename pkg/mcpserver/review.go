@@ -212,7 +212,7 @@ func waitForReview(ctx context.Context, c *apiClient, in WaitIn) (WaitOut, error
 			out.State = "waiting"
 			who := ""
 			if w := waitingFor(p); len(w) > 0 {
-				who = " The proof waits for " + strings.Join(w, ", ") + "."
+				who = " The proof waits for " + strings.Join(w, " and ") + "."
 			}
 			out.NextStep = "No verdict yet." + who + " Call wait_for_review again to keep waiting, or carry on with other work and check later with get_proof."
 			if p.GetStatus() == provav1.ProofStatus_PROOF_STATUS_DRAFT {
@@ -294,7 +294,7 @@ func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 		waits := waitingFor(res.Msg.GetProof())
 		switch {
 		case res.Msg.GetProof().GetReview() == nil && len(waits) > 0:
-			out.NextStep = "Your verdict is recorded. The proof is approved once " + strings.Join(waits, ", ") + " reviewed it too."
+			out.NextStep = "Your verdict is recorded. The proof is approved once " + strings.Join(waits, " and ") + " approved it too."
 		case laneID != "" && res.Msg.GetProof().GetReview() == nil:
 			out.NextStep = "Your verdict is recorded in the lane. The proof gets its own verdict once every required lane is settled (see lanes)."
 		case v == provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED:

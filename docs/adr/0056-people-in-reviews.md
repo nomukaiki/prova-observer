@@ -27,6 +27,7 @@ application, and may have no repository at all.
   application who is away, and that is audited.
 - **What an approval needs.** Everyone asked by name must approve. Of the application's
   reviewers one is enough, or all of them if the application says so (`apps.review_rule`).
+  Where one is enough, asking one of them by name means the others are not asked.
   When nobody is asked, one approval from anyone decides, as before.
 - **Sending back needs one voice.** Changes requested or a rejection from anyone who may
   review settles the proof at once, so the agent can start on the next version.

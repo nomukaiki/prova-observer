@@ -50,7 +50,7 @@ func (s *Server) reviewersOf(ctx context.Context, proof uuid.UUID) (store.Review
 // setReviewers puts the reviewers on a proof; user is who "waiting for me" is about.
 func setReviewers(out *provav1.Proof, rv store.Reviewers, user uuid.UUID) {
 	for _, r := range rv.List {
-		x := &provav1.ProofReviewer{Reviewer: toAuthor(r.Reviewer), Source: r.Source, Waiting: r.Waiting}
+		x := &provav1.ProofReviewer{Reviewer: toAuthor(r.Reviewer), Source: r.Source, Waiting: r.Waiting, AnyOf: r.AnyOf}
 		if r.Source == store.SourceAsked {
 			x.AskedBy, x.AskTime = toAuthor(r.AskedBy), tsp(r.AskedAt)
 		}

@@ -106,7 +106,7 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		}
 		for _, r := range rv.List {
 			if r.Vote != nil && r.Reviewer == actor(p) {
-				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("you already %s proof %s; it waits for %s", r.Vote.Verdict, pr.ID, strings.Join(rv.Waiting(), ", ")))
+				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("you already %s proof %s; it waits for %s", r.Vote.Verdict, pr.ID, strings.Join(rv.Waiting(), " and ")))
 			}
 		}
 	}

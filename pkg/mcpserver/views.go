@@ -84,7 +84,8 @@ type proofView struct {
 	Review       *reviewView `json:"review,omitempty"`
 	Supersedes   *refView    `json:"supersedes,omitempty"`
 	SupersededBy []refView   `json:"superseded_by,omitempty"`
-	// WaitingFor names the people whose review the proof still needs (ADR 0056).
+	// WaitingFor names the people whose review the proof still needs, one entry for
+	// each review (ADR 0056).
 	WaitingFor []string `json:"waiting_for,omitempty"`
 	// Reviewers are the people asked to review it, and everyone who reviewed the whole proof.
 	Reviewers []reviewerView `json:"reviewers,omitempty"`

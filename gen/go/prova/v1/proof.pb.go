@@ -1028,7 +1028,10 @@ type ProofReviewer struct {
 	// The proof cannot be approved yet and this person can still help: they were asked by
 	// name, or the application's reviewers have not approved enough. False for drafts and for
 	// archived, replaced and settled proofs.
-	Waiting       bool `protobuf:"varint,6,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	Waiting bool `protobuf:"varint,6,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	// One of the waiting reviewers with any_of is enough: the application asks one of its
+	// people, and several can answer.
+	AnyOf         bool `protobuf:"varint,7,opt,name=any_of,json=anyOf,proto3" json:"any_of,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1101,6 +1104,13 @@ func (x *ProofReviewer) GetReview() *ProofReview {
 func (x *ProofReviewer) GetWaiting() bool {
 	if x != nil {
 		return x.Waiting
+	}
+	return false
+}
+
+func (x *ProofReviewer) GetAnyOf() bool {
+	if x != nil {
+		return x.AnyOf
 	}
 	return false
 }
@@ -3718,14 +3728,15 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\aversion\x18% \x01(\tR\aversion\x12-\n" +
 	"\x12without_repository\x18& \x01(\bR\x11withoutRepository\x125\n" +
 	"\treviewers\x18' \x03(\v2\x17.prova.v1.ProofReviewerR\treviewers\x12$\n" +
-	"\x0ewaiting_for_me\x18( \x01(\bR\fwaitingForMe\"\x82\x02\n" +
+	"\x0ewaiting_for_me\x18( \x01(\bR\fwaitingForMe\"\x99\x02\n" +
 	"\rProofReviewer\x12,\n" +
 	"\breviewer\x18\x01 \x01(\v2\x10.prova.v1.AuthorR\breviewer\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12+\n" +
 	"\basked_by\x18\x03 \x01(\v2\x10.prova.v1.AuthorR\aaskedBy\x125\n" +
 	"\bask_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aaskTime\x12-\n" +
 	"\x06review\x18\x05 \x01(\v2\x15.prova.v1.ProofReviewR\x06review\x12\x18\n" +
-	"\awaiting\x18\x06 \x01(\bR\awaiting\"\xa9\x02\n" +
+	"\awaiting\x18\x06 \x01(\bR\awaiting\x12\x15\n" +
+	"\x06any_of\x18\a \x01(\bR\x05anyOf\"\xa9\x02\n" +
 	"\tProofLane\x12\x17\n" +
 	"\alane_id\x18\x01 \x01(\tR\x06laneId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +

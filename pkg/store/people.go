@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -33,17 +35,22 @@ const personName = `split_part(COALESCE(NULLIF(u.name, ''), u.email), '@', 1)`
 const mayReviewExpr = `(m.role IN ('reviewer', 'member', 'owner') AND (a.id IS NULL OR NOT a.restricted OR m.role = 'owner'
 	OR EXISTS (SELECT 1 FROM app_members em WHERE em.app_id = a.id AND em.user_id = m.user_id AND em.role = 'editor')))`
 
-// askedSet is the people whose review proof p asks for (user_id, source, rule): those asked
-// by name, and the app's reviewers (its owners when it has none) nobody took off the proof.
-// People who may not review are left out, so a proof never waits for them.
-const askedSet = `(SELECT m.user_id, CASE WHEN pr.state = 'asked' THEN 'asked' ELSE 'application' END AS source, COALESCE(a.review_rule, 'one') AS rule,
+// forAppExpr is true when team member m reviews every proof of app a: a reviewer of it, or an
+// owner when it has none.
+const forAppExpr = `EXISTS (SELECT 1 FROM app_people ap WHERE ap.app_id = a.id AND ap.user_id = m.user_id
+	AND (ap.reviewer OR NOT EXISTS (SELECT 1 FROM app_people ar WHERE ar.app_id = a.id AND ar.reviewer)))`
+
+// askedSet is the people whose review proof p asks for (user_id, source, for_app, rule):
+// those asked by name, and the app's reviewers (its owners when it has none) nobody took off the proof.
+// People who may not review are left out, so a proof never waits for them. for_app marks the
+// app's reviewers, also when they were asked by name.
+const askedSet = `(SELECT m.user_id, CASE WHEN pr.state = 'asked' THEN 'asked' ELSE 'application' END AS source, ` + forAppExpr + ` AS for_app, COALESCE(a.review_rule, 'one') AS rule,
 		pr.by_kind, pr.by_id, pr.by_name, pr.created_at AS asked_at
 	FROM memberships m
 	LEFT JOIN apps a ON a.org_id = p.org_id AND p.app <> '' AND lower(a.name) = lower(p.app)
 	LEFT JOIN proof_reviewers pr ON pr.proof_id = p.id AND pr.user_id = m.user_id
 	WHERE m.org_id = p.org_id AND ` + mayReviewExpr + `
-		AND (pr.state = 'asked' OR (pr.state IS NULL AND EXISTS (SELECT 1 FROM app_people ap WHERE ap.app_id = a.id AND ap.user_id = m.user_id
-			AND (ap.reviewer OR NOT EXISTS (SELECT 1 FROM app_people ar WHERE ar.app_id = a.id AND ar.reviewer))))))`
+		AND (pr.state = 'asked' OR (pr.state IS NULL AND ` + forAppExpr + `)))`
 
 // openExpr is true for a proof reviewers should look at: finished, in the inbox, not settled
 // and not replaced.
@@ -57,8 +64,8 @@ func waitingExpr(param string) string {
 	return `(EXISTS (SELECT 1 FROM ` + askedSet + ` s WHERE s.user_id = ` + param + `
 		AND NOT EXISTS (SELECT 1 FROM proof_votes v WHERE v.proof_id = p.id AND v.reviewer_kind = 'user' AND v.reviewer_id = s.user_id::text)
 		AND (s.source = 'asked' OR s.rule = 'all' OR NOT EXISTS (SELECT 1 FROM ` + askedSet + ` o
-			JOIN proof_votes v ON v.proof_id = p.id AND v.reviewer_kind = 'user' AND v.reviewer_id = o.user_id::text AND v.verdict = 'approved'
-			WHERE o.source = 'application'))) AND ` + openExpr + `)`
+			WHERE o.for_app AND (o.source = 'asked' OR EXISTS (SELECT 1 FROM proof_votes v
+				WHERE v.proof_id = p.id AND v.reviewer_kind = 'user' AND v.reviewer_id = o.user_id::text AND v.verdict = 'approved'))))) AND ` + openExpr + `)`
 }
 
 // AppPerson is someone in the team, with what they are to an application.
@@ -69,6 +76,8 @@ type AppPerson struct {
 	CanReview       bool
 	// Reason says why not when CanReview is false.
 	Reason string
+	// AnyOf: one of the waiting people with AnyOf is enough (WaitingPeople only).
+	AnyOf bool
 }
 
 // AppPeople returns everyone in the team with what they are to app (uuid.Nil: no app), those
@@ -155,6 +164,8 @@ type ProofReviewer struct {
 	Vote *Vote
 	// Waiting: the proof still needs them.
 	Waiting bool
+	// AnyOf: one of the waiting reviewers with AnyOf is enough.
+	AnyOf bool
 }
 
 // Vote is one reviewer's verdict on the whole proof.
@@ -175,15 +186,27 @@ type Reviewers struct {
 	Approved *Vote
 }
 
-// Waiting names who the proof waits for.
+// Waiting names who the proof waits for, one entry for each review it needs: "Ana", or
+// "Bob or Carla" when either is enough.
 func (r Reviewers) Waiting() []string {
-	var out []string
+	var all, one []string
 	for _, x := range r.List {
-		if x.Waiting {
-			out = append(out, x.Reviewer.Name)
+		switch {
+		case x.Waiting && x.AnyOf:
+			one = append(one, x.Reviewer.Name)
+		case x.Waiting:
+			all = append(all, x.Reviewer.Name)
 		}
 	}
-	return out
+	return EachReview(all, one)
+}
+
+// EachReview lists the reviews needed: one from each of all, and one from any of one.
+func EachReview(all, one []string) []string {
+	if len(one) == 0 {
+		return all
+	}
+	return append(slices.Clone(all), strings.Join(one, " or "))
 }
 
 // Reviewers returns the reviewers of the team's proofs.
@@ -213,10 +236,10 @@ func (s *Store) Reviewers(ctx context.Context, org uuid.UUID, ids []uuid.UUID) (
 
 	type asked struct {
 		ProofReviewer
-		all bool
+		forApp, all bool
 	}
 	people, open, settled := map[uuid.UUID][]asked{}, map[uuid.UUID]bool{}, map[uuid.UUID]bool{}
-	rows, err = s.PG.Query(ctx, `SELECT p.id, s.user_id, `+personName+`, s.source, s.rule = 'all', COALESCE(s.by_kind, ''), COALESCE(s.by_id, ''), COALESCE(s.by_name, ''),
+	rows, err = s.PG.Query(ctx, `SELECT p.id, s.user_id, `+personName+`, s.source, s.for_app, s.rule = 'all', COALESCE(s.by_kind, ''), COALESCE(s.by_id, ''), COALESCE(s.by_name, ''),
 			s.asked_at, `+openExpr+`, p.review <> ''
 		FROM proofs p CROSS JOIN LATERAL `+askedSet+` s JOIN users u ON u.id = s.user_id
 		WHERE p.org_id = $1 AND p.id = ANY($2) ORDER BY s.source = 'asked' DESC, s.asked_at, lower(`+personName+`), u.email`, org, ids)
@@ -228,7 +251,7 @@ func (s *Store) Reviewers(ctx context.Context, org uuid.UUID, ids []uuid.UUID) (
 		var id, user uuid.UUID
 		var a asked
 		var isOpen, isSettled bool
-		if err := rows.Scan(&id, &user, &a.Reviewer.Name, &a.Source, &a.all, &a.AskedBy.Kind, &a.AskedBy.ID, &a.AskedBy.Name, &a.AskedAt, &isOpen, &isSettled); err != nil {
+		if err := rows.Scan(&id, &user, &a.Reviewer.Name, &a.Source, &a.forApp, &a.all, &a.AskedBy.Kind, &a.AskedBy.ID, &a.AskedBy.Name, &a.AskedAt, &isOpen, &isSettled); err != nil {
 			return nil, err
 		}
 		a.Reviewer.Kind, a.Reviewer.ID = "user", user.String()
@@ -243,7 +266,9 @@ func (s *Store) Reviewers(ctx context.Context, org uuid.UUID, ids []uuid.UUID) (
 		var r Reviewers
 		vs := votes[id]
 		took := make([]bool, len(vs))
-		appApproved := false
+		// One of the app's reviewers has approved, or was asked by name and so must: the others
+		// are not needed when one is enough.
+		covered := false
 		for i := range people[id] {
 			a := &people[id][i]
 			for j := range vs {
@@ -251,19 +276,24 @@ func (s *Store) Reviewers(ctx context.Context, org uuid.UUID, ids []uuid.UUID) (
 					a.Vote, took[j] = &vs[j], true
 				}
 			}
-			if a.Source == SourceApplication && a.Vote != nil && a.Vote.Verdict == ReviewApproved {
-				appApproved = true
+			if a.forApp && (a.Source == SourceAsked || a.Vote != nil && a.Vote.Verdict == ReviewApproved) {
+				covered = true
 			}
 		}
+		appWaiting := 0
 		for _, a := range people[id] {
 			r.Asked = true
-			if (a.Vote == nil || a.Vote.Verdict != ReviewApproved) && (a.Source == SourceAsked || a.all || !appApproved) {
+			if (a.Vote == nil || a.Vote.Verdict != ReviewApproved) && (a.Source == SourceAsked || a.all || !covered) {
 				r.Needed = true
 				a.Waiting = open[id] && a.Vote == nil
+				if a.AnyOf = a.Waiting && a.Source == SourceApplication && !a.all; a.AnyOf {
+					appWaiting++
+				}
 			}
 			// A settled proof keeps who reviewed it and who was asked by name; the
-			// application's reviewers may have changed since.
-			if settled[id] && a.Source == SourceApplication && a.Vote == nil {
+			// application's reviewers may have changed since. An open proof leaves out those it
+			// does not need.
+			if a.Source == SourceApplication && a.Vote == nil && (settled[id] || !a.all && covered) {
 				continue
 			}
 			r.List = append(r.List, a.ProofReviewer)
@@ -274,6 +304,11 @@ func (s *Store) Reviewers(ctx context.Context, org uuid.UUID, ids []uuid.UUID) (
 			}
 			if vs[j].Verdict == ReviewApproved {
 				r.Approved = &vs[j]
+			}
+		}
+		if appWaiting == 1 { // nobody to choose from
+			for i := range r.List {
+				r.List[i].AnyOf = false
 			}
 		}
 		if len(r.List) > 0 || r.Asked {
@@ -377,6 +412,7 @@ func (s *Store) WaitingPeople(ctx context.Context, org, proof uuid.UUID) ([]AppP
 		return nil, err
 	}
 	var ids []uuid.UUID
+	anyOf := map[uuid.UUID]bool{}
 	for _, r := range rv[proof].List {
 		if r.Waiting {
 			id, err := uuid.Parse(r.Reviewer.ID)
@@ -384,6 +420,7 @@ func (s *Store) WaitingPeople(ctx context.Context, org, proof uuid.UUID) ([]AppP
 				return nil, err
 			}
 			ids = append(ids, id)
+			anyOf[id] = r.AnyOf
 		}
 	}
 	if len(ids) == 0 {
@@ -395,6 +432,8 @@ func (s *Store) WaitingPeople(ctx context.Context, org, proof uuid.UUID) ([]AppP
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (AppPerson, error) {
 		var p AppPerson
-		return p, r.Scan(&p.UserID, &p.Name, &p.Email)
+		err := r.Scan(&p.UserID, &p.Name, &p.Email)
+		p.AnyOf = anyOf[p.UserID]
+		return p, err
 	})
 }

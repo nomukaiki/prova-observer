@@ -41,13 +41,20 @@ type ListReviewersOut struct {
 	People []personView `json:"people"`
 }
 
-// waitingFor names the people a proof still needs a review from.
+// waitingFor names who a proof still needs a review from, one entry for each review: "Ana",
+// or "Bob or Carla" when either is enough.
 func waitingFor(p *provav1.Proof) []string {
-	var out []string
+	var out, one []string
 	for _, r := range p.GetReviewers() {
-		if r.GetWaiting() {
-			out = append(out, r.GetReviewer().GetDisplayName())
+		switch name := r.GetReviewer().GetDisplayName(); {
+		case r.GetWaiting() && r.GetAnyOf():
+			one = append(one, name)
+		case r.GetWaiting():
+			out = append(out, name)
 		}
+	}
+	if len(one) > 0 {
+		out = append(out, strings.Join(one, " or "))
 	}
 	return out
 }
@@ -77,7 +84,7 @@ func addPeopleTools(srv *mcp.Server, c *apiClient) {
 		case p.GetStatus() == provav1.ProofStatus_PROOF_STATUS_DRAFT:
 			out.NextStep = "They are asked once the proof is finished: set its status with set_proof_status."
 		case len(w) > 0:
-			out.NextStep = "The proof waits for " + strings.Join(w, ", ") + ". Give the user the proof's url to pass on."
+			out.NextStep = "The proof waits for " + strings.Join(w, " and ") + ". Give the user the proof's url to pass on."
 		default:
 			out.NextStep = "Everyone asked has already reviewed it."
 		}

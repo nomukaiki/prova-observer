@@ -170,14 +170,15 @@ If your client can subscribe to MCP events and the Prova server offers them, sub
 ## People who review
 
 An application can have reviewers, who are asked on every proof. `waiting_for` on a proof names
-the people it still waits for; `wait_for_review` returns the verdict once they have answered.
+who it still waits for ("Bob or Carla": either is enough); `wait_for_review` returns the verdict once they have answered.
 When the user wants someone in particular ("ask Ana to review this"):
 
 - pass their name in `reviewers` on `create_proof`, or call `request_review` with the proof id
   for a proof that exists. `me` is the user you act for.
 - `list_reviewers` lists who can review the application's proofs. If a name fits nobody, or
   more than one person, ask the user; never pick someone yourself.
-- everyone asked by name must approve. One person requesting changes sends the proof back. A
+- everyone asked by name must approve. Where one of the application's reviewers is enough,
+  naming one means the others are not asked. One person requesting changes sends the proof back. A
   proof that supersedes it asks the same people again, so don't repeat `reviewers`.
 
 Ask only people the user named. Only a person can take someone off a proof. The proof stops

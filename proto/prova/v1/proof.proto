@@ -260,6 +260,9 @@ message ProofReviewer {
   // name, or the application's reviewers have not approved enough. False for drafts and for
   // archived, replaced and settled proofs.
   bool waiting = 6;
+  // One of the waiting reviewers with any_of is enough: the application asks one of its
+  // people, and several can answer.
+  bool any_of = 7;
 }
 
 // Where a proof stands in one review lane (ADR 0044).
