@@ -2270,7 +2270,9 @@ type ListProofsRequest struct {
 	// Only proofs the calling person has not opened yet.
 	UnviewedOnly bool `protobuf:"varint,10,opt,name=unviewed_only,json=unviewedOnly,proto3" json:"unviewed_only,omitempty"`
 	// Only proofs with this review.
-	Review        ReviewFilter `protobuf:"varint,11,opt,name=review,proto3,enum=prova.v1.ReviewFilter" json:"review,omitempty"`
+	Review ReviewFilter `protobuf:"varint,11,opt,name=review,proto3,enum=prova.v1.ReviewFilter" json:"review,omitempty"`
+	// Only proofs without an app; cannot be combined with app.
+	WithoutApp    bool `protobuf:"varint,12,opt,name=without_app,json=withoutApp,proto3" json:"without_app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2380,6 +2382,13 @@ func (x *ListProofsRequest) GetReview() ReviewFilter {
 		return x.Review
 	}
 	return ReviewFilter_REVIEW_FILTER_UNSPECIFIED
+}
+
+func (x *ListProofsRequest) GetWithoutApp() bool {
+	if x != nil {
+		return x.WithoutApp
+	}
+	return false
 }
 
 // How many proofs each folder holds, with the same filters as the list except folder and
@@ -2901,9 +2910,11 @@ func (x *App) GetProofCount() int32 {
 type ListAppsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Sorted by name.
-	Apps          []*App `protobuf:"bytes,1,rep,name=apps,proto3" json:"apps,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Apps []*App `protobuf:"bytes,1,rep,name=apps,proto3" json:"apps,omitempty"`
+	// How many proofs have no app.
+	WithoutAppCount int32 `protobuf:"varint,2,opt,name=without_app_count,json=withoutAppCount,proto3" json:"without_app_count,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListAppsResponse) Reset() {
@@ -2941,6 +2952,13 @@ func (x *ListAppsResponse) GetApps() []*App {
 		return x.Apps
 	}
 	return nil
+}
+
+func (x *ListAppsResponse) GetWithoutAppCount() int32 {
+	if x != nil {
+		return x.WithoutAppCount
+	}
+	return 0
 }
 
 // Request of ProofService.SetProofsViewed.
@@ -3520,7 +3538,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x17GetDeletedProofResponse\x12;\n" +
 	"\rdeleted_proof\x18\x01 \x01(\v2\x16.prova.v1.DeletedProofR\fdeletedProof\"9\n" +
 	"\x10GetProofResponse\x12%\n" +
-	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"\xd4\x03\n" +
+	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"\xf5\x03\n" +
 	"\x11ListProofsRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -3537,7 +3555,9 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06folder\x18\t \x01(\x0e2\x15.prova.v1.ProofFolderR\x06folder\x12#\n" +
 	"\runviewed_only\x18\n" +
 	" \x01(\bR\funviewedOnly\x12.\n" +
-	"\x06review\x18\v \x01(\x0e2\x16.prova.v1.ReviewFilterR\x06review\"\x94\x01\n" +
+	"\x06review\x18\v \x01(\x0e2\x16.prova.v1.ReviewFilterR\x06review\x12\x1f\n" +
+	"\vwithout_app\x18\f \x01(\bR\n" +
+	"withoutApp\"\x94\x01\n" +
 	"\vProofCounts\x12\x14\n" +
 	"\x05inbox\x18\x01 \x01(\x05R\x05inbox\x12%\n" +
 	"\x0einbox_unviewed\x18\x02 \x01(\x05R\rinboxUnviewed\x12\x16\n" +
@@ -3567,9 +3587,10 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x03App\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vproof_count\x18\x02 \x01(\x05R\n" +
-	"proofCount\"5\n" +
+	"proofCount\"a\n" +
 	"\x10ListAppsResponse\x12!\n" +
-	"\x04apps\x18\x01 \x03(\v2\r.prova.v1.AppR\x04apps\"B\n" +
+	"\x04apps\x18\x01 \x03(\v2\r.prova.v1.AppR\x04apps\x12*\n" +
+	"\x11without_app_count\x18\x02 \x01(\x05R\x0fwithoutAppCount\"B\n" +
 	"\x16SetProofsViewedRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x16\n" +
 	"\x06viewed\x18\x02 \x01(\bR\x06viewed\"\x19\n" +

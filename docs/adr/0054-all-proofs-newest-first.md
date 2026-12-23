@@ -17,6 +17,8 @@ any group.
   with the order. Editing or moving a proof does not move it up the list.
 - One "Select all" above the list replaces the checkbox per app. It selects the proofs loaded
   so far. To act on one app, pick it in the application filter.
+- The application filter offers "No app", the text such rows carry, for proofs without an app
+  (`ListProofsRequest.without_app`, counted in `ListAppsResponse.without_app_count`).
 
 ## Consequences
 The per-app proof counts are no longer in the list; the application filter still shows them.

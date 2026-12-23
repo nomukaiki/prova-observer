@@ -459,9 +459,12 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	p, m := principal(ctx), req.Msg
 	f := store.ProofFilter{
 		PRNumber: int(m.GetPullRequestNumber()), Status: statusNames[m.GetStatus()], AuthorKind: authorNames[m.GetAuthorKind()],
-		PageSize: m.GetPageSize(), PageToken: m.GetPageToken(), App: strings.TrimSpace(m.GetApp()),
+		PageSize: m.GetPageSize(), PageToken: m.GetPageToken(), App: strings.TrimSpace(m.GetApp()), WithoutApp: m.GetWithoutApp(),
 		Folder: folderNames[m.GetFolder()], Viewer: viewer(p), UnviewedOnly: m.GetUnviewedOnly(),
 		Review: reviewFilters[m.GetReview()],
+	}
+	if f.App != "" && f.WithoutApp {
+		return nil, invalid("app and without_app cannot be combined")
 	}
 	switch m.GetSensitivity() {
 	case provav1.Sensitivity_SENSITIVITY_NON_PRODUCTION:
@@ -522,6 +525,10 @@ func (s *Server) ListApps(ctx context.Context, req *connect.Request[provav1.List
 	}
 	out := &provav1.ListAppsResponse{}
 	for _, a := range apps {
+		if a.Name == "" {
+			out.WithoutAppCount = int32(a.ProofCount)
+			continue
+		}
 		out.Apps = append(out.Apps, &provav1.App{Name: a.Name, ProofCount: int32(a.ProofCount)})
 	}
 	return connect.NewResponse(out), nil

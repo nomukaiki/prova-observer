@@ -350,6 +350,38 @@ func TestListOrder(t *testing.T) {
 	check(provav1.ProofFolder_PROOF_FOLDER_INBOX, ids[1])
 }
 
+// TestWithoutApp: without_app lists and counts only proofs that have no app.
+func TestWithoutApp(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	repo := "acme/noapp" + e.suffix
+	alice := e.join(t, e.orgA, store.RoleMember)
+	c := e.personProofs("a.test", alice)
+	with, without := e.createProof(t, "a.test", alice.agent, repo), e.createProof(t, "a.test", alice.agent, repo)
+	for id, app := range map[string]string{with.GetId(): "web" + e.suffix, without.GetId(): ""} {
+		if _, err := e.st.PG.Exec(ctx, `UPDATE proofs SET app = $2 WHERE id = $1`, id, app); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := c.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: repo, WithoutApp: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ps := res.Msg.GetProofs(); len(ps) != 1 || ps[0].GetId() != without.GetId() || res.Msg.GetCounts().GetInbox() != 1 {
+		t.Fatalf("without_app = %+v, counts %+v, want only the proof without an app", ps, res.Msg.GetCounts())
+	}
+	if _, err := c.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{App: "web", WithoutApp: true})); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("app with without_app: %v", err)
+	}
+	apps, err := c.ListApps(ctx, connect.NewRequest(&provav1.ListAppsRequest{Repository: repo}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if as := apps.Msg.GetApps(); len(as) != 1 || as[0].GetName() != "web"+e.suffix || apps.Msg.GetWithoutAppCount() != 1 {
+		t.Fatalf("apps = %+v, without an app %d", as, apps.Msg.GetWithoutAppCount())
+	}
+}
+
 // TestTrash: deleting moves a proof to the Deleted folder, which other lists and counts
 // leave out; restoring puts it back. Only those who may delete may restore.
 func TestTrash(t *testing.T) {

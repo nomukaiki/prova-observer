@@ -425,6 +425,8 @@ message ListProofsRequest {
   bool unviewed_only = 10;
   // Only proofs with this review.
   ReviewFilter review = 11;
+  // Only proofs without an app; cannot be combined with app.
+  bool without_app = 12;
 }
 
 // How many proofs each folder holds, with the same filters as the list except folder and
@@ -495,6 +497,8 @@ message App {
 message ListAppsResponse {
   // Sorted by name.
   repeated App apps = 1;
+  // How many proofs have no app.
+  int32 without_app_count = 2;
 }
 
 // Request of ProofService.SetProofsViewed.

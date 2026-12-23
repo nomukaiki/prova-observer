@@ -54,6 +54,7 @@ export function useProofQuery(me: GetMeResponse) {
     sensitivity: Number(query.get("data") ?? 0) as Sensitivity,
     review: Number(query.get("review") ?? 0) as ReviewFilter,
     app: query.get("app") ?? "",
+    withoutApp: query.get("noapp") === "1" && !query.get("app"),
   };
 }
 export type ProofQuery = ReturnType<typeof useProofQuery>;
@@ -129,11 +130,12 @@ export function ProofFilters({ path, pq, repositories }: { path: string; pq: Pro
 /** Loads one view of proofs, with paging and the counts of every view. */
 export function useProofList(pq: ProofQuery, app: string) {
   const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
-  const params = { repository: pq.repo, app, status: pq.status, sensitivity: pq.sensitivity, review: pq.review, folder: pq.view.folder, unviewedOnly: pq.view.unviewed };
+  const withoutApp = pq.withoutApp && !app;
+  const params = { repository: pq.repo, app, withoutApp, status: pq.status, sensitivity: pq.sensitivity, review: pq.review, folder: pq.view.folder, unviewedOnly: pq.view.unviewed };
   // A live reload (ADR 0025) fetches as many proofs as are on screen, so pages loaded with
   // "Load more" stay; a new view starts again at 50.
   const shown = useRef(0);
-  const viewKey = [pq.repo, app, pq.status, pq.sensitivity, pq.review, pq.view.key].join("\u0000");
+  const viewKey = [pq.repo, app, withoutApp, pq.status, pq.sensitivity, pq.review, pq.view.key].join("\u0000");
   const lastView = useRef(viewKey);
   const list = useAsync(
     async (signal) => {
@@ -144,7 +146,7 @@ export function useProofList(pq: ProofQuery, app: string) {
       setMore({ items: [], token: "" });
       return res;
     },
-    [pq.repo, app, pq.status, pq.sensitivity, pq.review, pq.view.key],
+    [pq.repo, app, withoutApp, pq.status, pq.sensitivity, pq.review, pq.view.key],
     ["proofs", "pulls"],
   );
   const loadMore = async () => {
@@ -339,6 +341,9 @@ function emptyHint(key: string): string {
   return "Every proof belongs to a merged or closed pull request.";
 }
 
+/** The "No app" choice of the application filter. App names are trimmed, so none is a space. */
+const noApp = " ";
+
 /** All proofs, across applications, for searching and filtering the whole team's work. */
 export function Proofs({ me }: { me: GetMeResponse }) {
   const pq = useProofQuery(me);
@@ -347,9 +352,16 @@ export function Proofs({ me }: { me: GetMeResponse }) {
   const data = useProofList(pq, pq.app);
   const agents = useAsync(async () => (isPerson(me) && me.scopes.includes("admin") ? access.listAgents({}) : undefined), [me], ["agents"]);
   const active = agents.data?.agents.filter((a) => !a.revokeTime) ?? [];
-  const filtered = !!(pq.repo || pq.app || pq.status || pq.sensitivity || pq.review);
+  const filtered = !!(pq.repo || pq.app || pq.withoutApp || pq.status || pq.sensitivity || pq.review);
   const path = "/proofs";
-  const set = (k: string, v: string) => navigate(withParam(path, pq.query, k, v));
+  const setApp = (v: string) => {
+    const q = new URLSearchParams(pq.query);
+    q.delete("app");
+    q.delete("noapp");
+    if (v === noApp) q.set("noapp", "1");
+    else if (v) q.set("app", v);
+    navigate(`${path}${q.size ? "?" + q : ""}`);
+  };
   const apps = appList.data?.apps ?? [];
 
   return (
@@ -366,8 +378,9 @@ export function Proofs({ me }: { me: GetMeResponse }) {
             <FolderNav path={path} pq={pq} counts={data.list.data?.counts} />
             <div className="side-group side-filters">
               <h3>Application</h3>
-              <select value={pq.app} onChange={(e) => set("app", e.target.value)} aria-label="App">
+              <select value={pq.withoutApp ? noApp : pq.app} onChange={(e) => setApp(e.target.value)} aria-label="App">
                 <option value="">All apps</option>
+                <option value={noApp}>No app ({appList.data?.withoutAppCount ?? 0})</option>
                 {apps.map((a) => (
                   <option key={a.name} value={a.name}>
                     {a.name} ({a.proofCount})
