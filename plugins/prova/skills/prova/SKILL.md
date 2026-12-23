@@ -1,6 +1,6 @@
 ---
 name: prova
-description: Use after any change to UI, pages, routes, screens or user-visible behaviour, before opening or reporting a PR as ready. Capture and publish a Prova proof (scenario run for real, screenshots and evidence) and add a Proof section with it to the PR description.
+description: Use after any change to UI, pages, routes, screens or user-visible behaviour, before opening or reporting a PR as ready, or, for work without a git repository, before calling it done. Capture and publish a Prova proof (scenario run for real, screenshots and evidence) and add a Proof section with it to the PR description.
 ---
 
 # Prove your change with Prova
@@ -17,6 +17,29 @@ copy, and API, CLI or data behaviour someone could check by hand. Publish the pr
 before you open the pull request or report it as ready, not when someone asks for one.
 Publish one proof per scenario; a pull request usually has 1–5. Skip pure refactors with
 no observable change and say so in the pull request.
+
+## Without a repository
+
+Some work has no git repository: a website or a design you build in a conversation, for
+example. Prova works the same way, with these differences:
+
+1. Find the application with `list_applications`; `without_repository` marks one whose work has
+   no repository. Set `app` to its id on `create_proof`.
+2. There is no commit and no pull request, so leave `commit_sha` and `pull_requests` out. Set
+   `version` to a name for what you tested ("v3", "Homepage, second draft") and
+   `environment.url` to the link where people can open it, when there is one.
+3. Open the page for real and capture it. If you can't open or capture it yourself, attach the
+   page as a `file`, set the status to `blocked` and say what to check. Never mark it `passed`.
+4. After `set_proof_status`, give the person the proof's link and ask them to review it in
+   Prova. Read the verdict with `wait_for_review`, or with `get_proof` when they are back.
+5. An approval finishes the change. Answer changes requested or a rejection with a new proof
+   that supersedes the old one and names the new version.
+6. When you pick the work up again, look for proofs sent back since: `list_proofs` with the
+   `app` and `review` set to `changes_requested`, then `rejected`. Skip those that already have
+   `superseded_by`.
+
+If the work gets a repository later, call `connect_repository` and follow the rest of this
+skill from then on.
 
 ## Pull request workflow
 

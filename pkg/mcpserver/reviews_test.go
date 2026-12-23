@@ -60,3 +60,15 @@ func TestSentBackNextStep(t *testing.T) {
 		t.Error("an approved proof has no next step")
 	}
 }
+
+// Without a repository there is no pull request to refresh or workflow to follow (ADR 0055).
+func TestNextStepWithoutRepository(t *testing.T) {
+	p := &provav1.Proof{Id: "p1", WithoutRepository: true, Review: &provav1.ProofReview{Verdict: provav1.ReviewVerdict_REVIEW_VERDICT_CHANGES_REQUESTED}}
+	if got := viewProof(p).NextStep; !strings.Contains(got, `supersedes "p1"`) || !strings.Contains(got, "new version") || strings.Contains(got, "pull request") {
+		t.Errorf("sent back: %s", got)
+	}
+	p.Review.Verdict = provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED
+	if got := reviewedNextStep(p); !strings.Contains(got, "finished") || strings.Contains(got, "get_workflow") {
+		t.Errorf("approved: %s", got)
+	}
+}

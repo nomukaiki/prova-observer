@@ -16,6 +16,42 @@ export function canManage(me: GetMeResponse) {
   );
 }
 
+/** Whether the application has no repository now (ADR 0055): its proofs are reviewed in Prova
+ * alone. One that has since gained a repository works like any other. */
+export const noRepository = (a: Application) =>
+  a.withoutRepository && a.repositories.length === 0;
+
+/** Chooses between work in a GitHub repository and work without one. */
+export function RepositoryChoice({
+  without,
+  onChange,
+  disabled = false,
+}: {
+  without: boolean;
+  onChange: (without: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label="Where the work lives">
+      {[
+        { value: false, label: "GitHub repository" },
+        { value: true, label: "No repository" },
+      ].map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          className={without === o.value ? "on" : ""}
+          aria-pressed={without === o.value}
+          disabled={disabled}
+          onClick={() => without !== o.value && onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Creates an application, with the repositories whose proofs go in it. */
 export function CreateDialog({
   repos,
@@ -36,18 +72,22 @@ export function CreateDialog({
   const [description, setDescription] = useState("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(initial));
   const [extra, setExtra] = useState("");
+  const [without, setWithout] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const repositories = [...picked, ...extra.split(/[\s,]+/).filter(Boolean)];
+    const repositories = without
+      ? []
+      : [...picked, ...extra.split(/[\s,]+/).filter(Boolean)];
     try {
       const res = await applications.createApplication({
         name: name.trim(),
         description: description.trim(),
         repositories,
+        withoutRepository: without,
       });
       onCreated(res.application!);
     } catch (err) {
@@ -79,17 +119,32 @@ export function CreateDialog({
             placeholder="Optional"
           />
         </label>
-        {repos.length > 0 && (
-          <RepoPicker repos={repos} picked={picked} onChange={setPicked} />
+        <div className="field">
+          <span>Where the work lives</span>
+          <RepositoryChoice without={without} onChange={setWithout} />
+        </div>
+        {without ? (
+          <p className="muted small">
+            For work built in a conversation or a design tool. You review its
+            proofs here, and can add a repository later.
+          </p>
+        ) : (
+          <>
+            {repos.length > 0 && (
+              <RepoPicker repos={repos} picked={picked} onChange={setPicked} />
+            )}
+            <label className="field">
+              <span>
+                {repos.length ? "Other repositories" : "Repositories"}
+              </span>
+              <input
+                value={extra}
+                onChange={(e) => setExtra(e.target.value)}
+                placeholder="owner/name, owner/other"
+              />
+            </label>
+          </>
         )}
-        <label className="field">
-          <span>{repos.length ? "Other repositories" : "Repositories"}</span>
-          <input
-            value={extra}
-            onChange={(e) => setExtra(e.target.value)}
-            placeholder="owner/name, owner/other"
-          />
-        </label>
         {error && <p className="error-text">{error}</p>}
         <div className="dialog-actions">
           <button type="button" className="button" onClick={onClose}>

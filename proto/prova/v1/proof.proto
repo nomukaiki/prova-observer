@@ -86,10 +86,12 @@ enum ProofFolder {
   // Proofs without a pull request, or with at least one pull request that is open, a
   // draft, or not yet synced from GitHub.
   PROOF_FOLDER_INBOX = 1;
-  // Every linked pull request is merged or closed, and at least one is merged.
+  // Every linked pull request is merged or closed, and at least one is merged. In an
+  // application without a repository: the proof has no pull request and is approved.
   PROOF_FOLDER_MERGED = 2;
   // Every linked pull request is closed without merging, or a person closed the proof
-  // (close_time is set).
+  // (close_time is set). In an application without a repository: the proof has no pull
+  // request and a newer proof replaces it.
   PROOF_FOLDER_CLOSED = 3;
   // Deleted proofs, kept for 30 days before they are deleted for good. Lists without a
   // folder leave them out.
@@ -224,6 +226,12 @@ message Proof {
   // Where the proof stands in each review lane of its app (ADR 0044); GetProof only, empty
   // when the app has no lanes.
   repeated ProofLane lanes = 36;
+  // What was tested when there is no commit to name, such as "v3" or "Homepage, second
+  // draft". Empty when not set.
+  string version = 37;
+  // The proof's application has no repository (ADR 0055) and the proof links to none, so
+  // people review it in Prova alone and an approval finishes it.
+  bool without_repository = 38;
 }
 
 // Where a proof stands in one review lane (ADR 0044).
@@ -344,6 +352,8 @@ message CreateProofRequest {
   // Id of an earlier proof this one replaces, such as one that was rejected. Without app
   // or links, the new proof takes the earlier proof's app and pull requests.
   string supersedes = 12;
+  // What was tested when there is no commit to name, such as "v3"; one line, at most 80 bytes.
+  string version = 13;
 }
 
 // Response of ProofService.CreateProof.
@@ -365,6 +375,7 @@ message UpdateProofRequest {
   Environment environment = 9;
   string commit_sha = 10;
   string app = 11;
+  string version = 12;
 }
 
 // Response of ProofService.UpdateProof.

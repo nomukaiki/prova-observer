@@ -26,7 +26,12 @@ import {
   Loading,
 } from "../components/ui";
 import { Welcome } from "../components/Welcome";
-import { canManage, CreateDialog } from "../components/CreateApplication";
+import {
+  canManage,
+  CreateDialog,
+  noRepository,
+  RepositoryChoice,
+} from "../components/CreateApplication";
 import { matchesRepo } from "../components/RepoPicker";
 import {
   FolderNav,
@@ -239,7 +244,9 @@ function AppCard({ a }: { a: Application }) {
       </div>
       <ul className="app-card-repos">
         {a.repositories.length === 0 && (
-          <li className="muted">No repositories</li>
+          <li className="muted">
+            {a.withoutRepository ? "Without a repository" : "No repositories"}
+          </li>
         )}
         {a.repositories.map((r) => (
           <li key={r.id}>
@@ -270,7 +277,9 @@ function Unassigned({
   // The repository whose "New application…" dialog is open.
   const [creatingFor, setCreatingFor] = useState("");
   const [query, setQuery] = useState("");
-  const shown = query ? repos.filter((r) => matchesRepo(r.fullName, query)) : repos;
+  const shown = query
+    ? repos.filter((r) => matchesRepo(r.fullName, query))
+    : repos;
   const assign = async (repository: string, applicationId: string) => {
     setError("");
     try {
@@ -375,11 +384,12 @@ function Unassigned({
   );
 }
 
-/** The settings of an application, each a page beside its proofs. */
+/** The settings of an application, each a page beside its proofs. Those marked pulls are
+ * about pull requests, so an application without a repository leaves them out. */
 const sections = [
   { key: "repositories", label: "Repositories" },
-  { key: "automation", label: "Automation" },
-  { key: "workflow", label: "PR workflow" },
+  { key: "automation", label: "Automation", pulls: true },
+  { key: "workflow", label: "PR workflow", pulls: true },
   { key: "lanes", label: "Review lanes" },
   { key: "access", label: "Access" },
   { key: "slack", label: "Slack" },
@@ -456,7 +466,10 @@ function AppPage({
   const data = useProofList(pq, a.name);
   const path = `/apps/${a.id}`;
   const current = sections.find(
-    (s) => s.key === section && (!s.manage || manage),
+    (s) =>
+      s.key === section &&
+      (!s.manage || manage) &&
+      !(s.pulls && noRepository(a)),
   );
   const filtered = !!(pq.repo || pq.status || pq.sensitivity || pq.review);
   const onboarding = (
@@ -472,12 +485,7 @@ function AppPage({
   let main;
   if (current?.key === "repositories")
     main = (
-      <Repositories
-        a={a}
-        installUrl={setup.githubAppInstallUrl}
-        manage={manage}
-        onChange={reload}
-      />
+      <Repositories a={a} setup={setup} manage={manage} onChange={reload} />
     );
   else if (current?.key === "automation")
     main = <Automation a={a} manage={manage} onChange={reload} />;
@@ -511,6 +519,7 @@ function AppPage({
         pq={pq}
         data={data}
         showApp={false}
+        withoutRepository={noRepository(a)}
         filtered={filtered}
         onChange={reload}
         empty={onboarding}
@@ -551,7 +560,9 @@ function AppPage({
             <nav className="side-group" aria-label="Settings">
               <h3>Settings</h3>
               {sections
-                .filter((s) => !s.manage || manage)
+                .filter(
+                  (s) => (!s.manage || manage) && !(s.pulls && noRepository(a)),
+                )
                 .map((s) => (
                   <Link
                     key={s.key}
@@ -600,12 +611,14 @@ function AgentSetupSection({
         <div>
           <h2>Agent setup</h2>
           <p className="muted">
-            Set up another repository or agent for {a.name}.
+            {noRepository(a)
+              ? `Set up another agent or conversation for ${a.name}.`
+              : `Set up another repository or agent for ${a.name}.`}
           </p>
         </div>
       </div>
       <div className="card">
-        <SetupText setup={setup} />
+        <SetupText setup={setup} without={noRepository(a)} />
       </div>
     </section>
   );
@@ -643,56 +656,83 @@ function Onboarding({
     a.repositories.every(
       (r) => r.connection === "github_app" || r.connection === "public",
     );
-  const promptStep = agentStep ? 3 : 2;
+  const without = noRepository(a);
+  const promptStep = 1 + (without ? 0 : 1) + (agentStep ? 1 : 0);
+  const [switching, setSwitching] = useState(false);
+  const [error, setError] = useState("");
+  const choose = async (withoutRepository: boolean) => {
+    setSwitching(true);
+    setError("");
+    try {
+      await applications.updateApplication({ id: a.id, withoutRepository });
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+    setSwitching(false);
+  };
   return (
     <section className="card onboarding" aria-label={`Set up ${a.name}`}>
       <h2 className="welcome-title">Set up {a.name}</h2>
       <p className="muted">
-        No proofs yet. {agentStep ? "Three" : "Two"} steps and your agents
-        publish a proof with every pull request of {a.name}.
+        {without
+          ? "No proofs yet. Your agent shows you each change here, and you approve it or ask for changes."
+          : `No proofs yet. ${agentStep ? "Three" : "Two"} steps and your agents publish a proof with every pull request of ${a.name}.`}
       </p>
+      {manage && a.repositories.length === 0 && (
+        <div className="setup-choice">
+          <RepositoryChoice
+            without={without}
+            onChange={choose}
+            disabled={switching}
+          />
+          {error && <p className="error-text">{error}</p>}
+        </div>
+      )}
       <ol className="setup-steps">
-        <li className={repoDone ? "done" : ""}>
-          <StepHead n={1} done={repoDone} title="Connect the repository" />
-          {a.repositories.length > 0 ? (
-            <ul className="plain-list">
-              {a.repositories.map((r) => (
-                <li key={r.id}>
-                  <span className="mono-name">{r.fullName}</span>{" "}
-                  <ConnectionBadge connection={r.connection} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">
-              Your agent connects it when you paste the prompt in step{" "}
-              {promptStep}.{" "}
-              {manage && !addingRepo && (
-                <button className="link" onClick={() => setAddingRepo(true)}>
-                  Add it yourself
-                </button>
-              )}
-            </p>
-          )}
-          {addingRepo && a.repositories.length === 0 && (
-            <AddRepo a={a} onChange={onChange} />
-          )}
-          {!repoDone && (
-            <p className="small muted">
-              Prova follows its pull requests so proofs move to Archived when
-              they merge. Private repositories need Prova's GitHub App.{" "}
-              {setup.githubAppInstallUrl && (
-                <GitHubSettingsLink>
-                  Connect GitHub in Settings
-                </GitHubSettingsLink>
-              )}
-            </p>
-          )}
-        </li>
+        {!without && (
+          <li className={repoDone ? "done" : ""}>
+            <StepHead n={1} done={repoDone} title="Connect the repository" />
+            {a.repositories.length > 0 ? (
+              <ul className="plain-list">
+                {a.repositories.map((r) => (
+                  <li key={r.id}>
+                    <span className="mono-name">{r.fullName}</span>{" "}
+                    <ConnectionBadge connection={r.connection} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">
+                Your agent connects it when you paste the prompt in step{" "}
+                {promptStep}.{" "}
+                {manage && !addingRepo && (
+                  <button className="link" onClick={() => setAddingRepo(true)}>
+                    Add it yourself
+                  </button>
+                )}
+              </p>
+            )}
+            {addingRepo && a.repositories.length === 0 && (
+              <AddRepo a={a} onChange={onChange} />
+            )}
+            {!repoDone && (
+              <p className="small muted">
+                Prova follows its pull requests so proofs move to Archived when
+                they merge. Private repositories need Prova's GitHub App.{" "}
+                {setup.githubAppInstallUrl && (
+                  <GitHubSettingsLink>
+                    Connect GitHub in Settings
+                  </GitHubSettingsLink>
+                )}
+              </p>
+            )}
+          </li>
+        )}
         {agentStep && (
           <li className={names.length ? "done" : ""}>
             <StepHead
-              n={2}
+              n={without ? 1 : 2}
               done={names.length > 0}
               title="Connect your coding agent"
             />
@@ -721,33 +761,72 @@ function Onboarding({
         )}
         <li>
           <StepHead n={promptStep} title={`Tell your agent about ${a.name}`} />
-          <p className="muted">
-            Paste this prompt into your coding agent in the repository. It
-            connects the repository to {a.name}, adds the Proofs rule to
-            CLAUDE.md or AGENTS.md and commits it. From then on, every pull
-            request that changes what people see gets a proof here, with a Proof
-            section in its description.
-          </p>
-          <CopyField
-            label="Prompt"
-            value={setup.agentPrompt}
-            multiline
-            primary="Copy prompt"
-          />
-          <details className="setup-details">
-            <summary>Add the rule yourself instead</summary>
-            <p className="muted small">
-              Commit it at the root of each repository so every agent session
-              follows it. <code>prova init</code> writes the rule block; the
-              last line sends the proofs to {a.name}.
-            </p>
-            <CopyField
-              label="CLAUDE.md / AGENTS.md"
-              value={ruleWithApp(setup)}
-              multiline
-            />
-          </details>
+          {without ? (
+            <>
+              <p className="muted">
+                Paste this prompt into the conversation where your agent builds{" "}
+                {a.name}.
+              </p>
+              <CopyField
+                label="Prompt"
+                value={setup.standalonePrompt}
+                multiline
+                primary="Copy prompt"
+              />
+              <details className="setup-details">
+                <summary>Keep it for every conversation</summary>
+                <p className="muted small">
+                  Paste this rule into the project's instructions, so new
+                  conversations follow it too.
+                </p>
+                <CopyField
+                  label="Project instructions"
+                  value={setup.standaloneRule}
+                  multiline
+                />
+              </details>
+            </>
+          ) : (
+            <>
+              <p className="muted">
+                Paste this prompt into your coding agent in the repository. It
+                connects the repository to {a.name}, adds the Proofs rule to
+                CLAUDE.md or AGENTS.md and commits it. From then on, every pull
+                request that changes what people see gets a proof here, with a
+                Proof section in its description.
+              </p>
+              <CopyField
+                label="Prompt"
+                value={setup.agentPrompt}
+                multiline
+                primary="Copy prompt"
+              />
+              <details className="setup-details">
+                <summary>Add the rule yourself instead</summary>
+                <p className="muted small">
+                  Commit it at the root of each repository so every agent
+                  session follows it. <code>prova init</code> writes the rule
+                  block; the last line sends the proofs to {a.name}.
+                </p>
+                <CopyField
+                  label="CLAUDE.md / AGENTS.md"
+                  value={ruleWithApp(setup)}
+                  multiline
+                />
+              </details>
+            </>
+          )}
         </li>
+        {without && (
+          <li>
+            <StepHead n={promptStep + 1} title="Review what it sends" />
+            <p className="muted">
+              Proofs arrive in Ready with screenshots and a link to open.
+              Approve one and it moves to Archived. Ask for changes and your
+              agent answers with a new version.
+            </p>
+          </li>
+        )}
       </ol>
     </section>
   );
@@ -770,7 +849,29 @@ function ruleWithApp(setup: ApplicationSetup): string {
   return `${setup.agentRule}\n${setup.appHint}\n`;
 }
 
-function SetupText({ setup }: { setup: ApplicationSetup }) {
+function SetupText({
+  setup,
+  without,
+}: {
+  setup: ApplicationSetup;
+  without: boolean;
+}) {
+  if (without)
+    return (
+      <>
+        <CopyField
+          label="Prompt for your agent"
+          value={setup.standalonePrompt}
+          multiline
+          primary="Copy prompt"
+        />
+        <CopyField
+          label="Or the rule for the project's instructions"
+          value={setup.standaloneRule}
+          multiline
+        />
+      </>
+    );
   return (
     <>
       <CopyField
@@ -832,7 +933,9 @@ function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
         value={repo}
         onChange={(e) => setRepo(e.target.value)}
         placeholder={
-          known.length ? `Search ${known.length} repositories or owner/name` : "owner/name"
+          known.length
+            ? `Search ${known.length} repositories or owner/name`
+            : "owner/name"
         }
         aria-label="Repository"
         list={known.length ? listId : undefined}
@@ -855,15 +958,27 @@ function AddRepo({ a, onChange }: { a: Application; onChange: () => void }) {
 
 function Repositories({
   a,
-  installUrl,
+  setup,
   manage,
   onChange,
 }: {
   a: Application;
-  installUrl: string;
+  setup: ApplicationSetup;
   manage: boolean;
   onChange: () => void;
 }) {
+  const installUrl = setup.githubAppInstallUrl;
+  const without = noRepository(a);
+  const [error, setError] = useState("");
+  const choose = async (withoutRepository: boolean) => {
+    setError("");
+    try {
+      await applications.updateApplication({ id: a.id, withoutRepository });
+      onChange();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
   const remove = async (r: Repository) => {
     if (
       !confirm(
@@ -883,11 +998,18 @@ function Repositories({
         <div>
           <h2>Repositories</h2>
           <p className="muted">
-            Proofs on these repositories are filed under {a.name} when the agent
-            names no app.
+            {without
+              ? `${a.name} has no repository. An approval finishes a proof and moves it to Archived.`
+              : `Proofs on these repositories are filed under ${a.name} when the agent names no app.`}
           </p>
         </div>
       </div>
+      {manage && a.repositories.length === 0 && (
+        <div className="setup-choice">
+          <RepositoryChoice without={without} onChange={choose} />
+          {error && <p className="error-text">{error}</p>}
+        </div>
+      )}
       {a.repositories.length > 0 && (
         <div className="card flush">
           <table className="table stack">
@@ -925,8 +1047,14 @@ function Repositories({
           </table>
         </div>
       )}
-      {manage && (a.repositories.length > 0 || a.proofCount > 0) && (
+      {manage && (
         <div className="add-repo">
+          {without && (
+            <p className="muted">
+              Moving to GitHub? Add the repository. New proofs then follow its
+              pull requests, and finished ones stay in Archived.
+            </p>
+          )}
           <AddRepo a={a} onChange={onChange} />
         </div>
       )}

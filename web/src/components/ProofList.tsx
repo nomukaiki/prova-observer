@@ -65,7 +65,8 @@ function ProofRow({ p, showLinks, selection, showApp, fresh }: { p: Proof; showL
               new version
             </span>
           )}
-          {showLinks && <RepoLinks links={p.links} />}
+          {p.version && <span className="pill version-pill">{p.version}</span>}
+          {showLinks && (showApp || !p.withoutRepository) && <RepoLinks links={p.links} />}
         </div>
         <Link to={`/proofs/${p.id}`} className="row-title">
           {fresh && <span className="new-dot" title="New: you have not opened this proof yet" aria-label="New, " />}

@@ -1264,3 +1264,10 @@ a.pill.blocker-pill { text-decoration: none; }
 .role-help dt { font-weight: 600; }
 .role-help dd { margin: 0; color: var(--muted); }
 .role-help { margin-top: 0.35rem; }
+
+/* Applications without a repository (ADR 0055). */
+.setup-choice { margin: 0 0 1rem; }
+.dialog .segmented { width: fit-content; }
+.version-chip { gap: 0.25rem; }
+.pull-chip.static:hover { color: var(--text-2); }
+.version-pill { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

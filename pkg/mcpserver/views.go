@@ -66,6 +66,7 @@ type proofView struct {
 	EnvironmentURL   string         `json:"environment_url,omitempty"`
 	EnvironmentLabel string         `json:"environment_label,omitempty"`
 	CommitSHA        string         `json:"commit_sha,omitempty"`
+	Version          string         `json:"version,omitempty"`
 	App              string         `json:"app,omitempty"`
 	Author           string         `json:"author,omitempty"`
 	Steps            []stepView     `json:"steps,omitempty"`
@@ -185,7 +186,7 @@ func viewProof(p *provav1.Proof) proofView {
 		Sensitivity: enumName(p.GetSensitivity().String(), "SENSITIVITY_"), URL: p.GetUrl(), Summary: p.GetSummary(),
 		Preconditions: p.GetPreconditions(), ExpectedResult: p.GetExpectedResult(), ActualResult: p.GetActualResult(),
 		Environment: enumName(p.GetEnvironment().GetKind().String(), "ENVIRONMENT_KIND_"), EnvironmentURL: p.GetEnvironment().GetUrl(),
-		EnvironmentLabel: p.GetEnvironment().GetLabel(), CommitSHA: p.GetCommitSha(), App: p.GetApp(), Author: p.GetAuthor().GetDisplayName(),
+		EnvironmentLabel: p.GetEnvironment().GetLabel(), CommitSHA: p.GetCommitSha(), Version: p.GetVersion(), App: p.GetApp(), Author: p.GetAuthor().GetDisplayName(),
 		EvidenceCount: int(p.GetEvidenceCount()), OpenComments: int(p.GetOpenCommentCount()),
 		OpenBlockers: int(p.GetOpenBlockerCount()), Round: int(p.GetRound()),
 	}
@@ -271,6 +272,10 @@ func sentBackNextStep(p *provav1.Proof) string {
 		comments += "."
 		reply = " Resolve each comment you addressed (resolve_comment); reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something."
 	}
-	return fmt.Sprintf("This proof was sent back: %s.%s A reviewed proof never changes, so prove it again with create_proof and supersedes %q (it keeps the app and pull requests), fresh evidence and set_proof_status.%s Then refresh the pull request's Proof section (get_pull_request_section).",
-		why, comments, p.GetId(), reply)
+	keeps, after := "the app and pull requests", " Then refresh the pull request's Proof section (get_pull_request_section)."
+	if p.GetWithoutRepository() {
+		keeps, after = "the app", " Name the new version in version, then give the user the new proof's url to review."
+	}
+	return fmt.Sprintf("This proof was sent back: %s.%s A reviewed proof never changes, so prove it again with create_proof and supersedes %q (it keeps %s), fresh evidence and set_proof_status.%s%s",
+		why, comments, p.GetId(), keeps, reply, after)
 }

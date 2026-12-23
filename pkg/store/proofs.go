@@ -41,6 +41,11 @@ type Proof struct {
 	EnvironmentURL   string
 	EnvironmentLabel string
 	CommitSHA        string
+	// Version names what was tested when there is no commit, such as "v3".
+	Version string
+	// WithoutRepository: the proof's app has no repository and the proof links to none
+	// (ADR 0055), so its review finishes it.
+	WithoutRepository bool
 	// App is the application or component tested ("web", "api"); empty when not set.
 	App        string
 	AuthorKind string
@@ -143,12 +148,18 @@ const live = "p.deleted_at IS NULL"
 // folderExpr puts a proof in a folder: inbox without pull requests or while any of them is
 // open, a draft or not yet synced; merged when all are merged or closed and one is merged;
 // closed when all are closed without merging. A proof whose app turned off archiving on
-// merge (or close) stays in the inbox (ADR 0017).
+// merge (or close) stays in the inbox (ADR 0017). In an app without a repository, a proof
+// without a pull request is finished by its review: merged once approved, closed once a
+// newer proof replaces it (ADR 0055).
 const folderExpr = `(SELECT CASE
 	WHEN p.deleted_at IS NOT NULL THEN 'deleted'
 	WHEN p.closed_at IS NOT NULL THEN 'closed'
 	WHEN f.v = 'merged' AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND NOT fa.archive_on_merge) THEN 'inbox'
 	WHEN f.v = 'closed' AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND NOT fa.archive_on_close) THEN 'inbox'
+	WHEN f.v = 'inbox' AND (p.review = 'approved' OR EXISTS (SELECT 1 FROM proofs nw WHERE nw.supersedes_id = p.id AND nw.deleted_at IS NULL))
+		AND NOT EXISTS (SELECT 1 FROM proof_links fl WHERE fl.proof_id = p.id AND fl.pull_request_id IS NOT NULL)
+		AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND fa.without_repository)
+		THEN CASE WHEN p.review = 'approved' THEN 'merged' ELSE 'closed' END
 	ELSE f.v END FROM (SELECT ` + prFolderExpr + ` AS v) f)`
 
 // prFolderExpr is the folder from the pull request states alone.
@@ -157,6 +168,12 @@ const prFolderExpr = `(CASE
 	WHEN EXISTS (SELECT 1 FROM proof_links fl JOIN pull_requests fq ON fq.id = fl.pull_request_id WHERE fl.proof_id = p.id AND fq.state NOT IN ('merged', 'closed')) THEN 'inbox'
 	WHEN EXISTS (SELECT 1 FROM proof_links fl JOIN pull_requests fq ON fq.id = fl.pull_request_id WHERE fl.proof_id = p.id AND fq.state = 'merged') THEN 'merged'
 	ELSE 'closed' END)`
+
+// standaloneExpr is true for a proof reviewed in Prova alone: its app has no repository and
+// the proof links to none (ADR 0055).
+const standaloneExpr = `(NOT EXISTS (SELECT 1 FROM proof_links fl WHERE fl.proof_id = p.id)
+	AND EXISTS (SELECT 1 FROM apps fa WHERE fa.org_id = p.org_id AND p.app <> '' AND lower(fa.name) = lower(p.app) AND fa.without_repository
+		AND NOT EXISTS (SELECT 1 FROM repositories fr WHERE fr.app_id = fa.id)))`
 
 const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expected_result, p.actual_result, p.status, p.environment_kind,
 	p.environment_url, p.environment_label, p.commit_sha, p.app, p.author_kind, p.author_id, p.author_name, p.created_at, p.updated_at,
@@ -169,7 +186,8 @@ const proofCols = `p.id, p.org_id, p.title, p.summary, p.preconditions, p.expect
 	COALESCE(p.supersedes_id, '00000000-0000-0000-0000-000000000000'::uuid),
 	p.closed_at, p.closer_kind, p.closer_id, p.closer_name,
 	p.deleter_kind, p.deleter_id, p.deleter_name, p.round,
-	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL AND c.severity = 'blocker')`
+	(SELECT count(*) FROM proof_comments c WHERE c.proof_id = p.id AND c.parent_id IS NULL AND c.resolved_at IS NULL AND c.severity = 'blocker'),
+	p.version, ` + standaloneExpr
 
 // nonProduction is true when a proof has evidence and all of it is flagged synthetic.
 const nonProduction = `(EXISTS (SELECT 1 FROM evidence e WHERE e.proof_id = p.id)
@@ -182,7 +200,8 @@ func scanProof(row pgx.Row) (Proof, error) {
 		&p.EvidenceCount, &p.Sensitivity, &p.AuthorSponsorID, &p.Folder, &p.DeletedAt, &p.OpenComments,
 		&p.Review, &p.ReviewedAt, &p.ReviewerKind, &p.ReviewerID, &p.ReviewerName, &p.ReviewNote, &p.SupersedesID,
 		&p.ClosedAt, &p.CloserKind, &p.CloserID, &p.CloserName,
-		&p.DeleterKind, &p.DeleterID, &p.DeleterName, &p.Round, &p.OpenBlockers)
+		&p.DeleterKind, &p.DeleterID, &p.DeleterName, &p.Round, &p.OpenBlockers,
+		&p.Version, &p.WithoutRepository)
 	return p, notFound(err)
 }
 
@@ -205,11 +224,11 @@ func (s *Store) CreateProof(ctx context.Context, p Proof) (uuid.UUID, error) {
 		supersedes = &p.SupersedesID
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO proofs (id, org_id, title, summary, preconditions, expected_result, actual_result, status,
-		environment_kind, environment_url, environment_label, commit_sha, author_kind, author_id, author_name, app, supersedes_id, round)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+		environment_kind, environment_url, environment_label, commit_sha, author_kind, author_id, author_name, app, supersedes_id, version, round)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
 			COALESCE((SELECT o.round + 1 FROM proofs o WHERE o.id = $17 AND o.org_id = $2), 1))`,
 		p.ID, p.OrgID, p.Title, p.Summary, p.Preconditions, p.ExpectedResult, p.ActualResult, p.Status,
-		p.EnvironmentKind, p.EnvironmentURL, p.EnvironmentLabel, p.CommitSHA, p.AuthorKind, p.AuthorID, p.AuthorName, p.App, supersedes)
+		p.EnvironmentKind, p.EnvironmentURL, p.EnvironmentLabel, p.CommitSHA, p.AuthorKind, p.AuthorID, p.AuthorName, p.App, supersedes, p.Version)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -234,7 +253,7 @@ type ProofUpdate struct {
 	Title, Summary, Preconditions, ExpectedResult, ActualResult *string
 	Status                                                      *string
 	EnvironmentKind, EnvironmentURL, EnvironmentLabel           *string
-	CommitSHA                                                   *string
+	CommitSHA, Version                                          *string
 	App                                                         *string
 	Steps                                                       *[]Step
 }
@@ -264,6 +283,7 @@ func (s *Store) UpdateProof(ctx context.Context, org, id uuid.UUID, u ProofUpdat
 	add("environment_url", u.EnvironmentURL)
 	add("environment_label", u.EnvironmentLabel)
 	add("commit_sha", u.CommitSHA)
+	add("version", u.Version)
 	add("app", u.App)
 	tag, err := tx.Exec(ctx, `UPDATE proofs SET `+strings.Join(sets, ", ")+` WHERE org_id = $1 AND id = $2`, args...)
 	if err != nil {

@@ -38,7 +38,7 @@ func TestCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"create_proof", "update_proof", "set_proof_status", "add_evidence", "start_upload", "set_video_markers", "get_upload_status", "link_pull_request", "list_proofs", "get_proof", "get_pull_request_section", "connect_repository", "get_workflow", "list_repositories", "list_comments", "reply_to_comment", "resolve_comment", "add_comment",
+	want := []string{"create_proof", "update_proof", "set_proof_status", "add_evidence", "start_upload", "set_video_markers", "get_upload_status", "link_pull_request", "list_proofs", "get_proof", "get_pull_request_section", "connect_repository", "get_workflow", "list_applications", "list_repositories", "list_comments", "reply_to_comment", "resolve_comment", "add_comment",
 		"review_proof", "wait_for_review", "view_evidence", "list_review_lanes", "get_review_lane", "list_review_queue"}
 	got := map[string]*mcp.Tool{}
 	for _, tool := range res.Tools {

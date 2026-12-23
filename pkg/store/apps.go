@@ -28,7 +28,10 @@ type App struct {
 	PRWorkflow string
 	// SetWorkflowVariable lets Prova write PR_WORKFLOW on the app's repositories.
 	SetWorkflowVariable bool
-	CreatedAt           time.Time
+	// WithoutRepository apps have no repository (ADR 0055): a proof without a pull request is
+	// finished by its review.
+	WithoutRepository bool
+	CreatedAt         time.Time
 	// Set by ListApps / GetApp.
 	ProofCount, InboxCount, InboxUnviewed int
 	LastProofAt                           *time.Time
@@ -52,12 +55,12 @@ type Automation struct {
 // DefaultAutomation is a new app's automation: today's behaviour.
 var DefaultAutomation = Automation{ArchiveOnMerge: true, ArchiveOnClose: true, PRComment: true}
 
-const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff, a.pr_workflow, a.pr_workflow_variable`
+const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff, a.pr_workflow, a.pr_workflow_variable, a.without_repository`
 
 func scanApp(row pgx.Row, extra ...any) (App, error) {
 	var a App
 	dest := append([]any{&a.ID, &a.OrgID, &a.Name, &a.Description, &a.Automation.ArchiveOnMerge, &a.Automation.ArchiveOnClose,
-		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff, &a.PRWorkflow, &a.SetWorkflowVariable}, extra...)
+		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff, &a.PRWorkflow, &a.SetWorkflowVariable, &a.WithoutRepository}, extra...)
 	return a, notFound(row.Scan(dest...))
 }
 
@@ -116,10 +119,10 @@ func (s *Store) GetApp(ctx context.Context, org uuid.UUID, ref, viewer string, r
 }
 
 // CreateApp adds an app; ErrAppExists when the name is taken.
-func (s *Store) CreateApp(ctx context.Context, org uuid.UUID, name, description string) (App, error) {
+func (s *Store) CreateApp(ctx context.Context, org uuid.UUID, name, description string, withoutRepository bool) (App, error) {
 	d := DefaultAutomation
-	a, err := scanApp(s.PG.QueryRow(ctx, `INSERT INTO apps AS a (id, org_id, name, description, archive_on_merge, archive_on_close, pr_comment)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING `+appCols, newID(), org, name, description, d.ArchiveOnMerge, d.ArchiveOnClose, d.PRComment))
+	a, err := scanApp(s.PG.QueryRow(ctx, `INSERT INTO apps AS a (id, org_id, name, description, archive_on_merge, archive_on_close, pr_comment, without_repository)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+appCols, newID(), org, name, description, d.ArchiveOnMerge, d.ArchiveOnClose, d.PRComment, withoutRepository))
 	return a, appErr(err)
 }
 
@@ -134,6 +137,7 @@ func (s *Store) EnsureApp(ctx context.Context, org uuid.UUID, name string) (App,
 type AppUpdate struct {
 	Name, Description *string
 	Automation        *Automation
+	WithoutRepository *bool
 }
 
 // UpdateApp changes an app. A new name is also set on the app's proofs.
@@ -163,6 +167,11 @@ func (s *Store) UpdateApp(ctx context.Context, org, id uuid.UUID, u AppUpdate) e
 	if a := u.Automation; a != nil {
 		if _, err := tx.Exec(ctx, `UPDATE apps SET archive_on_merge = $3, archive_on_close = $4, pr_comment = $5, proof_check = $6, pr_handoff = $7, updated_at = now()
 			WHERE org_id = $1 AND id = $2`, org, id, a.ArchiveOnMerge, a.ArchiveOnClose, a.PRComment, a.ProofCheck, a.PRHandoff); err != nil {
+			return err
+		}
+	}
+	if u.WithoutRepository != nil {
+		if _, err := tx.Exec(ctx, `UPDATE apps SET without_repository = $3, updated_at = now() WHERE org_id = $1 AND id = $2`, org, id, *u.WithoutRepository); err != nil {
 			return err
 		}
 	}

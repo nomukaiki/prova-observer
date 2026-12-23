@@ -40,7 +40,7 @@ func toApplication(a store.App, repos []store.Repository) *provav1.Application {
 		},
 		ProofCount: int32(a.ProofCount), InboxCount: int32(a.InboxCount), InboxUnviewedCount: int32(a.InboxUnviewed),
 		CreateTime: ts(a.CreatedAt), LastProofTime: tsp(a.LastProofAt), Restricted: a.Restricted,
-		PrWorkflow: a.PRWorkflow, SetPrWorkflowVariable: a.SetWorkflowVariable,
+		PrWorkflow: a.PRWorkflow, SetPrWorkflowVariable: a.SetWorkflowVariable, WithoutRepository: a.WithoutRepository,
 	}
 	for _, r := range repos {
 		if r.AppID == a.ID {
@@ -173,6 +173,8 @@ func (s *Server) GetApplication(ctx context.Context, req *connect.Request[provav
 			AgentPrompt:         setup.AgentPromptWorkflow(origin, a.Name, a.ID.String(), s.workflowSummary(ctx, a.OrgID, a.PRWorkflow)),
 			CiPrompt:            setup.CIPrompt(origin),
 			PrWorkflowGuideUrl:  origin + "/setup/pr-workflow.md",
+			StandalonePrompt:    setup.StandalonePrompt(origin, a.Name, a.ID.String()),
+			StandaloneRule:      setup.StandaloneRule(a.Name, a.ID.String()),
 		},
 	}), nil
 }
@@ -187,6 +189,9 @@ func (s *Server) CreateApplication(ctx context.Context, req *connect.Request[pro
 	if err := validateText("description", m.GetDescription(), 500); err != nil {
 		return nil, err
 	}
+	if m.GetWithoutRepository() && len(m.GetRepositories()) > 0 {
+		return nil, invalid("without_repository and repositories cannot be combined")
+	}
 	p := principal(ctx)
 	type repoRef struct{ owner, name string }
 	var refs []repoRef
@@ -197,7 +202,7 @@ func (s *Server) CreateApplication(ctx context.Context, req *connect.Request[pro
 		}
 		refs = append(refs, repoRef{owner, rn})
 	}
-	a, err := s.st.CreateApp(ctx, p.OrgID, name, strings.TrimSpace(m.GetDescription()))
+	a, err := s.st.CreateApp(ctx, p.OrgID, name, strings.TrimSpace(m.GetDescription()), m.GetWithoutRepository())
 	if err != nil {
 		return nil, appStoreErr(err)
 	}
@@ -228,7 +233,7 @@ func (s *Server) UpdateApplication(ctx context.Context, req *connect.Request[pro
 	if err != nil {
 		return nil, err
 	}
-	var u store.AppUpdate
+	u := store.AppUpdate{WithoutRepository: m.WithoutRepository}
 	if m.Name != nil {
 		name, err := appNameArg(m.GetName())
 		if err != nil {

@@ -87,6 +87,15 @@ func (s *Server) resolveApp(ctx context.Context, name string) (string, error) {
 	return a.Name, nil
 }
 
+// normalizeVersion trims a version name and checks it is a short single-line label.
+func normalizeVersion(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if strings.ContainsFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return "", invalid("version must be a single line")
+	}
+	return v, validateText("version", v, 80)
+}
+
 func validateProofText(title, summary, pre, expected, actual string) error {
 	if err := validateText("title", title, 300); err != nil {
 		return err
@@ -226,6 +235,10 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 	if err := validateProofText(m.GetTitle(), m.GetSummary(), m.GetPreconditions(), m.GetExpectedResult(), m.GetActualResult()); err != nil {
 		return nil, err
 	}
+	version, err := normalizeVersion(m.GetVersion())
+	if err != nil {
+		return nil, err
+	}
 	steps, err := toSteps(m.GetSteps())
 	if err != nil {
 		return nil, err
@@ -285,7 +298,7 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 		OrgID: p.OrgID, Title: m.GetTitle(), Summary: m.GetSummary(), Preconditions: m.GetPreconditions(),
 		ExpectedResult: m.GetExpectedResult(), ActualResult: m.GetActualResult(), Status: statusNames[m.GetStatus()],
 		EnvironmentKind: envNames[env.GetKind()], EnvironmentURL: env.GetUrl(), EnvironmentLabel: env.GetLabel(),
-		CommitSHA: m.GetCommitSha(), AuthorKind: p.AuthorKind(), AuthorID: p.ID, AuthorName: p.Name, Steps: steps,
+		CommitSHA: m.GetCommitSha(), Version: version, AuthorKind: p.AuthorKind(), AuthorID: p.ID, AuthorName: p.Name, Steps: steps,
 	})
 	if err != nil {
 		return nil, storeErr(err, "proof")
@@ -326,8 +339,13 @@ func (s *Server) UpdateProof(ctx context.Context, req *connect.Request[provav1.U
 	if err := validateProofText(m.GetTitle(), m.GetSummary(), m.GetPreconditions(), m.GetExpectedResult(), m.GetActualResult()); err != nil {
 		return nil, err
 	}
+	version, err := normalizeVersion(m.GetVersion())
+	if err != nil {
+		return nil, err
+	}
 	u := store.ProofUpdate{
-		Title: strp(m.GetTitle()), Summary: strp(m.GetSummary()), Preconditions: strp(m.GetPreconditions()),
+		Version: strp(version),
+		Title:   strp(m.GetTitle()), Summary: strp(m.GetSummary()), Preconditions: strp(m.GetPreconditions()),
 		ExpectedResult: strp(m.GetExpectedResult()), ActualResult: strp(m.GetActualResult()), CommitSHA: strp(m.GetCommitSha()),
 	}
 	if m.GetApp() != "" {
@@ -400,7 +418,7 @@ func statusWarnings(status string, p *provav1.Proof) []string {
 			}
 		}
 	}
-	if len(p.GetLinks()) == 0 {
+	if len(p.GetLinks()) == 0 && !p.GetWithoutRepository() {
 		w = append(w, "The proof is not linked to a pull request, so reviewers will not find it from GitHub. Use LinkPullRequest.")
 	}
 	unflagged, uploading := 0, 0
@@ -419,7 +437,11 @@ func statusWarnings(status string, p *provav1.Proof) []string {
 		w = append(w, itoa(uploading)+" upload(s) are not finished; reviewers will not see them until all bytes arrive.")
 	}
 	if unflagged > 0 {
-		w = append(w, itoa(unflagged)+" evidence item(s) are not flagged synthetic, so the proof is shown as possibly sensitive and they cannot be embedded in the pull request description.")
+		embed := " and they cannot be embedded in the pull request description."
+		if p.GetWithoutRepository() {
+			embed = "."
+		}
+		w = append(w, itoa(unflagged)+" evidence item(s) are not flagged synthetic, so the proof is shown as possibly sensitive"+embed)
 	}
 	return w
 }
