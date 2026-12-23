@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -302,6 +303,51 @@ func TestFoldersAndViews(t *testing.T) {
 	if err := e.st.PG.QueryRow(ctx, `SELECT count(*) FROM proof_views WHERE proof_id = $1`, uuid.MustParse(open)).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("views of the proof after team B's attempt: %d %v", n, err)
 	}
+}
+
+// TestListOrder: lists run newest first across apps and pages, the trash last deleted first.
+func TestListOrder(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	repo := "acme/order" + e.suffix
+	alice := e.join(t, e.orgA, store.RoleMember)
+	c := e.personProofs("a.test", alice)
+	var ids []string
+	for i := range 4 {
+		p := e.createProof(t, "a.test", alice.agent, repo)
+		if _, err := e.st.PG.Exec(ctx, `UPDATE proofs SET app = $2 WHERE id = $1`, p.GetId(), []string{"zeta", "alpha"}[i%2]+e.suffix); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, p.GetId())
+	}
+	check := func(folder provav1.ProofFolder, want ...string) {
+		t.Helper()
+		var got []string
+		token := ""
+		for range want {
+			res, err := c.ListProofs(ctx, connect.NewRequest(&provav1.ListProofsRequest{Repository: repo, Folder: folder, PageSize: 1, PageToken: token}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range res.Msg.GetProofs() {
+				got = append(got, p.GetId())
+			}
+			if token = res.Msg.GetNextPageToken(); token == "" {
+				break
+			}
+		}
+		if token != "" || !slices.Equal(got, want) {
+			t.Fatalf("folder %v = %v (next %q), want %v", folder, got, token, want)
+		}
+	}
+	check(provav1.ProofFolder_PROOF_FOLDER_INBOX, ids[3], ids[2], ids[1], ids[0])
+	for _, i := range []int{2, 0, 3} {
+		if _, err := c.DeleteProof(ctx, connect.NewRequest(&provav1.DeleteProofRequest{Id: ids[i]})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(provav1.ProofFolder_PROOF_FOLDER_DELETED, ids[3], ids[0], ids[2])
+	check(provav1.ProofFolder_PROOF_FOLDER_INBOX, ids[1])
 }
 
 // TestTrash: deleting moves a proof to the Deleted folder, which other lists and counts

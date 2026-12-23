@@ -397,13 +397,15 @@ func viewedExpr(param string) string {
 	return `EXISTS (SELECT 1 FROM proof_views v WHERE v.proof_id = p.id AND v.viewer = ` + param + `)`
 }
 
-// ListProofs lists the team's proofs, newest first, with links but without evidence.
+// ListProofs lists the team's proofs, newest first (the trash: last deleted first), with links but without evidence.
 func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([]Proof, string, error) {
 	where, arg, args := filterWhere(org, f)
+	sortCol := "p.created_at"
 	switch f.Folder {
 	case "":
 		where = append(where, live)
 	case FolderDeleted:
+		sortCol = "p.deleted_at"
 		where = append(where, "p.deleted_at IS NOT NULL")
 	case FolderArchived:
 		where = append(where, live, folderExpr+" IN ('merged', 'closed')")
@@ -418,10 +420,10 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 		if err != nil {
 			return nil, "", err
 		}
-		where = append(where, fmt.Sprintf("(p.created_at, p.id) < (%s, %s)", arg(ts), arg(id)))
+		where = append(where, fmt.Sprintf("(%s, p.id) < (%s, %s)", sortCol, arg(ts), arg(id)))
 	}
 	limit := clampPage(f.PageSize)
-	q := `SELECT ` + proofCols + ` FROM proofs p WHERE ` + strings.Join(where, " AND ") + ` ORDER BY p.created_at DESC, p.id DESC LIMIT ` + itoa(limit+1)
+	q := `SELECT ` + proofCols + ` FROM proofs p WHERE ` + strings.Join(where, " AND ") + ` ORDER BY ` + sortCol + ` DESC, p.id DESC LIMIT ` + itoa(limit+1)
 	rows, err := s.PG.Query(ctx, q, *args...)
 	if err != nil {
 		return nil, "", err
@@ -442,7 +444,11 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 	if len(out) > limit {
 		out = out[:limit]
 		last := out[len(out)-1]
-		next = encodeCursor(last.CreatedAt, last.ID)
+		at := last.CreatedAt
+		if f.Folder == FolderDeleted {
+			at = *last.DeletedAt
+		}
+		next = encodeCursor(at, last.ID)
 	}
 	ids := make([]uuid.UUID, len(out))
 	for i, p := range out {

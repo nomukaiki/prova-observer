@@ -242,21 +242,25 @@ export function Dialog({ title, onClose, children, done, wide }: { title: string
   );
 }
 
+/** The application a proof belongs to, linking to its page. */
+export function AppLabel({ app }: { app: string }) {
+  if (!app) return <span className="repo-none">No app</span>;
+  return (
+    <Link to={`/apps/${encodeURIComponent(app)}`} className="app-label" title={`Open the ${app} application`}>
+      {app}
+    </Link>
+  );
+}
+
 /** Repository (and pull request) labels of a proof, grouped by repository. Both open on
  * GitHub, in a new tab. */
-export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { links: ProofLink[]; app?: string; prTitles?: boolean; hideNone?: boolean }) {
-  const appLabel = app ? (
-    <a href={`/apps/${encodeURIComponent(app)}`} onClick={linkTo(`/apps/${encodeURIComponent(app)}`)} className="app-label" title={`Open the ${app} application`}>
-      {app}
-    </a>
-  ) : null;
+export function RepoLinks({ links, prTitles = false }: { links: ProofLink[]; prTitles?: boolean }) {
   const byRepo = new Map<string, ProofLink[]>();
   for (const l of links) byRepo.set(l.repository, [...(byRepo.get(l.repository) ?? []), l]);
   if (byRepo.size === 0)
     return (
       <span className="repo-links">
-        {!hideNone && <span className="repo-none">No repository</span>}
-        {appLabel}
+        <span className="repo-none">No repository</span>
       </span>
     );
   return (
@@ -291,7 +295,6 @@ export function RepoLinks({ links, app, prTitles = false, hideNone = false }: { 
           </span>
         );
       })}
-      {appLabel}
     </span>
   );
 }

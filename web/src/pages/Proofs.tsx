@@ -172,7 +172,6 @@ export function SideLayout({ side, children }: { side: ReactNode; children: Reac
 export function ProofsPane({
   pq,
   data,
-  grouped,
   filtered,
   onChange,
   empty,
@@ -181,7 +180,6 @@ export function ProofsPane({
   showApp?: boolean;
   pq: ProofQuery;
   data: ReturnType<typeof useProofList>;
-  grouped: boolean;
   filtered: boolean;
   onChange?: () => void;
   /** What to show when there are no proofs at all. */
@@ -195,6 +193,7 @@ export function ProofsPane({
   const counts = list.data?.counts;
   const total = counts ? counts.inbox + counts.merged + counts.closed + counts.deleted : undefined;
   const picked = items.filter((p) => selected.has(p.id));
+  const all = items.length > 0 && picked.length === items.length;
   const trash = view.key === "deleted";
   const inbox = view.folder === ProofFolder.INBOX;
   const selection = {
@@ -298,7 +297,11 @@ export function ProofsPane({
               </button>
             </div>
           )}
-          <ProofList proofs={items} grouped={grouped} selection={selection} showViewed={person && inbox} showApp={grouped || showApp} />
+          <label className="select-all muted small">
+            <input type="checkbox" checked={all} onChange={() => selection.set(items.map((p) => p.id), !all)} />
+            {hasMore ? `Select the ${items.length} shown` : "Select all"}
+          </label>
+          <ProofList proofs={items} selection={selection} showViewed={person && inbox} showApp={showApp} />
           {hasMore && (
             <button className="button" onClick={loadMore}>
               Load more
@@ -354,7 +357,7 @@ export function Proofs({ me }: { me: GetMeResponse }) {
       <div className="page-head">
         <div>
           <h1>All proofs</h1>
-          <p className="muted">Every application's proofs in one list, grouped by app.</p>
+          <p className="muted">Every application's proofs in one list, newest first.</p>
         </div>
       </div>
       <SideLayout
@@ -380,7 +383,6 @@ export function Proofs({ me }: { me: GetMeResponse }) {
         <ProofsPane
           pq={pq}
           data={data}
-          grouped={!pq.app && data.items.some((p) => p.app)}
           filtered={filtered}
           onChange={appList.reload}
           empty={

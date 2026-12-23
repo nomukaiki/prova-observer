@@ -31,7 +31,7 @@ export function MoveDialog({ proofs, onClose, onDone }: { proofs: Proof[]; onClo
   const title = proofs.length === 1 ? "Move proof to an app" : `Move ${plural(proofs.length, "proof")} to an app`;
   return (
     <Dialog title={title} onClose={onClose}>
-      <p className="muted">Proofs are grouped by app in the list. Pick an app or type a new name, such as web, api or checkout.</p>
+      <p className="muted">Pick an app or type a new name, such as web, api or checkout.</p>
       <form onSubmit={submit}>
         {(apps.data?.apps.length ?? 0) > 0 && (
           <div className="chips" role="group" aria-label="Apps">
