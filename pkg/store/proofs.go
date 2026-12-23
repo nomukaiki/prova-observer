@@ -337,6 +337,8 @@ type ProofFilter struct {
 	AuthorKind  string
 	Sensitivity string
 	App         string
+	// WithoutApp keeps proofs that have no app.
+	WithoutApp bool
 	// Folder is FolderInbox, FolderMerged or FolderClosed; empty for all.
 	Folder string
 	// Viewer is whose viewed state to return ("user:<id>" or "operator"); empty for none.
@@ -374,6 +376,9 @@ func filterWhere(org uuid.UUID, f ProofFilter) ([]string, func(any) string, *[]a
 	if f.App != "" {
 		where = append(where, "lower(p.app) = lower("+arg(f.App)+")")
 	}
+	if f.WithoutApp {
+		where = append(where, "p.app = ''")
+	}
 	if f.Reader.Limited() {
 		where = append(where, visibleExpr(arg(f.Reader.UserID)))
 	}
@@ -397,13 +402,15 @@ func viewedExpr(param string) string {
 	return `EXISTS (SELECT 1 FROM proof_views v WHERE v.proof_id = p.id AND v.viewer = ` + param + `)`
 }
 
-// ListProofs lists the team's proofs, newest first, with links but without evidence.
+// ListProofs lists the team's proofs, newest first (the trash: last deleted first), with links but without evidence.
 func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([]Proof, string, error) {
 	where, arg, args := filterWhere(org, f)
+	sortCol := "p.created_at"
 	switch f.Folder {
 	case "":
 		where = append(where, live)
 	case FolderDeleted:
+		sortCol = "p.deleted_at"
 		where = append(where, "p.deleted_at IS NOT NULL")
 	case FolderArchived:
 		where = append(where, live, folderExpr+" IN ('merged', 'closed')")
@@ -418,10 +425,10 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 		if err != nil {
 			return nil, "", err
 		}
-		where = append(where, fmt.Sprintf("(p.created_at, p.id) < (%s, %s)", arg(ts), arg(id)))
+		where = append(where, fmt.Sprintf("(%s, p.id) < (%s, %s)", sortCol, arg(ts), arg(id)))
 	}
 	limit := clampPage(f.PageSize)
-	q := `SELECT ` + proofCols + ` FROM proofs p WHERE ` + strings.Join(where, " AND ") + ` ORDER BY p.created_at DESC, p.id DESC LIMIT ` + itoa(limit+1)
+	q := `SELECT ` + proofCols + ` FROM proofs p WHERE ` + strings.Join(where, " AND ") + ` ORDER BY ` + sortCol + ` DESC, p.id DESC LIMIT ` + itoa(limit+1)
 	rows, err := s.PG.Query(ctx, q, *args...)
 	if err != nil {
 		return nil, "", err
@@ -442,7 +449,11 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 	if len(out) > limit {
 		out = out[:limit]
 		last := out[len(out)-1]
-		next = encodeCursor(last.CreatedAt, last.ID)
+		at := last.CreatedAt
+		if f.Folder == FolderDeleted {
+			at = *last.DeletedAt
+		}
+		next = encodeCursor(at, last.ID)
 	}
 	ids := make([]uuid.UUID, len(out))
 	for i, p := range out {
@@ -731,10 +742,11 @@ type AppCount struct {
 	ProofCount int
 }
 
-// ListAppLabels returns the app names set on the team's proofs, sorted by name. With owner
+// ListAppLabels returns the app names set on the team's proofs, sorted by name; proofs
+// without an app are counted under the empty name, which sorts first. With owner
 // and name set, only proofs linked to that repository count.
 func (s *Store) ListAppLabels(ctx context.Context, org uuid.UUID, owner, name string, rd Reader) ([]AppCount, error) {
-	q := `SELECT min(p.app), count(*) FROM proofs p WHERE p.org_id = $1 AND p.app <> '' AND ` + live
+	q := `SELECT min(p.app), count(*) FROM proofs p WHERE p.org_id = $1 AND ` + live
 	args := []any{org}
 	if rd.Limited() {
 		args = append(args, rd.UserID)

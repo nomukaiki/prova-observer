@@ -510,7 +510,6 @@ function AppPage({
       <ProofsPane
         pq={pq}
         data={data}
-        grouped={false}
         showApp={false}
         filtered={filtered}
         onChange={reload}
