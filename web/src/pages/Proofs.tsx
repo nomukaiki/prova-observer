@@ -34,6 +34,12 @@ const reviewHints: Record<string, string> = {
   archived: "Approved proofs, versions a newer one replaced, and proofs someone closed.",
 };
 
+/** An application that gained a repository: earlier proofs were finished by their review. */
+const mixedHints: Record<string, string> = {
+  ...hints,
+  archived: "Proofs whose pull requests were merged or closed, and proofs finished by a review or closed by someone.",
+};
+
 function countOf(v: View, c?: ProofCounts): number | undefined {
   if (!c) return undefined;
   if (v.key === "new") return c.inboxUnviewed;
@@ -186,9 +192,12 @@ export function ProofsPane({
   empty,
   showApp = true,
   withoutRepository = false,
+  gainedRepository = false,
 }: {
   /** The application has no repository: say what its reviews do instead of its pull requests. */
   withoutRepository?: boolean;
+  /** The application started without a repository and has one now. */
+  gainedRepository?: boolean;
   showApp?: boolean;
   pq: ProofQuery;
   data: ReturnType<typeof useProofList>;
@@ -244,7 +253,7 @@ export function ProofsPane({
     <div className="pane-head">
       <div>
         <h2>{view.label}</h2>
-        <p className="muted small">{(withoutRepository ? reviewHints : hints)[view.key]}</p>
+        <p className="muted small">{(withoutRepository ? reviewHints : gainedRepository ? mixedHints : hints)[view.key]}</p>
       </div>
       {inbox && person && (counts?.inboxUnviewed ?? 0) > 0 && (
         <button className="link small" onClick={markAllViewed}>

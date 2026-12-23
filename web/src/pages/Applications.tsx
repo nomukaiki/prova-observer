@@ -520,6 +520,7 @@ function AppPage({
         data={data}
         showApp={false}
         withoutRepository={noRepository(a)}
+        gainedRepository={a.withoutRepository && !noRepository(a)}
         filtered={filtered}
         onChange={reload}
         empty={onboarding}
