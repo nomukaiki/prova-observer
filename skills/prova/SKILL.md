@@ -167,6 +167,22 @@ If your client can subscribe to MCP events and the Prova server offers them, sub
 `comment.created` to answer reviewers. An event only says what happened: read the proof with
 `get_proof` and the comments with `list_comments` before you act.
 
+## People who review
+
+An application can have reviewers, who are asked on every proof. `waiting_for` on a proof names
+the people it still waits for; `wait_for_review` returns the verdict once they have answered.
+When the user wants someone in particular ("ask Ana to review this"):
+
+- pass their name in `reviewers` on `create_proof`, or call `request_review` with the proof id
+  for a proof that exists. `me` is the user you act for.
+- `list_reviewers` lists who can review the application's proofs. If a name fits nobody, or
+  more than one person, ask the user; never pick someone yourself.
+- everyone asked by name must approve. One person requesting changes sends the proof back. A
+  proof that supersedes it asks the same people again, so don't repeat `reviewers`.
+
+Ask only people the user named. Only a person can take someone off a proof. The proof stops
+changing at the first approval, so finish the evidence before you ask.
+
 ## Reviewing proofs (reviewer role)
 
 An MCP client has roles, set in Prova under Settings > MCP clients: a builder publishes

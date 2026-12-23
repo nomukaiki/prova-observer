@@ -1288,3 +1288,31 @@ a.pill.blocker-pill { text-decoration: none; }
 .tree-rows .proof-row { border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 1rem; }
 @media (min-width: 641px) { .tree-rows .row-shots img { width: 96px; height: 60px; } }
 @media (max-width: 640px) { .proof-tree, .proof-tree.selectable { padding-left: 1rem; padding-right: 1rem; } .tree-rows > li { padding-left: 1rem; } .tree-rows > li::before { width: 0.75rem; } }
+
+/* People in reviews (ADR 0056): who a proof waits for, and an application's People page. */
+.pill.waiting-pill { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); font-weight: 600; }
+.nav-waiting { white-space: nowrap; }
+.reviewers { margin: 0 0 1rem; }
+.reviewers h3 { margin: 0 0 0.4rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.reviewers ul { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; padding: 0; }
+.reviewer { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.6rem 0.15rem 0.2rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 0.875rem; }
+.reviewer.idle { color: var(--muted); }
+.reviewer .avatar, .ask-menu .avatar, .person .avatar { flex: none; font-size: 0.6875rem; }
+.reviewer-mark { font-weight: 700; color: var(--muted); }
+.reviewer-mark.review-approved { color: var(--good); }
+.reviewer-mark.review-changes { color: var(--warn); }
+.reviewer-mark.review-rejected { color: var(--bad); }
+.reviewer-remove { border: 0; background: none; color: var(--muted); font: inherit; line-height: 1; min-width: 1.5rem; min-height: 1.5rem; margin-right: -0.45rem; border-radius: 50%; cursor: pointer; }
+.reviewer-remove:hover, .reviewer-remove:focus-visible { background: var(--surface-2); color: var(--text); }
+.ask-note { margin: 0; padding: 0.5rem 0.625rem; }
+.ask-search { width: 100%; margin-bottom: 0.25rem; }
+.person { display: inline-flex; align-items: center; gap: 0.6rem; }
+.person-warn { display: block; color: var(--warn); }
+.app-people .review-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1rem; }
+.app-people .review-rule select { width: auto; }
+@media (max-width: 760px) {
+  /* The menu opens under the row, from the left edge, so it never leaves the screen. */
+  .reviewers { position: relative; }
+  .ask-menu { position: static; }
+  .topbar .nav-waiting { order: -1; }
+}

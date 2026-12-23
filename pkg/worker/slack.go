@@ -24,12 +24,35 @@ func (w *Worker) slackEvent(ctx context.Context, e store.SlackEvent) error {
 		return nil
 	}
 	st := w.o.Store
-	if _, err := st.GetSlackWorkspace(ctx, e.Org); errors.Is(err, store.ErrNotFound) {
+	ws, err := st.GetSlackWorkspace(ctx, e.Org)
+	if errors.Is(err, store.ErrNotFound) {
 		return nil
 	} else if err != nil {
 		return err
 	}
 	origin := w.publicURL(ctx, e.Org)
+	// people are who the proof waits for, as Slack mentions where possible (ADR 0056).
+	people := func(id uuid.UUID) (names, mentions []string, err error) {
+		ps, err := st.WaitingPeople(ctx, e.Org, id)
+		if err != nil || len(ps) == 0 {
+			return nil, nil, err
+		}
+		tok, err := w.o.Slack.Open(ws.BotToken)
+		if err != nil {
+			w.log.Warn("slack: cannot open the workspace token; connect Slack again", "org", e.Org)
+			return nil, nil, nil
+		}
+		for _, p := range ps {
+			names = append(names, p.Name)
+			m := "*" + slack.Escape(p.Name) + "*"
+			// Someone Slack does not know, or cannot look up now, is named without a mention.
+			if sid, err := w.o.Slack.UserByEmail(ctx, tok, p.Email); err == nil && sid != "" {
+				m = "<@" + sid + ">"
+			}
+			mentions = append(mentions, m)
+		}
+		return names, mentions, nil
+	}
 	var app store.App
 	var text string
 	var blocks []any
@@ -56,7 +79,22 @@ func (w *Worker) slackEvent(ctx context.Context, e store.SlackEvent) error {
 		if !ok {
 			return err
 		}
-		text, blocks = proofMessage(origin, app, pr)
+		_, mentions, err := people(pr.ID)
+		if err != nil {
+			return err
+		}
+		text, blocks = proofMessage(origin, app, pr, mentions)
+	case store.SlackEventRequest:
+		notify = store.SlackNotifyReviews
+		pr, ok, err := proofApp(e.ID)
+		if !ok {
+			return err
+		}
+		names, mentions, err := people(pr.ID)
+		if err != nil || len(names) == 0 {
+			return err // reviewed or changed since
+		}
+		text, blocks = requestMessage(origin, app, pr, names, mentions)
 	case store.SlackEventReview:
 		notify = store.SlackNotifyReviews
 		pr, ok, err := proofApp(e.ID)
@@ -105,6 +143,9 @@ func (w *Worker) slackEvent(ctx context.Context, e store.SlackEvent) error {
 	for _, sub := range subs {
 		if !slices.Contains(sub.Events, notify) {
 			continue
+		}
+		if e.Fresh && slices.Contains(sub.Events, store.SlackNotifyProofs) {
+			continue // the message about the new proof names them
 		}
 		if sub.ChannelID == "" {
 			continue // direct messages are no longer offered (ADR 0026)
@@ -173,13 +214,16 @@ func clip(s string, n int) string {
 
 var statusLabel = map[string]string{"draft": "Draft", "passed": "Passed", "failed": "Failed", "blocked": "Blocked"}
 
-func proofMessage(origin string, app store.App, pr store.Proof) (string, []any) {
+func proofMessage(origin string, app store.App, pr store.Proof, reviewers []string) (string, []any) {
 	link := fmt.Sprintf("%s/proofs/%s", origin, pr.ID)
 	title := clip(pr.Title, 200)
 	text := fmt.Sprintf("New proof in %s: %s", app.Name, title)
 	body := fmt.Sprintf("*<%s|%s>*", link, slack.Escape(title))
 	if s := clip(pr.Summary, 300); s != "" {
 		body += "\n" + slack.Escape(s)
+	}
+	if len(reviewers) > 0 {
+		body += "\nWaiting for " + strings.Join(reviewers, ", ")
 	}
 	ctx := []string{fmt.Sprintf("New proof in *%s*", slack.Escape(app.Name))}
 	if l := statusLabel[pr.Status]; l != "" {
@@ -197,6 +241,18 @@ func proofMessage(origin string, app store.App, pr store.Proof) (string, []any) 
 	}
 	return text, []any{
 		map[string]any{"type": "context", "elements": []any{map[string]any{"type": "mrkdwn", "text": strings.Join(ctx, "  ·  ")}}},
+		map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": body}},
+		map[string]any{"type": "actions", "elements": []any{button("Open proof", link)}},
+	}
+}
+
+func requestMessage(origin string, app store.App, pr store.Proof, names, mentions []string) (string, []any) {
+	link := fmt.Sprintf("%s/proofs/%s", origin, pr.ID)
+	title := clip(pr.Title, 200)
+	text := fmt.Sprintf("%s to review a proof in %s: %s", strings.Join(names, ", "), app.Name, title)
+	body := fmt.Sprintf("*<%s|%s>*\nWaiting for %s", link, slack.Escape(title), strings.Join(mentions, ", "))
+	return text, []any{
+		map[string]any{"type": "context", "elements": []any{map[string]any{"type": "mrkdwn", "text": fmt.Sprintf("Review wanted in *%s*", slack.Escape(app.Name))}}},
 		map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": body}},
 		map[string]any{"type": "actions", "elements": []any{button("Open proof", link)}},
 	}

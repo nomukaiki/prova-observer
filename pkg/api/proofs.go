@@ -133,15 +133,26 @@ func (s *Server) loadWritable(ctx context.Context, idStr string) (store.Proof, e
 // reviewed proof stays as it was reviewed (ADR 0024).
 func (s *Server) loadUnreviewed(ctx context.Context, idStr string) (store.Proof, error) {
 	pr, err := s.loadWritable(ctx, idStr)
-	if err != nil || pr.Review == "" {
+	if err != nil {
 		return pr, err
 	}
-	by := pr.ReviewerName
+	verdict, by := pr.Review, pr.ReviewerName
+	if verdict == "" {
+		// The first approval locks it too: that person approved what they saw (ADR 0056).
+		rv, err := s.reviewersOf(ctx, pr.ID)
+		if err != nil {
+			return pr, err
+		}
+		if rv.Approved == nil {
+			return pr, nil
+		}
+		verdict, by = rv.Approved.Verdict, rv.Approved.Reviewer.Name
+	}
 	if by == "" {
 		by = "a reviewer"
 	}
 	return pr, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-		"proof %s was %s by %s, so it no longer changes. Prove the change again with a new proof: create_proof with supersedes %q", pr.ID, reviewWords(pr.Review), by, pr.ID.String()))
+		"proof %s was %s by %s, so it no longer changes. Prove the change again with a new proof: create_proof with supersedes %q", pr.ID, reviewWords(verdict), by, pr.ID.String()))
 }
 
 // touch schedules PR comment updates for every pull request the proof links to.
@@ -193,6 +204,11 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 		return nil, storeErr(err, "lanes")
 	}
 	out.Lanes = toProofLanes(views)
+	rv, err := s.reviewersOf(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	setReviewers(out, rv, me(p))
 	return out, nil
 }
 
@@ -288,6 +304,11 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 		}
 		links = append(links, link{owner, name, n})
 	}
+	// Before anything is created, so a name nobody has leaves no half-made proof behind.
+	reviewers, err := s.resolveReviewers(ctx, appName, m.GetReviewers())
+	if err != nil {
+		return nil, err
+	}
 	app, err := s.resolveApp(ctx, appName)
 	if err != nil {
 		return nil, err
@@ -308,9 +329,19 @@ func (s *Server) CreateProof(ctx context.Context, req *connect.Request[provav1.C
 			return nil, err
 		}
 	}
-	var detail map[string]any
+	detail := map[string]any{}
+	if len(reviewers) > 0 {
+		if err := s.st.AskReviewers(ctx, p.OrgID, id, reviewers, nil, actor(p)); err != nil {
+			return nil, storeErr(err, "proof")
+		}
+		detail["reviewers"] = reviewers
+	}
 	if older.ID != uuid.Nil {
-		detail = map[string]any{"supersedes": older.ID.String()}
+		// The people asked for the older proof are asked again (ADR 0056).
+		if err := s.st.CopyReviewers(ctx, p.OrgID, older.ID, id); err != nil {
+			return nil, storeErr(err, "proof")
+		}
+		detail["supersedes"] = older.ID.String()
 		s.touch(ctx, older.ID)
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "proof.create", id.String(), detail)
@@ -401,6 +432,9 @@ func (s *Server) SetProofStatus(ctx context.Context, req *connect.Request[provav
 	out, err := s.getProof(ctx, pr.ID)
 	if err != nil {
 		return nil, err
+	}
+	if pr.Status == "draft" && status != "draft" {
+		s.announceRequest(ctx, pr, out)
 	}
 	return connect.NewResponse(&provav1.SetProofStatusResponse{Proof: out, Warnings: statusWarnings(status, out)}), nil
 }
@@ -504,6 +538,11 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 		return nil, invalid("pull_request_number needs repository")
 	}
 	f.Reader = reader(ctx)
+	if m.GetWaitingForMe() {
+		if f.WaitingFor = me(p); f.WaitingFor == uuid.Nil {
+			return connect.NewResponse(&provav1.ListProofsResponse{Counts: &provav1.ProofCounts{}}), nil
+		}
+	}
 	proofs, next, err := s.st.ListProofs(ctx, p.OrgID, f)
 	if err != nil {
 		if strings.Contains(err.Error(), "page token") {
@@ -517,14 +556,23 @@ func (s *Server) ListProofs(ctx context.Context, req *connect.Request[provav1.Li
 	origin := s.publicURL(ctx)
 	out := &provav1.ListProofsResponse{NextPageToken: next}
 	if f.PageToken == "" {
-		c, err := s.st.CountProofs(ctx, p.OrgID, f)
+		c, err := s.st.CountProofs(ctx, p.OrgID, f, me(p))
 		if err != nil {
 			return nil, storeErr(err, "proofs")
 		}
-		out.Counts = &provav1.ProofCounts{Inbox: int32(c.Inbox), InboxUnviewed: int32(c.InboxUnviewed), Merged: int32(c.Merged), Closed: int32(c.Closed), Deleted: int32(c.Deleted)}
+		out.Counts = &provav1.ProofCounts{Inbox: int32(c.Inbox), InboxUnviewed: int32(c.InboxUnviewed), Merged: int32(c.Merged), Closed: int32(c.Closed), Deleted: int32(c.Deleted), WaitingForMe: int32(c.Waiting)}
+	}
+	ids := make([]uuid.UUID, 0, len(proofs))
+	for _, pr := range proofs {
+		ids = append(ids, pr.ID)
+	}
+	rv, err := s.st.Reviewers(ctx, p.OrgID, ids)
+	if err != nil {
+		return nil, storeErr(err, "proofs")
 	}
 	for _, pr := range proofs {
 		v := s.toProof(origin, pr)
+		setReviewers(v, rv[pr.ID], me(p))
 		v.CanDelete = canDelete(p, pr)
 		out.Proofs = append(out.Proofs, v)
 	}
@@ -651,7 +699,14 @@ func (s *Server) MoveProofs(ctx context.Context, req *connect.Request[provav1.Mo
 		}
 	}
 	p := principal(ctx)
-	if err := s.st.MoveProofs(ctx, p.OrgID, ids, app); err != nil {
+	// Another application asks other people. An agent's move never settles a proof.
+	move := func() error { return s.st.MoveProofs(ctx, p.OrgID, ids, app) }
+	if isPerson(p) {
+		err = s.changingPeople(ctx, move)
+	} else {
+		err = move()
+	}
+	if err != nil {
 		return nil, storeErr(err, "proofs")
 	}
 	for _, id := range ids {

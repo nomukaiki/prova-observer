@@ -126,6 +126,8 @@ reviewer tools R; the rest are for both.
 | `resolve_comment` | Resolve or reopen a comment thread |
 | `add_comment` | Start a comment thread, optionally pinned to a point on a screenshot, with a severity and category |
 | `set_video_markers` (B) | Where each action starts in a video (videos need at least 2 markers) |
+| `request_review` | Ask people by name to review a proof; each must approve before it is approved |
+| `list_reviewers` | Who can review an application's proofs, and who is asked on every one |
 | `wait_for_review` (B) | Wait up to 50 seconds for a reviewer's verdict on a proof |
 | `view_evidence` | A screenshot (tall pages in parts, or a zoomed region) or video frames, as images |
 | `review_proof` (R) | Approve, request changes or reject, with items: severity (blocker, major, minor) and category (flow, visual, copy, accessibility); in a review lane with its criteria |
@@ -142,6 +144,10 @@ checks a package before you share it.
 
 Also a `prova://proofs/{id}` resource, the builder's `prove_change`, `address_comments` and
 `address_rejection` prompts and the reviewer's `review_proof` prompt.
+
+**People in reviews** (ADR 0056): an application's People page names its owners and reviewers.
+Reviewers are asked on every proof, and people or agents can ask someone by name for one proof.
+Each person finds theirs under **Waiting for you**.
 
 **Events** (beta): MCP clients that support the MCP events extension can subscribe to
 `proof.reviewed`, `comment.created` and `proof.ready_for_review`, so an agent wakes up when one

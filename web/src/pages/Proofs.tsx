@@ -9,18 +9,22 @@ import { Empty, ErrorBox, Link, Loading } from "../components/ui";
 import { ProofList } from "../components/ProofList";
 import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
 
-/** The four lists of proofs in the sidebar. New and Ready are the inbox (ADR 0015): proofs
+/** The lists of proofs in the sidebar. Waiting for you holds the ones that need this person's
+ * review (ADR 0056), and shows only while there are some. New and Ready are the inbox (ADR 0015): proofs
  * whose pull requests are still open; New only the ones this person has not opened yet.
  * Archived holds merged and closed ones, Deleted the trash (ADR 0022). */
 export const views = [
+  { key: "waiting", label: "Waiting for you", folder: ProofFolder.INBOX, unviewed: false },
   { key: "new", label: "New", folder: ProofFolder.INBOX, unviewed: true },
   { key: "", label: "Ready", folder: ProofFolder.INBOX, unviewed: false },
   { key: "archived", label: "Archived", folder: ProofFolder.ARCHIVED, unviewed: false },
   { key: "deleted", label: "Deleted", folder: ProofFolder.DELETED, unviewed: false },
 ] as const;
 type View = (typeof views)[number];
+const ready = views.find((v) => v.key === "")!;
 
 const hints: Record<string, string> = {
+  waiting: "Proofs that need your review.",
   new: "Proofs in the inbox you have not opened yet.",
   "": "Proofs whose pull requests are still open, or that have none.",
   archived: "Proofs whose pull requests were merged or closed, and proofs someone closed.",
@@ -42,6 +46,7 @@ const mixedHints: Record<string, string> = {
 
 function countOf(v: View, c?: ProofCounts): number | undefined {
   if (!c) return undefined;
+  if (v.key === "waiting") return c.waitingForMe;
   if (v.key === "new") return c.inboxUnviewed;
   if (v.key === "") return c.inbox;
   if (v.key === "archived") return c.merged + c.closed;
@@ -55,8 +60,8 @@ export function useProofQuery(me: GetMeResponse) {
   const { query } = useLocation();
   const person = isPerson(me);
   // People who are not persons (tokens) have no viewed state, so New is Ready for them.
-  let view: View = views.find((v) => v.key === (query.get("folder") ?? "")) ?? views[1];
-  if (view.unviewed && !person) view = views[1];
+  let view: View = views.find((v) => v.key === (query.get("folder") ?? "")) ?? ready;
+  if (view.unviewed && !person) view = ready;
   return {
     query,
     view,
@@ -87,12 +92,13 @@ export function FolderNav({ path, pq, counts, active = true }: { path: string; p
       <h3>Proofs</h3>
       {views
         .filter((v) => pq.person || !v.unviewed)
+        .filter((v) => v.key !== "waiting" || !!counts?.waitingForMe || (active && pq.view.key === v.key))
         .map((v) => {
           const n = countOf(v, counts);
           return (
             <Link key={v.key} to={withParam(path, pq.query, "folder", v.key)} className={`side-link ${active && pq.view.key === v.key ? "on" : ""}`}>
               {v.label}
-              {n !== undefined && n > 0 && <span className={v.key === "new" ? "folder-new" : "folder-count"}>{n}</span>}
+              {n !== undefined && n > 0 && <span className={v.key === "new" || v.key === "waiting" ? "folder-new" : "folder-count"}>{n}</span>}
             </Link>
           );
         })}
@@ -144,7 +150,7 @@ export function ProofFilters({ path, pq, repositories }: { path: string; pq: Pro
 export function useProofList(pq: ProofQuery, app: string) {
   const [more, setMore] = useState<{ items: Proof[]; token: string }>({ items: [], token: "" });
   const withoutApp = pq.withoutApp && !app;
-  const params = { repository: pq.repo, app, withoutApp, status: pq.status, sensitivity: pq.sensitivity, review: pq.review, folder: pq.view.folder, unviewedOnly: pq.view.unviewed };
+  const params = { repository: pq.repo, app, withoutApp, status: pq.status, sensitivity: pq.sensitivity, review: pq.review, folder: pq.view.folder, unviewedOnly: pq.view.unviewed, waitingForMe: pq.view.key === "waiting" };
   // A live reload (ADR 0025) fetches as many proofs as are on screen, so pages loaded with
   // "Load more" stay; a new view starts again at 50.
   const shown = useRef(0);
@@ -255,7 +261,7 @@ export function ProofsPane({
         <h2>{view.label}</h2>
         <p className="muted small">{(withoutRepository ? reviewHints : gainedRepository ? mixedHints : hints)[view.key]}</p>
       </div>
-      {inbox && person && (counts?.inboxUnviewed ?? 0) > 0 && (
+      {inbox && person && view.key !== "waiting" && (counts?.inboxUnviewed ?? 0) > 0 && (
         <button className="link small" onClick={markAllViewed}>
           Mark all as viewed
         </button>
@@ -347,6 +353,7 @@ function trashNote(items: Proof[]): string {
 
 function emptyTitle(key: string, filtered: boolean): string {
   const match = filtered ? " match these filters" : "";
+  if (key === "waiting") return filtered ? "Nothing waiting for you matches these filters" : "Nothing waits for you";
   if (key === "new") return filtered ? "No new proofs match these filters" : "Nothing new";
   if (key === "archived") return filtered ? `No archived proofs${match}` : "Nothing archived yet";
   if (key === "deleted") return filtered ? `No deleted proofs${match}` : "Nothing in the trash";
@@ -356,6 +363,7 @@ function emptyTitle(key: string, filtered: boolean): string {
 function emptyHint(key: string, withoutRepository: boolean): string {
   if (withoutRepository && key === "archived") return "Proofs move here when you approve them, or when a newer version replaces them.";
   if (withoutRepository && key === "") return "You have reviewed everything your agents sent.";
+  if (key === "waiting") return "Proofs that need your review appear here.";
   if (key === "new") return "You have opened every proof in the inbox.";
   if (key === "archived") return "Proofs move here when their pull requests are merged or closed, or when someone closes them.";
   if (key === "deleted") return "Deleted proofs can be restored from here for 30 days.";

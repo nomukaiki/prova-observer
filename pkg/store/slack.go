@@ -26,14 +26,18 @@ type SlackEvent struct {
 	// Kind is SlackEventProof or SlackEventApp.
 	Kind string    `json:"kind"`
 	ID   uuid.UUID `json:"id"`
+	// Fresh is set on a request for a proof whose own message has not gone out yet and will
+	// name the people: channels that get new proofs are left out.
+	Fresh bool `json:"fresh,omitempty"`
 }
 
-// Kinds of SlackEvent. ID is the proof (proof, review), the comment (comment) or the app.
+// Kinds of SlackEvent. ID is the proof (proof, review, request), the comment (comment) or the app.
 const (
 	SlackEventProof   = "proof"
 	SlackEventApp     = "app"
 	SlackEventReview  = "review"
 	SlackEventComment = "comment"
+	SlackEventRequest = "request"
 )
 
 // Notifications a subscription gets (SlackSubscription.Events).

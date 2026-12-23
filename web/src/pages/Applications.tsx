@@ -42,6 +42,7 @@ import {
   useProofQuery,
 } from "./Proofs";
 import { SlackSettings } from "../components/Slack";
+import { AppPeople } from "../components/People";
 import { ReviewLanes } from "../components/ReviewLanes";
 import {
   GitHubConnectedBanner,
@@ -233,6 +234,11 @@ function AppCard({ a }: { a: Application }) {
             {a.inboxUnviewedCount > 0 && (
               <span className="folder-new">{a.inboxUnviewedCount} new</span>
             )}
+            {a.waitingForMeCount > 0 && (
+              <span className="pill tiny waiting-pill">
+                {a.waitingForMeCount} waiting for you
+              </span>
+            )}
             <span className="muted">
               {a.proofCount} {a.proofCount === 1 ? "proof" : "proofs"} · last{" "}
               {ago(date(a.lastProofTime))}
@@ -391,6 +397,7 @@ const sections = [
   { key: "automation", label: "Automation", pulls: true },
   { key: "workflow", label: "PR workflow", pulls: true },
   { key: "lanes", label: "Review lanes" },
+  { key: "people", label: "People" },
   { key: "access", label: "Access" },
   { key: "slack", label: "Slack" },
   { key: "setup", label: "Agent setup" },
@@ -501,6 +508,8 @@ function AppPage({
     );
   else if (current?.key === "lanes")
     main = <ReviewLanes a={a} manage={manage} />;
+  else if (current?.key === "people")
+    main = <AppPeople a={a} meId={me.id} manage={manage} onChange={reload} />;
   else if (current?.key === "access")
     main = <Access a={a} me={me} manage={manage} onChange={reload} />;
   else if (current?.key === "slack")

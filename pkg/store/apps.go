@@ -31,7 +31,10 @@ type App struct {
 	// WithoutRepository apps have no repository (ADR 0055): a proof without a pull request is
 	// finished by its review.
 	WithoutRepository bool
-	CreatedAt         time.Time
+	// ReviewRule is how many of the app's reviewers must approve a proof (ADR 0056):
+	// ReviewRuleOne or ReviewRuleAll.
+	ReviewRule string
+	CreatedAt  time.Time
 	// Set by ListApps / GetApp.
 	ProofCount, InboxCount, InboxUnviewed int
 	LastProofAt                           *time.Time
@@ -55,12 +58,12 @@ type Automation struct {
 // DefaultAutomation is a new app's automation: today's behaviour.
 var DefaultAutomation = Automation{ArchiveOnMerge: true, ArchiveOnClose: true, PRComment: true}
 
-const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff, a.pr_workflow, a.pr_workflow_variable, a.without_repository`
+const appCols = `a.id, a.org_id, a.name, a.description, a.archive_on_merge, a.archive_on_close, a.pr_comment, a.proof_check, a.restricted, a.created_at, a.pr_handoff, a.pr_workflow, a.pr_workflow_variable, a.without_repository, a.review_rule`
 
 func scanApp(row pgx.Row, extra ...any) (App, error) {
 	var a App
 	dest := append([]any{&a.ID, &a.OrgID, &a.Name, &a.Description, &a.Automation.ArchiveOnMerge, &a.Automation.ArchiveOnClose,
-		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff, &a.PRWorkflow, &a.SetWorkflowVariable, &a.WithoutRepository}, extra...)
+		&a.Automation.PRComment, &a.Automation.ProofCheck, &a.Restricted, &a.CreatedAt, &a.Automation.PRHandoff, &a.PRWorkflow, &a.SetWorkflowVariable, &a.WithoutRepository, &a.ReviewRule}, extra...)
 	return a, notFound(row.Scan(dest...))
 }
 

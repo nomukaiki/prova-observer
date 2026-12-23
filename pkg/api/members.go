@@ -170,7 +170,7 @@ func (s *Server) RemoveMember(ctx context.Context, req *connect.Request[provav1.
 			return nil, err
 		}
 	}
-	if err := s.st.RemoveMember(ctx, p.OrgID, id); err != nil {
+	if err := s.changingPeople(ctx, func() error { return s.st.RemoveMember(ctx, p.OrgID, id) }); err != nil {
 		return nil, memberErr(err, "member")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "member.remove", id.String(), map[string]any{"self": leaving})
@@ -197,7 +197,7 @@ func (s *Server) SetMemberRole(ctx context.Context, req *connect.Request[provav1
 	if err != nil {
 		return nil, err
 	}
-	if err := s.st.SetMemberRole(ctx, p.OrgID, id, r); err != nil {
+	if err := s.changingPeople(ctx, func() error { return s.st.SetMemberRole(ctx, p.OrgID, id, r) }); err != nil {
 		return nil, memberErr(err, "member")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "member.role", id.String(), map[string]any{"role": r})

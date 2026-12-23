@@ -125,7 +125,7 @@ func TestRefreshWithoutApp(t *testing.T) {
 	if stale() {
 		t.Fatal("merged pull request is still refreshed")
 	}
-	c, err := st.CountProofs(ctx, org, store.ProofFilter{})
+	c, err := st.CountProofs(ctx, org, store.ProofFilter{}, uuid.Nil)
 	if err != nil || c.Inbox != 0 || c.Merged != 1 {
 		t.Fatalf("counts %+v %v", c, err)
 	}

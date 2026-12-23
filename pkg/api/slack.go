@@ -491,11 +491,15 @@ func (s *Server) DisconnectSlack(ctx context.Context, _ *connect.Request[provav1
 // announce queues a Slack notification about a new proof or application; the worker
 // finds who hears about it. Without a Slack app it does nothing.
 func (s *Server) announce(ctx context.Context, kind string, id uuid.UUID, delay time.Duration) {
+	s.announceEvent(ctx, store.SlackEvent{Kind: kind, ID: id}, delay)
+}
+
+func (s *Server) announceEvent(ctx context.Context, e store.SlackEvent, delay time.Duration) {
 	if s.o.Slack == nil {
 		return
 	}
-	org := principal(ctx).OrgID
-	if err := s.st.Enqueue(ctx, store.JobSlackEvent, kind+":"+id.String(), store.SlackEvent{Org: org, Kind: kind, ID: id}, delay); err != nil {
-		s.log.Warn("queue slack notification", "kind", kind, "err", err)
+	e.Org = principal(ctx).OrgID
+	if err := s.st.Enqueue(ctx, store.JobSlackEvent, e.Kind+":"+e.ID.String(), e, delay); err != nil {
+		s.log.Warn("queue slack notification", "kind", e.Kind, "err", err)
 	}
 }

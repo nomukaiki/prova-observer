@@ -210,7 +210,11 @@ func waitForReview(ctx context.Context, c *apiClient, in WaitIn) (WaitOut, error
 		}
 		if !time.Now().Add(pollEvery).Before(deadline) {
 			out.State = "waiting"
-			out.NextStep = "No verdict yet. Call wait_for_review again to keep waiting, or carry on with other work and check later with get_proof."
+			who := ""
+			if w := waitingFor(p); len(w) > 0 {
+				who = " The proof waits for " + strings.Join(w, ", ") + "."
+			}
+			out.NextStep = "No verdict yet." + who + " Call wait_for_review again to keep waiting, or carry on with other work and check later with get_proof."
 			if p.GetStatus() == provav1.ProofStatus_PROOF_STATUS_DRAFT {
 				out.NextStep = "The proof is still a draft, so reviewers skip it: set its status with set_proof_status first, then wait."
 			}
@@ -239,7 +243,7 @@ func reviewedNextStep(p *provav1.Proof) string {
 
 func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "review_proof", Title: "Review proof",
-		Description: "Give your verdict on a proof another agent built: approved, changes_requested or rejected, with a short note and one item per problem found (severity blocker, major or minor; category flow, visual, copy, accessibility or other; pinned to a screenshot spot or video stretch when it is about one). When the proof's app has review lanes, give lane (and a criterion per item): your verdict counts in that lane, and the proof gets its own once every required lane is settled. Look at the evidence with view_evidence first. Approval is refused while blocker items are open; you never review a proof your own MCP client created, and a reviewed proof is final until a person clears it.",
+		Description: "Give your verdict on a proof another agent built: approved, changes_requested or rejected, with a short note and one item per problem found (severity blocker, major or minor; category flow, visual, copy, accessibility or other; pinned to a screenshot spot or video stretch when it is about one). When the proof's app has review lanes, give lane (and a criterion per item): your verdict counts in that lane, and the proof gets its own once every required lane is settled. Look at the evidence with view_evidence first. Approval is refused while blocker items are open; you never review a proof your own MCP client created, and a reviewed proof is final until a person clears it. When people are asked to review the proof, your approval is recorded but the proof still waits for them (waiting_for).",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReviewProofIn) (*mcp.CallToolResult, ReviewProofOut, error) {
 		v, ok := verdicts[strings.ToLower(in.Verdict)]
@@ -287,7 +291,10 @@ func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 			return nil, ReviewProofOut{}, apiErr(err)
 		}
 		out.Proof = viewProof(res.Msg.GetProof())
+		waits := waitingFor(res.Msg.GetProof())
 		switch {
+		case res.Msg.GetProof().GetReview() == nil && len(waits) > 0:
+			out.NextStep = "Your verdict is recorded. The proof is approved once " + strings.Join(waits, ", ") + " reviewed it too."
 		case laneID != "" && res.Msg.GetProof().GetReview() == nil:
 			out.NextStep = "Your verdict is recorded in the lane. The proof gets its own verdict once every required lane is settled (see lanes)."
 		case v == provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED:
@@ -307,6 +314,7 @@ func addReviewTools(srv *mcp.Server, c *apiClient, o fetchOptions) {
 	})
 
 	addLaneTools(srv, c)
+	addPeopleTools(srv, c)
 	addViewEvidence(srv, c, o)
 	srv.AddPrompt(&mcp.Prompt{Name: "review_proof", Title: "Review a proof",
 		Description: "Review a Prova proof another agent built, as the quality gate for behaviour, user experience and design.",

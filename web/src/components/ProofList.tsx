@@ -4,6 +4,7 @@ import { date } from "../api";
 import { ago, envLabel } from "../format";
 import { AppLabel, Link, RepoLinks, SensitivityBadge, StatusBadge } from "./ui";
 import { replacement, ReplacedIcon, ReviewBadge } from "./ProofReview";
+import { WaitingPill } from "./People";
 import { markdownToText } from "./Markdown";
 
 /** Selection of proofs in a list, for moving or deleting several at once. */
@@ -138,6 +139,7 @@ function ProofRow({
           {showApp && <AppLabel app={p.app} />}
           <StatusBadge status={p.status} />
           <ReviewBadge verdict={p.review?.verdict} by={p.review?.reviewer?.displayName} />
+          <WaitingPill p={p} />
           {p.closeTime && (
             <span className="badge closed-badge" title={`Closed by ${p.closedBy?.displayName ?? "someone"}`}>
               closed

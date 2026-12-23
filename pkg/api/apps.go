@@ -40,7 +40,7 @@ func toApplication(a store.App, repos []store.Repository) *provav1.Application {
 		},
 		ProofCount: int32(a.ProofCount), InboxCount: int32(a.InboxCount), InboxUnviewedCount: int32(a.InboxUnviewed),
 		CreateTime: ts(a.CreatedAt), LastProofTime: tsp(a.LastProofAt), Restricted: a.Restricted,
-		PrWorkflow: a.PRWorkflow, SetPrWorkflowVariable: a.SetWorkflowVariable, WithoutRepository: a.WithoutRepository,
+		PrWorkflow: a.PRWorkflow, SetPrWorkflowVariable: a.SetWorkflowVariable, WithoutRepository: a.WithoutRepository, ReviewRule: a.ReviewRule,
 	}
 	for _, r := range repos {
 		if r.AppID == a.ID {
@@ -83,6 +83,9 @@ func (s *Server) fullApplication(ctx context.Context, a store.App, repos []store
 		return nil, err
 	}
 	out.MyRole = role
+	if err := s.addPeople(ctx, out); err != nil {
+		return nil, err
+	}
 	if a.Restricted {
 		ms, err := s.st.AppMembers(ctx, a.OrgID, a.ID)
 		if err != nil {
@@ -142,6 +145,9 @@ func (s *Server) ListApplications(ctx context.Context, _ *connect.Request[provav
 			return nil, err
 		}
 		out.Applications = append(out.Applications, v)
+	}
+	if err := s.addPeople(ctx, out.Applications...); err != nil {
+		return nil, err
 	}
 	for _, r := range repos {
 		if r.AppID == uuid.Nil {
@@ -279,7 +285,7 @@ func (s *Server) DeleteApplication(ctx context.Context, req *connect.Request[pro
 	if _, err := s.editableApp(ctx, id.String()); err != nil {
 		return nil, err
 	}
-	if err := s.st.DeleteApp(ctx, p.OrgID, id); err != nil {
+	if err := s.changingPeople(ctx, func() error { return s.st.DeleteApp(ctx, p.OrgID, id) }); err != nil {
 		return nil, storeErr(err, "application")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.delete", id.String(), nil)
@@ -305,7 +311,7 @@ func (s *Server) MergeApplication(ctx context.Context, req *connect.Request[prov
 			return nil, err
 		}
 	}
-	if err := s.st.MergeApp(ctx, p.OrgID, id, into); err != nil {
+	if err := s.changingPeople(ctx, func() error { return s.st.MergeApp(ctx, p.OrgID, id, into) }); err != nil {
 		return nil, storeErr(err, "application")
 	}
 	s.st.Audit(ctx, p.OrgID, string(p.Kind), p.ID, "app.merge", id.String(), map[string]any{"into": into.String()})
@@ -477,7 +483,9 @@ func (s *Server) SetApplicationAccess(ctx context.Context, req *connect.Request[
 			}
 		}
 	}
-	if err := s.st.SetAppAccess(ctx, p.OrgID, a.ID, m.GetRestricted(), members, s.providerRoles()); err != nil {
+	if err := s.changingPeople(ctx, func() error {
+		return s.st.SetAppAccess(ctx, p.OrgID, a.ID, m.GetRestricted(), members, s.providerRoles())
+	}); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, invalid("every member must belong to the team")
 		}

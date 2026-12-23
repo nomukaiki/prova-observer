@@ -251,6 +251,8 @@ func removeMember(ctx context.Context, tx pgx.Tx, org, user uuid.UUID) error {
 		`DELETE FROM memberships WHERE org_id = $1 AND user_id = $2`,
 		`DELETE FROM sessions WHERE org_id = $1 AND user_id = $2`,
 		`DELETE FROM app_members WHERE user_id = $2 AND app_id IN (SELECT id FROM apps WHERE org_id = $1)`,
+		`DELETE FROM app_people WHERE user_id = $2 AND app_id IN (SELECT id FROM apps WHERE org_id = $1)`,
+		`DELETE FROM proof_reviewers WHERE user_id = $2 AND proof_id IN (SELECT id FROM proofs WHERE org_id = $1)`,
 		`UPDATE oauth_tokens SET revoked_at = now() WHERE revoked_at IS NULL
 			AND agent_id IN (SELECT id FROM agents WHERE org_id = $1 AND sponsor_user_id = $2)`,
 		`UPDATE agents SET revoked_at = now(), token_public_id = NULL, token_hash = NULL
