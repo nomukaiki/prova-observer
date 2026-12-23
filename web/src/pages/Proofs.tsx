@@ -27,6 +27,19 @@ const hints: Record<string, string> = {
   deleted: "Deleted proofs stay here for 30 days, then they are deleted for good.",
 };
 
+/** The same lists in an application without a repository, where reviews move proofs. */
+const reviewHints: Record<string, string> = {
+  ...hints,
+  "": "Proofs waiting for your review, or for a new version from your agent.",
+  archived: "Approved proofs, versions a newer one replaced, and proofs someone closed.",
+};
+
+/** An application that gained a repository: earlier proofs were finished by their review. */
+const mixedHints: Record<string, string> = {
+  ...hints,
+  archived: "Proofs whose pull requests were merged or closed, and proofs finished by a review or closed by someone.",
+};
+
 function countOf(v: View, c?: ProofCounts): number | undefined {
   if (!c) return undefined;
   if (v.key === "new") return c.inboxUnviewed;
@@ -178,7 +191,13 @@ export function ProofsPane({
   onChange,
   empty,
   showApp = true,
+  withoutRepository = false,
+  gainedRepository = false,
 }: {
+  /** The application has no repository: say what its reviews do instead of its pull requests. */
+  withoutRepository?: boolean;
+  /** The application started without a repository and has one now. */
+  gainedRepository?: boolean;
   showApp?: boolean;
   pq: ProofQuery;
   data: ReturnType<typeof useProofList>;
@@ -234,7 +253,7 @@ export function ProofsPane({
     <div className="pane-head">
       <div>
         <h2>{view.label}</h2>
-        <p className="muted small">{hints[view.key]}</p>
+        <p className="muted small">{(withoutRepository ? reviewHints : gainedRepository ? mixedHints : hints)[view.key]}</p>
       </div>
       {inbox && person && (counts?.inboxUnviewed ?? 0) > 0 && (
         <button className="link small" onClick={markAllViewed}>
@@ -252,7 +271,7 @@ export function ProofsPane({
       {head}
       {items.length === 0 ? (
         <Empty title={emptyTitle(view.key, filtered)}>
-          <p className="muted">{emptyHint(view.key)}</p>
+          <p className="muted">{emptyHint(view.key, withoutRepository)}</p>
         </Empty>
       ) : (
         <>
@@ -334,7 +353,9 @@ function emptyTitle(key: string, filtered: boolean): string {
   return filtered ? `No proofs${match}` : "Nothing ready";
 }
 
-function emptyHint(key: string): string {
+function emptyHint(key: string, withoutRepository: boolean): string {
+  if (withoutRepository && key === "archived") return "Proofs move here when you approve them, or when a newer version replaces them.";
+  if (withoutRepository && key === "") return "You have reviewed everything your agents sent.";
   if (key === "new") return "You have opened every proof in the inbox.";
   if (key === "archived") return "Proofs move here when their pull requests are merged or closed, or when someone closes them.";
   if (key === "deleted") return "Deleted proofs can be restored from here for 30 days.";

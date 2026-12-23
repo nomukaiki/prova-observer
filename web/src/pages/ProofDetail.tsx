@@ -214,6 +214,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
             </a>
           )}
           <PullChips p={p} />
+          <VersionChip p={p} />
         </div>
         {bar("top")}
         <ReviewBanner p={p} />
@@ -413,6 +414,20 @@ function PullChips({ p }: { p: Proof }) {
   );
 }
 
+/** What was tested when there is no pull request: the version's name, linking to where people
+ *  can open it. */
+function VersionChip({ p }: { p: Proof }) {
+  const url = /^https?:\/\//i.test(p.environment?.url ?? "") ? p.environment!.url : "";
+  const label = p.version || (url && p.withoutRepository ? "Open it" : "");
+  if (!label) return null;
+  if (!url) return <span className="pull-chip version-chip static">{label}</span>;
+  return (
+    <a className="pull-chip version-chip" href={url} target="_blank" rel="noreferrer" title={`Open ${url}`}>
+      {label} <span aria-hidden>↗</span>
+    </a>
+  );
+}
+
 /** The proof's summary, cut to a few lines with Show more when it is long. */
 function Summary({ text }: { text: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -465,6 +480,12 @@ function Details({ p }: { p: Proof }) {
               </div>
             )}
           </dd>
+        </>
+      )}
+      {p.version && (
+        <>
+          <dt>Version</dt>
+          <dd>{p.version}</dd>
         </>
       )}
       {p.commitSha && (

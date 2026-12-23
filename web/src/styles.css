@@ -1264,3 +1264,27 @@ a.pill.blocker-pill { text-decoration: none; }
 .role-help dt { font-weight: 600; }
 .role-help dd { margin: 0; color: var(--muted); }
 .role-help { margin-top: 0.35rem; }
+
+/* Applications without a repository (ADR 0055). */
+.setup-choice { margin: 0 0 1rem; }
+.version-chip { gap: 0.25rem; }
+.pull-chip.static:hover { color: var(--text-2); }
+.version-pill { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Replaced proofs, as a tree under the proof that replaced them. */
+.proof-row.has-tree { border-bottom: none; padding-bottom: 0.4rem; }
+.proof-tree { border-bottom: 1px solid var(--border); padding: 0 1.25rem 0.85rem; }
+.proof-tree:last-child { border-bottom: none; }
+.proof-tree.selectable { padding-left: 3rem; }
+.tree-toggle { font: inherit; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; border: 0; background: none; color: var(--accent-ink); padding: 0.3rem 0; cursor: pointer; }
+.tree-toggle:hover { text-decoration: underline; }
+.tree-caret { display: inline-block; transition: transform 0.12s; }
+.tree-toggle[aria-expanded="true"] .tree-caret { transform: rotate(90deg); }
+.tree-rows { list-style: none; margin: 0.25rem 0 0 0.3rem; padding: 0; }
+.tree-rows > li { position: relative; padding: 0 0 0.5rem 1.4rem; }
+.tree-rows > li:last-child { padding-bottom: 0; }
+.tree-rows > li::before { content: ""; position: absolute; left: 0; top: 0; height: 1.5rem; width: 1.1rem; border-left: 2px solid var(--border); border-bottom: 2px solid var(--border); border-bottom-left-radius: 8px; }
+.tree-rows > li:not(:last-child)::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 2px solid var(--border); }
+.tree-rows .proof-row { border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 1rem; }
+@media (min-width: 641px) { .tree-rows .row-shots img { width: 96px; height: 60px; } }
+@media (max-width: 640px) { .proof-tree, .proof-tree.selectable { padding-left: 1rem; padding-right: 1rem; } .tree-rows > li { padding-left: 1rem; } .tree-rows > li::before { width: 0.75rem; } }

@@ -229,6 +229,9 @@ func reviewedNextStep(p *provav1.Proof) string {
 		return s
 	}
 	if p.GetReview().GetVerdict() == provav1.ReviewVerdict_REVIEW_VERDICT_APPROVED {
+		if p.GetWithoutRepository() {
+			return "Approved: this change is finished. Tell the user, and address any open minor items if they are quick."
+		}
 		return "Approved. Follow the pull request workflow (get_workflow) for what happens next, and address any open minor items if they are quick."
 	}
 	return "Reviewed; read review.note."

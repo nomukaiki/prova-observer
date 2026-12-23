@@ -109,7 +109,7 @@ reviewer tools R; the rest are for both.
 
 | Tool | What it does |
 |---|---|
-| `create_proof` (B) | New proof: title, steps, expected/actual result, environment, linked PRs; `supersedes` replaces a reviewed proof |
+| `create_proof` (B) | New proof: title, steps, expected/actual result, environment, linked PRs or, without a repository, a version; `supersedes` replaces a reviewed proof |
 | `update_proof` (B) | Change text, steps, environment or commit (not once the proof is reviewed) |
 | `set_proof_status` (B) | passed / failed / blocked / draft, with warnings about gaps |
 | `add_evidence` (B) | Note, log, HTTP exchange, or a file up to 8 MiB (base64) |
@@ -119,6 +119,7 @@ reviewer tools R; the rest are for both.
 | `list_proofs` | Proofs by repository, pull request, status or review (approved, changes requested, rejected, none) |
 | `get_proof` | One proof with steps, links, evidence (15-minute download links), review and replacements |
 | `connect_repository` (B) | Connect the repository to a Prova application at setup (never moves it from another app) |
+| `list_applications` | The team's applications with their ids, repositories, and whether they work without one |
 | `list_repositories` | Repositories with proofs and whether the GitHub App is installed |
 | `list_comments` | A proof's review comments, with the screenshot and point each is pinned to |
 | `reply_to_comment` | Reply to a comment thread, optionally resolving it |

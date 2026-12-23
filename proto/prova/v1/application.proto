@@ -107,6 +107,11 @@ message Application {
   // GetApplication only). Only their sign-in changes it. Someone may also be in members; the
   // higher role applies.
   repeated ApplicationMember provider_members = 16;
+  // The application has no repository (ADR 0055): people review its proofs in Prova alone. A
+  // proof without a pull request is archived once it is approved, or replaced by a newer
+  // proof. It stays set when repositories are added, for the proofs from before; proofs with
+  // a pull request always follow it.
+  bool without_repository = 17;
 }
 
 // How to set up agents to publish proofs for an application.
@@ -129,6 +134,12 @@ message ApplicationSetup {
   string ci_prompt = 7;
   // Where the template is served.
   string pr_workflow_guide_url = 8;
+  // The prompt for an application without a repository (ADR 0055): publish proofs from the
+  // conversation, name a version and a link instead of a commit and a pull request, and read
+  // the verdict in Prova.
+  string standalone_prompt = 9;
+  // The same as a short rule, for a project's instructions or an agent's memory.
+  string standalone_rule = 10;
 }
 
 // Request of ApplicationService.ListApplications.
@@ -162,6 +173,8 @@ message CreateApplicationRequest {
   string description = 2;
   // "owner/name" repositories to add.
   repeated string repositories = 3;
+  // The application has no repository; cannot be combined with repositories.
+  bool without_repository = 4;
 }
 
 // Response of ApplicationService.CreateApplication.
@@ -176,6 +189,8 @@ message UpdateApplicationRequest {
   optional string description = 3;
   // Replaces the automation settings when set.
   ApplicationAutomation automation = 4;
+  // Whether the application has no repository (see Application.without_repository).
+  optional bool without_repository = 5;
 }
 
 // Response of ApplicationService.UpdateApplication.

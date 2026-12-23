@@ -212,8 +212,13 @@ type Application struct {
 	// GetApplication only). Only their sign-in changes it. Someone may also be in members; the
 	// higher role applies.
 	ProviderMembers []*ApplicationMember `protobuf:"bytes,16,rep,name=provider_members,json=providerMembers,proto3" json:"provider_members,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The application has no repository (ADR 0055): people review its proofs in Prova alone. A
+	// proof without a pull request is archived once it is approved, or replaced by a newer
+	// proof. It stays set when repositories are added, for the proofs from before; proofs with
+	// a pull request always follow it.
+	WithoutRepository bool `protobuf:"varint,17,opt,name=without_repository,json=withoutRepository,proto3" json:"without_repository,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Application) Reset() {
@@ -358,6 +363,13 @@ func (x *Application) GetProviderMembers() []*ApplicationMember {
 	return nil
 }
 
+func (x *Application) GetWithoutRepository() bool {
+	if x != nil {
+		return x.WithoutRepository
+	}
+	return false
+}
+
 // How to set up agents to publish proofs for an application.
 type ApplicationSetup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -379,8 +391,14 @@ type ApplicationSetup struct {
 	CiPrompt string `protobuf:"bytes,7,opt,name=ci_prompt,json=ciPrompt,proto3" json:"ci_prompt,omitempty"`
 	// Where the template is served.
 	PrWorkflowGuideUrl string `protobuf:"bytes,8,opt,name=pr_workflow_guide_url,json=prWorkflowGuideUrl,proto3" json:"pr_workflow_guide_url,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// The prompt for an application without a repository (ADR 0055): publish proofs from the
+	// conversation, name a version and a link instead of a commit and a pull request, and read
+	// the verdict in Prova.
+	StandalonePrompt string `protobuf:"bytes,9,opt,name=standalone_prompt,json=standalonePrompt,proto3" json:"standalone_prompt,omitempty"`
+	// The same as a short rule, for a project's instructions or an agent's memory.
+	StandaloneRule string `protobuf:"bytes,10,opt,name=standalone_rule,json=standaloneRule,proto3" json:"standalone_rule,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ApplicationSetup) Reset() {
@@ -465,6 +483,20 @@ func (x *ApplicationSetup) GetCiPrompt() string {
 func (x *ApplicationSetup) GetPrWorkflowGuideUrl() string {
 	if x != nil {
 		return x.PrWorkflowGuideUrl
+	}
+	return ""
+}
+
+func (x *ApplicationSetup) GetStandalonePrompt() string {
+	if x != nil {
+		return x.StandalonePrompt
+	}
+	return ""
+}
+
+func (x *ApplicationSetup) GetStandaloneRule() string {
+	if x != nil {
+		return x.StandaloneRule
 	}
 	return ""
 }
@@ -675,9 +707,11 @@ type CreateApplicationRequest struct {
 	Name        string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	// "owner/name" repositories to add.
-	Repositories  []string `protobuf:"bytes,3,rep,name=repositories,proto3" json:"repositories,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Repositories []string `protobuf:"bytes,3,rep,name=repositories,proto3" json:"repositories,omitempty"`
+	// The application has no repository; cannot be combined with repositories.
+	WithoutRepository bool `protobuf:"varint,4,opt,name=without_repository,json=withoutRepository,proto3" json:"without_repository,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CreateApplicationRequest) Reset() {
@@ -729,6 +763,13 @@ func (x *CreateApplicationRequest) GetRepositories() []string {
 		return x.Repositories
 	}
 	return nil
+}
+
+func (x *CreateApplicationRequest) GetWithoutRepository() bool {
+	if x != nil {
+		return x.WithoutRepository
+	}
+	return false
 }
 
 // Response of ApplicationService.CreateApplication.
@@ -783,9 +824,11 @@ type UpdateApplicationRequest struct {
 	Name        *string                `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	Description *string                `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
 	// Replaces the automation settings when set.
-	Automation    *ApplicationAutomation `protobuf:"bytes,4,opt,name=automation,proto3" json:"automation,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Automation *ApplicationAutomation `protobuf:"bytes,4,opt,name=automation,proto3" json:"automation,omitempty"`
+	// Whether the application has no repository (see Application.without_repository).
+	WithoutRepository *bool `protobuf:"varint,5,opt,name=without_repository,json=withoutRepository,proto3,oneof" json:"without_repository,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *UpdateApplicationRequest) Reset() {
@@ -844,6 +887,13 @@ func (x *UpdateApplicationRequest) GetAutomation() *ApplicationAutomation {
 		return x.Automation
 	}
 	return nil
+}
+
+func (x *UpdateApplicationRequest) GetWithoutRepository() bool {
+	if x != nil && x.WithoutRepository != nil {
+		return *x.WithoutRepository
+	}
+	return false
 }
 
 // Response of ApplicationService.UpdateApplication.
@@ -1863,7 +1913,7 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\vproof_check\x18\x04 \x01(\tR\n" +
 	"proofCheck\x12\x1d\n" +
 	"\n" +
-	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\xd5\x05\n" +
+	"pr_handoff\x18\x05 \x01(\bR\tprHandoff\"\x84\x06\n" +
 	"\vApplication\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1889,7 +1939,8 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\vpr_workflow\x18\x0e \x01(\tR\n" +
 	"prWorkflow\x127\n" +
 	"\x18set_pr_workflow_variable\x18\x0f \x01(\bR\x15setPrWorkflowVariable\x12F\n" +
-	"\x10provider_members\x18\x10 \x03(\v2\x1b.prova.v1.ApplicationMemberR\x0fproviderMembers\"\xb7\x02\n" +
+	"\x10provider_members\x18\x10 \x03(\v2\x1b.prova.v1.ApplicationMemberR\x0fproviderMembers\x12-\n" +
+	"\x12without_repository\x18\x11 \x01(\bR\x11withoutRepository\"\x8d\x03\n" +
 	"\x10ApplicationSetup\x12\x1d\n" +
 	"\n" +
 	"agent_rule\x18\x01 \x01(\tR\tagentRule\x12(\n" +
@@ -1899,7 +1950,10 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\amcp_url\x18\x05 \x01(\tR\x06mcpUrl\x12!\n" +
 	"\fagent_prompt\x18\x06 \x01(\tR\vagentPrompt\x12\x1b\n" +
 	"\tci_prompt\x18\a \x01(\tR\bciPrompt\x121\n" +
-	"\x15pr_workflow_guide_url\x18\b \x01(\tR\x12prWorkflowGuideUrl\"\x19\n" +
+	"\x15pr_workflow_guide_url\x18\b \x01(\tR\x12prWorkflowGuideUrl\x12+\n" +
+	"\x11standalone_prompt\x18\t \x01(\tR\x10standalonePrompt\x12'\n" +
+	"\x0fstandalone_rule\x18\n" +
+	" \x01(\tR\x0estandaloneRule\"\x19\n" +
 	"\x17ListApplicationsRequest\"\xd9\x01\n" +
 	"\x18ListApplicationsResponse\x129\n" +
 	"\fapplications\x18\x01 \x03(\v2\x15.prova.v1.ApplicationR\fapplications\x12M\n" +
@@ -1909,22 +1963,25 @@ const file_prova_v1_application_proto_rawDesc = "" +
 	"\vapplication\x18\x01 \x01(\tR\vapplication\"\x83\x01\n" +
 	"\x16GetApplicationResponse\x127\n" +
 	"\vapplication\x18\x01 \x01(\v2\x15.prova.v1.ApplicationR\vapplication\x120\n" +
-	"\x05setup\x18\x02 \x01(\v2\x1a.prova.v1.ApplicationSetupR\x05setup\"t\n" +
+	"\x05setup\x18\x02 \x01(\v2\x1a.prova.v1.ApplicationSetupR\x05setup\"\xa3\x01\n" +
 	"\x18CreateApplicationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\"\n" +
-	"\frepositories\x18\x03 \x03(\tR\frepositories\"T\n" +
+	"\frepositories\x18\x03 \x03(\tR\frepositories\x12-\n" +
+	"\x12without_repository\x18\x04 \x01(\bR\x11withoutRepository\"T\n" +
 	"\x19CreateApplicationResponse\x127\n" +
-	"\vapplication\x18\x01 \x01(\v2\x15.prova.v1.ApplicationR\vapplication\"\xc4\x01\n" +
+	"\vapplication\x18\x01 \x01(\v2\x15.prova.v1.ApplicationR\vapplication\"\x8f\x02\n" +
 	"\x18UpdateApplicationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12%\n" +
 	"\vdescription\x18\x03 \x01(\tH\x01R\vdescription\x88\x01\x01\x12?\n" +
 	"\n" +
 	"automation\x18\x04 \x01(\v2\x1f.prova.v1.ApplicationAutomationR\n" +
-	"automationB\a\n" +
+	"automation\x122\n" +
+	"\x12without_repository\x18\x05 \x01(\bH\x02R\x11withoutRepository\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
-	"\f_description\"T\n" +
+	"\f_descriptionB\x15\n" +
+	"\x13_without_repository\"T\n" +
 	"\x19UpdateApplicationResponse\x127\n" +
 	"\vapplication\x18\x01 \x01(\v2\x15.prova.v1.ApplicationR\vapplication\"*\n" +
 	"\x18DeleteApplicationRequest\x12\x0e\n" +

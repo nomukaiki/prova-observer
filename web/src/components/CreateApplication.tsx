@@ -16,6 +16,42 @@ export function canManage(me: GetMeResponse) {
   );
 }
 
+/** Whether the application has no repository now (ADR 0055): its proofs are reviewed in Prova
+ * alone. One that has since gained a repository works like any other. */
+export const noRepository = (a: Application) =>
+  a.withoutRepository && a.repositories.length === 0;
+
+/** Chooses between work in a GitHub repository and work without one. */
+export function RepositoryChoice({
+  without,
+  onChange,
+  disabled = false,
+}: {
+  without: boolean;
+  onChange: (without: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="segmented" role="group" aria-label="Where the work lives">
+      {[
+        { value: false, label: "GitHub repository" },
+        { value: true, label: "No repository" },
+      ].map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          className={without === o.value ? "on" : ""}
+          aria-pressed={without === o.value}
+          disabled={disabled}
+          onClick={() => without !== o.value && onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Creates an application, with the repositories whose proofs go in it. */
 export function CreateDialog({
   repos,
@@ -42,7 +78,10 @@ export function CreateDialog({
     e.preventDefault();
     setBusy(true);
     setError("");
-    const repositories = [...picked, ...extra.split(/[\s,]+/).filter(Boolean)];
+    const repositories = [
+      ...picked,
+      ...extra.split(/[\s,]+/).filter(Boolean),
+    ];
     try {
       const res = await applications.createApplication({
         name: name.trim(),
@@ -87,7 +126,7 @@ export function CreateDialog({
           <input
             value={extra}
             onChange={(e) => setExtra(e.target.value)}
-            placeholder="owner/name, owner/other"
+            placeholder="Optional: owner/name, owner/other"
           />
         </label>
         {error && <p className="error-text">{error}</p>}

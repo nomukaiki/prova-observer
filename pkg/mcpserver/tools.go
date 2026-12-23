@@ -17,6 +17,7 @@ import (
 )
 
 const instructions = `Prova stores proofs that a change works: a test scenario (steps, expected and actual result, pass/fail) with evidence such as screenshots, videos, HTTP exchanges and logs, linked to the pull request it verifies.
+Work without a git repository (a website or design made in a conversation, say) is proven too: see "Without a repository" below, and skip what these instructions say about pull requests and commits.
 Before opening a pull request, call get_workflow for the repository: under "draft" or "draft-automerge", open a draft, never mark it ready for review or merge it yourself, and push feedback rounds to the draft.
 Typical flow: create_proof (with the pull request in pull_requests) -> add_evidence for each step (start_upload for files over 8 MiB) -> set_proof_status -> put the returned pull_request_section in the pull request description.
 Videos must be tagged with their steps: while recording, note the time before each action (seconds from the start of the recording) and send them as markers with the video, at least two, each titled with the action (e.g. "Open Settings", "Click Delete account", "Confirmation shown") and the proof step it shows. add_evidence and start_upload refuse a video without them. Reviewers see the markers on its timeline, jump between steps and slow playback down there.
@@ -24,7 +25,8 @@ Record videos at a person's pace, never as fast as automation allows: wait about
 Always add that "## Proof" section to the pull request description (proof links, screenshots embedded, video linked), replacing an earlier one; get_pull_request_section returns it again. Do not rely on Prova's pull request comment: it only appears where the Prova GitHub App is installed.
 Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.
 Reviewers comment on proofs, often pinned to a point on a screenshot or on a stretch of a video (from/to times). When asked to address a proof's comments: list_comments -> make the changes -> resolve_comment on each thread you addressed. Reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something.
-Reviewers (people, or agents with the reviewer role) review proofs (review in get_proof and list_proofs): approved, changes_requested (change the code, then prove it again) or rejected (the proof does not show the change works: prove it again). A reviewed proof never changes. To answer changes_requested or rejected: read review.note and list_comments -> fix what they ask -> create_proof with supersedes set to the reviewed proof's id (it keeps the app and pull requests) -> evidence -> set_proof_status -> resolve the comments you addressed (reply only when you disagree or cannot do it).`
+Reviewers (people, or agents with the reviewer role) review proofs (review in get_proof and list_proofs): approved, changes_requested (change the code, then prove it again) or rejected (the proof does not show the change works: prove it again). A reviewed proof never changes. To answer changes_requested or rejected: read review.note and list_comments -> fix what they ask -> create_proof with supersedes set to the reviewed proof's id (it keeps the app and pull requests) -> evidence -> set_proof_status -> resolve the comments you addressed (reply only when you disagree or cannot do it).
+Without a repository: find the application with list_applications (without_repository says it has none) -> create_proof with its id in app, a version naming what you tested (such as "v3") and, in environment, the link where people can open it; leave out pull_requests and commit_sha -> evidence -> set_proof_status -> give the user the proof's url and ask them to review it -> read the verdict with wait_for_review, or get_proof when they are back. An approval finishes the change; answer anything else with a new proof that supersedes it. If you cannot open the page to capture it, attach it as a file, set the status to blocked and say what to check. When you pick such work up again, look for proofs sent back since: list_proofs with app and review "changes_requested" or "rejected", skipping those with superseded_by.`
 
 func ptr[T any](v T) *T { return &v }
 
@@ -101,7 +103,8 @@ type CreateProofIn struct {
 	Status         string          `json:"status,omitempty" jsonschema:"draft (default), passed, failed or blocked"`
 	Environment    *EnvironmentIn  `json:"environment,omitempty"`
 	CommitSHA      string          `json:"commit_sha,omitempty" jsonschema:"commit the scenario ran on"`
-	App            string          `json:"app,omitempty" jsonschema:"the Prova application: its id (as the repository's rule block names it) or its name, e.g. web, api or checkout; empty uses the repository's application"`
+	Version        string          `json:"version,omitempty" jsonschema:"what you tested when there is no commit, e.g. 'v3' or 'Homepage, second draft'; at most 80 bytes"`
+	App            string          `json:"app,omitempty" jsonschema:"the Prova application: its id (as the repository's rule block names it) or its name, e.g. web, api or checkout; empty uses the repository's application. Without a repository, get the id from list_applications"`
 	PullRequests   []PullRequestIn `json:"pull_requests,omitempty" jsonschema:"pull requests this proof verifies"`
 	Supersedes     string          `json:"supersedes,omitempty" jsonschema:"id of an earlier proof this one replaces, such as a rejected one; without app or pull_requests the new proof takes the earlier one's"`
 }
@@ -116,6 +119,7 @@ type UpdateProofIn struct {
 	ActualResult   string         `json:"actual_result,omitempty"`
 	Environment    *EnvironmentIn `json:"environment,omitempty"`
 	CommitSHA      string         `json:"commit_sha,omitempty"`
+	Version        string         `json:"version,omitempty" jsonschema:"what you tested when there is no commit, e.g. 'v3'"`
 	App            string         `json:"app,omitempty" jsonschema:"the Prova application: its id or its name"`
 }
 
@@ -320,6 +324,20 @@ type ConnectRepoOut struct {
 	NextStep         string `json:"next_step"`
 }
 
+type AppOut struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	// WithoutRepository: people review the app's proofs in Prova alone, with no pull requests.
+	WithoutRepository bool     `json:"without_repository,omitempty"`
+	Repositories      []string `json:"repositories,omitempty"`
+	ProofCount        int      `json:"proof_count"`
+}
+
+type AppListOut struct {
+	Applications []AppOut `json:"applications"`
+}
+
 type RepoListOut struct {
 	Repositories []RepoOut `json:"repositories"`
 }
@@ -362,7 +380,7 @@ func (s *Server) newServer(ctx context.Context, origin string, ti *auth.TokenInf
 
 func addTools(srv *mcp.Server, c *apiClient) {
 	mcp.AddTool(srv, &mcp.Tool{Name: "create_proof", Title: "Create proof",
-		Description: "Create a proof: a test scenario showing that a change works, optionally linked to the pull requests it verifies. Returns the proof with its id and url. Add evidence next, then set the status. To answer a proof sent back with changes requested or rejected, or to replace any reviewed proof, set supersedes to its id.",
+		Description: "Create a proof: a test scenario showing that a change works, linked to the pull requests it verifies, or, for work without a repository, naming the version tested. Returns the proof with its id and url. Add evidence next, then set the status. To answer a proof sent back with changes requested or rejected, or to replace any reviewed proof, set supersedes to its id.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CreateProofIn) (*mcp.CallToolResult, ProofOut, error) {
 		st, err := steps(in.Steps)
@@ -379,7 +397,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		}
 		req := &provav1.CreateProofRequest{Title: in.Title, Summary: in.Summary, Preconditions: in.Preconditions, Steps: st,
 			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Status: status, Environment: env, CommitSha: in.CommitSHA, App: in.App,
-			Supersedes: in.Supersedes}
+			Supersedes: in.Supersedes, Version: in.Version}
 		for _, pr := range in.PullRequests {
 			req.Links = append(req.Links, pr.ref())
 		}
@@ -399,7 +417,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			return nil, ProofOut{}, err
 		}
 		req := &provav1.UpdateProofRequest{Id: in.ID, Title: in.Title, Summary: in.Summary, Preconditions: in.Preconditions,
-			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Environment: env, CommitSha: in.CommitSHA, App: in.App}
+			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Environment: env, CommitSha: in.CommitSHA, App: in.App, Version: in.Version}
 		if in.Steps != nil {
 			if req.Steps, err = steps(in.Steps); err != nil {
 				return nil, ProofOut{}, err
@@ -414,7 +432,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "set_proof_status", Title: "Set proof status",
-		Description: "Mark a proof passed, failed or blocked (or back to draft) once its evidence is attached. Returns warnings about anything a reviewer will miss, such as missing evidence or an unlinked proof, and pull_request_section: the Markdown Proof section (proof links, embedded screenshots, video links) to put in the pull request description.",
+		Description: "Mark a proof passed, failed or blocked (or back to draft) once its evidence is attached. Returns warnings about anything a reviewer will miss, such as missing evidence or an unlinked proof, and pull_request_section: the Markdown Proof section (proof links, embedded screenshots, video links) to put in the pull request description. For an application without a repository it returns next_step instead: how to get the proof reviewed.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SetStatusIn) (*mcp.CallToolResult, ProofOut, error) {
 		st, ok := statuses[strings.ToLower(in.Status)]
@@ -426,7 +444,11 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			return nil, ProofOut{}, apiErr(err)
 		}
 		out := ProofOut{Proof: viewProof(res.Msg.GetProof()), Warnings: res.Msg.GetWarnings()}
-		if st != provav1.ProofStatus_PROOF_STATUS_DRAFT {
+		switch {
+		case st == provav1.ProofStatus_PROOF_STATUS_DRAFT:
+		case res.Msg.GetProof().GetWithoutRepository():
+			out.NextStep = askForReview
+		default:
 			out.PullRequestSection, out.NextStep = proofSection(ctx, c, out.Proof)
 		}
 		return nil, out, nil
@@ -653,6 +675,26 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			Instructions: setup.WorkflowInstructions(w.GetOpenAs(), w.GetReadyBy(), w.GetMergeBy())}, nil
 	})
 
+	mcp.AddTool(srv, &mcp.Tool{Name: "list_applications", Title: "List applications",
+		Description: "List the team's applications with their ids, for create_proof's app, and their repositories. without_repository marks an application whose work has no git repository: name a version on its proofs instead of a commit and pull request, and people review them in Prova.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ Empty) (*mcp.CallToolResult, AppListOut, error) {
+		res, err := c.apps.ListApplications(ctx, connect.NewRequest(&provav1.ListApplicationsRequest{}))
+		if err != nil {
+			return nil, AppListOut{}, apiErr(err)
+		}
+		out := AppListOut{Applications: []AppOut{}}
+		for _, a := range res.Msg.GetApplications() {
+			v := AppOut{ID: a.GetId(), Name: a.GetName(), Description: a.GetDescription(), ProofCount: int(a.GetProofCount()),
+				WithoutRepository: a.GetWithoutRepository() && len(a.GetRepositories()) == 0}
+			for _, r := range a.GetRepositories() {
+				v.Repositories = append(v.Repositories, r.GetFullName())
+			}
+			out.Applications = append(out.Applications, v)
+		}
+		return nil, out, nil
+	})
+
 	mcp.AddTool(srv, &mcp.Tool{Name: "list_repositories", Title: "List repositories",
 		Description: "List the repositories this team has proofs for, whether the Prova GitHub App can comment on their pull requests, and their pull request workflow (see get_workflow).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: ptr(false)},
@@ -713,6 +755,10 @@ func pullRequestProofs(ctx context.Context, c *apiClient, repo string, number in
 	return out, nil
 }
 
+// askForReview follows set_proof_status for a proof without a repository: with no pull
+// request to carry it, the agent brings the person to the proof and reads the verdict back.
+const askForReview = "Give the user this proof's url and ask them to review it in Prova: there is no pull request to find it from. Then learn the verdict with wait_for_review, or with get_proof when they are back. Approved: the change is finished. Changes requested or rejected: read review.note and list_comments, fix it, and publish a new proof with supersedes set to this one's id."
+
 // proofSection is the Proof section after a status change: the whole section of the
 // pull request when the proof is linked to exactly one, otherwise this proof alone.
 func proofSection(ctx context.Context, c *apiClient, p proofView) (string, string) {
@@ -729,10 +775,10 @@ func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''
 const proveChange = `Prove that the change in %s works, and publish the proof to Prova.
 
 1. Read the change and decide the scenarios a reviewer would want to see working (usually one to three). One proof per scenario.
-2. For each scenario, call create_proof with a one-line title, the steps you will follow, the expected result, the environment (local, preview or ci) and the pull request in pull_requests.
+2. For each scenario, call create_proof with a one-line title, the steps you will follow, the expected result, the environment (local, preview or ci) and the pull request in pull_requests. For work without a repository, leave the pull request out and give the application in app (list_applications) and a version naming what you tested.
 3. Run the scenario for real. Capture evidence as you go: screenshots or a short video for UI, http_exchange for API calls (leave out Authorization headers and cookies), logs for background work. Attach each with add_evidence (start_upload for files over 8 MiB), pointing at the step it shows. For a video, record at a person's pace (about 1 s before each action, 2 s on each result), note when each action starts and send those times as markers (at least 2, titled with the action). Set data_source to synthetic only if every value in it is test data.
 4. Call set_proof_status with passed, failed or blocked and a one-sentence actual_result. Read the warnings it returns and fix what you can.
-5. Put the pull_request_section it returns (or get_pull_request_section's markdown) in the pull request description, replacing any earlier "## Proof" section. Do this even when Prova comments on the pull request.
+5. Put the pull_request_section it returns (or get_pull_request_section's markdown) in the pull request description, replacing any earlier "## Proof" section. Do this even when Prova comments on the pull request. Without a repository there is no section: ask for a review of the proof instead, as next_step says.
 6. Reply with the proof urls.
 
 Do not mark a proof passed without evidence, and report failures as failed rather than leaving them out.`
@@ -759,7 +805,7 @@ func addResources(srv *mcp.Server, c *apiClient) {
 	}, func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		target := req.Params.Arguments["pull_request"]
 		if target == "" {
-			target = "the current branch's pull request"
+			target = "the current branch's pull request (or, without a repository, in this conversation)"
 		}
 		return &mcp.GetPromptResult{Description: "Prove a change with Prova", Messages: []*mcp.PromptMessage{
 			{Role: "user", Content: &mcp.TextContent{Text: fmt.Sprintf(proveChange, target)}},

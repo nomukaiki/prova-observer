@@ -1,0 +1,15 @@
+Use Prova for "{{.App}}" (Prova application id {{.AppID}}). It has no git repository, so there are no commits and no pull requests: I review your work in Prova.
+
+1. Check that you have the prova tools. If they are missing, stop and tell me to connect you at {{.PublicURL}}/settings?add=mcp.
+2. Keep this rule for later conversations: save it in this project's instructions, your memory, or CLAUDE.md / AGENTS.md if this work has a folder. If you can't save it, tell me to paste it into the project's instructions.
+
+{{.Rule}}
+
+From now on, each time a change to what people see is ready to show me:
+- Open the page for real and capture what you see: screenshots at desktop and phone width, and a video when the flow has several steps.
+- Publish it with create_proof: app "{{.AppID}}", a version that names what you tested (such as "v3" or "Homepage, second draft"), the steps you did, and in environment the link where I can open it, when there is one. Leave pull_requests and commit_sha out.
+- Set the result to what you saw: passed, failed or blocked. If you can't open or capture the page yourself, don't guess: attach the page as a file, set the proof to blocked and tell me what to check.
+- Give me the proof's link and ask me to review it in Prova. Then read my verdict with wait_for_review, or with get_proof when I am back.
+- Approved: the change is finished. Changes requested or rejected: read my note and comments, fix them, and publish a new proof with supersedes set to the old one.
+
+If this work gets a GitHub repository later, call connect_repository with its OWNER/REPO and application "{{.AppID}}". From then on, link proofs to pull requests.

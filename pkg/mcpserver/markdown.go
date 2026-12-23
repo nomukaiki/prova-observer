@@ -79,6 +79,9 @@ func renderProof(b *strings.Builder, p proofView) {
 		}
 		meta = append(meta, "commit `"+sha+"`")
 	}
+	if p.Version != "" {
+		meta = append(meta, mdText(p.Version))
+	}
 	if p.Sensitivity == "possibly_sensitive" {
 		meta = append(meta, "possibly sensitive data")
 	}

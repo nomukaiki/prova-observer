@@ -148,10 +148,12 @@ const (
 	// Proofs without a pull request, or with at least one pull request that is open, a
 	// draft, or not yet synced from GitHub.
 	ProofFolder_PROOF_FOLDER_INBOX ProofFolder = 1
-	// Every linked pull request is merged or closed, and at least one is merged.
+	// Every linked pull request is merged or closed, and at least one is merged. In an
+	// application without a repository: the proof has no pull request and is approved.
 	ProofFolder_PROOF_FOLDER_MERGED ProofFolder = 2
 	// Every linked pull request is closed without merging, or a person closed the proof
-	// (close_time is set).
+	// (close_time is set). In an application without a repository: the proof has no pull
+	// request and a newer proof replaces it.
 	ProofFolder_PROOF_FOLDER_CLOSED ProofFolder = 3
 	// Deleted proofs, kept for 30 days before they are deleted for good. Lists without a
 	// folder leave them out.
@@ -684,9 +686,15 @@ type Proof struct {
 	OpenBlockerCount int32 `protobuf:"varint,35,opt,name=open_blocker_count,json=openBlockerCount,proto3" json:"open_blocker_count,omitempty"`
 	// Where the proof stands in each review lane of its app (ADR 0044); GetProof only, empty
 	// when the app has no lanes.
-	Lanes         []*ProofLane `protobuf:"bytes,36,rep,name=lanes,proto3" json:"lanes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Lanes []*ProofLane `protobuf:"bytes,36,rep,name=lanes,proto3" json:"lanes,omitempty"`
+	// What was tested when there is no commit to name, such as "v3" or "Homepage, second
+	// draft". Empty when not set.
+	Version string `protobuf:"bytes,37,opt,name=version,proto3" json:"version,omitempty"`
+	// The proof's application has no repository (ADR 0055) and the proof links to none, so
+	// people review it in Prova alone and an approval finishes it.
+	WithoutRepository bool `protobuf:"varint,38,opt,name=without_repository,json=withoutRepository,proto3" json:"without_repository,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Proof) Reset() {
@@ -969,6 +977,20 @@ func (x *Proof) GetLanes() []*ProofLane {
 		return x.Lanes
 	}
 	return nil
+}
+
+func (x *Proof) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *Proof) GetWithoutRepository() bool {
+	if x != nil {
+		return x.WithoutRepository
+	}
+	return false
 }
 
 // Where a proof stands in one review lane (ADR 0044).
@@ -1621,7 +1643,9 @@ type CreateProofRequest struct {
 	App string `protobuf:"bytes,11,opt,name=app,proto3" json:"app,omitempty"`
 	// Id of an earlier proof this one replaces, such as one that was rejected. Without app
 	// or links, the new proof takes the earlier proof's app and pull requests.
-	Supersedes    string `protobuf:"bytes,12,opt,name=supersedes,proto3" json:"supersedes,omitempty"`
+	Supersedes string `protobuf:"bytes,12,opt,name=supersedes,proto3" json:"supersedes,omitempty"`
+	// What was tested when there is no commit to name, such as "v3"; one line, at most 80 bytes.
+	Version       string `protobuf:"bytes,13,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1740,6 +1764,13 @@ func (x *CreateProofRequest) GetSupersedes() string {
 	return ""
 }
 
+func (x *CreateProofRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
 // Response of ProofService.CreateProof.
 type CreateProofResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1800,6 +1831,7 @@ type UpdateProofRequest struct {
 	Environment    *Environment `protobuf:"bytes,9,opt,name=environment,proto3" json:"environment,omitempty"`
 	CommitSha      string       `protobuf:"bytes,10,opt,name=commit_sha,json=commitSha,proto3" json:"commit_sha,omitempty"`
 	App            string       `protobuf:"bytes,11,opt,name=app,proto3" json:"app,omitempty"`
+	Version        string       `protobuf:"bytes,12,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1907,6 +1939,13 @@ func (x *UpdateProofRequest) GetCommitSha() string {
 func (x *UpdateProofRequest) GetApp() string {
 	if x != nil {
 		return x.App
+	}
+	return ""
+}
+
+func (x *UpdateProofRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
 	}
 	return ""
 }
@@ -3379,7 +3418,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06Author\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.prova.v1.AuthorKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\x82\f\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xcb\f\n" +
 	"\x05Proof\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -3426,7 +3465,9 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\ahandoff\x18! \x01(\v2\x16.prova.v1.ProofHandoffR\ahandoff\x12\x14\n" +
 	"\x05round\x18\" \x01(\x05R\x05round\x12,\n" +
 	"\x12open_blocker_count\x18# \x01(\x05R\x10openBlockerCount\x12)\n" +
-	"\x05lanes\x18$ \x03(\v2\x13.prova.v1.ProofLaneR\x05lanes\"\xa9\x02\n" +
+	"\x05lanes\x18$ \x03(\v2\x13.prova.v1.ProofLaneR\x05lanes\x12\x18\n" +
+	"\aversion\x18% \x01(\tR\aversion\x12-\n" +
+	"\x12without_repository\x18& \x01(\bR\x11withoutRepository\"\xa9\x02\n" +
 	"\tProofLane\x12\x17\n" +
 	"\alane_id\x18\x01 \x01(\tR\x06laneId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -3488,7 +3529,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x10pull_request_url\x18\x04 \x01(\tR\x0epullRequestUrl\x12\x1d\n" +
 	"\n" +
 	"commit_sha\x18\x05 \x01(\tR\tcommitSha\x12,\n" +
-	"\x12pull_request_state\x18\x06 \x01(\tR\x10pullRequestState\"\xcc\x03\n" +
+	"\x12pull_request_state\x18\x06 \x01(\tR\x10pullRequestState\"\xe6\x03\n" +
 	"\x12CreateProofRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12$\n" +
@@ -3505,9 +3546,10 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x03app\x18\v \x01(\tR\x03app\x12\x1e\n" +
 	"\n" +
 	"supersedes\x18\f \x01(\tR\n" +
-	"supersedes\"<\n" +
+	"supersedes\x12\x18\n" +
+	"\aversion\x18\r \x01(\tR\aversion\"<\n" +
 	"\x13CreateProofResponse\x12%\n" +
-	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"\xfa\x02\n" +
+	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"\x94\x03\n" +
 	"\x12UpdateProofRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -3521,7 +3563,8 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\n" +
 	"commit_sha\x18\n" +
 	" \x01(\tR\tcommitSha\x12\x10\n" +
-	"\x03app\x18\v \x01(\tR\x03app\"<\n" +
+	"\x03app\x18\v \x01(\tR\x03app\x12\x18\n" +
+	"\aversion\x18\f \x01(\tR\aversion\"<\n" +
 	"\x13UpdateProofResponse\x12%\n" +
 	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"{\n" +
 	"\x15SetProofStatusRequest\x12\x0e\n" +
