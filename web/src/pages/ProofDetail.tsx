@@ -8,6 +8,7 @@ import { EvidenceGroup, isMedia } from "../components/Evidence";
 import { ImageViewer } from "../components/ImageViewer";
 import { VideoViewer } from "../components/VideoViewer";
 import { CommentsSection } from "../components/Comments";
+import { Reviewers } from "../components/People";
 import { ProofLanes } from "../components/ReviewLanes";
 import { LaneNames } from "../components/LanePill";
 import { AgentBox, agentBoxNeeded, ReplacedBanner, ReplacedIcon, ReviewBanner, ReviewButtons, ReviewDialog, SupersedeLinks } from "../components/ProofReview";
@@ -138,6 +139,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
     <ActionBar
       where={where}
       p={p}
+      meId={me.id}
       canReview={canReview}
       canPublish={canPublish}
       trashed={trashed}
@@ -217,6 +219,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
           <VersionChip p={p} />
         </div>
         {bar("top")}
+        {!trashed && <Reviewers p={p} meId={me.id} canAsk={canReview} onChange={res.reload} />}
         <ReviewBanner p={p} />
         <ProofLanes p={p} canReview={canReview && !trashed} onChange={res.reload} />
         {handoff && <AgentBox p={p} openComments={openCount} admin={admin} canPost={canReview} onChange={res.reload} />}
@@ -545,6 +548,7 @@ function Details({ p }: { p: Proof }) {
 function ActionBar({
   where,
   p,
+  meId,
   canReview,
   canPublish,
   trashed,
@@ -555,6 +559,7 @@ function ActionBar({
 }: {
   where: "top" | "bottom";
   p: Proof;
+  meId: string;
   canReview: boolean;
   canPublish: boolean;
   trashed: boolean;
@@ -568,7 +573,7 @@ function ActionBar({
   if (trashed ? !p.canDelete : !(canReview || canPublish || p.canDelete || reviewed)) return null;
   return (
     <div className={`action-bar ${where}`} role="toolbar" aria-label={where === "top" ? "Proof actions" : "Proof actions (end of proof)"}>
-      {!trashed ? <ReviewButtons p={p} canReview={canReview} onAsk={onAsk} onChange={onChange} /> : <div />}
+      {!trashed ? <ReviewButtons p={p} meId={meId} canReview={canReview} onAsk={onAsk} onChange={onChange} /> : <div />}
       <div className="action-bar-right">
         {trashed ? (
           p.canDelete && (

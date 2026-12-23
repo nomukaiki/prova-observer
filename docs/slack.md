@@ -52,7 +52,7 @@ settings:
 
 Then a team admin connects the workspace in **Settings > Slack**, and each application picks
 its channels in its own **Slack** section, each with the notifications it gets: **New
-proofs**, **Reviews** (approved, sent back, rejected) and **Comments**. Editors of the
+proofs**, **Reviews** (approved, sent back, rejected, and who a proof waits for) and **Comments**. Editors of the
 application add and change them; Settings > Slack lists every application's channels. For a
 private channel, invite the app first (`/invite @Prova`). A channel gets a short hello from
 Prova as soon as it is added, so you can see it works. Prova only posts these notifications:

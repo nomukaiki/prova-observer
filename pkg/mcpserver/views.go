@@ -84,12 +84,27 @@ type proofView struct {
 	Review       *reviewView `json:"review,omitempty"`
 	Supersedes   *refView    `json:"supersedes,omitempty"`
 	SupersededBy []refView   `json:"superseded_by,omitempty"`
+	// WaitingFor names the people whose review the proof still needs, one entry for
+	// each review (ADR 0056).
+	WaitingFor []string `json:"waiting_for,omitempty"`
+	// Reviewers are the people asked to review it, and everyone who reviewed the whole proof.
+	Reviewers []reviewerView `json:"reviewers,omitempty"`
 	// Lanes is where the proof stands in each review lane of its app (ADR 0044).
 	Lanes []laneStateView `json:"lanes,omitempty"`
 	// Closed is set when a person closed the proof (separate from review).
 	Closed *closedView `json:"closed,omitempty"`
 	// NextStep says what to do with a proof a person sent back that no proof replaces yet.
 	NextStep string `json:"next_step,omitempty"`
+}
+
+type reviewerView struct {
+	Name string `json:"name"`
+	// Source is asked (by name, for this proof), application (a reviewer or owner of the
+	// application) or empty (reviewed without being asked).
+	Source  string      `json:"source,omitempty"`
+	AskedBy string      `json:"asked_by,omitempty"`
+	Waiting bool        `json:"waiting"`
+	Review  *reviewView `json:"review,omitempty"`
 }
 
 type laneStateView struct {
@@ -213,6 +228,11 @@ func viewProof(p *provav1.Proof) proofView {
 	if t := p.GetCloseTime(); t != nil {
 		v.Closed = &closedView{By: p.GetClosedBy().GetDisplayName(), At: t.AsTime().UTC().Format("2006-01-02T15:04:05Z")}
 	}
+	for _, r := range p.GetReviewers() {
+		v.Reviewers = append(v.Reviewers, reviewerView{Name: r.GetReviewer().GetDisplayName(), Source: r.GetSource(), AskedBy: r.GetAskedBy().GetDisplayName(),
+			Waiting: r.GetWaiting(), Review: viewReview(r.GetReview())})
+	}
+	v.WaitingFor = waitingFor(p)
 	for _, l := range p.GetLanes() {
 		v.Lanes = append(v.Lanes, laneStateView{LaneID: l.GetLaneId(), Name: l.GetName(), Required: l.GetRequired(), State: l.GetState(),
 			AgentReview: viewReview(l.GetAgentReview()), PersonReview: viewReview(l.GetPersonReview()), OpenBlockers: int(l.GetOpenBlockerCount())})

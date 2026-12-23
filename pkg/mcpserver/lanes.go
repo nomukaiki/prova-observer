@@ -186,7 +186,7 @@ func reviewQueue(ctx context.Context, c *apiClient, in QueueIn) (QueueOut, error
 			break
 		}
 		if p.GetStatus() == provav1.ProofStatus_PROOF_STATUS_DRAFT || len(p.GetSupersededBy()) > 0 ||
-			(p.GetAuthor().GetKind() == provav1.AuthorKind_AUTHOR_KIND_AGENT && p.GetAuthor().GetId() == me.Msg.GetId()) {
+			(p.GetAuthor().GetKind() == provav1.AuthorKind_AUTHOR_KIND_AGENT && p.GetAuthor().GetId() == me.Msg.GetId()) || reviewedBy(p, me.Msg.GetId()) {
 			continue
 		}
 		item := queueItem{ProofID: p.GetId(), Title: p.GetTitle(), App: p.GetApp(), URL: p.GetUrl(), Round: int(p.GetRound())}

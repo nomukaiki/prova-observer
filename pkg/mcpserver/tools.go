@@ -26,6 +26,7 @@ Always add that "## Proof" section to the pull request description (proof links,
 Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.
 Reviewers comment on proofs, often pinned to a point on a screenshot or on a stretch of a video (from/to times). When asked to address a proof's comments: list_comments -> make the changes -> resolve_comment on each thread you addressed. Reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something.
 Reviewers (people, or agents with the reviewer role) review proofs (review in get_proof and list_proofs): approved, changes_requested (change the code, then prove it again) or rejected (the proof does not show the change works: prove it again). A reviewed proof never changes. To answer changes_requested or rejected: read review.note and list_comments -> fix what they ask -> create_proof with supersedes set to the reviewed proof's id (it keeps the app and pull requests) -> evidence -> set_proof_status -> resolve the comments you addressed (reply only when you disagree or cannot do it).
+People: an application can have reviewers who are asked on every proof, and waiting_for on a proof names who it still waits for. When the user wants someone in particular to review ("ask Ana to look at this"), pass reviewers to create_proof, or call request_review for a proof that exists; list_reviewers says who can. Everyone asked by name must approve. Only ask people the user named.
 Without a repository: find the application with list_applications (without_repository says it has none) -> create_proof with its id in app, a version naming what you tested (such as "v3") and, in environment, the link where people can open it; leave out pull_requests and commit_sha -> evidence -> set_proof_status -> give the user the proof's url and ask them to review it -> read the verdict with wait_for_review, or get_proof when they are back. An approval finishes the change; answer anything else with a new proof that supersedes it. If you cannot open the page to capture it, attach it as a file, set the status to blocked and say what to check. When you pick such work up again, look for proofs sent back since: list_proofs with app and review "changes_requested" or "rejected", skipping those with superseded_by.`
 
 func ptr[T any](v T) *T { return &v }
@@ -107,6 +108,7 @@ type CreateProofIn struct {
 	App            string          `json:"app,omitempty" jsonschema:"the Prova application: its id (as the repository's rule block names it) or its name, e.g. web, api or checkout; empty uses the repository's application. Without a repository, get the id from list_applications"`
 	PullRequests   []PullRequestIn `json:"pull_requests,omitempty" jsonschema:"pull requests this proof verifies"`
 	Supersedes     string          `json:"supersedes,omitempty" jsonschema:"id of an earlier proof this one replaces, such as a rejected one; without app or pull_requests the new proof takes the earlier one's"`
+	Reviewers      []string        `json:"reviewers,omitempty" jsonschema:"people who must approve this proof, only when the user asks for someone: a name, e-mail address or id from list_reviewers, or 'me' for the user you act for. The application's own reviewers, and the people asked for the proof it supersedes, are asked without this"`
 }
 
 type UpdateProofIn struct {
@@ -397,7 +399,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		}
 		req := &provav1.CreateProofRequest{Title: in.Title, Summary: in.Summary, Preconditions: in.Preconditions, Steps: st,
 			ExpectedResult: in.ExpectedResult, ActualResult: in.ActualResult, Status: status, Environment: env, CommitSha: in.CommitSHA, App: in.App,
-			Supersedes: in.Supersedes, Version: in.Version}
+			Supersedes: in.Supersedes, Version: in.Version, Reviewers: in.Reviewers}
 		for _, pr := range in.PullRequests {
 			req.Links = append(req.Links, pr.ref())
 		}
@@ -448,6 +450,9 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		case st == provav1.ProofStatus_PROOF_STATUS_DRAFT:
 		case res.Msg.GetProof().GetWithoutRepository():
 			out.NextStep = askForReview
+			if w := waitingFor(res.Msg.GetProof()); len(w) > 0 {
+				out.NextStep = "It waits for " + strings.Join(w, " and ") + ". " + askForReview
+			}
 		default:
 			out.PullRequestSection, out.NextStep = proofSection(ctx, c, out.Proof)
 		}

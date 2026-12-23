@@ -99,6 +99,17 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 	if m.GetLaneId() != "" {
 		return s.reviewLane(ctx, p, pr, views, verdict, note(m.GetNote(), verdict), m.GetLaneId())
 	}
+	if agent {
+		rv, err := s.reviewersOf(ctx, pr.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rv.List {
+			if r.Vote != nil && r.Reviewer == actor(p) {
+				return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("you already %s proof %s; it waits for %s", r.Vote.Verdict, pr.ID, strings.Join(rv.Waiting(), " and ")))
+			}
+		}
+	}
 	if agent && len(views) > 0 {
 		names := make([]string, 0, len(views))
 		for _, v := range views {
@@ -110,7 +121,7 @@ func (s *Server) ReviewProof(ctx context.Context, req *connect.Request[provav1.R
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
 			"proof %s has %d open blocker thread(s): resolve them, or request changes instead of approving", pr.ID, pr.OpenBlockers))
 	}
-	if err := s.settle(ctx, p, pr, verdict, store.Actor{Kind: p.AuthorKind(), ID: p.ID, Name: p.Name}, note(m.GetNote(), verdict)); err != nil {
+	if err := s.vote(ctx, p, pr, verdict, note(m.GetNote(), verdict)); err != nil {
 		return nil, err
 	}
 	s.touch(ctx, pr.ID)
@@ -195,12 +206,32 @@ func (s *Server) reviewLane(ctx context.Context, p *auth.Principal, pr store.Pro
 	if err != nil {
 		return nil, storeErr(err, "lanes")
 	}
-	if overall, summary := lanesVerdict(views); overall != "" {
-		if overall == store.ReviewApproved && pr.OpenBlockers > 0 {
+	overall, summary := lanesVerdict(views)
+	if !agent {
+		// A person who approves in a lane has reviewed the proof (ADR 0056).
+		if err := s.laneVote(ctx, p, pr, verdict, note, sentBack(overall)); err != nil {
+			return nil, err
+		}
+	}
+	if overall != "" {
+		held := false
+		if overall == store.ReviewApproved {
+			rv, err := s.reviewersOf(ctx, pr.ID)
+			if err != nil {
+				return nil, err
+			}
+			held = rv.Needed
+		}
+		switch {
+		case held:
+			// The lanes stay approved while the proof waits for the people asked.
+		case overall == store.ReviewApproved && pr.OpenBlockers > 0:
 			// Blockers outside any lane still hold the proof back; the lanes stay approved.
 			s.log.Info("lanes approved with open blockers", "proof", pr.ID)
-		} else if err := s.settle(ctx, p, pr, overall, r.Reviewer, summary); err != nil {
-			return nil, err
+		default:
+			if err := s.settle(ctx, p, pr, overall, r.Reviewer, summary); err != nil {
+				return nil, err
+			}
 		}
 	}
 	s.touch(ctx, pr.ID)

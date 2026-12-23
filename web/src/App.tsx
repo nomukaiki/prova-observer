@@ -1,4 +1,4 @@
-import { access } from "./api";
+import { access, proofs } from "./api";
 import { useEffect } from "react";
 import { useAsync } from "./useAsync";
 import { navigate, useLocation } from "./router";
@@ -25,6 +25,17 @@ async function signOut(url: string) {
 export function App() {
   const { parts, query } = useLocation();
   const me = useAsync(() => access.getMe({}), []);
+  // How many proofs wait for this person's review, on every page (ADR 0056).
+  const isUser = me.data?.kind === "user";
+  const waiting = useAsync(
+    async () =>
+      isUser
+        ? (await proofs.listProofs({ waitingForMe: true, pageSize: 1 })).counts
+            ?.waitingForMe
+        : 0,
+    [isUser],
+    ["proofs", "apps"],
+  );
   const section = parts[0] ?? "";
   // Links to the old home page, the proofs list (/?folder=merged), open All proofs.
   const legacy = section === "" ? legacyProofsPath(query) : undefined;
@@ -115,6 +126,11 @@ export function App() {
               {label}
             </Link>
           ))}
+          {!!waiting.data && (
+            <Link to="/proofs?folder=waiting" className="nav-waiting">
+              <span className="folder-new">{waiting.data}</span> waiting for you
+            </Link>
+          )}
         </nav>
         <div className="spacer" />
         {me.data?.accountMenu

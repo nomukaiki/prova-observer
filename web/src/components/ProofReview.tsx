@@ -5,6 +5,7 @@ import { AuthorKind, ProofFolder, ReviewVerdict, type Proof, type ProofRef } fro
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { agentPrompt, CopyPromptButton, reviewPrompt } from "./Comments";
 import { Dialog, Link, StatusBadge } from "./ui";
+import { nameList, waitingNames } from "../people";
 
 // Reviews (ADR 0024), as on a pull request: a person approves a proof, requests changes or
 // rejects it. A reviewed proof no longer changes; the agent answers with a new proof that
@@ -31,7 +32,7 @@ export function ReviewBadge({ verdict, by }: { verdict?: ReviewVerdict; by?: str
 export const sentBack = (p: Proof) => p.review?.verdict === ReviewVerdict.CHANGES_REQUESTED || p.review?.verdict === ReviewVerdict.REJECTED;
 
 /** Approve, Request changes and Reject; once reviewed, the verdict with Undo. */
-export function ReviewButtons({ p, canReview, onAsk, onChange }: { p: Proof; canReview: boolean; onAsk: (v: ReviewVerdict) => void; onChange: () => void }) {
+export function ReviewButtons({ p, meId, canReview, onAsk, onChange }: { p: Proof; meId: string; canReview: boolean; onAsk: (v: ReviewVerdict) => void; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const review = async (verdict: ReviewVerdict) => {
@@ -63,6 +64,20 @@ export function ReviewButtons({ p, canReview, onAsk, onChange }: { p: Proof; can
     );
   }
   if (!canReview) return <div className="review-buttons" />;
+  // Approved by this person, and still waiting for others (ADR 0056).
+  const waiting = waitingNames(p);
+  if (waiting.length > 0 && p.reviewers.some((x) => x.reviewer?.id === meId && x.review?.verdict === ReviewVerdict.APPROVED)) {
+    return (
+      <div className="review-buttons">
+        <ReviewBadge verdict={ReviewVerdict.APPROVED} />
+        <span className="muted small">by you · waiting for {nameList(waiting)}</span>
+        <button className="link small" disabled={busy} onClick={() => review(ReviewVerdict.UNSPECIFIED)} title="Take your approval back">
+          Undo
+        </button>
+        {error && <span className="error-text small">{error}</span>}
+      </div>
+    );
+  }
   return (
     <div className="review-buttons">
       <button className="button small approve" disabled={busy} onClick={() => review(ReviewVerdict.APPROVED)}>

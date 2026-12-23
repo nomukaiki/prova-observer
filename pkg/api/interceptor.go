@@ -34,6 +34,7 @@ var procedureScopes = map[string]string{
 	// Personal state of the caller; needs only read access to the proofs.
 	"SetProofsViewed": auth.ScopeProofsRead,
 	"ListComments":    auth.ScopeProofsRead,
+	"ListReviewers":   auth.ScopeProofsRead,
 
 	"CreateProof":       auth.ScopeProofsWrite,
 	"UpdateProof":       auth.ScopeProofsWrite,
@@ -46,7 +47,9 @@ var procedureScopes = map[string]string{
 	// People, and agents with the reviewer role (reviews.go, ADR 0043).
 	"ReviewProof": auth.ScopeProofsWrite,
 	"CloseProof":  auth.ScopeProofsWrite,
-	"PostHandoff": auth.ScopeProofsWrite,
+	// Agents ask people to review; only people take someone off (people.go, ADR 0056).
+	"RequestReview": auth.ScopeProofsWrite,
+	"PostHandoff":   auth.ScopeProofsWrite,
 	// Review comments (ADR 0023): anyone who can read the proof, agents included.
 	"AddComment":     auth.ScopeProofsWrite,
 	"ResolveComment": auth.ScopeProofsWrite,
@@ -66,6 +69,7 @@ var procedureScopes = map[string]string{
 	"MergeApplication":          auth.ScopeAdmin,
 	"SetRepositoryApplication":  auth.ScopeAdmin,
 	"SetApplicationAccess":      auth.ScopeAdmin,
+	"SetApplicationPeople":      auth.ScopeAdmin,
 	"SetPullRequestWorkflow":    auth.ScopeAdmin,
 	"ListPullRequestWorkflows":  auth.ScopeProofsRead,
 	"SavePullRequestWorkflow":   auth.ScopeAdmin,
@@ -147,6 +151,7 @@ var permissionOf = map[string]auth.Permission{
 	"ListComments":             auth.PermRead,
 	"ListReviewLanes":          auth.PermRead,
 	"GetReviewLane":            auth.PermRead,
+	"ListReviewers":            auth.PermRead,
 	// The team's settings are readable; changing them needs more.
 	"ListMembers":        auth.PermRead,
 	"ListAgents":         auth.PermRead,
@@ -173,9 +178,10 @@ var permissionOf = map[string]auth.Permission{
 	"EditComment":    auth.PermComment,
 	"DeleteComment":  auth.PermComment,
 
-	"ReviewProof": auth.PermReview,
-	"CloseProof":  auth.PermReview,
-	"PostHandoff": auth.PermReview,
+	"ReviewProof":   auth.PermReview,
+	"CloseProof":    auth.PermReview,
+	"PostHandoff":   auth.PermReview,
+	"RequestReview": auth.PermReview,
 
 	"CreateProof":       auth.PermPublish,
 	"UpdateProof":       auth.PermPublish,
@@ -197,6 +203,7 @@ var permissionOf = map[string]auth.Permission{
 	"MergeApplication":         auth.PermApps,
 	"SetRepositoryApplication": auth.PermApps,
 	"SetApplicationAccess":     auth.PermApps,
+	"SetApplicationPeople":     auth.PermApps,
 	"SetPullRequestWorkflow":   auth.PermApps,
 	"SaveReviewLane":           auth.PermApps,
 	"DeleteReviewLane":         auth.PermApps,

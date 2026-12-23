@@ -58,6 +58,12 @@ const (
 	// ApplicationServiceSetApplicationAccessProcedure is the fully-qualified name of the
 	// ApplicationService's SetApplicationAccess RPC.
 	ApplicationServiceSetApplicationAccessProcedure = "/prova.v1.ApplicationService/SetApplicationAccess"
+	// ApplicationServiceSetApplicationPeopleProcedure is the fully-qualified name of the
+	// ApplicationService's SetApplicationPeople RPC.
+	ApplicationServiceSetApplicationPeopleProcedure = "/prova.v1.ApplicationService/SetApplicationPeople"
+	// ApplicationServiceListReviewersProcedure is the fully-qualified name of the ApplicationService's
+	// ListReviewers RPC.
+	ApplicationServiceListReviewersProcedure = "/prova.v1.ApplicationService/ListReviewers"
 	// ApplicationServiceConnectRepositoryProcedure is the fully-qualified name of the
 	// ApplicationService's ConnectRepository RPC.
 	ApplicationServiceConnectRepositoryProcedure = "/prova.v1.ApplicationService/ConnectRepository"
@@ -94,6 +100,12 @@ type ApplicationServiceClient interface {
 	// Restricts an application to its members, or opens it to the whole team, and replaces
 	// its members (ADR 0018). Needs an editor of the application or a team admin.
 	SetApplicationAccess(context.Context, *connect.Request[v1.SetApplicationAccessRequest]) (*connect.Response[v1.SetApplicationAccessResponse], error)
+	// Sets who owns an application and who reviews its proofs (ADR 0056), replacing both.
+	// Needs an editor of the application or a team admin.
+	SetApplicationPeople(context.Context, *connect.Request[v1.SetApplicationPeopleRequest]) (*connect.Response[v1.SetApplicationPeopleResponse], error)
+	// Lists the people of the team and whether each may review an application's proofs, to
+	// choose who to ask.
+	ListReviewers(context.Context, *connect.Request[v1.ListReviewersRequest]) (*connect.Response[v1.ListReviewersResponse], error)
 	// Connects a repository to an application at setup, for agents (ADR 0020): a repository
 	// without an application joins it; one that already belongs to another application stays
 	// there, and the response names that application. Needs an editor of the application.
@@ -174,6 +186,18 @@ func NewApplicationServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(applicationServiceMethods.ByName("SetApplicationAccess")),
 			connect.WithClientOptions(opts...),
 		),
+		setApplicationPeople: connect.NewClient[v1.SetApplicationPeopleRequest, v1.SetApplicationPeopleResponse](
+			httpClient,
+			baseURL+ApplicationServiceSetApplicationPeopleProcedure,
+			connect.WithSchema(applicationServiceMethods.ByName("SetApplicationPeople")),
+			connect.WithClientOptions(opts...),
+		),
+		listReviewers: connect.NewClient[v1.ListReviewersRequest, v1.ListReviewersResponse](
+			httpClient,
+			baseURL+ApplicationServiceListReviewersProcedure,
+			connect.WithSchema(applicationServiceMethods.ByName("ListReviewers")),
+			connect.WithClientOptions(opts...),
+		),
 		connectRepository: connect.NewClient[v1.ConnectRepositoryRequest, v1.ConnectRepositoryResponse](
 			httpClient,
 			baseURL+ApplicationServiceConnectRepositoryProcedure,
@@ -217,6 +241,8 @@ type applicationServiceClient struct {
 	mergeApplication          *connect.Client[v1.MergeApplicationRequest, v1.MergeApplicationResponse]
 	setRepositoryApplication  *connect.Client[v1.SetRepositoryApplicationRequest, v1.SetRepositoryApplicationResponse]
 	setApplicationAccess      *connect.Client[v1.SetApplicationAccessRequest, v1.SetApplicationAccessResponse]
+	setApplicationPeople      *connect.Client[v1.SetApplicationPeopleRequest, v1.SetApplicationPeopleResponse]
+	listReviewers             *connect.Client[v1.ListReviewersRequest, v1.ListReviewersResponse]
 	connectRepository         *connect.Client[v1.ConnectRepositoryRequest, v1.ConnectRepositoryResponse]
 	setPullRequestWorkflow    *connect.Client[v1.SetPullRequestWorkflowRequest, v1.SetPullRequestWorkflowResponse]
 	listPullRequestWorkflows  *connect.Client[v1.ListPullRequestWorkflowsRequest, v1.ListPullRequestWorkflowsResponse]
@@ -264,6 +290,16 @@ func (c *applicationServiceClient) SetApplicationAccess(ctx context.Context, req
 	return c.setApplicationAccess.CallUnary(ctx, req)
 }
 
+// SetApplicationPeople calls prova.v1.ApplicationService.SetApplicationPeople.
+func (c *applicationServiceClient) SetApplicationPeople(ctx context.Context, req *connect.Request[v1.SetApplicationPeopleRequest]) (*connect.Response[v1.SetApplicationPeopleResponse], error) {
+	return c.setApplicationPeople.CallUnary(ctx, req)
+}
+
+// ListReviewers calls prova.v1.ApplicationService.ListReviewers.
+func (c *applicationServiceClient) ListReviewers(ctx context.Context, req *connect.Request[v1.ListReviewersRequest]) (*connect.Response[v1.ListReviewersResponse], error) {
+	return c.listReviewers.CallUnary(ctx, req)
+}
+
 // ConnectRepository calls prova.v1.ApplicationService.ConnectRepository.
 func (c *applicationServiceClient) ConnectRepository(ctx context.Context, req *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error) {
 	return c.connectRepository.CallUnary(ctx, req)
@@ -308,6 +344,12 @@ type ApplicationServiceHandler interface {
 	// Restricts an application to its members, or opens it to the whole team, and replaces
 	// its members (ADR 0018). Needs an editor of the application or a team admin.
 	SetApplicationAccess(context.Context, *connect.Request[v1.SetApplicationAccessRequest]) (*connect.Response[v1.SetApplicationAccessResponse], error)
+	// Sets who owns an application and who reviews its proofs (ADR 0056), replacing both.
+	// Needs an editor of the application or a team admin.
+	SetApplicationPeople(context.Context, *connect.Request[v1.SetApplicationPeopleRequest]) (*connect.Response[v1.SetApplicationPeopleResponse], error)
+	// Lists the people of the team and whether each may review an application's proofs, to
+	// choose who to ask.
+	ListReviewers(context.Context, *connect.Request[v1.ListReviewersRequest]) (*connect.Response[v1.ListReviewersResponse], error)
 	// Connects a repository to an application at setup, for agents (ADR 0020): a repository
 	// without an application joins it; one that already belongs to another application stays
 	// there, and the response names that application. Needs an editor of the application.
@@ -384,6 +426,18 @@ func NewApplicationServiceHandler(svc ApplicationServiceHandler, opts ...connect
 		connect.WithSchema(applicationServiceMethods.ByName("SetApplicationAccess")),
 		connect.WithHandlerOptions(opts...),
 	)
+	applicationServiceSetApplicationPeopleHandler := connect.NewUnaryHandler(
+		ApplicationServiceSetApplicationPeopleProcedure,
+		svc.SetApplicationPeople,
+		connect.WithSchema(applicationServiceMethods.ByName("SetApplicationPeople")),
+		connect.WithHandlerOptions(opts...),
+	)
+	applicationServiceListReviewersHandler := connect.NewUnaryHandler(
+		ApplicationServiceListReviewersProcedure,
+		svc.ListReviewers,
+		connect.WithSchema(applicationServiceMethods.ByName("ListReviewers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	applicationServiceConnectRepositoryHandler := connect.NewUnaryHandler(
 		ApplicationServiceConnectRepositoryProcedure,
 		svc.ConnectRepository,
@@ -432,6 +486,10 @@ func NewApplicationServiceHandler(svc ApplicationServiceHandler, opts ...connect
 			applicationServiceSetRepositoryApplicationHandler.ServeHTTP(w, r)
 		case ApplicationServiceSetApplicationAccessProcedure:
 			applicationServiceSetApplicationAccessHandler.ServeHTTP(w, r)
+		case ApplicationServiceSetApplicationPeopleProcedure:
+			applicationServiceSetApplicationPeopleHandler.ServeHTTP(w, r)
+		case ApplicationServiceListReviewersProcedure:
+			applicationServiceListReviewersHandler.ServeHTTP(w, r)
 		case ApplicationServiceConnectRepositoryProcedure:
 			applicationServiceConnectRepositoryHandler.ServeHTTP(w, r)
 		case ApplicationServiceSetPullRequestWorkflowProcedure:
@@ -481,6 +539,14 @@ func (UnimplementedApplicationServiceHandler) SetRepositoryApplication(context.C
 
 func (UnimplementedApplicationServiceHandler) SetApplicationAccess(context.Context, *connect.Request[v1.SetApplicationAccessRequest]) (*connect.Response[v1.SetApplicationAccessResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.SetApplicationAccess is not implemented"))
+}
+
+func (UnimplementedApplicationServiceHandler) SetApplicationPeople(context.Context, *connect.Request[v1.SetApplicationPeopleRequest]) (*connect.Response[v1.SetApplicationPeopleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.SetApplicationPeople is not implemented"))
+}
+
+func (UnimplementedApplicationServiceHandler) ListReviewers(context.Context, *connect.Request[v1.ListReviewersRequest]) (*connect.Response[v1.ListReviewersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ApplicationService.ListReviewers is not implemented"))
 }
 
 func (UnimplementedApplicationServiceHandler) ConnectRepository(context.Context, *connect.Request[v1.ConnectRepositoryRequest]) (*connect.Response[v1.ConnectRepositoryResponse], error) {

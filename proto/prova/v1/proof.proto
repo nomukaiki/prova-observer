@@ -46,6 +46,11 @@ service ProofService {
   // A reviewed proof no longer changes; an agent answers requested changes or a rejection
   // with a new proof that supersedes it (CreateProofRequest.supersedes).
   rpc ReviewProof(ReviewProofRequest) returns (ReviewProofResponse) {}
+  // Asks people to review a proof, and takes people off it (ADR 0056). Everyone asked by name
+  // must approve before the proof is approved. Anyone who may review asks, and so do their
+  // agents; only people take someone off. If that leaves nobody to wait for and someone has
+  // approved, the proof is approved.
+  rpc RequestReview(RequestReviewRequest) returns (RequestReviewResponse) {}
   // Closes a proof, or reopens one a person closed (ADR 0024). A closed proof is in the
   // Closed folder whatever its pull requests say. Closing is separate from review. People only.
   rpc CloseProof(CloseProofRequest) returns (CloseProofResponse) {}
@@ -232,6 +237,32 @@ message Proof {
   // The proof's application has no repository (ADR 0055) and the proof links to none, so
   // people review it in Prova alone and an approval finishes it.
   bool without_repository = 38;
+  // The people whose review the proof asks for, and everyone who has given a verdict on the
+  // whole proof (ADR 0056): people asked by name first. Empty when nobody was asked or voted.
+  repeated ProofReviewer reviewers = 39;
+  // Whether the proof waits for the calling person's review.
+  bool waiting_for_me = 40;
+}
+
+// Someone asked to review a proof, or who reviewed it without being asked (ADR 0056).
+message ProofReviewer {
+  // A person, or a reviewer agent that gave a verdict.
+  Author reviewer = 1;
+  // Why they are here: "asked" (by name, for this proof), "application" (a reviewer of the
+  // application, or an owner when it has no reviewers), or empty (they reviewed unasked).
+  string source = 2;
+  // Who asked for them by name, and when.
+  Author asked_by = 3;
+  google.protobuf.Timestamp ask_time = 4;
+  // Their verdict; unset while they have given none.
+  ProofReview review = 5;
+  // The proof cannot be approved yet and this person can still help: they were asked by
+  // name, or the application's reviewers have not approved enough. False for drafts and for
+  // archived, replaced and settled proofs.
+  bool waiting = 6;
+  // One of the waiting reviewers with any_of is enough: the application asks one of its
+  // people, and several can answer.
+  bool any_of = 7;
 }
 
 // Where a proof stands in one review lane (ADR 0044).
@@ -354,6 +385,9 @@ message CreateProofRequest {
   string supersedes = 12;
   // What was tested when there is no commit to name, such as "v3"; one line, at most 80 bytes.
   string version = 13;
+  // People to ask for a review, as in RequestReviewRequest.reviewers. A proof that supersedes
+  // another also asks the people asked by name for that one.
+  repeated string reviewers = 14;
 }
 
 // Response of ProofService.CreateProof.
@@ -438,6 +472,8 @@ message ListProofsRequest {
   ReviewFilter review = 11;
   // Only proofs without an app; cannot be combined with app.
   bool without_app = 12;
+  // Only proofs that wait for the calling person's review (ADR 0056).
+  bool waiting_for_me = 13;
 }
 
 // How many proofs each folder holds, with the same filters as the list except folder and
@@ -450,6 +486,8 @@ message ProofCounts {
   int32 closed = 4;
   // Proofs in the trash.
   int32 deleted = 5;
+  // Proofs that wait for the calling person's review.
+  int32 waiting_for_me = 6;
 }
 
 // Response of ProofService.ListProofs.
@@ -539,6 +577,21 @@ message ReviewProofRequest {
 
 // Response of ProofService.ReviewProof.
 message ReviewProofResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.RequestReview.
+message RequestReviewRequest {
+  string id = 1;
+  // People to ask: a user id, an e-mail address, a name ("Ana", when only one Ana can review
+  // the proof), or "me" for the person the caller is or acts for. At most 20.
+  repeated string reviewers = 2;
+  // User ids of people to take off the proof. People only.
+  repeated string remove = 3;
+}
+
+// Response of ProofService.RequestReview.
+message RequestReviewResponse {
   Proof proof = 1;
 }
 

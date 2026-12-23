@@ -28,6 +28,12 @@ service ApplicationService {
   // Restricts an application to its members, or opens it to the whole team, and replaces
   // its members (ADR 0018). Needs an editor of the application or a team admin.
   rpc SetApplicationAccess(SetApplicationAccessRequest) returns (SetApplicationAccessResponse) {}
+  // Sets who owns an application and who reviews its proofs (ADR 0056), replacing both.
+  // Needs an editor of the application or a team admin.
+  rpc SetApplicationPeople(SetApplicationPeopleRequest) returns (SetApplicationPeopleResponse) {}
+  // Lists the people of the team and whether each may review an application's proofs, to
+  // choose who to ask.
+  rpc ListReviewers(ListReviewersRequest) returns (ListReviewersResponse) {}
   // Connects a repository to an application at setup, for agents (ADR 0020): a repository
   // without an application joins it; one that already belongs to another application stays
   // there, and the response names that application. Needs an editor of the application.
@@ -112,6 +118,58 @@ message Application {
   // proof. It stays set when repositories are added, for the proofs from before; proofs with
   // a pull request always follow it.
   bool without_repository = 17;
+  // The application's owners and reviewers (ADR 0056), by name.
+  repeated ApplicationPerson people = 18;
+  // How many of the application's reviewers must approve a proof: "one" (default) or "all".
+  // Reviewers asked by name for a proof must always approve.
+  string review_rule = 19;
+  // Proofs that wait for the calling person's review.
+  int32 waiting_for_me_count = 20;
+}
+
+// Someone who owns an application, reviews its proofs, or could (ADR 0056). Being named gives
+// no access: that comes from their team role and the application's access.
+message ApplicationPerson {
+  string user_id = 1;
+  string name = 2;
+  // Set for people only: agents see names.
+  string email = 3;
+  // Looks after the application, and is asked to review when it has no reviewers.
+  bool owner = 4;
+  // Is asked to review every proof of the application.
+  bool reviewer = 5;
+  // Whether they may review the application's proofs. Someone who may not is never waited for.
+  bool can_review = 6;
+  // Why not, such as "is a viewer in this team"; empty when can_review.
+  string reason = 7;
+}
+
+// Request of ApplicationService.SetApplicationPeople.
+message SetApplicationPeopleRequest {
+  // The application's id.
+  string id = 1;
+  // Replaces the owners and reviewers: user_id, owner and reviewer of each. A person newly
+  // named must be able to review.
+  repeated ApplicationPerson people = 2;
+  // "one" or "all"; empty leaves it as it is.
+  string review_rule = 3;
+}
+
+// Response of ApplicationService.SetApplicationPeople.
+message SetApplicationPeopleResponse {
+  Application application = 1;
+}
+
+// Request of ApplicationService.ListReviewers.
+message ListReviewersRequest {
+  // Id or name of an application; empty for proofs without one.
+  string application = 1;
+}
+
+// Response of ApplicationService.ListReviewers.
+message ListReviewersResponse {
+  // Everyone in the team: those who may review first, then by name.
+  repeated ApplicationPerson people = 1;
 }
 
 // How to set up agents to publish proofs for an application.

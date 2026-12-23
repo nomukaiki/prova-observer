@@ -31,7 +31,7 @@ var lowestRole = map[string]string{
 	"ListRepositories": store.TeamViewer, "ListApps": store.TeamViewer, "GetPullRequest": store.TeamViewer, "ListPullRequests": store.TeamViewer,
 	"GetGitHubApp": store.TeamViewer, "GetPullRequestWorkflow": store.TeamViewer, "ListPullRequestWorkflows": store.TeamViewer,
 	"ListApplications": store.TeamViewer, "GetApplication": store.TeamViewer, "GetUsage": store.TeamViewer,
-	"ListReviewLanes": store.TeamViewer, "GetReviewLane": store.TeamViewer,
+	"ListReviewLanes": store.TeamViewer, "GetReviewLane": store.TeamViewer, "ListReviewers": store.TeamViewer,
 	"ListComments": store.TeamViewer, "AddComment": store.TeamViewer, "ResolveComment": store.TeamViewer, "EditComment": store.TeamViewer, "DeleteComment": store.TeamViewer,
 	"ListMembers": store.TeamViewer, "RemoveMember": store.TeamViewer,
 	"ListAgents": store.TeamViewer, "ListApiTokens": store.TeamViewer, "ListTrustPolicies": store.TeamViewer, "ListTrustedIssuers": store.TeamViewer,
@@ -39,14 +39,14 @@ var lowestRole = map[string]string{
 	"GetSetupPrompt": store.TeamViewer, "CreateAgent": store.TeamViewer, "RotateAgentToken": store.TeamViewer, "RevokeAgent": store.TeamViewer,
 	"SetAgentRoles": store.TeamViewer, "CreateApiToken": store.TeamViewer, "RevokeApiToken": store.TeamViewer,
 
-	"ReviewProof": store.TeamReviewer, "CloseProof": store.TeamReviewer, "PostHandoff": store.TeamReviewer,
+	"ReviewProof": store.TeamReviewer, "CloseProof": store.TeamReviewer, "PostHandoff": store.TeamReviewer, "RequestReview": store.TeamReviewer,
 
 	"CreateProof": store.RoleMember, "UpdateProof": store.RoleMember, "SetProofStatus": store.RoleMember, "DeleteProof": store.RoleMember,
 	"RestoreProof": store.RoleMember, "MoveProofs": store.RoleMember, "LinkPullRequest": store.RoleMember, "UnlinkPullRequest": store.RoleMember,
 	"AddEvidence": store.RoleMember, "CreateUpload": store.RoleMember, "SetVideoMarkers": store.RoleMember, "DeleteEvidence": store.RoleMember,
 	"ConnectRepository": store.RoleMember,
 	"CreateApplication": store.RoleMember, "UpdateApplication": store.RoleMember, "DeleteApplication": store.RoleMember, "MergeApplication": store.RoleMember,
-	"SetRepositoryApplication": store.RoleMember, "SetApplicationAccess": store.RoleMember, "SetPullRequestWorkflow": store.RoleMember,
+	"SetRepositoryApplication": store.RoleMember, "SetApplicationAccess": store.RoleMember, "SetApplicationPeople": store.RoleMember, "SetPullRequestWorkflow": store.RoleMember,
 	"SaveReviewLane": store.RoleMember, "DeleteReviewLane": store.RoleMember, "PreviewExpert": store.RoleMember, "InstallExpert": store.RoleMember,
 	"ListSlackChannels": store.RoleMember, "AddSlackSubscription": store.RoleMember,
 

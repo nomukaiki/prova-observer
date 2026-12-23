@@ -368,9 +368,11 @@ type ProofFilter struct {
 	// Review is ReviewApproved, ReviewRejected or ReviewNone; empty for all.
 	Review string
 	// Reader hides proofs of restricted apps the person is not a member of (ADR 0018).
-	Reader    Reader
-	PageSize  int32
-	PageToken string
+	Reader Reader
+	// WaitingFor keeps proofs that wait for this person's review (ADR 0056).
+	WaitingFor uuid.UUID
+	PageSize   int32
+	PageToken  string
 }
 
 // filterWhere returns the conditions shared by ListProofs and CountProofs: everything
@@ -440,6 +442,9 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 	if f.UnviewedOnly && f.Viewer != "" {
 		where = append(where, "NOT "+viewedExpr(arg(f.Viewer)))
 	}
+	if f.WaitingFor != uuid.Nil {
+		where = append(where, waitingExpr(arg(f.WaitingFor)))
+	}
 	if f.PageToken != "" {
 		ts, id, err := decodeCursor(f.PageToken)
 		if err != nil {
@@ -504,21 +509,29 @@ func (s *Store) ListProofs(ctx context.Context, org uuid.UUID, f ProofFilter) ([
 // ProofCounts is how many proofs each folder holds.
 type ProofCounts struct {
 	Inbox, InboxUnviewed, Merged, Closed, Deleted int
+	// Waiting counts the proofs that wait for the review of the person CountProofs is given.
+	Waiting int
 }
 
 // CountProofs counts the proofs that match f's filters, by folder. InboxUnviewed counts
-// inbox proofs f.Viewer has not opened (all inbox proofs when Viewer is empty).
-func (s *Store) CountProofs(ctx context.Context, org uuid.UUID, f ProofFilter) (ProofCounts, error) {
+// inbox proofs f.Viewer has not opened (all inbox proofs when Viewer is empty). me is whose
+// waiting reviews to count; uuid.Nil for none.
+func (s *Store) CountProofs(ctx context.Context, org uuid.UUID, f ProofFilter, me uuid.UUID) (ProofCounts, error) {
 	where, arg, args := filterWhere(org, f)
 	viewed := "false"
 	if f.Viewer != "" {
 		viewed = viewedExpr(arg(f.Viewer))
 	}
+	waiting := "false"
+	if me != uuid.Nil {
+		waiting = waitingExpr(arg(me))
+	}
 	var c ProofCounts
 	err := s.PG.QueryRow(ctx, `SELECT count(*) FILTER (WHERE folder = 'inbox'), count(*) FILTER (WHERE folder = 'inbox' AND NOT viewed),
-			count(*) FILTER (WHERE folder = 'merged'), count(*) FILTER (WHERE folder = 'closed'), count(*) FILTER (WHERE folder = 'deleted')
-		FROM (SELECT `+folderExpr+` AS folder, `+viewed+` AS viewed FROM proofs p WHERE `+strings.Join(where, " AND ")+`) x`, *args...).
-		Scan(&c.Inbox, &c.InboxUnviewed, &c.Merged, &c.Closed, &c.Deleted)
+			count(*) FILTER (WHERE folder = 'merged'), count(*) FILTER (WHERE folder = 'closed'), count(*) FILTER (WHERE folder = 'deleted'),
+			count(*) FILTER (WHERE waiting)
+		FROM (SELECT `+folderExpr+` AS folder, `+viewed+` AS viewed, `+waiting+` AS waiting FROM proofs p WHERE `+strings.Join(where, " AND ")+`) x`, *args...).
+		Scan(&c.Inbox, &c.InboxUnviewed, &c.Merged, &c.Closed, &c.Deleted, &c.Waiting)
 	return c, err
 }
 
