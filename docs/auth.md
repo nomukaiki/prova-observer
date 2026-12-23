@@ -49,6 +49,7 @@ Connect provider decides instead who gets in and as what (ADR 0050):
 | `PROVA_OIDC_ROLES_CLAIM` | JSON Pointer to a string or a list of strings, for example `/groups`. Turns it on. In a key, `/` is written `~1` and `~` is written `~0`: `/https:~1~1example.com~1roles`. |
 | `PROVA_OIDC_ROLE_MAP` | JSON list of what each value gives (below). Required with the claim. |
 | `PROVA_OIDC_ROLES_SOURCE` | Where the claim is: `id_token` (default), `userinfo` or `access_token` (a JWT issued to this client). |
+| `PROVA_OIDC_ROLES_MAX_AGE` | Optional. How long roles count without a new sign-in, such as `12h` (at least `5m`). Then the person is paused until they sign in again (below). |
 | `PROVA_OIDC_SCOPES` | Scopes to request besides `openid email profile`, separated by spaces or commas. |
 
 ```json
@@ -76,10 +77,17 @@ Connect provider decides instead who gets in and as what (ADR 0050):
   is *missing* means no roles.
 - Someone's role changes only when they sign in. To cut access at once, also remove them in
   Settings > People.
+- With `PROVA_OIDC_ROLES_MAX_AGE`, a person whose roles were not confirmed for that long is
+  **paused** (ADR 0053): their session, MCP clients and API tokens stop working until they sign
+  in again, and then work as before. Nothing is revoked. Members who have not signed in since
+  you turned roles on are paused too. An agent that runs unattended stops as well, so choose a
+  duration that covers weekends, or make its client with `PROVA_ADMIN_TOKEN`: credentials
+  without a person are never paused.
 
 **Before you turn it on:** check with your provider's token preview that your own token holds a
 value you map to `owner`. Then review Settings > People: members who no longer sign in, or who
-came from another provider, keep their role until you remove them. `PROVA_ADMIN_TOKEN` keeps
+came from another provider, keep their role until you remove them or set
+`PROVA_OIDC_ROLES_MAX_AGE`. `PROVA_ADMIN_TOKEN` keeps
 working if you lock yourself out.
 
 ### Example: Keycloak client roles

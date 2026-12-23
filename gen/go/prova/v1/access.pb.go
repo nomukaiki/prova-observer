@@ -560,7 +560,9 @@ type Agent struct {
 	Roles []string `protobuf:"bytes,9,rep,name=roles,proto3" json:"roles,omitempty"`
 	// Whether the caller may change its roles, make a new token or revoke it: its sponsor or a
 	// team owner.
-	CanEdit       bool `protobuf:"varint,10,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
+	CanEdit bool `protobuf:"varint,10,opt,name=can_edit,json=canEdit,proto3" json:"can_edit,omitempty"`
+	// Its sponsor is paused, and so is the client: see Member.paused.
+	Paused        bool `protobuf:"varint,11,opt,name=paused,proto3" json:"paused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -661,6 +663,13 @@ func (x *Agent) GetRoles() []string {
 func (x *Agent) GetCanEdit() bool {
 	if x != nil {
 		return x.CanEdit
+	}
+	return false
+}
+
+func (x *Agent) GetPaused() bool {
+	if x != nil {
+		return x.Paused
 	}
 	return false
 }
@@ -2022,8 +2031,11 @@ type Member struct {
 	// When the identity provider last gave the person their role (ADR 0050); unset when the
 	// role was given in Prova.
 	RolesConfirmTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=roles_confirm_time,json=rolesConfirmTime,proto3" json:"roles_confirm_time,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The identity provider has not confirmed the role for too long, so the person, their MCP
+	// clients and API tokens are paused until they sign in again (ADR 0053).
+	Paused        bool `protobuf:"varint,9,opt,name=paused,proto3" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Member) Reset() {
@@ -2110,6 +2122,13 @@ func (x *Member) GetRolesConfirmTime() *timestamppb.Timestamp {
 		return x.RolesConfirmTime
 	}
 	return nil
+}
+
+func (x *Member) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
 }
 
 // An open invitation to join the team.
@@ -3795,7 +3814,7 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x16\n" +
 	"\x06prefix\x18\x02 \x01(\tR\x06prefix\x12\x16\n" +
 	"\x06suffix\x18\x03 \x01(\tR\x06suffix\x12!\n" +
-	"\fforward_days\x18\x04 \x01(\x05R\vforwardDays\"\xf2\x02\n" +
+	"\fforward_days\x18\x04 \x01(\x05R\vforwardDays\"\x8a\x03\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -3809,7 +3828,8 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"revokeTime\x12\x14\n" +
 	"\x05roles\x18\t \x03(\tR\x05roles\x12\x19\n" +
 	"\bcan_edit\x18\n" +
-	" \x01(\bR\acanEdit\"f\n" +
+	" \x01(\bR\acanEdit\x12\x16\n" +
+	"\x06paused\x18\v \x01(\bR\x06paused\"f\n" +
 	"\x12CreateAgentRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\x06client\x18\x02 \x01(\tH\x00R\x06client\x88\x01\x01\x12\x14\n" +
@@ -3886,7 +3906,7 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\bpolicies\x18\x01 \x03(\v2\x15.prova.v1.TrustPolicyR\bpolicies\"*\n" +
 	"\x18DeleteTrustPolicyRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1b\n" +
-	"\x19DeleteTrustPolicyResponse\"\xd7\x02\n" +
+	"\x19DeleteTrustPolicyResponse\"\xef\x02\n" +
 	"\x06Member\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12!\n" +
@@ -3896,7 +3916,8 @@ const file_prova_v1_access_proto_rawDesc = "" +
 	"\x04role\x18\x05 \x01(\tR\x04role\x127\n" +
 	"\tjoin_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinTime\x12E\n" +
 	"\x11last_sign_in_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0elastSignInTime\x12H\n" +
-	"\x12roles_confirm_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x10rolesConfirmTime\"\xdf\x01\n" +
+	"\x12roles_confirm_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x10rolesConfirmTime\x12\x16\n" +
+	"\x06paused\x18\t \x01(\bR\x06paused\"\xdf\x01\n" +
 	"\n" +
 	"Invitation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +

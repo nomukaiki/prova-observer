@@ -166,6 +166,12 @@ func (st *Store) lookupAccess(ctx context.Context, token string) (*tokenRow, err
 		WHERE token_hash = $1 AND kind = 'access' AND revoked_at IS NULL AND expires_at > now()`, hashToken(token)))
 }
 
+// peekRefresh returns a usable refresh token without using it, or nil.
+func (st *Store) peekRefresh(ctx context.Context, token string) (*tokenRow, error) {
+	return scanToken(st.pg.QueryRow(ctx, `SELECT `+tokenColumns+` FROM oauth_tokens
+		WHERE token_hash = $1 AND kind = 'refresh' AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now()`, hashToken(token)))
+}
+
 // useRefresh marks a valid refresh token as used and returns it. reused is true when the
 // token had already been used: the caller must revoke the family.
 func (st *Store) useRefresh(ctx context.Context, token string) (t *tokenRow, reused bool, err error) {

@@ -89,6 +89,7 @@ func NewSessions(ctx context.Context, o SessionsOptions) (*Sessions, error) {
 		if !o.Roles.hasOwner() {
 			o.Log.Warn("auth: PROVA_OIDC_ROLE_MAP makes nobody an owner: nobody new can manage the team")
 		}
+		o.Store.RolesMaxAge = o.Roles.MaxAge
 	}
 	if o.SignInURL != nil {
 		return &Sessions{o: o, secure: strings.HasPrefix(pub, "https://")}, nil

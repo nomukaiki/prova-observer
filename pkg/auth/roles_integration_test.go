@@ -107,6 +107,9 @@ type deployment struct {
 	org uuid.UUID
 	mux *http.ServeMux
 	log bytes.Buffer
+	s   *auth.Sessions
+	// cookies of the last sign-in
+	cookies []*http.Cookie
 }
 
 func deploy(t *testing.T, claim, source, roleMap string, change ...func(*auth.SessionsOptions)) *deployment {
@@ -115,7 +118,7 @@ func deploy(t *testing.T, claim, source, roleMap string, change ...func(*auth.Se
 	if _, err := d.st.PG.Exec(context.Background(), `INSERT INTO organizations (id, name, slug) VALUES ($1, 'Team', $2)`, d.org, slug()); err != nil {
 		t.Fatal(err)
 	}
-	roles, err := auth.ParseRoles(claim, source, roleMap)
+	roles, err := auth.ParseRoles(claim, source, roleMap, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,6 +132,7 @@ func deploy(t *testing.T, claim, source, roleMap string, change ...func(*auth.Se
 		t.Fatal(err)
 	}
 	s.RegisterRoutes(d.mux)
+	d.s = s
 	return d
 }
 
@@ -151,6 +155,7 @@ func (d *deployment) signIn(t *testing.T, sub string, more map[string]any) (int,
 	}
 	w = httptest.NewRecorder()
 	d.mux.ServeHTTP(w, r)
+	d.cookies = w.Result().Cookies()
 	return w.Code, w.Body.String()
 }
 
@@ -317,6 +322,86 @@ func TestRolesFollowTheProvider(t *testing.T) {
 	}
 }
 
+// TestRolesMaxAge: people whose roles were not confirmed for too long are paused with their
+// credentials, nothing is revoked, and signing in ends the pause (ADR 0053).
+func TestRolesMaxAge(t *testing.T) {
+	ctx := context.Background()
+	d := deploy(t, "/groups", "", teamMap, func(o *auth.SessionsOptions) { o.Roles.MaxAge = time.Hour })
+	if code, body := d.signIn(t, "ana", groups("users")); code != http.StatusFound {
+		t.Fatalf("sign-in: %d %s", code, body)
+	}
+	ana, _, _ := d.member(t, "ana")
+	cookies := d.cookies
+
+	token := func(sponsor uuid.UUID) string {
+		tok := mustToken(t, tokens.Agent)
+		if _, err := d.st.CreateTokenAgent(ctx, d.org, sponsor, "Claude", tok.PublicID, tok.SecretHash, nil); err != nil {
+			t.Fatal(err)
+		}
+		return tok.String()
+	}
+	apiTok := mustToken(t, tokens.API)
+	if _, err := d.st.CreateAPIToken(ctx, store.APIToken{OrgID: d.org, Name: "script", PublicID: apiTok.PublicID, SecretHash: apiTok.SecretHash,
+		Scopes: auth.AgentScopes, ExpiresAt: time.Now().Add(time.Hour)}, ana); err != nil {
+		t.Fatal(err)
+	}
+	a := &auth.Authenticator{Store: d.st, OrgID: func(*http.Request) (uuid.UUID, error) { return d.org, nil }, Sessions: d.s, AdminToken: "operator-token"}
+	who := func(bearer string) bool {
+		t.Helper()
+		r := httptest.NewRequest("GET", "https://prova.test/api", nil)
+		if bearer == "" {
+			for _, c := range cookies {
+				r.AddCookie(c)
+			}
+		} else {
+			r.Header.Set("Authorization", "Bearer "+bearer)
+		}
+		p, err := a.Authenticate(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p != nil
+	}
+	mine := map[string]string{"session": "", "MCP client": token(ana), "API token": apiTok.String()}
+	others := map[string]string{"operator": "operator-token", "client without a person": token(uuid.Nil)}
+	check := func(when string, want bool) {
+		t.Helper()
+		for name, tok := range mine {
+			if who(tok) != want {
+				t.Errorf("%s: %s works: %v", when, name, !want)
+			}
+		}
+		for name, tok := range others {
+			if !who(tok) {
+				t.Errorf("%s: %s stopped working", when, name)
+			}
+		}
+		ms, err := d.st.ListMembers(ctx, d.org)
+		if err != nil || len(ms) != 1 || ms[0].Paused == want {
+			t.Errorf("%s: members %+v %v", when, ms, err)
+		}
+	}
+	confirmed := func(sql string) {
+		t.Helper()
+		if _, err := d.st.PG.Exec(ctx, `UPDATE memberships SET roles_confirmed_at = `+sql+` WHERE org_id = $1`, d.org); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("just signed in", true)
+	confirmed("now() - interval '59 minutes'")
+	check("before the limit", true)
+	confirmed("now() - interval '61 minutes'")
+	check("after the limit", false)
+	if code, _ := d.signIn(t, "ana", groups("users")); code != http.StatusFound {
+		t.Fatal("a paused person cannot sign in")
+	}
+	check("signed in again", true) // with the same old cookie and tokens
+	confirmed("NULL")
+	check("never confirmed", false)
+	d.st.RolesMaxAge = 0
+	check("no limit", true)
+}
+
 func mustToken(t *testing.T, kind string) tokens.Token {
 	t.Helper()
 	tok, err := tokens.New(kind)
@@ -450,7 +535,7 @@ func TestUserInfoChecks(t *testing.T) {
 
 // TestRolesNeedSignInHere: a distribution that signs people in elsewhere cannot set Roles.
 func TestRolesNeedSignInHere(t *testing.T) {
-	roles, err := auth.ParseRoles("/groups", "", teamMap)
+	roles, err := auth.ParseRoles("/groups", "", teamMap, "")
 	if err != nil {
 		t.Fatal(err)
 	}

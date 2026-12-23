@@ -164,9 +164,21 @@ func (s *Server) ListAgents(ctx context.Context, _ *connect.Request[provav1.List
 	if err != nil {
 		return nil, storeErr(err, "agents")
 	}
+	paused := map[uuid.UUID]bool{}
+	if s.st.RolesMaxAge > 0 {
+		members, err := s.st.ListMembers(ctx, p.OrgID)
+		if err != nil {
+			return nil, storeErr(err, "members")
+		}
+		for _, m := range members {
+			paused[m.UserID] = m.Paused
+		}
+	}
 	out := &provav1.ListAgentsResponse{}
 	for _, a := range agents {
-		out.Agents = append(out.Agents, toAgent(p, a))
+		x := toAgent(p, a)
+		x.Paused = a.RevokedAt == nil && paused[a.SponsorUserID]
+		out.Agents = append(out.Agents, x)
 	}
 	return connect.NewResponse(out), nil
 }

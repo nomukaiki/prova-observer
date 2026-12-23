@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/google/uuid"
@@ -44,14 +45,21 @@ type RolesOptions struct {
 	// Source is RolesFromIDToken (default), RolesFromUserInfo or RolesFromAccessToken.
 	Source string
 	Map    []RoleGrant
+	// MaxAge pauses people, with their MCP clients and API tokens, once the provider has not
+	// confirmed their roles for this long (ADR 0053). 0 never does.
+	MaxAge time.Duration
 }
 
-// ParseRoles reads PROVA_OIDC_ROLES_CLAIM, PROVA_OIDC_ROLES_SOURCE and PROVA_OIDC_ROLE_MAP.
-// It returns nil when none is set.
-func ParseRoles(claim, source, roleMap string) (*RolesOptions, error) {
+// minRolesMaxAge keeps a mistyped PROVA_OIDC_ROLES_MAX_AGE from signing everyone out all the
+// time.
+const minRolesMaxAge = 5 * time.Minute
+
+// ParseRoles reads PROVA_OIDC_ROLES_CLAIM, PROVA_OIDC_ROLES_SOURCE, PROVA_OIDC_ROLE_MAP and
+// PROVA_OIDC_ROLES_MAX_AGE. It returns nil when none is set.
+func ParseRoles(claim, source, roleMap, maxAge string) (*RolesOptions, error) {
 	if claim == "" {
-		if source != "" || roleMap != "" {
-			return nil, errors.New("PROVA_OIDC_ROLES_SOURCE and PROVA_OIDC_ROLE_MAP need PROVA_OIDC_ROLES_CLAIM")
+		if source != "" || roleMap != "" || maxAge != "" {
+			return nil, errors.New("PROVA_OIDC_ROLES_SOURCE, PROVA_OIDC_ROLE_MAP and PROVA_OIDC_ROLES_MAX_AGE need PROVA_OIDC_ROLES_CLAIM")
 		}
 		return nil, nil
 	}
@@ -66,6 +74,12 @@ func ParseRoles(claim, source, roleMap string) (*RolesOptions, error) {
 	}
 	if _, err := d.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("PROVA_OIDC_ROLE_MAP has text after the JSON list")
+	}
+	if maxAge != "" {
+		var err error
+		if o.MaxAge, err = time.ParseDuration(maxAge); err != nil || o.MaxAge < minRolesMaxAge {
+			return nil, fmt.Errorf("PROVA_OIDC_ROLES_MAX_AGE must be a duration of at least 5m, such as 12h, not %q", maxAge)
+		}
 	}
 	if err := o.check(); err != nil {
 		return nil, err

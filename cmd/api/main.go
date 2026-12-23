@@ -11,7 +11,7 @@
 //	PROVA_SIGNING_KEY         32+ random bytes (hex or text) signing evidence links
 //	PROVA_ADMIN_TOKEN         operator bearer token
 //	PROVA_OIDC_*              browser sign-in (Google by default)
-//	PROVA_OIDC_ROLES_CLAIM, PROVA_OIDC_ROLES_SOURCE, PROVA_OIDC_ROLE_MAP, PROVA_OIDC_SCOPES
+//	PROVA_OIDC_ROLES_CLAIM, PROVA_OIDC_ROLES_SOURCE, PROVA_OIDC_ROLE_MAP, PROVA_OIDC_ROLES_MAX_AGE, PROVA_OIDC_SCOPES
 //	                          roles from the identity provider (docs/auth.md, ADR 0050)
 //	PROVA_MCP_CLIENT_SECRET   shared with the MCP server for token exchange
 //	PROVA_MCP_UPSTREAM        MCP server address (default http://localhost:8081)
@@ -97,7 +97,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	}
 
 	adminToken := os.Getenv("PROVA_ADMIN_TOKEN")
-	roles, err := auth.ParseRoles(os.Getenv("PROVA_OIDC_ROLES_CLAIM"), os.Getenv("PROVA_OIDC_ROLES_SOURCE"), os.Getenv("PROVA_OIDC_ROLE_MAP"))
+	roles, err := auth.ParseRoles(os.Getenv("PROVA_OIDC_ROLES_CLAIM"), os.Getenv("PROVA_OIDC_ROLES_SOURCE"), os.Getenv("PROVA_OIDC_ROLE_MAP"), os.Getenv("PROVA_OIDC_ROLES_MAX_AGE"))
 	if err != nil {
 		return fmt.Errorf("sign-in: %w", err)
 	}

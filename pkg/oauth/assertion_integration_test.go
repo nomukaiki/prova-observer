@@ -225,6 +225,12 @@ func TestClaudeAutoConnect(t *testing.T) {
 		refused(tc.name, tc.wantErr, code, body)
 	}
 
+	// Claude's word is not enough while the person is paused (ADR 0053).
+	data.RolesMaxAge = time.Hour
+	code, body = post(good(base("avery-"+run+"@example.com")), nil)
+	refused("paused", "access_denied", code, body)
+	data.RolesMaxAge = 0
+
 	// Once the admin removes the issuer, its assertions stop working.
 	if err := data.RemoveTrustedIssuer(ctx, org.ID, issuer); err != nil {
 		t.Fatal(err)
