@@ -2,8 +2,10 @@
 #   https://{$PROVA_DOMAIN}/*  -> api (UI, /api, uploads, downloads, OAuth, sign-in, /mcp,
 #                                /healthz with the deployed version)
 {
+	# No HTTP/3: in Safari a connection can stop delivering after videos are cancelled
+	# (it cancels each preview), and the images still loading then never arrive (ADR 0057).
 	servers {
-		protocols h1 h2 h3
+		protocols h1 h2
 	}
 }
 
@@ -14,6 +16,8 @@
 
 	header {
 		Strict-Transport-Security "max-age=31536000"
+		# Browsers remember HTTP/3 for 30 days; this tells them to forget it.
+		Alt-Svc "clear"
 		-Server
 	}
 
