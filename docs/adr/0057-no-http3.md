@@ -21,4 +21,5 @@ control window. We have not proven which side is at fault: Safari's HTTP/3 or th
 ## Consequences
 - Images, video ranges and live updates share one HTTP/2 connection. Lossy networks lose
   HTTP/3's small advantage.
-- Revisit when Caddy ships a newer quic-go, by opening several proofs with videos in Safari.
+- Caddy 2.11.9 already carries a much newer quic-go (0.63.0). Whether it cures the stall is not
+  known. To turn HTTP/3 back on, upgrade first and open several proofs with videos in Safari.
