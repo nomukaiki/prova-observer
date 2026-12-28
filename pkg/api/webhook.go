@@ -18,6 +18,10 @@ import (
 // checkDelay lets a burst of pushes settle before the proof check reads the pull request.
 const checkDelay = 15 * time.Second
 
+// lateEvent is the age from which a pull_request event may no longer say how the pull
+// request is now: GitHub sends events within seconds, and older ones were delivered again.
+const lateEvent = 2 * time.Minute
+
 type ghRepo = github.Repository
 
 type ghEvent struct {
@@ -47,8 +51,9 @@ type ghEvent struct {
 		Base struct {
 			Ref string `json:"ref"`
 		} `json:"base"`
-		MergedAt *time.Time `json:"merged_at"`
-		Draft    bool       `json:"draft"`
+		MergedAt  *time.Time `json:"merged_at"`
+		UpdatedAt time.Time  `json:"updated_at"`
+		Draft     bool       `json:"draft"`
 	} `json:"pull_request"`
 }
 
@@ -152,12 +157,19 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 				return err
 			}
 		}
+		// An event delivered again (ADR 0060) carries the pull request as it was then. Take
+		// from it only which pull request changed, and read the rest from GitHub.
+		late := !ev.PullRequest.UpdatedAt.IsZero() && time.Since(ev.PullRequest.UpdatedAt) > lateEvent
+		head := ev.PullRequest.Head.SHA
+		if late {
+			head = "" // the check looks up the current head
+		}
 		switch ev.Action {
 		case "opened", "reopened", "synchronize", "ready_for_review":
 			// Every pull request in an installed repository gets the proof check, with or
 			// without proofs: it is what reminds people about the ones without.
 			worker.EnqueueCheck(ctx, s.st, worker.CheckPayload{OrgID: org, InstallationID: ev.Installation.ID,
-				Repository: ev.Repository.FullName, Number: ev.PullRequest.Number, HeadSHA: ev.PullRequest.Head.SHA}, checkDelay)
+				Repository: ev.Repository.FullName, Number: ev.PullRequest.Number, HeadSHA: head}, checkDelay)
 		}
 		pr, err := s.st.GetPullRequest(ctx, org, owner, name, ev.PullRequest.Number)
 		if errors.Is(err, store.ErrNotFound) {
@@ -165,6 +177,15 @@ func (s *Server) handleEvent(r *http.Request, event string, ev *ghEvent) error {
 		}
 		if err != nil {
 			return err
+		}
+		if late {
+			if err := s.st.Enqueue(ctx, store.JobSyncPR, pr.ID.String(), map[string]string{"pull_request_id": pr.ID.String()}, 0); err != nil {
+				return err
+			}
+			if ev.Action == "synchronize" {
+				s.enqueueComment(ctx, pr.ID)
+			}
+			return nil
 		}
 		// closed (merged or not), converted_to_draft, ready_for_review and the rest all carry
 		// the current state, which moves the pull request's proofs between folders.

@@ -2,7 +2,8 @@
 // request metadata from GitHub (on link, and every RefreshInterval for pull requests that
 // are not merged or closed, in case a webhook was missed or the App is not installed), keeping the one Prova comment per pull request up to
 // date, sending Slack notifications about new proofs and applications, checking that pull requests which change UI paths have a proof, and removing
-// abandoned uploads, expired sessions and proofs that have been in the trash for 30 days.
+// abandoned uploads, expired sessions and proofs that have been in the trash for 30 days. It
+// also has GitHub send again the events this deployment could not receive (ADR 0060).
 package worker
 
 import (
@@ -57,6 +58,8 @@ type Options struct {
 type Worker struct {
 	o   Options
 	log *slog.Logger
+	// redelivered is when failed webhook deliveries were last looked for (ADR 0060).
+	redelivered time.Time
 }
 
 // New returns a Worker.
@@ -92,6 +95,8 @@ func (w *Worker) Run(ctx context.Context) error {
 	defer refresh.Stop()
 	usage := time.NewTicker(w.o.UsageInterval)
 	defer usage.Stop()
+	redeliver := time.NewTimer(redeliverAfterStart)
+	defer redeliver.Stop()
 	w.cleanup(ctx)
 	w.Refresh(ctx)
 	w.SnapshotUsage(ctx)
@@ -115,6 +120,9 @@ func (w *Worker) Run(ctx context.Context) error {
 			w.Refresh(ctx)
 		case <-usage.C:
 			w.SnapshotUsage(ctx)
+		case <-redeliver.C:
+			w.Redeliver(ctx)
+			redeliver.Reset(redeliverInterval)
 		}
 	}
 }

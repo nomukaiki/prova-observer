@@ -38,6 +38,13 @@ the App's *Advanced → Recent deliveries* to check (ADR 0048). Without the webh
 installations are never linked, so Prova posts no comments or review hand-offs and runs no
 proof check.
 
+### Missed events
+
+GitHub does not retry an event it could not deliver, for example while Prova restarts for an
+upgrade. A minute after it starts and then every 10 minutes, the worker asks GitHub which
+deliveries failed and has it send them again, up to three times each (ADR 0060). After a
+start it looks three days back.
+
 ### Optional: Install on GitHub returns to Prova
 
 By default *Install on GitHub* opens GitHub's install page in a new tab and the webhook
