@@ -90,17 +90,23 @@ func (a *App) jwt() (string, error) {
 }
 
 func (a *App) do(ctx context.Context, method, path, token string, body, out any) error {
+	_, err := a.send(ctx, method, path, token, body, out)
+	return err
+}
+
+// send is do that also returns the response's headers, for endpoints paged by cursor.
+func (a *App) send(ctx context.Context, method, path, token string, body, out any) (http.Header, error) {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		rd = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(a.APIURL, "/")+path, rd)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -112,17 +118,17 @@ func (a *App) do(ctx context.Context, method, path, token string, body, out any)
 	}
 	resp, err := a.HTTP.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return &APIError{Status: resp.StatusCode, Body: string(b)}
+		return nil, &APIError{Status: resp.StatusCode, Body: string(b)}
 	}
 	if out == nil {
-		return nil
+		return resp.Header, nil
 	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	return resp.Header, json.NewDecoder(resp.Body).Decode(out)
 }
 
 // APIError is a non-2xx GitHub response.

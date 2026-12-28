@@ -182,3 +182,84 @@ func TestWebhookWithBadSignatureIsNotRecorded(t *testing.T) {
 		t.Fatalf("last webhook = %v, %v; want none", last, err)
 	}
 }
+
+// TestLateWebhookDoesNotOverwritePullRequest: an event delivered again long after it
+// happened (ADR 0060) has the pull request read from GitHub instead of taking its old state.
+func TestLateWebhookDoesNotOverwritePullRequest(t *testing.T) {
+	inst := time.Now().UnixNano()%1e9 + 1
+	owner := "acme" + uuid.NewString()[:8]
+	e := setup(t, func(o *api.Options) { o.GitHub = newTestApp(t, "http://127.0.0.1:1") })
+	ctx := context.Background()
+	if err := e.st.SaveInstallation(ctx, e.orgA, inst, owner); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.SetRepositoryInstallation(ctx, e.orgA, owner, "shop", 700001, inst, "main"); err != nil {
+		t.Fatal(err)
+	}
+	repo, err := e.st.FindRepository(ctx, e.orgA, owner, "shop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prID, err := e.st.EnsurePullRequest(ctx, e.orgA, repo, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(action, state, sha string, merged bool, at time.Time) {
+		t.Helper()
+		pr := map[string]any{"number": 7, "title": "Shop", "state": state, "updated_at": at.UTC().Format(time.RFC3339), "head": map[string]string{"sha": sha}}
+		if merged {
+			pr["merged_at"] = at.UTC().Format(time.RFC3339)
+		}
+		body, _ := json.Marshal(map[string]any{"action": action, "installation": map[string]any{"id": inst},
+			"repository": map[string]any{"id": 700001, "full_name": owner + "/shop", "default_branch": "main"}, "pull_request": pr})
+		m := hmac.New(sha256.New, []byte("hook-secret"))
+		m.Write(body)
+		req, _ := http.NewRequest(http.MethodPost, e.srv.URL+"/github/webhook", bytes.NewReader(body))
+		req.Header.Set("X-GitHub-Event", "pull_request")
+		req.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(m.Sum(nil)))
+		res, err := e.http("a.test", "").Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusNoContent {
+			t.Fatalf("webhook = %d", res.StatusCode)
+		}
+	}
+	jobs := func(kind, key string) (n int, payload string) {
+		t.Helper()
+		if err := e.st.PG.QueryRow(ctx, `SELECT count(*), COALESCE(max(payload::text), '') FROM jobs WHERE kind = $1 AND key = $2`, kind, key).Scan(&n, &payload); err != nil {
+			t.Fatal(err)
+		}
+		return n, payload
+	}
+	state := func() string {
+		t.Helper()
+		pr, err := e.st.GetPullRequest(ctx, e.orgA, owner, "shop", 7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pr.State + " " + pr.HeadSHA
+	}
+
+	send("closed", "closed", "new", true, time.Now())
+	if got := state(); got != "merged new" {
+		t.Fatalf("after merge: %s", got)
+	}
+	if n, _ := jobs(store.JobSyncPR, prID.String()); n != 0 {
+		t.Fatal("a current event asked GitHub for the pull request")
+	}
+
+	// The push from before the merge arrives now.
+	send("synchronize", "open", "old", false, time.Now().Add(-time.Hour))
+	if got := state(); got != "merged new" {
+		t.Fatalf("after the late push: %s, want it unchanged", got)
+	}
+	if n, _ := jobs(store.JobSyncPR, prID.String()); n != 1 {
+		t.Fatalf("%d syncs queued, want 1", n)
+	}
+	n, payload := jobs(store.JobPRCheck, owner+"/shop#7")
+	if n != 1 || strings.Contains(payload, `"old"`) {
+		t.Fatalf("proof check = %d %s; want one that looks up the head", n, payload)
+	}
+}
