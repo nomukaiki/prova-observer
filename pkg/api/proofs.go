@@ -209,6 +209,9 @@ func (s *Server) getProof(ctx context.Context, id uuid.UUID) (*provav1.Proof, er
 		return nil, err
 	}
 	setReviewers(out, rv, me(p))
+	if err := s.setRegression(ctx, out, pr); err != nil {
+		return nil, storeErr(err, "regression checks")
+	}
 	return out, nil
 }
 
@@ -436,7 +439,7 @@ func (s *Server) SetProofStatus(ctx context.Context, req *connect.Request[provav
 	if pr.Status == "draft" && status != "draft" {
 		s.announceRequest(ctx, pr, out)
 	}
-	return connect.NewResponse(&provav1.SetProofStatusResponse{Proof: out, Warnings: statusWarnings(status, out)}), nil
+	return connect.NewResponse(&provav1.SetProofStatusResponse{Proof: out, Warnings: append(statusWarnings(status, out), regressionWarnings(status, out)...)}), nil
 }
 
 // statusWarnings tells the agent what a reviewer will miss. They never block the call.

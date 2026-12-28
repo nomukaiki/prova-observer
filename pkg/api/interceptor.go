@@ -35,6 +35,8 @@ var procedureScopes = map[string]string{
 	"SetProofsViewed": auth.ScopeProofsRead,
 	"ListComments":    auth.ScopeProofsRead,
 	"ListReviewers":   auth.ScopeProofsRead,
+	// Agents read them before they build (ADR 0058).
+	"ListRegressionChecks": auth.ScopeProofsRead,
 
 	"CreateProof":       auth.ScopeProofsWrite,
 	"UpdateProof":       auth.ScopeProofsWrite,
@@ -50,6 +52,9 @@ var procedureScopes = map[string]string{
 	// Agents ask people to review; only people take someone off (people.go, ADR 0056).
 	"RequestReview": auth.ScopeProofsWrite,
 	"PostHandoff":   auth.ScopeProofsWrite,
+	// Builders record results; only people choose the checks (regression.go, ADR 0058).
+	"RecordRegressionResults": auth.ScopeProofsWrite,
+	"SetRegressionCheck":      auth.ScopeProofsWrite,
 	// Review comments (ADR 0023): anyone who can read the proof, agents included.
 	"AddComment":     auth.ScopeProofsWrite,
 	"ResolveComment": auth.ScopeProofsWrite,
@@ -152,6 +157,7 @@ var permissionOf = map[string]auth.Permission{
 	"ListReviewLanes":          auth.PermRead,
 	"GetReviewLane":            auth.PermRead,
 	"ListReviewers":            auth.PermRead,
+	"ListRegressionChecks":     auth.PermRead,
 	// The team's settings are readable; changing them needs more.
 	"ListMembers":        auth.PermRead,
 	"ListAgents":         auth.PermRead,
@@ -182,20 +188,23 @@ var permissionOf = map[string]auth.Permission{
 	"CloseProof":    auth.PermReview,
 	"PostHandoff":   auth.PermReview,
 	"RequestReview": auth.PermReview,
+	// Choosing what later changes are checked against is part of reviewing.
+	"SetRegressionCheck": auth.PermReview,
 
-	"CreateProof":       auth.PermPublish,
-	"UpdateProof":       auth.PermPublish,
-	"SetProofStatus":    auth.PermPublish,
-	"DeleteProof":       auth.PermPublish,
-	"RestoreProof":      auth.PermPublish,
-	"MoveProofs":        auth.PermPublish,
-	"LinkPullRequest":   auth.PermPublish,
-	"UnlinkPullRequest": auth.PermPublish,
-	"AddEvidence":       auth.PermPublish,
-	"CreateUpload":      auth.PermPublish,
-	"SetVideoMarkers":   auth.PermPublish,
-	"DeleteEvidence":    auth.PermPublish,
-	"ConnectRepository": auth.PermPublish,
+	"CreateProof":             auth.PermPublish,
+	"UpdateProof":             auth.PermPublish,
+	"SetProofStatus":          auth.PermPublish,
+	"DeleteProof":             auth.PermPublish,
+	"RestoreProof":            auth.PermPublish,
+	"MoveProofs":              auth.PermPublish,
+	"LinkPullRequest":         auth.PermPublish,
+	"UnlinkPullRequest":       auth.PermPublish,
+	"AddEvidence":             auth.PermPublish,
+	"CreateUpload":            auth.PermPublish,
+	"SetVideoMarkers":         auth.PermPublish,
+	"DeleteEvidence":          auth.PermPublish,
+	"RecordRegressionResults": auth.PermPublish,
+	"ConnectRepository":       auth.PermPublish,
 
 	"CreateApplication":        auth.PermApps,
 	"UpdateApplication":        auth.PermApps,
@@ -277,19 +286,20 @@ func needPermission(p *auth.Principal, perm auth.Permission) error {
 // builders create and change proofs and evidence, reviewers review. Methods not listed
 // need no role (reading, comments). People, CI and API tokens have no roles.
 var roleOfMethod = map[string]string{
-	"CreateProof":       auth.RoleBuilder,
-	"UpdateProof":       auth.RoleBuilder,
-	"SetProofStatus":    auth.RoleBuilder,
-	"DeleteProof":       auth.RoleBuilder,
-	"RestoreProof":      auth.RoleBuilder,
-	"MoveProofs":        auth.RoleBuilder,
-	"LinkPullRequest":   auth.RoleBuilder,
-	"UnlinkPullRequest": auth.RoleBuilder,
-	"ConnectRepository": auth.RoleBuilder,
-	"AddEvidence":       auth.RoleBuilder,
-	"CreateUpload":      auth.RoleBuilder,
-	"SetVideoMarkers":   auth.RoleBuilder,
-	"DeleteEvidence":    auth.RoleBuilder,
+	"CreateProof":             auth.RoleBuilder,
+	"UpdateProof":             auth.RoleBuilder,
+	"SetProofStatus":          auth.RoleBuilder,
+	"DeleteProof":             auth.RoleBuilder,
+	"RestoreProof":            auth.RoleBuilder,
+	"MoveProofs":              auth.RoleBuilder,
+	"LinkPullRequest":         auth.RoleBuilder,
+	"UnlinkPullRequest":       auth.RoleBuilder,
+	"ConnectRepository":       auth.RoleBuilder,
+	"AddEvidence":             auth.RoleBuilder,
+	"CreateUpload":            auth.RoleBuilder,
+	"SetVideoMarkers":         auth.RoleBuilder,
+	"DeleteEvidence":          auth.RoleBuilder,
+	"RecordRegressionResults": auth.RoleBuilder,
 
 	"ReviewProof": auth.RoleReviewer,
 }

@@ -74,6 +74,15 @@ const (
 	// ProofServicePostHandoffProcedure is the fully-qualified name of the ProofService's PostHandoff
 	// RPC.
 	ProofServicePostHandoffProcedure = "/prova.v1.ProofService/PostHandoff"
+	// ProofServiceListRegressionChecksProcedure is the fully-qualified name of the ProofService's
+	// ListRegressionChecks RPC.
+	ProofServiceListRegressionChecksProcedure = "/prova.v1.ProofService/ListRegressionChecks"
+	// ProofServiceRecordRegressionResultsProcedure is the fully-qualified name of the ProofService's
+	// RecordRegressionResults RPC.
+	ProofServiceRecordRegressionResultsProcedure = "/prova.v1.ProofService/RecordRegressionResults"
+	// ProofServiceSetRegressionCheckProcedure is the fully-qualified name of the ProofService's
+	// SetRegressionCheck RPC.
+	ProofServiceSetRegressionCheckProcedure = "/prova.v1.ProofService/SetRegressionCheck"
 )
 
 // ProofServiceClient is a client for the prova.v1.ProofService service.
@@ -126,6 +135,14 @@ type ProofServiceClient interface {
 	// (approved, changes requested or rejected); needs the GitHub App on the repository.
 	// People only.
 	PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error)
+	// Lists an application's regression checks: the approved scenarios later changes must not
+	// break (ADR 0058), latest approval first, with their steps and screenshots.
+	ListRegressionChecks(context.Context, *connect.Request[v1.ListRegressionChecksRequest]) (*connect.Response[v1.ListRegressionChecksResponse], error)
+	// Records what happened to regression checks when they were gone through again for a proof
+	// that is not reviewed yet. Results for checks the request does not name stay as they are.
+	RecordRegressionResults(context.Context, *connect.Request[v1.RecordRegressionResultsRequest]) (*connect.Response[v1.RecordRegressionResultsResponse], error)
+	// Stops using an approved proof as a regression check, or uses it again. People only.
+	SetRegressionCheck(context.Context, *connect.Request[v1.SetRegressionCheckRequest]) (*connect.Response[v1.SetRegressionCheckResponse], error)
 }
 
 // NewProofServiceClient constructs a client for the prova.v1.ProofService service. By default, it
@@ -229,26 +246,47 @@ func NewProofServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(proofServiceMethods.ByName("PostHandoff")),
 			connect.WithClientOptions(opts...),
 		),
+		listRegressionChecks: connect.NewClient[v1.ListRegressionChecksRequest, v1.ListRegressionChecksResponse](
+			httpClient,
+			baseURL+ProofServiceListRegressionChecksProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("ListRegressionChecks")),
+			connect.WithClientOptions(opts...),
+		),
+		recordRegressionResults: connect.NewClient[v1.RecordRegressionResultsRequest, v1.RecordRegressionResultsResponse](
+			httpClient,
+			baseURL+ProofServiceRecordRegressionResultsProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("RecordRegressionResults")),
+			connect.WithClientOptions(opts...),
+		),
+		setRegressionCheck: connect.NewClient[v1.SetRegressionCheckRequest, v1.SetRegressionCheckResponse](
+			httpClient,
+			baseURL+ProofServiceSetRegressionCheckProcedure,
+			connect.WithSchema(proofServiceMethods.ByName("SetRegressionCheck")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // proofServiceClient implements ProofServiceClient.
 type proofServiceClient struct {
-	createProof     *connect.Client[v1.CreateProofRequest, v1.CreateProofResponse]
-	updateProof     *connect.Client[v1.UpdateProofRequest, v1.UpdateProofResponse]
-	setProofStatus  *connect.Client[v1.SetProofStatusRequest, v1.SetProofStatusResponse]
-	getProof        *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
-	listProofs      *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
-	deleteProof     *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
-	restoreProof    *connect.Client[v1.RestoreProofRequest, v1.RestoreProofResponse]
-	getDeletedProof *connect.Client[v1.GetDeletedProofRequest, v1.GetDeletedProofResponse]
-	moveProofs      *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
-	listApps        *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
-	setProofsViewed *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
-	reviewProof     *connect.Client[v1.ReviewProofRequest, v1.ReviewProofResponse]
-	requestReview   *connect.Client[v1.RequestReviewRequest, v1.RequestReviewResponse]
-	closeProof      *connect.Client[v1.CloseProofRequest, v1.CloseProofResponse]
-	postHandoff     *connect.Client[v1.PostHandoffRequest, v1.PostHandoffResponse]
+	createProof             *connect.Client[v1.CreateProofRequest, v1.CreateProofResponse]
+	updateProof             *connect.Client[v1.UpdateProofRequest, v1.UpdateProofResponse]
+	setProofStatus          *connect.Client[v1.SetProofStatusRequest, v1.SetProofStatusResponse]
+	getProof                *connect.Client[v1.GetProofRequest, v1.GetProofResponse]
+	listProofs              *connect.Client[v1.ListProofsRequest, v1.ListProofsResponse]
+	deleteProof             *connect.Client[v1.DeleteProofRequest, v1.DeleteProofResponse]
+	restoreProof            *connect.Client[v1.RestoreProofRequest, v1.RestoreProofResponse]
+	getDeletedProof         *connect.Client[v1.GetDeletedProofRequest, v1.GetDeletedProofResponse]
+	moveProofs              *connect.Client[v1.MoveProofsRequest, v1.MoveProofsResponse]
+	listApps                *connect.Client[v1.ListAppsRequest, v1.ListAppsResponse]
+	setProofsViewed         *connect.Client[v1.SetProofsViewedRequest, v1.SetProofsViewedResponse]
+	reviewProof             *connect.Client[v1.ReviewProofRequest, v1.ReviewProofResponse]
+	requestReview           *connect.Client[v1.RequestReviewRequest, v1.RequestReviewResponse]
+	closeProof              *connect.Client[v1.CloseProofRequest, v1.CloseProofResponse]
+	postHandoff             *connect.Client[v1.PostHandoffRequest, v1.PostHandoffResponse]
+	listRegressionChecks    *connect.Client[v1.ListRegressionChecksRequest, v1.ListRegressionChecksResponse]
+	recordRegressionResults *connect.Client[v1.RecordRegressionResultsRequest, v1.RecordRegressionResultsResponse]
+	setRegressionCheck      *connect.Client[v1.SetRegressionCheckRequest, v1.SetRegressionCheckResponse]
 }
 
 // CreateProof calls prova.v1.ProofService.CreateProof.
@@ -326,6 +364,21 @@ func (c *proofServiceClient) PostHandoff(ctx context.Context, req *connect.Reque
 	return c.postHandoff.CallUnary(ctx, req)
 }
 
+// ListRegressionChecks calls prova.v1.ProofService.ListRegressionChecks.
+func (c *proofServiceClient) ListRegressionChecks(ctx context.Context, req *connect.Request[v1.ListRegressionChecksRequest]) (*connect.Response[v1.ListRegressionChecksResponse], error) {
+	return c.listRegressionChecks.CallUnary(ctx, req)
+}
+
+// RecordRegressionResults calls prova.v1.ProofService.RecordRegressionResults.
+func (c *proofServiceClient) RecordRegressionResults(ctx context.Context, req *connect.Request[v1.RecordRegressionResultsRequest]) (*connect.Response[v1.RecordRegressionResultsResponse], error) {
+	return c.recordRegressionResults.CallUnary(ctx, req)
+}
+
+// SetRegressionCheck calls prova.v1.ProofService.SetRegressionCheck.
+func (c *proofServiceClient) SetRegressionCheck(ctx context.Context, req *connect.Request[v1.SetRegressionCheckRequest]) (*connect.Response[v1.SetRegressionCheckResponse], error) {
+	return c.setRegressionCheck.CallUnary(ctx, req)
+}
+
 // ProofServiceHandler is an implementation of the prova.v1.ProofService service.
 type ProofServiceHandler interface {
 	// Creates a proof (status draft unless given) and optionally links it to pull requests.
@@ -376,6 +429,14 @@ type ProofServiceHandler interface {
 	// (approved, changes requested or rejected); needs the GitHub App on the repository.
 	// People only.
 	PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error)
+	// Lists an application's regression checks: the approved scenarios later changes must not
+	// break (ADR 0058), latest approval first, with their steps and screenshots.
+	ListRegressionChecks(context.Context, *connect.Request[v1.ListRegressionChecksRequest]) (*connect.Response[v1.ListRegressionChecksResponse], error)
+	// Records what happened to regression checks when they were gone through again for a proof
+	// that is not reviewed yet. Results for checks the request does not name stay as they are.
+	RecordRegressionResults(context.Context, *connect.Request[v1.RecordRegressionResultsRequest]) (*connect.Response[v1.RecordRegressionResultsResponse], error)
+	// Stops using an approved proof as a regression check, or uses it again. People only.
+	SetRegressionCheck(context.Context, *connect.Request[v1.SetRegressionCheckRequest]) (*connect.Response[v1.SetRegressionCheckResponse], error)
 }
 
 // NewProofServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -475,6 +536,24 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(proofServiceMethods.ByName("PostHandoff")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proofServiceListRegressionChecksHandler := connect.NewUnaryHandler(
+		ProofServiceListRegressionChecksProcedure,
+		svc.ListRegressionChecks,
+		connect.WithSchema(proofServiceMethods.ByName("ListRegressionChecks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	proofServiceRecordRegressionResultsHandler := connect.NewUnaryHandler(
+		ProofServiceRecordRegressionResultsProcedure,
+		svc.RecordRegressionResults,
+		connect.WithSchema(proofServiceMethods.ByName("RecordRegressionResults")),
+		connect.WithHandlerOptions(opts...),
+	)
+	proofServiceSetRegressionCheckHandler := connect.NewUnaryHandler(
+		ProofServiceSetRegressionCheckProcedure,
+		svc.SetRegressionCheck,
+		connect.WithSchema(proofServiceMethods.ByName("SetRegressionCheck")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/prova.v1.ProofService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProofServiceCreateProofProcedure:
@@ -507,6 +586,12 @@ func NewProofServiceHandler(svc ProofServiceHandler, opts ...connect.HandlerOpti
 			proofServiceCloseProofHandler.ServeHTTP(w, r)
 		case ProofServicePostHandoffProcedure:
 			proofServicePostHandoffHandler.ServeHTTP(w, r)
+		case ProofServiceListRegressionChecksProcedure:
+			proofServiceListRegressionChecksHandler.ServeHTTP(w, r)
+		case ProofServiceRecordRegressionResultsProcedure:
+			proofServiceRecordRegressionResultsHandler.ServeHTTP(w, r)
+		case ProofServiceSetRegressionCheckProcedure:
+			proofServiceSetRegressionCheckHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -574,4 +659,16 @@ func (UnimplementedProofServiceHandler) CloseProof(context.Context, *connect.Req
 
 func (UnimplementedProofServiceHandler) PostHandoff(context.Context, *connect.Request[v1.PostHandoffRequest]) (*connect.Response[v1.PostHandoffResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.PostHandoff is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) ListRegressionChecks(context.Context, *connect.Request[v1.ListRegressionChecksRequest]) (*connect.Response[v1.ListRegressionChecksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.ListRegressionChecks is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) RecordRegressionResults(context.Context, *connect.Request[v1.RecordRegressionResultsRequest]) (*connect.Response[v1.RecordRegressionResultsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.RecordRegressionResults is not implemented"))
+}
+
+func (UnimplementedProofServiceHandler) SetRegressionCheck(context.Context, *connect.Request[v1.SetRegressionCheckRequest]) (*connect.Response[v1.SetRegressionCheckResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.ProofService.SetRegressionCheck is not implemented"))
 }

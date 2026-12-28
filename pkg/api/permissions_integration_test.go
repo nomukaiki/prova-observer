@@ -40,6 +40,7 @@ var lowestRole = map[string]string{
 	"SetAgentRoles": store.TeamViewer, "CreateApiToken": store.TeamViewer, "RevokeApiToken": store.TeamViewer,
 
 	"ReviewProof": store.TeamReviewer, "CloseProof": store.TeamReviewer, "PostHandoff": store.TeamReviewer, "RequestReview": store.TeamReviewer,
+	"SetRegressionCheck": store.TeamReviewer, "RecordRegressionResults": store.RoleMember, "ListRegressionChecks": store.TeamViewer,
 
 	"CreateProof": store.RoleMember, "UpdateProof": store.RoleMember, "SetProofStatus": store.RoleMember, "DeleteProof": store.RoleMember,
 	"RestoreProof": store.RoleMember, "MoveProofs": store.RoleMember, "LinkPullRequest": store.RoleMember, "UnlinkPullRequest": store.RoleMember,

@@ -167,6 +167,28 @@ If your client can subscribe to MCP events and the Prova server offers them, sub
 `comment.created` to answer reviewers. An event only says what happened: read the proof with
 `get_proof` and the comments with `list_comments` before you act.
 
+## Regression checks
+
+An approved proof is what later changes must not break. Once its pull request is merged (or,
+without a repository, once it is approved), Prova lists it as a regression check of its
+application.
+
+1. Before you build, call `list_regression_checks` with the `repository` (or `app`). Read the
+   steps and expected results, and treat the scenarios your change could affect as acceptance
+   criteria. `view_evidence` shows an approved screenshot.
+2. After building, go through each of those again for real, and attach what you saw to the new
+   proof with `add_evidence`.
+3. Call `record_regression` on the new proof with one result per check: `holds`, `broken` or
+   `changed`, the `evidence_ids` that show it, and a `note` saying what is different for the
+   last two.
+   - `broken`: fix the code, go through it again and record it once more.
+   - `changed`: only when the user asked for the new behaviour. The old check is retired once
+     your proof is approved and merged.
+
+Record only what you ran. The reviewer sees each result next to the approved screenshots, and
+also the checks you left out. Results do not carry over to a proof that supersedes yours, so
+record them again there.
+
 ## People who review
 
 An application can have reviewers, who are asked on every proof. `waiting_for` on a proof names

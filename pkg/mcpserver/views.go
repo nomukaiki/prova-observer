@@ -93,6 +93,11 @@ type proofView struct {
 	Lanes []laneStateView `json:"lanes,omitempty"`
 	// Closed is set when a person closed the proof (separate from review).
 	Closed *closedView `json:"closed,omitempty"`
+	// Regression is what happened to the application's approved scenarios (ADR 0058).
+	Regression *regressionView `json:"regression,omitempty"`
+	// RegressionCheck is active when later changes are checked against this proof, or
+	// excluded when a person took it out.
+	RegressionCheck string `json:"regression_check,omitempty"`
 	// NextStep says what to do with a proof a person sent back that no proof replaces yet.
 	NextStep string `json:"next_step,omitempty"`
 }
@@ -237,6 +242,8 @@ func viewProof(p *provav1.Proof) proofView {
 		v.Lanes = append(v.Lanes, laneStateView{LaneID: l.GetLaneId(), Name: l.GetName(), Required: l.GetRequired(), State: l.GetState(),
 			AgentReview: viewReview(l.GetAgentReview()), PersonReview: viewReview(l.GetPersonReview()), OpenBlockers: int(l.GetOpenBlockerCount())})
 	}
+	v.Regression = viewRegression(p.GetRegression())
+	v.RegressionCheck = enumName(p.GetRegressionCheck().String(), "REGRESSION_CHECK_STATE_")
 	v.NextStep = sentBackNextStep(p)
 	return v
 }

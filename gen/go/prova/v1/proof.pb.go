@@ -24,6 +24,116 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// What happened to a regression check when it was gone through again.
+type RegressionResult int32
+
+const (
+	// In a request: removes the result.
+	RegressionResult_REGRESSION_RESULT_UNSPECIFIED RegressionResult = 0
+	// Same outcome as when it was approved.
+	RegressionResult_REGRESSION_RESULT_HOLDS RegressionResult = 1
+	// The change broke it.
+	RegressionResult_REGRESSION_RESULT_BROKEN RegressionResult = 2
+	// The change replaces that behaviour on purpose: once the proof is approved and shipped,
+	// the check is retired.
+	RegressionResult_REGRESSION_RESULT_CHANGED RegressionResult = 3
+)
+
+// Enum value maps for RegressionResult.
+var (
+	RegressionResult_name = map[int32]string{
+		0: "REGRESSION_RESULT_UNSPECIFIED",
+		1: "REGRESSION_RESULT_HOLDS",
+		2: "REGRESSION_RESULT_BROKEN",
+		3: "REGRESSION_RESULT_CHANGED",
+	}
+	RegressionResult_value = map[string]int32{
+		"REGRESSION_RESULT_UNSPECIFIED": 0,
+		"REGRESSION_RESULT_HOLDS":       1,
+		"REGRESSION_RESULT_BROKEN":      2,
+		"REGRESSION_RESULT_CHANGED":     3,
+	}
+)
+
+func (x RegressionResult) Enum() *RegressionResult {
+	p := new(RegressionResult)
+	*p = x
+	return p
+}
+
+func (x RegressionResult) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RegressionResult) Descriptor() protoreflect.EnumDescriptor {
+	return file_prova_v1_proof_proto_enumTypes[0].Descriptor()
+}
+
+func (RegressionResult) Type() protoreflect.EnumType {
+	return &file_prova_v1_proof_proto_enumTypes[0]
+}
+
+func (x RegressionResult) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RegressionResult.Descriptor instead.
+func (RegressionResult) EnumDescriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{0}
+}
+
+// Whether a proof is a regression check for later changes (ADR 0058).
+type RegressionCheckState int32
+
+const (
+	// Not one: not approved, not shipped yet, or replaced by later approved work.
+	RegressionCheckState_REGRESSION_CHECK_STATE_UNSPECIFIED RegressionCheckState = 0
+	RegressionCheckState_REGRESSION_CHECK_STATE_ACTIVE      RegressionCheckState = 1
+	// It would be one, but a person took it out.
+	RegressionCheckState_REGRESSION_CHECK_STATE_EXCLUDED RegressionCheckState = 2
+)
+
+// Enum value maps for RegressionCheckState.
+var (
+	RegressionCheckState_name = map[int32]string{
+		0: "REGRESSION_CHECK_STATE_UNSPECIFIED",
+		1: "REGRESSION_CHECK_STATE_ACTIVE",
+		2: "REGRESSION_CHECK_STATE_EXCLUDED",
+	}
+	RegressionCheckState_value = map[string]int32{
+		"REGRESSION_CHECK_STATE_UNSPECIFIED": 0,
+		"REGRESSION_CHECK_STATE_ACTIVE":      1,
+		"REGRESSION_CHECK_STATE_EXCLUDED":    2,
+	}
+)
+
+func (x RegressionCheckState) Enum() *RegressionCheckState {
+	p := new(RegressionCheckState)
+	*p = x
+	return p
+}
+
+func (x RegressionCheckState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RegressionCheckState) Descriptor() protoreflect.EnumDescriptor {
+	return file_prova_v1_proof_proto_enumTypes[1].Descriptor()
+}
+
+func (RegressionCheckState) Type() protoreflect.EnumType {
+	return &file_prova_v1_proof_proto_enumTypes[1]
+}
+
+func (x RegressionCheckState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RegressionCheckState.Descriptor instead.
+func (RegressionCheckState) EnumDescriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{1}
+}
+
 // A reviewer's verdict on a proof.
 type ReviewVerdict int32
 
@@ -65,11 +175,11 @@ func (x ReviewVerdict) String() string {
 }
 
 func (ReviewVerdict) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[0].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[2].Descriptor()
 }
 
 func (ReviewVerdict) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[0]
+	return &file_prova_v1_proof_proto_enumTypes[2]
 }
 
 func (x ReviewVerdict) Number() protoreflect.EnumNumber {
@@ -78,7 +188,7 @@ func (x ReviewVerdict) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReviewVerdict.Descriptor instead.
 func (ReviewVerdict) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{0}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{2}
 }
 
 // Which reviews ListProofs keeps.
@@ -123,11 +233,11 @@ func (x ReviewFilter) String() string {
 }
 
 func (ReviewFilter) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[1].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[3].Descriptor()
 }
 
 func (ReviewFilter) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[1]
+	return &file_prova_v1_proof_proto_enumTypes[3]
 }
 
 func (x ReviewFilter) Number() protoreflect.EnumNumber {
@@ -136,7 +246,7 @@ func (x ReviewFilter) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReviewFilter.Descriptor instead.
 func (ReviewFilter) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{1}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{3}
 }
 
 // Where a proof sits in the review workflow, from the state of its pull requests.
@@ -193,11 +303,11 @@ func (x ProofFolder) String() string {
 }
 
 func (ProofFolder) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[2].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[4].Descriptor()
 }
 
 func (ProofFolder) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[2]
+	return &file_prova_v1_proof_proto_enumTypes[4]
 }
 
 func (x ProofFolder) Number() protoreflect.EnumNumber {
@@ -206,7 +316,7 @@ func (x ProofFolder) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProofFolder.Descriptor instead.
 func (ProofFolder) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{2}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{4}
 }
 
 // Outcome of a proof or of one step.
@@ -249,11 +359,11 @@ func (x ProofStatus) String() string {
 }
 
 func (ProofStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[3].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[5].Descriptor()
 }
 
 func (ProofStatus) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[3]
+	return &file_prova_v1_proof_proto_enumTypes[5]
 }
 
 func (x ProofStatus) Number() protoreflect.EnumNumber {
@@ -262,7 +372,7 @@ func (x ProofStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProofStatus.Descriptor instead.
 func (ProofStatus) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{3}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{5}
 }
 
 // Where a proof ran.
@@ -305,11 +415,11 @@ func (x EnvironmentKind) String() string {
 }
 
 func (EnvironmentKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[4].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[6].Descriptor()
 }
 
 func (EnvironmentKind) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[4]
+	return &file_prova_v1_proof_proto_enumTypes[6]
 }
 
 func (x EnvironmentKind) Number() protoreflect.EnumNumber {
@@ -318,7 +428,7 @@ func (x EnvironmentKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EnvironmentKind.Descriptor instead.
 func (EnvironmentKind) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{4}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{6}
 }
 
 // Whether the evidence may contain real data.
@@ -357,11 +467,11 @@ func (x Sensitivity) String() string {
 }
 
 func (Sensitivity) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[5].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[7].Descriptor()
 }
 
 func (Sensitivity) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[5]
+	return &file_prova_v1_proof_proto_enumTypes[7]
 }
 
 func (x Sensitivity) Number() protoreflect.EnumNumber {
@@ -370,7 +480,7 @@ func (x Sensitivity) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Sensitivity.Descriptor instead.
 func (Sensitivity) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{5}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{7}
 }
 
 // Kind of principal that authored something.
@@ -413,11 +523,11 @@ func (x AuthorKind) String() string {
 }
 
 func (AuthorKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_prova_v1_proof_proto_enumTypes[6].Descriptor()
+	return file_prova_v1_proof_proto_enumTypes[8].Descriptor()
 }
 
 func (AuthorKind) Type() protoreflect.EnumType {
-	return &file_prova_v1_proof_proto_enumTypes[6]
+	return &file_prova_v1_proof_proto_enumTypes[8]
 }
 
 func (x AuthorKind) Number() protoreflect.EnumNumber {
@@ -426,7 +536,7 @@ func (x AuthorKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuthorKind.Descriptor instead.
 func (AuthorKind) EnumDescriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{6}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{8}
 }
 
 // Where a proof ran.
@@ -697,9 +807,14 @@ type Proof struct {
 	// whole proof (ADR 0056): people asked by name first. Empty when nobody was asked or voted.
 	Reviewers []*ProofReviewer `protobuf:"bytes,39,rep,name=reviewers,proto3" json:"reviewers,omitempty"`
 	// Whether the proof waits for the calling person's review.
-	WaitingForMe  bool `protobuf:"varint,40,opt,name=waiting_for_me,json=waitingForMe,proto3" json:"waiting_for_me,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	WaitingForMe bool `protobuf:"varint,40,opt,name=waiting_for_me,json=waitingForMe,proto3" json:"waiting_for_me,omitempty"`
+	// The regression checks gone through again for this proof, and those left out (ADR 0058);
+	// GetProof only.
+	Regression *ProofRegression `protobuf:"bytes,41,opt,name=regression,proto3" json:"regression,omitempty"`
+	// Whether later changes are checked against this proof; GetProof only.
+	RegressionCheck RegressionCheckState `protobuf:"varint,42,opt,name=regression_check,json=regressionCheck,proto3,enum=prova.v1.RegressionCheckState" json:"regression_check,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Proof) Reset() {
@@ -1012,6 +1127,156 @@ func (x *Proof) GetWaitingForMe() bool {
 	return false
 }
 
+func (x *Proof) GetRegression() *ProofRegression {
+	if x != nil {
+		return x.Regression
+	}
+	return nil
+}
+
+func (x *Proof) GetRegressionCheck() RegressionCheckState {
+	if x != nil {
+		return x.RegressionCheck
+	}
+	return RegressionCheckState_REGRESSION_CHECK_STATE_UNSPECIFIED
+}
+
+// How a proof's change fared against the approved scenarios of its application (ADR 0058).
+type ProofRegression struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Broken first, then changed on purpose, then those that hold.
+	Results []*RegressionCheckResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	// Checks that existed when the proof was created and have no result.
+	NotChecked    []*ProofRef `protobuf:"bytes,2,rep,name=not_checked,json=notChecked,proto3" json:"not_checked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProofRegression) Reset() {
+	*x = ProofRegression{}
+	mi := &file_prova_v1_proof_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProofRegression) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProofRegression) ProtoMessage() {}
+
+func (x *ProofRegression) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProofRegression.ProtoReflect.Descriptor instead.
+func (*ProofRegression) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ProofRegression) GetResults() []*RegressionCheckResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *ProofRegression) GetNotChecked() []*ProofRef {
+	if x != nil {
+		return x.NotChecked
+	}
+	return nil
+}
+
+// One regression check gone through again for a proof.
+type RegressionCheckResult struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The approved proof. When it is in the trash its folder says so.
+	Check  *ProofRef        `protobuf:"bytes,1,opt,name=check,proto3" json:"check,omitempty"`
+	Result RegressionResult `protobuf:"varint,2,opt,name=result,proto3,enum=prova.v1.RegressionResult" json:"result,omitempty"`
+	// What was seen; always set for broken and changed.
+	Note string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// Evidence of the new proof that shows it.
+	EvidenceIds []string `protobuf:"bytes,4,rep,name=evidence_ids,json=evidenceIds,proto3" json:"evidence_ids,omitempty"`
+	// Up to three screenshots of the approved proof, to compare with, each with a signed url.
+	ApprovedPreviews []*Evidence `protobuf:"bytes,5,rep,name=approved_previews,json=approvedPreviews,proto3" json:"approved_previews,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RegressionCheckResult) Reset() {
+	*x = RegressionCheckResult{}
+	mi := &file_prova_v1_proof_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegressionCheckResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegressionCheckResult) ProtoMessage() {}
+
+func (x *RegressionCheckResult) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegressionCheckResult.ProtoReflect.Descriptor instead.
+func (*RegressionCheckResult) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RegressionCheckResult) GetCheck() *ProofRef {
+	if x != nil {
+		return x.Check
+	}
+	return nil
+}
+
+func (x *RegressionCheckResult) GetResult() RegressionResult {
+	if x != nil {
+		return x.Result
+	}
+	return RegressionResult_REGRESSION_RESULT_UNSPECIFIED
+}
+
+func (x *RegressionCheckResult) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *RegressionCheckResult) GetEvidenceIds() []string {
+	if x != nil {
+		return x.EvidenceIds
+	}
+	return nil
+}
+
+func (x *RegressionCheckResult) GetApprovedPreviews() []*Evidence {
+	if x != nil {
+		return x.ApprovedPreviews
+	}
+	return nil
+}
+
 // Someone asked to review a proof, or who reviewed it without being asked (ADR 0056).
 type ProofReviewer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1038,7 +1303,7 @@ type ProofReviewer struct {
 
 func (x *ProofReviewer) Reset() {
 	*x = ProofReviewer{}
-	mi := &file_prova_v1_proof_proto_msgTypes[4]
+	mi := &file_prova_v1_proof_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1315,7 @@ func (x *ProofReviewer) String() string {
 func (*ProofReviewer) ProtoMessage() {}
 
 func (x *ProofReviewer) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[4]
+	mi := &file_prova_v1_proof_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1328,7 @@ func (x *ProofReviewer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofReviewer.ProtoReflect.Descriptor instead.
 func (*ProofReviewer) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{4}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ProofReviewer) GetReviewer() *Author {
@@ -1138,7 +1403,7 @@ type ProofLane struct {
 
 func (x *ProofLane) Reset() {
 	*x = ProofLane{}
-	mi := &file_prova_v1_proof_proto_msgTypes[5]
+	mi := &file_prova_v1_proof_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1150,7 +1415,7 @@ func (x *ProofLane) String() string {
 func (*ProofLane) ProtoMessage() {}
 
 func (x *ProofLane) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[5]
+	mi := &file_prova_v1_proof_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1163,7 +1428,7 @@ func (x *ProofLane) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofLane.ProtoReflect.Descriptor instead.
 func (*ProofLane) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{5}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ProofLane) GetLaneId() string {
@@ -1241,7 +1506,7 @@ type ProofHandoff struct {
 
 func (x *ProofHandoff) Reset() {
 	*x = ProofHandoff{}
-	mi := &file_prova_v1_proof_proto_msgTypes[6]
+	mi := &file_prova_v1_proof_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1253,7 +1518,7 @@ func (x *ProofHandoff) String() string {
 func (*ProofHandoff) ProtoMessage() {}
 
 func (x *ProofHandoff) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[6]
+	mi := &file_prova_v1_proof_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1266,7 +1531,7 @@ func (x *ProofHandoff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofHandoff.ProtoReflect.Descriptor instead.
 func (*ProofHandoff) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{6}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ProofHandoff) GetAvailable() bool {
@@ -1314,7 +1579,7 @@ type PostedHandoff struct {
 
 func (x *PostedHandoff) Reset() {
 	*x = PostedHandoff{}
-	mi := &file_prova_v1_proof_proto_msgTypes[7]
+	mi := &file_prova_v1_proof_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1326,7 +1591,7 @@ func (x *PostedHandoff) String() string {
 func (*PostedHandoff) ProtoMessage() {}
 
 func (x *PostedHandoff) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[7]
+	mi := &file_prova_v1_proof_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1339,7 +1604,7 @@ func (x *PostedHandoff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostedHandoff.ProtoReflect.Descriptor instead.
 func (*PostedHandoff) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{7}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PostedHandoff) GetRepository() string {
@@ -1401,7 +1666,7 @@ type DeletedProof struct {
 
 func (x *DeletedProof) Reset() {
 	*x = DeletedProof{}
-	mi := &file_prova_v1_proof_proto_msgTypes[8]
+	mi := &file_prova_v1_proof_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1413,7 +1678,7 @@ func (x *DeletedProof) String() string {
 func (*DeletedProof) ProtoMessage() {}
 
 func (x *DeletedProof) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[8]
+	mi := &file_prova_v1_proof_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1426,7 +1691,7 @@ func (x *DeletedProof) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletedProof.ProtoReflect.Descriptor instead.
 func (*DeletedProof) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{8}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeletedProof) GetId() string {
@@ -1506,7 +1771,7 @@ type ProofReview struct {
 
 func (x *ProofReview) Reset() {
 	*x = ProofReview{}
-	mi := &file_prova_v1_proof_proto_msgTypes[9]
+	mi := &file_prova_v1_proof_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1518,7 +1783,7 @@ func (x *ProofReview) String() string {
 func (*ProofReview) ProtoMessage() {}
 
 func (x *ProofReview) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[9]
+	mi := &file_prova_v1_proof_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1531,7 +1796,7 @@ func (x *ProofReview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofReview.ProtoReflect.Descriptor instead.
 func (*ProofReview) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{9}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ProofReview) GetVerdict() ReviewVerdict {
@@ -1580,7 +1845,7 @@ type ProofRef struct {
 
 func (x *ProofRef) Reset() {
 	*x = ProofRef{}
-	mi := &file_prova_v1_proof_proto_msgTypes[10]
+	mi := &file_prova_v1_proof_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1592,7 +1857,7 @@ func (x *ProofRef) String() string {
 func (*ProofRef) ProtoMessage() {}
 
 func (x *ProofRef) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[10]
+	mi := &file_prova_v1_proof_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1605,7 +1870,7 @@ func (x *ProofRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofRef.ProtoReflect.Descriptor instead.
 func (*ProofRef) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{10}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ProofRef) GetId() string {
@@ -1676,7 +1941,7 @@ type ProofLink struct {
 
 func (x *ProofLink) Reset() {
 	*x = ProofLink{}
-	mi := &file_prova_v1_proof_proto_msgTypes[11]
+	mi := &file_prova_v1_proof_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1688,7 +1953,7 @@ func (x *ProofLink) String() string {
 func (*ProofLink) ProtoMessage() {}
 
 func (x *ProofLink) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[11]
+	mi := &file_prova_v1_proof_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1701,7 +1966,7 @@ func (x *ProofLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofLink.ProtoReflect.Descriptor instead.
 func (*ProofLink) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{11}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ProofLink) GetRepository() string {
@@ -1777,7 +2042,7 @@ type CreateProofRequest struct {
 
 func (x *CreateProofRequest) Reset() {
 	*x = CreateProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[12]
+	mi := &file_prova_v1_proof_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1789,7 +2054,7 @@ func (x *CreateProofRequest) String() string {
 func (*CreateProofRequest) ProtoMessage() {}
 
 func (x *CreateProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[12]
+	mi := &file_prova_v1_proof_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1802,7 +2067,7 @@ func (x *CreateProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProofRequest.ProtoReflect.Descriptor instead.
 func (*CreateProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{12}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateProofRequest) GetTitle() string {
@@ -1913,7 +2178,7 @@ type CreateProofResponse struct {
 
 func (x *CreateProofResponse) Reset() {
 	*x = CreateProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[13]
+	mi := &file_prova_v1_proof_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1925,7 +2190,7 @@ func (x *CreateProofResponse) String() string {
 func (*CreateProofResponse) ProtoMessage() {}
 
 func (x *CreateProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[13]
+	mi := &file_prova_v1_proof_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1938,7 +2203,7 @@ func (x *CreateProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProofResponse.ProtoReflect.Descriptor instead.
 func (*CreateProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{13}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CreateProofResponse) GetProof() *Proof {
@@ -1970,7 +2235,7 @@ type UpdateProofRequest struct {
 
 func (x *UpdateProofRequest) Reset() {
 	*x = UpdateProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[14]
+	mi := &file_prova_v1_proof_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1982,7 +2247,7 @@ func (x *UpdateProofRequest) String() string {
 func (*UpdateProofRequest) ProtoMessage() {}
 
 func (x *UpdateProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[14]
+	mi := &file_prova_v1_proof_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1995,7 +2260,7 @@ func (x *UpdateProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProofRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{14}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateProofRequest) GetId() string {
@@ -2092,7 +2357,7 @@ type UpdateProofResponse struct {
 
 func (x *UpdateProofResponse) Reset() {
 	*x = UpdateProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[15]
+	mi := &file_prova_v1_proof_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2104,7 +2369,7 @@ func (x *UpdateProofResponse) String() string {
 func (*UpdateProofResponse) ProtoMessage() {}
 
 func (x *UpdateProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[15]
+	mi := &file_prova_v1_proof_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2117,7 +2382,7 @@ func (x *UpdateProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProofResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{15}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateProofResponse) GetProof() *Proof {
@@ -2139,7 +2404,7 @@ type SetProofStatusRequest struct {
 
 func (x *SetProofStatusRequest) Reset() {
 	*x = SetProofStatusRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[16]
+	mi := &file_prova_v1_proof_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2151,7 +2416,7 @@ func (x *SetProofStatusRequest) String() string {
 func (*SetProofStatusRequest) ProtoMessage() {}
 
 func (x *SetProofStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[16]
+	mi := &file_prova_v1_proof_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2164,7 +2429,7 @@ func (x *SetProofStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetProofStatusRequest.ProtoReflect.Descriptor instead.
 func (*SetProofStatusRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{16}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetProofStatusRequest) GetId() string {
@@ -2200,7 +2465,7 @@ type SetProofStatusResponse struct {
 
 func (x *SetProofStatusResponse) Reset() {
 	*x = SetProofStatusResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[17]
+	mi := &file_prova_v1_proof_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +2477,7 @@ func (x *SetProofStatusResponse) String() string {
 func (*SetProofStatusResponse) ProtoMessage() {}
 
 func (x *SetProofStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[17]
+	mi := &file_prova_v1_proof_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +2490,7 @@ func (x *SetProofStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetProofStatusResponse.ProtoReflect.Descriptor instead.
 func (*SetProofStatusResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{17}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetProofStatusResponse) GetProof() *Proof {
@@ -2252,7 +2517,7 @@ type GetProofRequest struct {
 
 func (x *GetProofRequest) Reset() {
 	*x = GetProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[18]
+	mi := &file_prova_v1_proof_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2264,7 +2529,7 @@ func (x *GetProofRequest) String() string {
 func (*GetProofRequest) ProtoMessage() {}
 
 func (x *GetProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[18]
+	mi := &file_prova_v1_proof_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2277,7 +2542,7 @@ func (x *GetProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProofRequest.ProtoReflect.Descriptor instead.
 func (*GetProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{18}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetProofRequest) GetId() string {
@@ -2297,7 +2562,7 @@ type GetDeletedProofRequest struct {
 
 func (x *GetDeletedProofRequest) Reset() {
 	*x = GetDeletedProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[19]
+	mi := &file_prova_v1_proof_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2309,7 +2574,7 @@ func (x *GetDeletedProofRequest) String() string {
 func (*GetDeletedProofRequest) ProtoMessage() {}
 
 func (x *GetDeletedProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[19]
+	mi := &file_prova_v1_proof_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2322,7 +2587,7 @@ func (x *GetDeletedProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeletedProofRequest.ProtoReflect.Descriptor instead.
 func (*GetDeletedProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{19}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetDeletedProofRequest) GetId() string {
@@ -2342,7 +2607,7 @@ type GetDeletedProofResponse struct {
 
 func (x *GetDeletedProofResponse) Reset() {
 	*x = GetDeletedProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[20]
+	mi := &file_prova_v1_proof_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2354,7 +2619,7 @@ func (x *GetDeletedProofResponse) String() string {
 func (*GetDeletedProofResponse) ProtoMessage() {}
 
 func (x *GetDeletedProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[20]
+	mi := &file_prova_v1_proof_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2367,7 +2632,7 @@ func (x *GetDeletedProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeletedProofResponse.ProtoReflect.Descriptor instead.
 func (*GetDeletedProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{20}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetDeletedProofResponse) GetDeletedProof() *DeletedProof {
@@ -2387,7 +2652,7 @@ type GetProofResponse struct {
 
 func (x *GetProofResponse) Reset() {
 	*x = GetProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[21]
+	mi := &file_prova_v1_proof_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2399,7 +2664,7 @@ func (x *GetProofResponse) String() string {
 func (*GetProofResponse) ProtoMessage() {}
 
 func (x *GetProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[21]
+	mi := &file_prova_v1_proof_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2412,7 +2677,7 @@ func (x *GetProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProofResponse.ProtoReflect.Descriptor instead.
 func (*GetProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{21}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetProofResponse) GetProof() *Proof {
@@ -2452,7 +2717,7 @@ type ListProofsRequest struct {
 
 func (x *ListProofsRequest) Reset() {
 	*x = ListProofsRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[22]
+	mi := &file_prova_v1_proof_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2464,7 +2729,7 @@ func (x *ListProofsRequest) String() string {
 func (*ListProofsRequest) ProtoMessage() {}
 
 func (x *ListProofsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[22]
+	mi := &file_prova_v1_proof_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2477,7 +2742,7 @@ func (x *ListProofsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProofsRequest.ProtoReflect.Descriptor instead.
 func (*ListProofsRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{22}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListProofsRequest) GetRepository() string {
@@ -2590,7 +2855,7 @@ type ProofCounts struct {
 
 func (x *ProofCounts) Reset() {
 	*x = ProofCounts{}
-	mi := &file_prova_v1_proof_proto_msgTypes[23]
+	mi := &file_prova_v1_proof_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2602,7 +2867,7 @@ func (x *ProofCounts) String() string {
 func (*ProofCounts) ProtoMessage() {}
 
 func (x *ProofCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[23]
+	mi := &file_prova_v1_proof_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2615,7 +2880,7 @@ func (x *ProofCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofCounts.ProtoReflect.Descriptor instead.
 func (*ProofCounts) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{23}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ProofCounts) GetInbox() int32 {
@@ -2673,7 +2938,7 @@ type ListProofsResponse struct {
 
 func (x *ListProofsResponse) Reset() {
 	*x = ListProofsResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[24]
+	mi := &file_prova_v1_proof_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2685,7 +2950,7 @@ func (x *ListProofsResponse) String() string {
 func (*ListProofsResponse) ProtoMessage() {}
 
 func (x *ListProofsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[24]
+	mi := &file_prova_v1_proof_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2698,7 +2963,7 @@ func (x *ListProofsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProofsResponse.ProtoReflect.Descriptor instead.
 func (*ListProofsResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{24}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListProofsResponse) GetProofs() []*Proof {
@@ -2734,7 +2999,7 @@ type DeleteProofRequest struct {
 
 func (x *DeleteProofRequest) Reset() {
 	*x = DeleteProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[25]
+	mi := &file_prova_v1_proof_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2746,7 +3011,7 @@ func (x *DeleteProofRequest) String() string {
 func (*DeleteProofRequest) ProtoMessage() {}
 
 func (x *DeleteProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[25]
+	mi := &file_prova_v1_proof_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2759,7 +3024,7 @@ func (x *DeleteProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProofRequest.ProtoReflect.Descriptor instead.
 func (*DeleteProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{25}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeleteProofRequest) GetId() string {
@@ -2785,7 +3050,7 @@ type DeleteProofResponse struct {
 
 func (x *DeleteProofResponse) Reset() {
 	*x = DeleteProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[26]
+	mi := &file_prova_v1_proof_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2797,7 +3062,7 @@ func (x *DeleteProofResponse) String() string {
 func (*DeleteProofResponse) ProtoMessage() {}
 
 func (x *DeleteProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[26]
+	mi := &file_prova_v1_proof_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2810,7 +3075,7 @@ func (x *DeleteProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteProofResponse.ProtoReflect.Descriptor instead.
 func (*DeleteProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{26}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{28}
 }
 
 // Request of ProofService.RestoreProof.
@@ -2823,7 +3088,7 @@ type RestoreProofRequest struct {
 
 func (x *RestoreProofRequest) Reset() {
 	*x = RestoreProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[27]
+	mi := &file_prova_v1_proof_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2835,7 +3100,7 @@ func (x *RestoreProofRequest) String() string {
 func (*RestoreProofRequest) ProtoMessage() {}
 
 func (x *RestoreProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[27]
+	mi := &file_prova_v1_proof_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2848,7 +3113,7 @@ func (x *RestoreProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreProofRequest.ProtoReflect.Descriptor instead.
 func (*RestoreProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{27}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RestoreProofRequest) GetId() string {
@@ -2867,7 +3132,7 @@ type RestoreProofResponse struct {
 
 func (x *RestoreProofResponse) Reset() {
 	*x = RestoreProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[28]
+	mi := &file_prova_v1_proof_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2879,7 +3144,7 @@ func (x *RestoreProofResponse) String() string {
 func (*RestoreProofResponse) ProtoMessage() {}
 
 func (x *RestoreProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[28]
+	mi := &file_prova_v1_proof_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2892,7 +3157,7 @@ func (x *RestoreProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreProofResponse.ProtoReflect.Descriptor instead.
 func (*RestoreProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{28}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{30}
 }
 
 // Request of ProofService.MoveProofs.
@@ -2908,7 +3173,7 @@ type MoveProofsRequest struct {
 
 func (x *MoveProofsRequest) Reset() {
 	*x = MoveProofsRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[29]
+	mi := &file_prova_v1_proof_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2920,7 +3185,7 @@ func (x *MoveProofsRequest) String() string {
 func (*MoveProofsRequest) ProtoMessage() {}
 
 func (x *MoveProofsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[29]
+	mi := &file_prova_v1_proof_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2933,7 +3198,7 @@ func (x *MoveProofsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveProofsRequest.ProtoReflect.Descriptor instead.
 func (*MoveProofsRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{29}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *MoveProofsRequest) GetIds() []string {
@@ -2961,7 +3226,7 @@ type MoveProofsResponse struct {
 
 func (x *MoveProofsResponse) Reset() {
 	*x = MoveProofsResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[30]
+	mi := &file_prova_v1_proof_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2973,7 +3238,7 @@ func (x *MoveProofsResponse) String() string {
 func (*MoveProofsResponse) ProtoMessage() {}
 
 func (x *MoveProofsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[30]
+	mi := &file_prova_v1_proof_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2986,7 +3251,7 @@ func (x *MoveProofsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveProofsResponse.ProtoReflect.Descriptor instead.
 func (*MoveProofsResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{30}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *MoveProofsResponse) GetMoved() int32 {
@@ -3007,7 +3272,7 @@ type ListAppsRequest struct {
 
 func (x *ListAppsRequest) Reset() {
 	*x = ListAppsRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[31]
+	mi := &file_prova_v1_proof_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3019,7 +3284,7 @@ func (x *ListAppsRequest) String() string {
 func (*ListAppsRequest) ProtoMessage() {}
 
 func (x *ListAppsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[31]
+	mi := &file_prova_v1_proof_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3032,7 +3297,7 @@ func (x *ListAppsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppsRequest.ProtoReflect.Descriptor instead.
 func (*ListAppsRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{31}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListAppsRequest) GetRepository() string {
@@ -3053,7 +3318,7 @@ type App struct {
 
 func (x *App) Reset() {
 	*x = App{}
-	mi := &file_prova_v1_proof_proto_msgTypes[32]
+	mi := &file_prova_v1_proof_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3065,7 +3330,7 @@ func (x *App) String() string {
 func (*App) ProtoMessage() {}
 
 func (x *App) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[32]
+	mi := &file_prova_v1_proof_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3078,7 +3343,7 @@ func (x *App) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use App.ProtoReflect.Descriptor instead.
 func (*App) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{32}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *App) GetName() string {
@@ -3108,7 +3373,7 @@ type ListAppsResponse struct {
 
 func (x *ListAppsResponse) Reset() {
 	*x = ListAppsResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[33]
+	mi := &file_prova_v1_proof_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3120,7 +3385,7 @@ func (x *ListAppsResponse) String() string {
 func (*ListAppsResponse) ProtoMessage() {}
 
 func (x *ListAppsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[33]
+	mi := &file_prova_v1_proof_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3133,7 +3398,7 @@ func (x *ListAppsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppsResponse.ProtoReflect.Descriptor instead.
 func (*ListAppsResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{33}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListAppsResponse) GetApps() []*App {
@@ -3163,7 +3428,7 @@ type SetProofsViewedRequest struct {
 
 func (x *SetProofsViewedRequest) Reset() {
 	*x = SetProofsViewedRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[34]
+	mi := &file_prova_v1_proof_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3175,7 +3440,7 @@ func (x *SetProofsViewedRequest) String() string {
 func (*SetProofsViewedRequest) ProtoMessage() {}
 
 func (x *SetProofsViewedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[34]
+	mi := &file_prova_v1_proof_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3188,7 +3453,7 @@ func (x *SetProofsViewedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetProofsViewedRequest.ProtoReflect.Descriptor instead.
 func (*SetProofsViewedRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{34}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SetProofsViewedRequest) GetIds() []string {
@@ -3214,7 +3479,7 @@ type SetProofsViewedResponse struct {
 
 func (x *SetProofsViewedResponse) Reset() {
 	*x = SetProofsViewedResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[35]
+	mi := &file_prova_v1_proof_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3226,7 +3491,7 @@ func (x *SetProofsViewedResponse) String() string {
 func (*SetProofsViewedResponse) ProtoMessage() {}
 
 func (x *SetProofsViewedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[35]
+	mi := &file_prova_v1_proof_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3239,7 +3504,7 @@ func (x *SetProofsViewedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetProofsViewedResponse.ProtoReflect.Descriptor instead.
 func (*SetProofsViewedResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{35}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{37}
 }
 
 // Request of ProofService.ReviewProof.
@@ -3261,7 +3526,7 @@ type ReviewProofRequest struct {
 
 func (x *ReviewProofRequest) Reset() {
 	*x = ReviewProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[36]
+	mi := &file_prova_v1_proof_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3273,7 +3538,7 @@ func (x *ReviewProofRequest) String() string {
 func (*ReviewProofRequest) ProtoMessage() {}
 
 func (x *ReviewProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[36]
+	mi := &file_prova_v1_proof_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3286,7 +3551,7 @@ func (x *ReviewProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewProofRequest.ProtoReflect.Descriptor instead.
 func (*ReviewProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{36}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ReviewProofRequest) GetId() string {
@@ -3327,7 +3592,7 @@ type ReviewProofResponse struct {
 
 func (x *ReviewProofResponse) Reset() {
 	*x = ReviewProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[37]
+	mi := &file_prova_v1_proof_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3339,7 +3604,7 @@ func (x *ReviewProofResponse) String() string {
 func (*ReviewProofResponse) ProtoMessage() {}
 
 func (x *ReviewProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[37]
+	mi := &file_prova_v1_proof_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3352,7 +3617,7 @@ func (x *ReviewProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewProofResponse.ProtoReflect.Descriptor instead.
 func (*ReviewProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{37}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ReviewProofResponse) GetProof() *Proof {
@@ -3377,7 +3642,7 @@ type RequestReviewRequest struct {
 
 func (x *RequestReviewRequest) Reset() {
 	*x = RequestReviewRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[38]
+	mi := &file_prova_v1_proof_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3389,7 +3654,7 @@ func (x *RequestReviewRequest) String() string {
 func (*RequestReviewRequest) ProtoMessage() {}
 
 func (x *RequestReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[38]
+	mi := &file_prova_v1_proof_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3402,7 +3667,7 @@ func (x *RequestReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestReviewRequest.ProtoReflect.Descriptor instead.
 func (*RequestReviewRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{38}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RequestReviewRequest) GetId() string {
@@ -3436,7 +3701,7 @@ type RequestReviewResponse struct {
 
 func (x *RequestReviewResponse) Reset() {
 	*x = RequestReviewResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[39]
+	mi := &file_prova_v1_proof_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3448,7 +3713,7 @@ func (x *RequestReviewResponse) String() string {
 func (*RequestReviewResponse) ProtoMessage() {}
 
 func (x *RequestReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[39]
+	mi := &file_prova_v1_proof_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3461,7 +3726,7 @@ func (x *RequestReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestReviewResponse.ProtoReflect.Descriptor instead.
 func (*RequestReviewResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{39}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *RequestReviewResponse) GetProof() *Proof {
@@ -3483,7 +3748,7 @@ type CloseProofRequest struct {
 
 func (x *CloseProofRequest) Reset() {
 	*x = CloseProofRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[40]
+	mi := &file_prova_v1_proof_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3495,7 +3760,7 @@ func (x *CloseProofRequest) String() string {
 func (*CloseProofRequest) ProtoMessage() {}
 
 func (x *CloseProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[40]
+	mi := &file_prova_v1_proof_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3508,7 +3773,7 @@ func (x *CloseProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseProofRequest.ProtoReflect.Descriptor instead.
 func (*CloseProofRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{40}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CloseProofRequest) GetId() string {
@@ -3535,7 +3800,7 @@ type CloseProofResponse struct {
 
 func (x *CloseProofResponse) Reset() {
 	*x = CloseProofResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[41]
+	mi := &file_prova_v1_proof_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3547,7 +3812,7 @@ func (x *CloseProofResponse) String() string {
 func (*CloseProofResponse) ProtoMessage() {}
 
 func (x *CloseProofResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[41]
+	mi := &file_prova_v1_proof_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3560,7 +3825,7 @@ func (x *CloseProofResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseProofResponse.ProtoReflect.Descriptor instead.
 func (*CloseProofResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{41}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CloseProofResponse) GetProof() *Proof {
@@ -3580,7 +3845,7 @@ type PostHandoffRequest struct {
 
 func (x *PostHandoffRequest) Reset() {
 	*x = PostHandoffRequest{}
-	mi := &file_prova_v1_proof_proto_msgTypes[42]
+	mi := &file_prova_v1_proof_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3592,7 +3857,7 @@ func (x *PostHandoffRequest) String() string {
 func (*PostHandoffRequest) ProtoMessage() {}
 
 func (x *PostHandoffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[42]
+	mi := &file_prova_v1_proof_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3605,7 +3870,7 @@ func (x *PostHandoffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostHandoffRequest.ProtoReflect.Descriptor instead.
 func (*PostHandoffRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{42}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *PostHandoffRequest) GetId() string {
@@ -3625,7 +3890,7 @@ type PostHandoffResponse struct {
 
 func (x *PostHandoffResponse) Reset() {
 	*x = PostHandoffResponse{}
-	mi := &file_prova_v1_proof_proto_msgTypes[43]
+	mi := &file_prova_v1_proof_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3637,7 +3902,7 @@ func (x *PostHandoffResponse) String() string {
 func (*PostHandoffResponse) ProtoMessage() {}
 
 func (x *PostHandoffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_proof_proto_msgTypes[43]
+	mi := &file_prova_v1_proof_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3650,10 +3915,392 @@ func (x *PostHandoffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PostHandoffResponse.ProtoReflect.Descriptor instead.
 func (*PostHandoffResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_proof_proto_rawDescGZIP(), []int{43}
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *PostHandoffResponse) GetProof() *Proof {
+	if x != nil {
+		return x.Proof
+	}
+	return nil
+}
+
+// Request of ProofService.ListRegressionChecks.
+type ListRegressionChecksRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The application, by id or name. Either app or repository is required.
+	App string `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	// "owner/name": the application this repository belongs to.
+	Repository    string `protobuf:"bytes,2,opt,name=repository,proto3" json:"repository,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRegressionChecksRequest) Reset() {
+	*x = ListRegressionChecksRequest{}
+	mi := &file_prova_v1_proof_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRegressionChecksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRegressionChecksRequest) ProtoMessage() {}
+
+func (x *ListRegressionChecksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRegressionChecksRequest.ProtoReflect.Descriptor instead.
+func (*ListRegressionChecksRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *ListRegressionChecksRequest) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *ListRegressionChecksRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+// Response of ProofService.ListRegressionChecks.
+type ListRegressionChecksResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The application's name.
+	App string `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	// With steps, links and previews; without evidence.
+	Checks        []*Proof `protobuf:"bytes,2,rep,name=checks,proto3" json:"checks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRegressionChecksResponse) Reset() {
+	*x = ListRegressionChecksResponse{}
+	mi := &file_prova_v1_proof_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRegressionChecksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRegressionChecksResponse) ProtoMessage() {}
+
+func (x *ListRegressionChecksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRegressionChecksResponse.ProtoReflect.Descriptor instead.
+func (*ListRegressionChecksResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *ListRegressionChecksResponse) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *ListRegressionChecksResponse) GetChecks() []*Proof {
+	if x != nil {
+		return x.Checks
+	}
+	return nil
+}
+
+// One result in RecordRegressionResultsRequest.
+type RegressionResultInput struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The id of the approved proof.
+	CheckId string           `protobuf:"bytes,1,opt,name=check_id,json=checkId,proto3" json:"check_id,omitempty"`
+	Result  RegressionResult `protobuf:"varint,2,opt,name=result,proto3,enum=prova.v1.RegressionResult" json:"result,omitempty"`
+	// Required for broken and changed. At most 4000 bytes.
+	Note string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// Evidence of the new proof that shows it.
+	EvidenceIds   []string `protobuf:"bytes,4,rep,name=evidence_ids,json=evidenceIds,proto3" json:"evidence_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegressionResultInput) Reset() {
+	*x = RegressionResultInput{}
+	mi := &file_prova_v1_proof_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegressionResultInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegressionResultInput) ProtoMessage() {}
+
+func (x *RegressionResultInput) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegressionResultInput.ProtoReflect.Descriptor instead.
+func (*RegressionResultInput) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *RegressionResultInput) GetCheckId() string {
+	if x != nil {
+		return x.CheckId
+	}
+	return ""
+}
+
+func (x *RegressionResultInput) GetResult() RegressionResult {
+	if x != nil {
+		return x.Result
+	}
+	return RegressionResult_REGRESSION_RESULT_UNSPECIFIED
+}
+
+func (x *RegressionResultInput) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *RegressionResultInput) GetEvidenceIds() []string {
+	if x != nil {
+		return x.EvidenceIds
+	}
+	return nil
+}
+
+// Request of ProofService.RecordRegressionResults.
+type RecordRegressionResultsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The new proof.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// At most 200.
+	Results       []*RegressionResultInput `protobuf:"bytes,2,rep,name=results,proto3" json:"results,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordRegressionResultsRequest) Reset() {
+	*x = RecordRegressionResultsRequest{}
+	mi := &file_prova_v1_proof_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordRegressionResultsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordRegressionResultsRequest) ProtoMessage() {}
+
+func (x *RecordRegressionResultsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordRegressionResultsRequest.ProtoReflect.Descriptor instead.
+func (*RecordRegressionResultsRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *RecordRegressionResultsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RecordRegressionResultsRequest) GetResults() []*RegressionResultInput {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+// Response of ProofService.RecordRegressionResults.
+type RecordRegressionResultsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Proof         *Proof                 `protobuf:"bytes,1,opt,name=proof,proto3" json:"proof,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordRegressionResultsResponse) Reset() {
+	*x = RecordRegressionResultsResponse{}
+	mi := &file_prova_v1_proof_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordRegressionResultsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordRegressionResultsResponse) ProtoMessage() {}
+
+func (x *RecordRegressionResultsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordRegressionResultsResponse.ProtoReflect.Descriptor instead.
+func (*RecordRegressionResultsResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *RecordRegressionResultsResponse) GetProof() *Proof {
+	if x != nil {
+		return x.Proof
+	}
+	return nil
+}
+
+// Request of ProofService.SetRegressionCheck.
+type SetRegressionCheckRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An approved proof.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// True takes it out; false uses it again.
+	Excluded      bool `protobuf:"varint,2,opt,name=excluded,proto3" json:"excluded,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetRegressionCheckRequest) Reset() {
+	*x = SetRegressionCheckRequest{}
+	mi := &file_prova_v1_proof_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetRegressionCheckRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetRegressionCheckRequest) ProtoMessage() {}
+
+func (x *SetRegressionCheckRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetRegressionCheckRequest.ProtoReflect.Descriptor instead.
+func (*SetRegressionCheckRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *SetRegressionCheckRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetRegressionCheckRequest) GetExcluded() bool {
+	if x != nil {
+		return x.Excluded
+	}
+	return false
+}
+
+// Response of ProofService.SetRegressionCheck.
+type SetRegressionCheckResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Proof         *Proof                 `protobuf:"bytes,1,opt,name=proof,proto3" json:"proof,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetRegressionCheckResponse) Reset() {
+	*x = SetRegressionCheckResponse{}
+	mi := &file_prova_v1_proof_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetRegressionCheckResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetRegressionCheckResponse) ProtoMessage() {}
+
+func (x *SetRegressionCheckResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_proof_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetRegressionCheckResponse.ProtoReflect.Descriptor instead.
+func (*SetRegressionCheckResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_proof_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *SetRegressionCheckResponse) GetProof() *Proof {
 	if x != nil {
 		return x.Proof
 	}
@@ -3677,7 +4324,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x06Author\x12(\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x14.prova.v1.AuthorKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12!\n" +
-	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xa8\r\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\"\xae\x0e\n" +
 	"\x05Proof\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -3728,7 +4375,21 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\aversion\x18% \x01(\tR\aversion\x12-\n" +
 	"\x12without_repository\x18& \x01(\bR\x11withoutRepository\x125\n" +
 	"\treviewers\x18' \x03(\v2\x17.prova.v1.ProofReviewerR\treviewers\x12$\n" +
-	"\x0ewaiting_for_me\x18( \x01(\bR\fwaitingForMe\"\x99\x02\n" +
+	"\x0ewaiting_for_me\x18( \x01(\bR\fwaitingForMe\x129\n" +
+	"\n" +
+	"regression\x18) \x01(\v2\x19.prova.v1.ProofRegressionR\n" +
+	"regression\x12I\n" +
+	"\x10regression_check\x18* \x01(\x0e2\x1e.prova.v1.RegressionCheckStateR\x0fregressionCheck\"\x81\x01\n" +
+	"\x0fProofRegression\x129\n" +
+	"\aresults\x18\x01 \x03(\v2\x1f.prova.v1.RegressionCheckResultR\aresults\x123\n" +
+	"\vnot_checked\x18\x02 \x03(\v2\x12.prova.v1.ProofRefR\n" +
+	"notChecked\"\xed\x01\n" +
+	"\x15RegressionCheckResult\x12(\n" +
+	"\x05check\x18\x01 \x01(\v2\x12.prova.v1.ProofRefR\x05check\x122\n" +
+	"\x06result\x18\x02 \x01(\x0e2\x1a.prova.v1.RegressionResultR\x06result\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12!\n" +
+	"\fevidence_ids\x18\x04 \x03(\tR\vevidenceIds\x12?\n" +
+	"\x11approved_previews\x18\x05 \x03(\v2\x12.prova.v1.EvidenceR\x10approvedPreviews\"\x99\x02\n" +
 	"\rProofReviewer\x12,\n" +
 	"\breviewer\x18\x01 \x01(\v2\x10.prova.v1.AuthorR\breviewer\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12+\n" +
@@ -3931,7 +4592,39 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x12PostHandoffRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"<\n" +
 	"\x13PostHandoffResponse\x12%\n" +
+	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"O\n" +
+	"\x1bListRegressionChecksRequest\x12\x10\n" +
+	"\x03app\x18\x01 \x01(\tR\x03app\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x02 \x01(\tR\n" +
+	"repository\"Y\n" +
+	"\x1cListRegressionChecksResponse\x12\x10\n" +
+	"\x03app\x18\x01 \x01(\tR\x03app\x12'\n" +
+	"\x06checks\x18\x02 \x03(\v2\x0f.prova.v1.ProofR\x06checks\"\x9d\x01\n" +
+	"\x15RegressionResultInput\x12\x19\n" +
+	"\bcheck_id\x18\x01 \x01(\tR\acheckId\x122\n" +
+	"\x06result\x18\x02 \x01(\x0e2\x1a.prova.v1.RegressionResultR\x06result\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12!\n" +
+	"\fevidence_ids\x18\x04 \x03(\tR\vevidenceIds\"k\n" +
+	"\x1eRecordRegressionResultsRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
+	"\aresults\x18\x02 \x03(\v2\x1f.prova.v1.RegressionResultInputR\aresults\"H\n" +
+	"\x1fRecordRegressionResultsResponse\x12%\n" +
+	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof\"G\n" +
+	"\x19SetRegressionCheckRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bexcluded\x18\x02 \x01(\bR\bexcluded\"C\n" +
+	"\x1aSetRegressionCheckResponse\x12%\n" +
 	"\x05proof\x18\x01 \x01(\v2\x0f.prova.v1.ProofR\x05proof*\x8f\x01\n" +
+	"\x10RegressionResult\x12!\n" +
+	"\x1dREGRESSION_RESULT_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17REGRESSION_RESULT_HOLDS\x10\x01\x12\x1c\n" +
+	"\x18REGRESSION_RESULT_BROKEN\x10\x02\x12\x1d\n" +
+	"\x19REGRESSION_RESULT_CHANGED\x10\x03*\x86\x01\n" +
+	"\x14RegressionCheckState\x12&\n" +
+	"\"REGRESSION_CHECK_STATE_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dREGRESSION_CHECK_STATE_ACTIVE\x10\x01\x12#\n" +
+	"\x1fREGRESSION_CHECK_STATE_EXCLUDED\x10\x02*\x8f\x01\n" +
 	"\rReviewVerdict\x12\x1e\n" +
 	"\x1aREVIEW_VERDICT_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17REVIEW_VERDICT_APPROVED\x10\x01\x12\x1b\n" +
@@ -3971,7 +4664,7 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\x10AUTHOR_KIND_USER\x10\x01\x12\x15\n" +
 	"\x11AUTHOR_KIND_AGENT\x10\x02\x12\x12\n" +
 	"\x0eAUTHOR_KIND_CI\x10\x03\x12\x15\n" +
-	"\x11AUTHOR_KIND_TOKEN\x10\x042\xaf\t\n" +
+	"\x11AUTHOR_KIND_TOKEN\x10\x042\xed\v\n" +
 	"\fProofService\x12L\n" +
 	"\vCreateProof\x12\x1c.prova.v1.CreateProofRequest\x1a\x1d.prova.v1.CreateProofResponse\"\x00\x12L\n" +
 	"\vUpdateProof\x12\x1c.prova.v1.UpdateProofRequest\x1a\x1d.prova.v1.UpdateProofResponse\"\x00\x12U\n" +
@@ -3990,7 +4683,10 @@ const file_prova_v1_proof_proto_rawDesc = "" +
 	"\rRequestReview\x12\x1e.prova.v1.RequestReviewRequest\x1a\x1f.prova.v1.RequestReviewResponse\"\x00\x12I\n" +
 	"\n" +
 	"CloseProof\x12\x1b.prova.v1.CloseProofRequest\x1a\x1c.prova.v1.CloseProofResponse\"\x00\x12L\n" +
-	"\vPostHandoff\x12\x1c.prova.v1.PostHandoffRequest\x1a\x1d.prova.v1.PostHandoffResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
+	"\vPostHandoff\x12\x1c.prova.v1.PostHandoffRequest\x1a\x1d.prova.v1.PostHandoffResponse\"\x00\x12g\n" +
+	"\x14ListRegressionChecks\x12%.prova.v1.ListRegressionChecksRequest\x1a&.prova.v1.ListRegressionChecksResponse\"\x00\x12p\n" +
+	"\x17RecordRegressionResults\x12(.prova.v1.RecordRegressionResultsRequest\x1a).prova.v1.RecordRegressionResultsResponse\"\x00\x12a\n" +
+	"\x12SetRegressionCheck\x12#.prova.v1.SetRegressionCheckRequest\x1a$.prova.v1.SetRegressionCheckResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
 	file_prova_v1_proof_proto_rawDescOnce sync.Once
@@ -4004,172 +4700,201 @@ func file_prova_v1_proof_proto_rawDescGZIP() []byte {
 	return file_prova_v1_proof_proto_rawDescData
 }
 
-var file_prova_v1_proof_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_prova_v1_proof_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_prova_v1_proof_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_prova_v1_proof_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_prova_v1_proof_proto_goTypes = []any{
-	(ReviewVerdict)(0),              // 0: prova.v1.ReviewVerdict
-	(ReviewFilter)(0),               // 1: prova.v1.ReviewFilter
-	(ProofFolder)(0),                // 2: prova.v1.ProofFolder
-	(ProofStatus)(0),                // 3: prova.v1.ProofStatus
-	(EnvironmentKind)(0),            // 4: prova.v1.EnvironmentKind
-	(Sensitivity)(0),                // 5: prova.v1.Sensitivity
-	(AuthorKind)(0),                 // 6: prova.v1.AuthorKind
-	(*Environment)(nil),             // 7: prova.v1.Environment
-	(*ProofStep)(nil),               // 8: prova.v1.ProofStep
-	(*Author)(nil),                  // 9: prova.v1.Author
-	(*Proof)(nil),                   // 10: prova.v1.Proof
-	(*ProofReviewer)(nil),           // 11: prova.v1.ProofReviewer
-	(*ProofLane)(nil),               // 12: prova.v1.ProofLane
-	(*ProofHandoff)(nil),            // 13: prova.v1.ProofHandoff
-	(*PostedHandoff)(nil),           // 14: prova.v1.PostedHandoff
-	(*DeletedProof)(nil),            // 15: prova.v1.DeletedProof
-	(*ProofReview)(nil),             // 16: prova.v1.ProofReview
-	(*ProofRef)(nil),                // 17: prova.v1.ProofRef
-	(*ProofLink)(nil),               // 18: prova.v1.ProofLink
-	(*CreateProofRequest)(nil),      // 19: prova.v1.CreateProofRequest
-	(*CreateProofResponse)(nil),     // 20: prova.v1.CreateProofResponse
-	(*UpdateProofRequest)(nil),      // 21: prova.v1.UpdateProofRequest
-	(*UpdateProofResponse)(nil),     // 22: prova.v1.UpdateProofResponse
-	(*SetProofStatusRequest)(nil),   // 23: prova.v1.SetProofStatusRequest
-	(*SetProofStatusResponse)(nil),  // 24: prova.v1.SetProofStatusResponse
-	(*GetProofRequest)(nil),         // 25: prova.v1.GetProofRequest
-	(*GetDeletedProofRequest)(nil),  // 26: prova.v1.GetDeletedProofRequest
-	(*GetDeletedProofResponse)(nil), // 27: prova.v1.GetDeletedProofResponse
-	(*GetProofResponse)(nil),        // 28: prova.v1.GetProofResponse
-	(*ListProofsRequest)(nil),       // 29: prova.v1.ListProofsRequest
-	(*ProofCounts)(nil),             // 30: prova.v1.ProofCounts
-	(*ListProofsResponse)(nil),      // 31: prova.v1.ListProofsResponse
-	(*DeleteProofRequest)(nil),      // 32: prova.v1.DeleteProofRequest
-	(*DeleteProofResponse)(nil),     // 33: prova.v1.DeleteProofResponse
-	(*RestoreProofRequest)(nil),     // 34: prova.v1.RestoreProofRequest
-	(*RestoreProofResponse)(nil),    // 35: prova.v1.RestoreProofResponse
-	(*MoveProofsRequest)(nil),       // 36: prova.v1.MoveProofsRequest
-	(*MoveProofsResponse)(nil),      // 37: prova.v1.MoveProofsResponse
-	(*ListAppsRequest)(nil),         // 38: prova.v1.ListAppsRequest
-	(*App)(nil),                     // 39: prova.v1.App
-	(*ListAppsResponse)(nil),        // 40: prova.v1.ListAppsResponse
-	(*SetProofsViewedRequest)(nil),  // 41: prova.v1.SetProofsViewedRequest
-	(*SetProofsViewedResponse)(nil), // 42: prova.v1.SetProofsViewedResponse
-	(*ReviewProofRequest)(nil),      // 43: prova.v1.ReviewProofRequest
-	(*ReviewProofResponse)(nil),     // 44: prova.v1.ReviewProofResponse
-	(*RequestReviewRequest)(nil),    // 45: prova.v1.RequestReviewRequest
-	(*RequestReviewResponse)(nil),   // 46: prova.v1.RequestReviewResponse
-	(*CloseProofRequest)(nil),       // 47: prova.v1.CloseProofRequest
-	(*CloseProofResponse)(nil),      // 48: prova.v1.CloseProofResponse
-	(*PostHandoffRequest)(nil),      // 49: prova.v1.PostHandoffRequest
-	(*PostHandoffResponse)(nil),     // 50: prova.v1.PostHandoffResponse
-	(*Evidence)(nil),                // 51: prova.v1.Evidence
-	(*timestamppb.Timestamp)(nil),   // 52: google.protobuf.Timestamp
-	(*PullRequestRef)(nil),          // 53: prova.v1.PullRequestRef
+	(RegressionResult)(0),                   // 0: prova.v1.RegressionResult
+	(RegressionCheckState)(0),               // 1: prova.v1.RegressionCheckState
+	(ReviewVerdict)(0),                      // 2: prova.v1.ReviewVerdict
+	(ReviewFilter)(0),                       // 3: prova.v1.ReviewFilter
+	(ProofFolder)(0),                        // 4: prova.v1.ProofFolder
+	(ProofStatus)(0),                        // 5: prova.v1.ProofStatus
+	(EnvironmentKind)(0),                    // 6: prova.v1.EnvironmentKind
+	(Sensitivity)(0),                        // 7: prova.v1.Sensitivity
+	(AuthorKind)(0),                         // 8: prova.v1.AuthorKind
+	(*Environment)(nil),                     // 9: prova.v1.Environment
+	(*ProofStep)(nil),                       // 10: prova.v1.ProofStep
+	(*Author)(nil),                          // 11: prova.v1.Author
+	(*Proof)(nil),                           // 12: prova.v1.Proof
+	(*ProofRegression)(nil),                 // 13: prova.v1.ProofRegression
+	(*RegressionCheckResult)(nil),           // 14: prova.v1.RegressionCheckResult
+	(*ProofReviewer)(nil),                   // 15: prova.v1.ProofReviewer
+	(*ProofLane)(nil),                       // 16: prova.v1.ProofLane
+	(*ProofHandoff)(nil),                    // 17: prova.v1.ProofHandoff
+	(*PostedHandoff)(nil),                   // 18: prova.v1.PostedHandoff
+	(*DeletedProof)(nil),                    // 19: prova.v1.DeletedProof
+	(*ProofReview)(nil),                     // 20: prova.v1.ProofReview
+	(*ProofRef)(nil),                        // 21: prova.v1.ProofRef
+	(*ProofLink)(nil),                       // 22: prova.v1.ProofLink
+	(*CreateProofRequest)(nil),              // 23: prova.v1.CreateProofRequest
+	(*CreateProofResponse)(nil),             // 24: prova.v1.CreateProofResponse
+	(*UpdateProofRequest)(nil),              // 25: prova.v1.UpdateProofRequest
+	(*UpdateProofResponse)(nil),             // 26: prova.v1.UpdateProofResponse
+	(*SetProofStatusRequest)(nil),           // 27: prova.v1.SetProofStatusRequest
+	(*SetProofStatusResponse)(nil),          // 28: prova.v1.SetProofStatusResponse
+	(*GetProofRequest)(nil),                 // 29: prova.v1.GetProofRequest
+	(*GetDeletedProofRequest)(nil),          // 30: prova.v1.GetDeletedProofRequest
+	(*GetDeletedProofResponse)(nil),         // 31: prova.v1.GetDeletedProofResponse
+	(*GetProofResponse)(nil),                // 32: prova.v1.GetProofResponse
+	(*ListProofsRequest)(nil),               // 33: prova.v1.ListProofsRequest
+	(*ProofCounts)(nil),                     // 34: prova.v1.ProofCounts
+	(*ListProofsResponse)(nil),              // 35: prova.v1.ListProofsResponse
+	(*DeleteProofRequest)(nil),              // 36: prova.v1.DeleteProofRequest
+	(*DeleteProofResponse)(nil),             // 37: prova.v1.DeleteProofResponse
+	(*RestoreProofRequest)(nil),             // 38: prova.v1.RestoreProofRequest
+	(*RestoreProofResponse)(nil),            // 39: prova.v1.RestoreProofResponse
+	(*MoveProofsRequest)(nil),               // 40: prova.v1.MoveProofsRequest
+	(*MoveProofsResponse)(nil),              // 41: prova.v1.MoveProofsResponse
+	(*ListAppsRequest)(nil),                 // 42: prova.v1.ListAppsRequest
+	(*App)(nil),                             // 43: prova.v1.App
+	(*ListAppsResponse)(nil),                // 44: prova.v1.ListAppsResponse
+	(*SetProofsViewedRequest)(nil),          // 45: prova.v1.SetProofsViewedRequest
+	(*SetProofsViewedResponse)(nil),         // 46: prova.v1.SetProofsViewedResponse
+	(*ReviewProofRequest)(nil),              // 47: prova.v1.ReviewProofRequest
+	(*ReviewProofResponse)(nil),             // 48: prova.v1.ReviewProofResponse
+	(*RequestReviewRequest)(nil),            // 49: prova.v1.RequestReviewRequest
+	(*RequestReviewResponse)(nil),           // 50: prova.v1.RequestReviewResponse
+	(*CloseProofRequest)(nil),               // 51: prova.v1.CloseProofRequest
+	(*CloseProofResponse)(nil),              // 52: prova.v1.CloseProofResponse
+	(*PostHandoffRequest)(nil),              // 53: prova.v1.PostHandoffRequest
+	(*PostHandoffResponse)(nil),             // 54: prova.v1.PostHandoffResponse
+	(*ListRegressionChecksRequest)(nil),     // 55: prova.v1.ListRegressionChecksRequest
+	(*ListRegressionChecksResponse)(nil),    // 56: prova.v1.ListRegressionChecksResponse
+	(*RegressionResultInput)(nil),           // 57: prova.v1.RegressionResultInput
+	(*RecordRegressionResultsRequest)(nil),  // 58: prova.v1.RecordRegressionResultsRequest
+	(*RecordRegressionResultsResponse)(nil), // 59: prova.v1.RecordRegressionResultsResponse
+	(*SetRegressionCheckRequest)(nil),       // 60: prova.v1.SetRegressionCheckRequest
+	(*SetRegressionCheckResponse)(nil),      // 61: prova.v1.SetRegressionCheckResponse
+	(*Evidence)(nil),                        // 62: prova.v1.Evidence
+	(*timestamppb.Timestamp)(nil),           // 63: google.protobuf.Timestamp
+	(*PullRequestRef)(nil),                  // 64: prova.v1.PullRequestRef
 }
 var file_prova_v1_proof_proto_depIdxs = []int32{
-	4,  // 0: prova.v1.Environment.kind:type_name -> prova.v1.EnvironmentKind
-	3,  // 1: prova.v1.ProofStep.status:type_name -> prova.v1.ProofStatus
-	6,  // 2: prova.v1.Author.kind:type_name -> prova.v1.AuthorKind
-	8,  // 3: prova.v1.Proof.steps:type_name -> prova.v1.ProofStep
-	3,  // 4: prova.v1.Proof.status:type_name -> prova.v1.ProofStatus
-	7,  // 5: prova.v1.Proof.environment:type_name -> prova.v1.Environment
-	5,  // 6: prova.v1.Proof.sensitivity:type_name -> prova.v1.Sensitivity
-	9,  // 7: prova.v1.Proof.author:type_name -> prova.v1.Author
-	18, // 8: prova.v1.Proof.links:type_name -> prova.v1.ProofLink
-	51, // 9: prova.v1.Proof.evidence:type_name -> prova.v1.Evidence
-	52, // 10: prova.v1.Proof.create_time:type_name -> google.protobuf.Timestamp
-	52, // 11: prova.v1.Proof.update_time:type_name -> google.protobuf.Timestamp
-	51, // 12: prova.v1.Proof.previews:type_name -> prova.v1.Evidence
-	52, // 13: prova.v1.Proof.view_time:type_name -> google.protobuf.Timestamp
-	2,  // 14: prova.v1.Proof.folder:type_name -> prova.v1.ProofFolder
-	52, // 15: prova.v1.Proof.delete_time:type_name -> google.protobuf.Timestamp
-	16, // 16: prova.v1.Proof.review:type_name -> prova.v1.ProofReview
-	17, // 17: prova.v1.Proof.supersedes:type_name -> prova.v1.ProofRef
-	17, // 18: prova.v1.Proof.superseded_by:type_name -> prova.v1.ProofRef
-	52, // 19: prova.v1.Proof.close_time:type_name -> google.protobuf.Timestamp
-	9,  // 20: prova.v1.Proof.closed_by:type_name -> prova.v1.Author
-	9,  // 21: prova.v1.Proof.deleted_by:type_name -> prova.v1.Author
-	13, // 22: prova.v1.Proof.handoff:type_name -> prova.v1.ProofHandoff
-	12, // 23: prova.v1.Proof.lanes:type_name -> prova.v1.ProofLane
-	11, // 24: prova.v1.Proof.reviewers:type_name -> prova.v1.ProofReviewer
-	9,  // 25: prova.v1.ProofReviewer.reviewer:type_name -> prova.v1.Author
-	9,  // 26: prova.v1.ProofReviewer.asked_by:type_name -> prova.v1.Author
-	52, // 27: prova.v1.ProofReviewer.ask_time:type_name -> google.protobuf.Timestamp
-	16, // 28: prova.v1.ProofReviewer.review:type_name -> prova.v1.ProofReview
-	16, // 29: prova.v1.ProofLane.agent_review:type_name -> prova.v1.ProofReview
-	16, // 30: prova.v1.ProofLane.person_review:type_name -> prova.v1.ProofReview
-	14, // 31: prova.v1.ProofHandoff.posted:type_name -> prova.v1.PostedHandoff
-	52, // 32: prova.v1.PostedHandoff.post_time:type_name -> google.protobuf.Timestamp
-	9,  // 33: prova.v1.PostedHandoff.poster:type_name -> prova.v1.Author
-	52, // 34: prova.v1.DeletedProof.create_time:type_name -> google.protobuf.Timestamp
-	52, // 35: prova.v1.DeletedProof.delete_time:type_name -> google.protobuf.Timestamp
-	9,  // 36: prova.v1.DeletedProof.deleted_by:type_name -> prova.v1.Author
-	52, // 37: prova.v1.DeletedProof.purge_time:type_name -> google.protobuf.Timestamp
-	9,  // 38: prova.v1.DeletedProof.purged_by:type_name -> prova.v1.Author
-	18, // 39: prova.v1.DeletedProof.links:type_name -> prova.v1.ProofLink
-	0,  // 40: prova.v1.ProofReview.verdict:type_name -> prova.v1.ReviewVerdict
-	9,  // 41: prova.v1.ProofReview.reviewer:type_name -> prova.v1.Author
-	52, // 42: prova.v1.ProofReview.review_time:type_name -> google.protobuf.Timestamp
-	3,  // 43: prova.v1.ProofRef.status:type_name -> prova.v1.ProofStatus
-	0,  // 44: prova.v1.ProofRef.review:type_name -> prova.v1.ReviewVerdict
-	52, // 45: prova.v1.ProofRef.create_time:type_name -> google.protobuf.Timestamp
-	2,  // 46: prova.v1.ProofRef.folder:type_name -> prova.v1.ProofFolder
-	8,  // 47: prova.v1.CreateProofRequest.steps:type_name -> prova.v1.ProofStep
-	3,  // 48: prova.v1.CreateProofRequest.status:type_name -> prova.v1.ProofStatus
-	7,  // 49: prova.v1.CreateProofRequest.environment:type_name -> prova.v1.Environment
-	53, // 50: prova.v1.CreateProofRequest.links:type_name -> prova.v1.PullRequestRef
-	10, // 51: prova.v1.CreateProofResponse.proof:type_name -> prova.v1.Proof
-	8,  // 52: prova.v1.UpdateProofRequest.steps:type_name -> prova.v1.ProofStep
-	7,  // 53: prova.v1.UpdateProofRequest.environment:type_name -> prova.v1.Environment
-	10, // 54: prova.v1.UpdateProofResponse.proof:type_name -> prova.v1.Proof
-	3,  // 55: prova.v1.SetProofStatusRequest.status:type_name -> prova.v1.ProofStatus
-	10, // 56: prova.v1.SetProofStatusResponse.proof:type_name -> prova.v1.Proof
-	15, // 57: prova.v1.GetDeletedProofResponse.deleted_proof:type_name -> prova.v1.DeletedProof
-	10, // 58: prova.v1.GetProofResponse.proof:type_name -> prova.v1.Proof
-	3,  // 59: prova.v1.ListProofsRequest.status:type_name -> prova.v1.ProofStatus
-	6,  // 60: prova.v1.ListProofsRequest.author_kind:type_name -> prova.v1.AuthorKind
-	5,  // 61: prova.v1.ListProofsRequest.sensitivity:type_name -> prova.v1.Sensitivity
-	2,  // 62: prova.v1.ListProofsRequest.folder:type_name -> prova.v1.ProofFolder
-	1,  // 63: prova.v1.ListProofsRequest.review:type_name -> prova.v1.ReviewFilter
-	10, // 64: prova.v1.ListProofsResponse.proofs:type_name -> prova.v1.Proof
-	30, // 65: prova.v1.ListProofsResponse.counts:type_name -> prova.v1.ProofCounts
-	39, // 66: prova.v1.ListAppsResponse.apps:type_name -> prova.v1.App
-	0,  // 67: prova.v1.ReviewProofRequest.verdict:type_name -> prova.v1.ReviewVerdict
-	10, // 68: prova.v1.ReviewProofResponse.proof:type_name -> prova.v1.Proof
-	10, // 69: prova.v1.RequestReviewResponse.proof:type_name -> prova.v1.Proof
-	10, // 70: prova.v1.CloseProofResponse.proof:type_name -> prova.v1.Proof
-	10, // 71: prova.v1.PostHandoffResponse.proof:type_name -> prova.v1.Proof
-	19, // 72: prova.v1.ProofService.CreateProof:input_type -> prova.v1.CreateProofRequest
-	21, // 73: prova.v1.ProofService.UpdateProof:input_type -> prova.v1.UpdateProofRequest
-	23, // 74: prova.v1.ProofService.SetProofStatus:input_type -> prova.v1.SetProofStatusRequest
-	25, // 75: prova.v1.ProofService.GetProof:input_type -> prova.v1.GetProofRequest
-	29, // 76: prova.v1.ProofService.ListProofs:input_type -> prova.v1.ListProofsRequest
-	32, // 77: prova.v1.ProofService.DeleteProof:input_type -> prova.v1.DeleteProofRequest
-	34, // 78: prova.v1.ProofService.RestoreProof:input_type -> prova.v1.RestoreProofRequest
-	26, // 79: prova.v1.ProofService.GetDeletedProof:input_type -> prova.v1.GetDeletedProofRequest
-	36, // 80: prova.v1.ProofService.MoveProofs:input_type -> prova.v1.MoveProofsRequest
-	38, // 81: prova.v1.ProofService.ListApps:input_type -> prova.v1.ListAppsRequest
-	41, // 82: prova.v1.ProofService.SetProofsViewed:input_type -> prova.v1.SetProofsViewedRequest
-	43, // 83: prova.v1.ProofService.ReviewProof:input_type -> prova.v1.ReviewProofRequest
-	45, // 84: prova.v1.ProofService.RequestReview:input_type -> prova.v1.RequestReviewRequest
-	47, // 85: prova.v1.ProofService.CloseProof:input_type -> prova.v1.CloseProofRequest
-	49, // 86: prova.v1.ProofService.PostHandoff:input_type -> prova.v1.PostHandoffRequest
-	20, // 87: prova.v1.ProofService.CreateProof:output_type -> prova.v1.CreateProofResponse
-	22, // 88: prova.v1.ProofService.UpdateProof:output_type -> prova.v1.UpdateProofResponse
-	24, // 89: prova.v1.ProofService.SetProofStatus:output_type -> prova.v1.SetProofStatusResponse
-	28, // 90: prova.v1.ProofService.GetProof:output_type -> prova.v1.GetProofResponse
-	31, // 91: prova.v1.ProofService.ListProofs:output_type -> prova.v1.ListProofsResponse
-	33, // 92: prova.v1.ProofService.DeleteProof:output_type -> prova.v1.DeleteProofResponse
-	35, // 93: prova.v1.ProofService.RestoreProof:output_type -> prova.v1.RestoreProofResponse
-	27, // 94: prova.v1.ProofService.GetDeletedProof:output_type -> prova.v1.GetDeletedProofResponse
-	37, // 95: prova.v1.ProofService.MoveProofs:output_type -> prova.v1.MoveProofsResponse
-	40, // 96: prova.v1.ProofService.ListApps:output_type -> prova.v1.ListAppsResponse
-	42, // 97: prova.v1.ProofService.SetProofsViewed:output_type -> prova.v1.SetProofsViewedResponse
-	44, // 98: prova.v1.ProofService.ReviewProof:output_type -> prova.v1.ReviewProofResponse
-	46, // 99: prova.v1.ProofService.RequestReview:output_type -> prova.v1.RequestReviewResponse
-	48, // 100: prova.v1.ProofService.CloseProof:output_type -> prova.v1.CloseProofResponse
-	50, // 101: prova.v1.ProofService.PostHandoff:output_type -> prova.v1.PostHandoffResponse
-	87, // [87:102] is the sub-list for method output_type
-	72, // [72:87] is the sub-list for method input_type
-	72, // [72:72] is the sub-list for extension type_name
-	72, // [72:72] is the sub-list for extension extendee
-	0,  // [0:72] is the sub-list for field type_name
+	6,   // 0: prova.v1.Environment.kind:type_name -> prova.v1.EnvironmentKind
+	5,   // 1: prova.v1.ProofStep.status:type_name -> prova.v1.ProofStatus
+	8,   // 2: prova.v1.Author.kind:type_name -> prova.v1.AuthorKind
+	10,  // 3: prova.v1.Proof.steps:type_name -> prova.v1.ProofStep
+	5,   // 4: prova.v1.Proof.status:type_name -> prova.v1.ProofStatus
+	9,   // 5: prova.v1.Proof.environment:type_name -> prova.v1.Environment
+	7,   // 6: prova.v1.Proof.sensitivity:type_name -> prova.v1.Sensitivity
+	11,  // 7: prova.v1.Proof.author:type_name -> prova.v1.Author
+	22,  // 8: prova.v1.Proof.links:type_name -> prova.v1.ProofLink
+	62,  // 9: prova.v1.Proof.evidence:type_name -> prova.v1.Evidence
+	63,  // 10: prova.v1.Proof.create_time:type_name -> google.protobuf.Timestamp
+	63,  // 11: prova.v1.Proof.update_time:type_name -> google.protobuf.Timestamp
+	62,  // 12: prova.v1.Proof.previews:type_name -> prova.v1.Evidence
+	63,  // 13: prova.v1.Proof.view_time:type_name -> google.protobuf.Timestamp
+	4,   // 14: prova.v1.Proof.folder:type_name -> prova.v1.ProofFolder
+	63,  // 15: prova.v1.Proof.delete_time:type_name -> google.protobuf.Timestamp
+	20,  // 16: prova.v1.Proof.review:type_name -> prova.v1.ProofReview
+	21,  // 17: prova.v1.Proof.supersedes:type_name -> prova.v1.ProofRef
+	21,  // 18: prova.v1.Proof.superseded_by:type_name -> prova.v1.ProofRef
+	63,  // 19: prova.v1.Proof.close_time:type_name -> google.protobuf.Timestamp
+	11,  // 20: prova.v1.Proof.closed_by:type_name -> prova.v1.Author
+	11,  // 21: prova.v1.Proof.deleted_by:type_name -> prova.v1.Author
+	17,  // 22: prova.v1.Proof.handoff:type_name -> prova.v1.ProofHandoff
+	16,  // 23: prova.v1.Proof.lanes:type_name -> prova.v1.ProofLane
+	15,  // 24: prova.v1.Proof.reviewers:type_name -> prova.v1.ProofReviewer
+	13,  // 25: prova.v1.Proof.regression:type_name -> prova.v1.ProofRegression
+	1,   // 26: prova.v1.Proof.regression_check:type_name -> prova.v1.RegressionCheckState
+	14,  // 27: prova.v1.ProofRegression.results:type_name -> prova.v1.RegressionCheckResult
+	21,  // 28: prova.v1.ProofRegression.not_checked:type_name -> prova.v1.ProofRef
+	21,  // 29: prova.v1.RegressionCheckResult.check:type_name -> prova.v1.ProofRef
+	0,   // 30: prova.v1.RegressionCheckResult.result:type_name -> prova.v1.RegressionResult
+	62,  // 31: prova.v1.RegressionCheckResult.approved_previews:type_name -> prova.v1.Evidence
+	11,  // 32: prova.v1.ProofReviewer.reviewer:type_name -> prova.v1.Author
+	11,  // 33: prova.v1.ProofReviewer.asked_by:type_name -> prova.v1.Author
+	63,  // 34: prova.v1.ProofReviewer.ask_time:type_name -> google.protobuf.Timestamp
+	20,  // 35: prova.v1.ProofReviewer.review:type_name -> prova.v1.ProofReview
+	20,  // 36: prova.v1.ProofLane.agent_review:type_name -> prova.v1.ProofReview
+	20,  // 37: prova.v1.ProofLane.person_review:type_name -> prova.v1.ProofReview
+	18,  // 38: prova.v1.ProofHandoff.posted:type_name -> prova.v1.PostedHandoff
+	63,  // 39: prova.v1.PostedHandoff.post_time:type_name -> google.protobuf.Timestamp
+	11,  // 40: prova.v1.PostedHandoff.poster:type_name -> prova.v1.Author
+	63,  // 41: prova.v1.DeletedProof.create_time:type_name -> google.protobuf.Timestamp
+	63,  // 42: prova.v1.DeletedProof.delete_time:type_name -> google.protobuf.Timestamp
+	11,  // 43: prova.v1.DeletedProof.deleted_by:type_name -> prova.v1.Author
+	63,  // 44: prova.v1.DeletedProof.purge_time:type_name -> google.protobuf.Timestamp
+	11,  // 45: prova.v1.DeletedProof.purged_by:type_name -> prova.v1.Author
+	22,  // 46: prova.v1.DeletedProof.links:type_name -> prova.v1.ProofLink
+	2,   // 47: prova.v1.ProofReview.verdict:type_name -> prova.v1.ReviewVerdict
+	11,  // 48: prova.v1.ProofReview.reviewer:type_name -> prova.v1.Author
+	63,  // 49: prova.v1.ProofReview.review_time:type_name -> google.protobuf.Timestamp
+	5,   // 50: prova.v1.ProofRef.status:type_name -> prova.v1.ProofStatus
+	2,   // 51: prova.v1.ProofRef.review:type_name -> prova.v1.ReviewVerdict
+	63,  // 52: prova.v1.ProofRef.create_time:type_name -> google.protobuf.Timestamp
+	4,   // 53: prova.v1.ProofRef.folder:type_name -> prova.v1.ProofFolder
+	10,  // 54: prova.v1.CreateProofRequest.steps:type_name -> prova.v1.ProofStep
+	5,   // 55: prova.v1.CreateProofRequest.status:type_name -> prova.v1.ProofStatus
+	9,   // 56: prova.v1.CreateProofRequest.environment:type_name -> prova.v1.Environment
+	64,  // 57: prova.v1.CreateProofRequest.links:type_name -> prova.v1.PullRequestRef
+	12,  // 58: prova.v1.CreateProofResponse.proof:type_name -> prova.v1.Proof
+	10,  // 59: prova.v1.UpdateProofRequest.steps:type_name -> prova.v1.ProofStep
+	9,   // 60: prova.v1.UpdateProofRequest.environment:type_name -> prova.v1.Environment
+	12,  // 61: prova.v1.UpdateProofResponse.proof:type_name -> prova.v1.Proof
+	5,   // 62: prova.v1.SetProofStatusRequest.status:type_name -> prova.v1.ProofStatus
+	12,  // 63: prova.v1.SetProofStatusResponse.proof:type_name -> prova.v1.Proof
+	19,  // 64: prova.v1.GetDeletedProofResponse.deleted_proof:type_name -> prova.v1.DeletedProof
+	12,  // 65: prova.v1.GetProofResponse.proof:type_name -> prova.v1.Proof
+	5,   // 66: prova.v1.ListProofsRequest.status:type_name -> prova.v1.ProofStatus
+	8,   // 67: prova.v1.ListProofsRequest.author_kind:type_name -> prova.v1.AuthorKind
+	7,   // 68: prova.v1.ListProofsRequest.sensitivity:type_name -> prova.v1.Sensitivity
+	4,   // 69: prova.v1.ListProofsRequest.folder:type_name -> prova.v1.ProofFolder
+	3,   // 70: prova.v1.ListProofsRequest.review:type_name -> prova.v1.ReviewFilter
+	12,  // 71: prova.v1.ListProofsResponse.proofs:type_name -> prova.v1.Proof
+	34,  // 72: prova.v1.ListProofsResponse.counts:type_name -> prova.v1.ProofCounts
+	43,  // 73: prova.v1.ListAppsResponse.apps:type_name -> prova.v1.App
+	2,   // 74: prova.v1.ReviewProofRequest.verdict:type_name -> prova.v1.ReviewVerdict
+	12,  // 75: prova.v1.ReviewProofResponse.proof:type_name -> prova.v1.Proof
+	12,  // 76: prova.v1.RequestReviewResponse.proof:type_name -> prova.v1.Proof
+	12,  // 77: prova.v1.CloseProofResponse.proof:type_name -> prova.v1.Proof
+	12,  // 78: prova.v1.PostHandoffResponse.proof:type_name -> prova.v1.Proof
+	12,  // 79: prova.v1.ListRegressionChecksResponse.checks:type_name -> prova.v1.Proof
+	0,   // 80: prova.v1.RegressionResultInput.result:type_name -> prova.v1.RegressionResult
+	57,  // 81: prova.v1.RecordRegressionResultsRequest.results:type_name -> prova.v1.RegressionResultInput
+	12,  // 82: prova.v1.RecordRegressionResultsResponse.proof:type_name -> prova.v1.Proof
+	12,  // 83: prova.v1.SetRegressionCheckResponse.proof:type_name -> prova.v1.Proof
+	23,  // 84: prova.v1.ProofService.CreateProof:input_type -> prova.v1.CreateProofRequest
+	25,  // 85: prova.v1.ProofService.UpdateProof:input_type -> prova.v1.UpdateProofRequest
+	27,  // 86: prova.v1.ProofService.SetProofStatus:input_type -> prova.v1.SetProofStatusRequest
+	29,  // 87: prova.v1.ProofService.GetProof:input_type -> prova.v1.GetProofRequest
+	33,  // 88: prova.v1.ProofService.ListProofs:input_type -> prova.v1.ListProofsRequest
+	36,  // 89: prova.v1.ProofService.DeleteProof:input_type -> prova.v1.DeleteProofRequest
+	38,  // 90: prova.v1.ProofService.RestoreProof:input_type -> prova.v1.RestoreProofRequest
+	30,  // 91: prova.v1.ProofService.GetDeletedProof:input_type -> prova.v1.GetDeletedProofRequest
+	40,  // 92: prova.v1.ProofService.MoveProofs:input_type -> prova.v1.MoveProofsRequest
+	42,  // 93: prova.v1.ProofService.ListApps:input_type -> prova.v1.ListAppsRequest
+	45,  // 94: prova.v1.ProofService.SetProofsViewed:input_type -> prova.v1.SetProofsViewedRequest
+	47,  // 95: prova.v1.ProofService.ReviewProof:input_type -> prova.v1.ReviewProofRequest
+	49,  // 96: prova.v1.ProofService.RequestReview:input_type -> prova.v1.RequestReviewRequest
+	51,  // 97: prova.v1.ProofService.CloseProof:input_type -> prova.v1.CloseProofRequest
+	53,  // 98: prova.v1.ProofService.PostHandoff:input_type -> prova.v1.PostHandoffRequest
+	55,  // 99: prova.v1.ProofService.ListRegressionChecks:input_type -> prova.v1.ListRegressionChecksRequest
+	58,  // 100: prova.v1.ProofService.RecordRegressionResults:input_type -> prova.v1.RecordRegressionResultsRequest
+	60,  // 101: prova.v1.ProofService.SetRegressionCheck:input_type -> prova.v1.SetRegressionCheckRequest
+	24,  // 102: prova.v1.ProofService.CreateProof:output_type -> prova.v1.CreateProofResponse
+	26,  // 103: prova.v1.ProofService.UpdateProof:output_type -> prova.v1.UpdateProofResponse
+	28,  // 104: prova.v1.ProofService.SetProofStatus:output_type -> prova.v1.SetProofStatusResponse
+	32,  // 105: prova.v1.ProofService.GetProof:output_type -> prova.v1.GetProofResponse
+	35,  // 106: prova.v1.ProofService.ListProofs:output_type -> prova.v1.ListProofsResponse
+	37,  // 107: prova.v1.ProofService.DeleteProof:output_type -> prova.v1.DeleteProofResponse
+	39,  // 108: prova.v1.ProofService.RestoreProof:output_type -> prova.v1.RestoreProofResponse
+	31,  // 109: prova.v1.ProofService.GetDeletedProof:output_type -> prova.v1.GetDeletedProofResponse
+	41,  // 110: prova.v1.ProofService.MoveProofs:output_type -> prova.v1.MoveProofsResponse
+	44,  // 111: prova.v1.ProofService.ListApps:output_type -> prova.v1.ListAppsResponse
+	46,  // 112: prova.v1.ProofService.SetProofsViewed:output_type -> prova.v1.SetProofsViewedResponse
+	48,  // 113: prova.v1.ProofService.ReviewProof:output_type -> prova.v1.ReviewProofResponse
+	50,  // 114: prova.v1.ProofService.RequestReview:output_type -> prova.v1.RequestReviewResponse
+	52,  // 115: prova.v1.ProofService.CloseProof:output_type -> prova.v1.CloseProofResponse
+	54,  // 116: prova.v1.ProofService.PostHandoff:output_type -> prova.v1.PostHandoffResponse
+	56,  // 117: prova.v1.ProofService.ListRegressionChecks:output_type -> prova.v1.ListRegressionChecksResponse
+	59,  // 118: prova.v1.ProofService.RecordRegressionResults:output_type -> prova.v1.RecordRegressionResultsResponse
+	61,  // 119: prova.v1.ProofService.SetRegressionCheck:output_type -> prova.v1.SetRegressionCheckResponse
+	102, // [102:120] is the sub-list for method output_type
+	84,  // [84:102] is the sub-list for method input_type
+	84,  // [84:84] is the sub-list for extension type_name
+	84,  // [84:84] is the sub-list for extension extendee
+	0,   // [0:84] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_proof_proto_init() }
@@ -4184,8 +4909,8 @@ func file_prova_v1_proof_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_proof_proto_rawDesc), len(file_prova_v1_proof_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   44,
+			NumEnums:      9,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

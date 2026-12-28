@@ -10,11 +10,12 @@ import { VideoViewer } from "../components/VideoViewer";
 import { CommentsSection } from "../components/Comments";
 import { Reviewers } from "../components/People";
 import { ProofLanes } from "../components/ReviewLanes";
+import { brokenChecks, Regression, regressionShown } from "../components/Regression";
 import { LaneNames } from "../components/LanePill";
 import { AgentBox, agentBoxNeeded, ReplacedBanner, ReplacedIcon, ReviewBanner, ReviewButtons, ReviewDialog, SupersedeLinks } from "../components/ProofReview";
 import type { Comment } from "../gen/prova/v1/comment_pb";
 import { EvidenceKind, type Evidence } from "../gen/prova/v1/evidence_pb";
-import { ProofFolder, ProofStatus, ReviewVerdict, type Proof } from "../gen/prova/v1/proof_pb";
+import { ProofFolder, ProofStatus, RegressionCheckState, ReviewVerdict, type Proof } from "../gen/prova/v1/proof_pb";
 import { ProofApp } from "../components/ProofApp";
 import { DeleteDialog, MoveDialog, PurgeDialog } from "../components/ProofActions";
 import { cameFrom, navigate, useLocation } from "../router";
@@ -25,7 +26,7 @@ import { Markdown } from "../components/Markdown";
 
 export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   // Live reloads keep the evidence links already on screen, so images don't load again.
-  const res = useAsync(() => proofs.getProof({ id }).then((r) => (keepEvidenceUrls(r.proof?.evidence), r)), [id], ["proofs", "pulls"]);
+  const res = useAsync(() => proofs.getProof({ id }).then((r) => (keepEvidenceUrls(r.proof?.evidence), keepEvidenceUrls(r.proof?.regression?.results.flatMap((x) => x.approvedPreviews)), r)), [id], ["proofs", "pulls"]);
   const [action, setAction] = useState<"" | "move" | "delete" | "purge">("");
   const [asking, setAsking] = useState<ReviewVerdict>(ReviewVerdict.UNSPECIFIED);
   const [shot, setShot] = useState(-1);
@@ -155,9 +156,11 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   };
 
   const handoff = !trashed && agentBoxNeeded(p, openCount);
+  const broken = brokenChecks(p);
   const scenario = !!(p.preconditions || p.expectedResult || p.actualResult);
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "evidence", label: "Evidence", count: p.evidence.length || undefined },
+    ...(regressionShown(p) ? [{ id: "regression" as Tab, label: "Regression", count: broken || undefined }] : []),
     ...(scenario ? [{ id: "scenario" as Tab, label: "Scenario" }] : []),
     { id: "comments", label: "Comments", count: openCount || undefined },
     { id: "details", label: "Details" },
@@ -214,6 +217,11 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
             <a className="pill blocker-pill" href="#comments" title="Open comments marked blocker: the proof cannot be approved until they are resolved">
               {p.openBlockerCount} blocker{p.openBlockerCount === 1 ? "" : "s"}
             </a>
+          )}
+          {broken > 0 && (
+            <button type="button" className="pill blocker-pill" title="Approved behaviour this change breaks" onClick={() => pick("regression")}>
+              {broken} regression{broken === 1 ? "" : "s"}
+            </button>
           )}
           <PullChips p={p} />
           <VersionChip p={p} />
@@ -321,6 +329,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
           </>
         )}
 
+        {shown === "regression" && <Regression p={p} onOpen={open} />}
+
         {shown === "scenario" && (
           <dl className="proof-facts">
             {p.preconditions && (
@@ -391,8 +401,8 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   );
 }
 
-type Tab = "evidence" | "scenario" | "comments" | "details";
-const tabIds: Tab[] = ["evidence", "scenario", "comments", "details"];
+type Tab = "evidence" | "regression" | "scenario" | "comments" | "details";
+const tabIds: Tab[] = ["evidence", "regression", "scenario", "comments", "details"];
 
 /** The proof's pull requests as compact chips (number and state, linking to GitHub); the
  *  repository and the pull request's title are in Details. */
@@ -533,6 +543,12 @@ function Details({ p }: { p: Proof }) {
           </dd>
         </>
       )}
+      {p.regressionCheck !== RegressionCheckState.UNSPECIFIED && (
+        <>
+          <dt>Regression check</dt>
+          <dd>{p.regressionCheck === RegressionCheckState.ACTIVE ? "Yes, later changes are checked against it" : "No, taken out"}</dd>
+        </>
+      )}
       <dt>Proof id</dt>
       <dd>
         <code className="proof-id">{p.id}</code>
@@ -607,6 +623,15 @@ function MoreMenu({ p, canClose, canMove, onAction, onChange }: { p: Proof; canC
       window.alert(errorMessage(e));
     }
   };
+  const isCheck = p.regressionCheck === RegressionCheckState.ACTIVE;
+  const toggleCheck = async () => {
+    try {
+      await proofs.setRegressionCheck({ id: p.id, excluded: isCheck });
+      onChange();
+    } catch (e) {
+      window.alert(errorMessage(e));
+    }
+  };
   const item = (label: string, hint: string, run: () => void, icon: React.ReactNode, cls = "") => (
     <button type="button" role="menuitem" className={`menu-item ${cls}`} title={hint} onClick={() => (setOpen(false), run())}>
       <span className="menu-icon" aria-hidden>
@@ -623,6 +648,14 @@ function MoreMenu({ p, canClose, canMove, onAction, onChange }: { p: Proof; canC
       {open && (
         <div className="more-pop" role="menu" aria-label="More actions">
           {canClose && item(closed ? "Reopen" : "Close proof", closed ? "Back to the inbox" : "Move it to Closed, whatever its review", toggleClosed, <CloseIcon />)}
+          {canClose &&
+            p.regressionCheck !== RegressionCheckState.UNSPECIFIED &&
+            item(
+              isCheck ? "Stop checking for regressions" : "Check for regressions",
+              isCheck ? "Later changes are no longer checked against this proof" : "Later changes are checked against this proof",
+              toggleCheck,
+              <CheckIcon />,
+            )}
           {canMove && item(p.app ? "Move to another app…" : "Add to an app…", "Change the application this proof belongs to", () => onAction("move"), <MoveIcon />)}
           {p.canDelete && item("Delete…", "Move it to Deleted for 30 days", () => onAction("delete"), <TrashIcon />, "danger")}
         </div>
@@ -648,6 +681,16 @@ function CloseIcon() {
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
       <circle cx="8" cy="8" r="6.25" />
       <path d="M3.6 12.4 12.4 3.6" />
+    </svg>
+  );
+}
+
+/** Regression check: a tick inside a repeat arrow. */
+function CheckIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M14 8a6 6 0 1 1-2-4.5M14 2v3h-3" />
+      <path d="m5.5 8 1.8 1.8L10.5 6.5" />
     </svg>
   );
 }
