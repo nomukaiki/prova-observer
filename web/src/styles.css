@@ -1316,3 +1316,15 @@ a.pill.blocker-pill { text-decoration: none; }
   .ask-menu { position: static; }
   .topbar .nav-waiting { order: -1; }
 }
+/* Regression checks on a proof (ADR 0058): the approved screenshots next to the new ones. */
+button.pill { font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.regression-result { padding: 1rem 1.25rem; margin: 0 0 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.regression-result h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; font-size: 1rem; }
+.regression-note { margin: 0.5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.regression-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+.regression-compare > div { min-width: 0; }
+.regression-shot { display: block; width: 100%; padding: 0; margin: 0.25rem 0 0.75rem; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+.regression-shot img, .regression-shot video { display: block; width: 100%; max-height: 60vh; object-fit: contain; object-position: left top; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.regression-left summary { cursor: pointer; font-weight: 600; width: max-content; }
+.regression-left ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.regression-left li { margin: 0.25rem 0; overflow-wrap: anywhere; }

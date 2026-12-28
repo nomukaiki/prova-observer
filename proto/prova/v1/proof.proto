@@ -59,6 +59,36 @@ service ProofService {
   // (approved, changes requested or rejected); needs the GitHub App on the repository.
   // People only.
   rpc PostHandoff(PostHandoffRequest) returns (PostHandoffResponse) {}
+  // Lists an application's regression checks: the approved scenarios later changes must not
+  // break (ADR 0058), latest approval first, with their steps and screenshots.
+  rpc ListRegressionChecks(ListRegressionChecksRequest) returns (ListRegressionChecksResponse) {}
+  // Records what happened to regression checks when they were gone through again for a proof
+  // that is not reviewed yet. Results for checks the request does not name stay as they are.
+  rpc RecordRegressionResults(RecordRegressionResultsRequest) returns (RecordRegressionResultsResponse) {}
+  // Stops using an approved proof as a regression check, or uses it again. People only.
+  rpc SetRegressionCheck(SetRegressionCheckRequest) returns (SetRegressionCheckResponse) {}
+}
+
+// What happened to a regression check when it was gone through again.
+enum RegressionResult {
+  // In a request: removes the result.
+  REGRESSION_RESULT_UNSPECIFIED = 0;
+  // Same outcome as when it was approved.
+  REGRESSION_RESULT_HOLDS = 1;
+  // The change broke it.
+  REGRESSION_RESULT_BROKEN = 2;
+  // The change replaces that behaviour on purpose: once the proof is approved and shipped,
+  // the check is retired.
+  REGRESSION_RESULT_CHANGED = 3;
+}
+
+// Whether a proof is a regression check for later changes (ADR 0058).
+enum RegressionCheckState {
+  // Not one: not approved, not shipped yet, or replaced by later approved work.
+  REGRESSION_CHECK_STATE_UNSPECIFIED = 0;
+  REGRESSION_CHECK_STATE_ACTIVE = 1;
+  // It would be one, but a person took it out.
+  REGRESSION_CHECK_STATE_EXCLUDED = 2;
 }
 
 // A reviewer's verdict on a proof.
@@ -242,6 +272,32 @@ message Proof {
   repeated ProofReviewer reviewers = 39;
   // Whether the proof waits for the calling person's review.
   bool waiting_for_me = 40;
+  // The regression checks gone through again for this proof, and those left out (ADR 0058);
+  // GetProof only.
+  ProofRegression regression = 41;
+  // Whether later changes are checked against this proof; GetProof only.
+  RegressionCheckState regression_check = 42;
+}
+
+// How a proof's change fared against the approved scenarios of its application (ADR 0058).
+message ProofRegression {
+  // Broken first, then changed on purpose, then those that hold.
+  repeated RegressionCheckResult results = 1;
+  // Checks that existed when the proof was created and have no result.
+  repeated ProofRef not_checked = 2;
+}
+
+// One regression check gone through again for a proof.
+message RegressionCheckResult {
+  // The approved proof. When it is in the trash its folder says so.
+  ProofRef check = 1;
+  RegressionResult result = 2;
+  // What was seen; always set for broken and changed.
+  string note = 3;
+  // Evidence of the new proof that shows it.
+  repeated string evidence_ids = 4;
+  // Up to three screenshots of the approved proof, to compare with, each with a signed url.
+  repeated Evidence approved_previews = 5;
 }
 
 // Someone asked to review a proof, or who reviewed it without being asked (ADR 0056).
@@ -614,5 +670,58 @@ message PostHandoffRequest {
 
 // Response of ProofService.PostHandoff.
 message PostHandoffResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.ListRegressionChecks.
+message ListRegressionChecksRequest {
+  // The application, by id or name. Either app or repository is required.
+  string app = 1;
+  // "owner/name": the application this repository belongs to.
+  string repository = 2;
+}
+
+// Response of ProofService.ListRegressionChecks.
+message ListRegressionChecksResponse {
+  // The application's name.
+  string app = 1;
+  // With steps, links and previews; without evidence.
+  repeated Proof checks = 2;
+}
+
+// One result in RecordRegressionResultsRequest.
+message RegressionResultInput {
+  // The id of the approved proof.
+  string check_id = 1;
+  RegressionResult result = 2;
+  // Required for broken and changed. At most 4000 bytes.
+  string note = 3;
+  // Evidence of the new proof that shows it.
+  repeated string evidence_ids = 4;
+}
+
+// Request of ProofService.RecordRegressionResults.
+message RecordRegressionResultsRequest {
+  // The new proof.
+  string id = 1;
+  // At most 200.
+  repeated RegressionResultInput results = 2;
+}
+
+// Response of ProofService.RecordRegressionResults.
+message RecordRegressionResultsResponse {
+  Proof proof = 1;
+}
+
+// Request of ProofService.SetRegressionCheck.
+message SetRegressionCheckRequest {
+  // An approved proof.
+  string id = 1;
+  // True takes it out; false uses it again.
+  bool excluded = 2;
+}
+
+// Response of ProofService.SetRegressionCheck.
+message SetRegressionCheckResponse {
   Proof proof = 1;
 }

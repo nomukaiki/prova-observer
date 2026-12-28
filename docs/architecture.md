@@ -51,6 +51,8 @@ gRPC-Web or JSON over HTTP:
 - `ApplicationService` — the team's applications (ADR 0017): list, get (with setup text), create, update (rename, automation), merge, delete, and assign repositories. Repositories report how Prova follows their pull requests. Applications can be restricted to members, viewers or editors (ADR 0018). An application can have no repository (`without_repository`, ADR 0055): its proofs name a `version` instead of a commit, and its setup text asks for a review instead of a pull request.
   Its owners and reviewers (`app_people`), the people asked by name (`proof_reviewers`) and each
   reviewer's verdict (`proof_votes`) decide when a proof has its own verdict (ADR 0056).
+  Its approved, shipped proofs are its regression checks: `ListRegressionChecks` works them out
+  when read, and `proof_regressions` holds what happened to them on later proofs (ADR 0058).
 - `EvidenceService` — inline evidence up to 8 MiB, `CreateUpload` for resumable uploads,
   get, delete.
 - `RepositoryService` — repositories, link/unlink pull requests, pull request views.
