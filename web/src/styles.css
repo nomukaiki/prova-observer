@@ -1321,10 +1321,26 @@ button.pill { font: inherit; font-size: 0.8125rem; cursor: pointer; }
 .regression-result { padding: 1rem 1.25rem; margin: 0 0 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .regression-result h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; font-size: 1rem; }
 .regression-note { margin: 0.5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.regression-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+.regression-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; margin-top: 1rem; }
 .regression-compare > div { min-width: 0; }
 .regression-shot { display: block; width: 100%; padding: 0; margin: 0.25rem 0 0.75rem; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .regression-shot img, .regression-shot video { display: block; width: 100%; max-height: 60vh; object-fit: contain; object-position: left top; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.regression-compare h3 { margin-bottom: 0; }
+.regression-image { display: block; position: relative; }
+.regression-marks { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); pointer-events: none; }
+.regression-marks path { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.regression-marks .halo { fill: none; stroke: #fff; stroke-width: 5px; }
+.regression-marks .mark { fill: var(--diff); fill-opacity: 0.18; stroke: var(--diff); stroke-width: 2.5px; }
+@media (max-width: 700px) {
+  .regression-marks .halo { stroke-width: 3px; }
+  .regression-marks .mark { stroke-width: 1.5px; }
+}
+.regression-found { grid-column: 1 / -1; margin: -0.5rem 0 0.5rem; color: var(--text-2); }
+.regression-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; min-height: 2rem; margin: 0 0 0.75rem; }
+.regression-bar label { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; }
+.regression-colours { display: flex; gap: 0.6rem; }
+.regression-colours input { appearance: none; width: 1.5rem; height: 1.5rem; margin: 0; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
+.regression-colours input:checked { box-shadow: 0 0 0 2px var(--text); }
 .regression-left summary { cursor: pointer; font-weight: 600; width: max-content; }
 .regression-left ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
 .regression-left li { margin: 0.25rem 0; overflow-wrap: anywhere; }

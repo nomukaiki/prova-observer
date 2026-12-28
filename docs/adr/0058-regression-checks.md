@@ -39,6 +39,10 @@ scenario was gone through again, and a reviewer could not see what a change had 
 - **Web UI**: a Regression tab on the proof, with each approved screenshot next to the new one,
   and a label in the header when something broke. A proof reviewed without any result shows no
   tab, so proofs from before this change look as they did.
+- **Differences are highlighted** on both screenshots, with a switch and a choice of five colours
+  kept in the browser. The browser compares the pixels (`web/src/imageDiff.ts`). It lines up
+  matching rows first, so content that only moved down is not marked. Screenshots of different
+  widths are not compared, and videos are not either.
 
 ## Alternatives
 - **Match by changed files.** The GitHub App can list the files of both pull requests. It does
@@ -51,5 +55,7 @@ scenario was gone through again, and a reviewer could not see what a change had 
 ## Consequences
 - Proofs approved before this change become checks at once.
 - Prova does not run scenarios. A result is what the agent says it saw, with its evidence.
+- A highlight says pixels differ, not that something is wrong: a clock or a random name is
+  marked too. The result stays the agent's and the verdict the reviewer's.
 - The list grows with every approved proof. An application with hundreds of them will need
   ordering or paging.
