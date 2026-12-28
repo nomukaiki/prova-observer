@@ -21,6 +21,8 @@ service EvidenceService {
   // Replaces the step markers of a video (ADR 0041), for example once the agent knows
   // where each step starts. Not allowed once the proof is reviewed.
   rpc SetVideoMarkers(SetVideoMarkersRequest) returns (SetVideoMarkersResponse) {}
+  // Replaces the subtitles of a video (ADR 0061). Not allowed once the proof is reviewed.
+  rpc SetVideoCaptions(SetVideoCaptionsRequest) returns (SetVideoCaptionsResponse) {}
   // Deletes an evidence item and its bytes.
   rpc DeleteEvidence(DeleteEvidenceRequest) returns (DeleteEvidenceResponse) {}
 }
@@ -85,6 +87,29 @@ message VideoMarker {
   int32 step = 3;
 }
 
+// What a subtitle tells the reviewer (ADR 0061).
+enum CaptionKind {
+  CAPTION_KIND_UNSPECIFIED = 0;
+  // What the agent is trying to achieve.
+  CAPTION_KIND_GOAL = 1;
+  // What the agent is about to do.
+  CAPTION_KIND_ACTION = 2;
+  // What should happen.
+  CAPTION_KIND_EXPECT = 3;
+  // What is not as expected, and why.
+  CAPTION_KIND_PROBLEM = 4;
+}
+
+// A subtitle of a video: the agent explaining what the reviewer is watching. It shows until
+// the next one starts, the last one until the video ends (ADR 0061).
+message VideoCaption {
+  // Offset from the start of the video, in milliseconds.
+  int64 start_ms = 1;
+  CaptionKind kind = 2;
+  // At most 200 characters of plain text.
+  string text = 3;
+}
+
 // A piece of evidence.
 message Evidence {
   string id = 1;
@@ -111,6 +136,8 @@ message Evidence {
   string embed_url = 16;
   // Videos only: where each step starts, ordered by start_ms.
   repeated VideoMarker markers = 17;
+  // Videos only: the subtitles, ordered by start_ms.
+  repeated VideoCaption captions = 18;
 }
 
 // Request of EvidenceService.AddEvidence.
@@ -129,6 +156,8 @@ message AddEvidenceRequest {
   string content_type = 10;
   // Videos only: where each step starts (at most 100).
   repeated VideoMarker markers = 11;
+  // Videos only: the subtitles (at most 200), each with its own start_ms.
+  repeated VideoCaption captions = 12;
 }
 
 // Response of EvidenceService.AddEvidence.
@@ -149,6 +178,8 @@ message CreateUploadRequest {
   string filename = 9;
   // Videos only: where each step starts (at most 100).
   repeated VideoMarker markers = 10;
+  // Videos only: the subtitles (at most 200), each with its own start_ms.
+  repeated VideoCaption captions = 11;
 }
 
 // Response of EvidenceService.CreateUpload.
@@ -196,6 +227,19 @@ message SetVideoMarkersRequest {
 
 // Response of EvidenceService.SetVideoMarkers.
 message SetVideoMarkersResponse {
+  Evidence evidence = 1;
+}
+
+// Request of EvidenceService.SetVideoCaptions.
+message SetVideoCaptionsRequest {
+  // The video.
+  string id = 1;
+  // The new subtitles (at most 200); empty removes them.
+  repeated VideoCaption captions = 2;
+}
+
+// Response of EvidenceService.SetVideoCaptions.
+message SetVideoCaptionsResponse {
   Evidence evidence = 1;
 }
 

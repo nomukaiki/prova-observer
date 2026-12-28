@@ -22,6 +22,7 @@ Before opening a pull request, call get_workflow for the repository: under "draf
 Typical flow: create_proof (with the pull request in pull_requests) -> add_evidence for each step (start_upload for files over 8 MiB) -> set_proof_status -> put the returned pull_request_section in the pull request description.
 Videos must be tagged with their steps: while recording, note the time before each action (seconds from the start of the recording) and send them as markers with the video, at least two, each titled with the action (e.g. "Open Settings", "Click Delete account", "Confirmation shown") and the proof step it shows. add_evidence and start_upload refuse a video without them. Reviewers see the markers on its timeline, jump between steps and slow playback down there.
 Record videos at a person's pace, never as fast as automation allows: wait about 1 s before each action, type and click visibly (e.g. Playwright slowMo 250-500 ms, typing with a delay) and keep each result on screen for 2 s or more. A step a reviewer cannot follow proves nothing.
+Explain every video with captions, the subtitles Prova shows under it: first the goal (what you are trying to achieve), then before each action what you are about to do (action) and what should happen (expect), and, where something is not as expected, what went wrong and why (problem). Talk to the reviewer in short plain sentences; do not repeat the marker titles. Plan them before recording and pause long enough to read each one (about 1 s per 17 characters). Write problem captions from what the recording really showed. add_evidence and start_upload refuse a video without them; set_video_captions replaces them.
 Always add that "## Proof" section to the pull request description (proof links, screenshots embedded, video linked), replacing an earlier one; get_pull_request_section returns it again. Do not rely on Prova's pull request comment: it only appears where the Prova GitHub App is installed.
 Flag every evidence item's data_source honestly: anything not "synthetic" marks the proof as possibly sensitive.
 Reviewers comment on proofs, often pinned to a point on a screenshot or on a stretch of a video (from/to times). When asked to address a proof's comments: list_comments -> make the changes -> resolve_comment on each thread you addressed. Reply (reply_to_comment) only when you disagree, cannot do what it asks, or need to ask something.
@@ -160,6 +161,7 @@ type AddEvidenceIn struct {
 	ContentBase64 string          `json:"content_base64,omitempty" jsonschema:"file content, base64, at most 8 MiB decoded; use start_upload for larger files"`
 	ContentType   string          `json:"content_type,omitempty" jsonschema:"e.g. image/png; detected when empty"`
 	Markers       []MarkerIn      `json:"markers,omitempty" jsonschema:"required for videos, at least 2: where each action starts (one per click, entry or result shown), so reviewers jump between steps on the video's timeline"`
+	Captions      []CaptionIn     `json:"captions,omitempty" jsonschema:"required for videos: the subtitles that explain it to the reviewer. Start with a goal, then before each action say what you are about to do (action) and what should happen (expect); add a problem where something is not as expected"`
 }
 
 // MarkerIn is where a step starts in a video (a chapter).
@@ -185,17 +187,45 @@ type SetMarkersIn struct {
 	Markers    []MarkerIn `json:"markers" jsonschema:"where each action starts, at least 2; replaces the video's markers"`
 }
 
+// CaptionIn is a subtitle: the agent explaining the video to the reviewer.
+type CaptionIn struct {
+	AtSeconds float64 `json:"at_seconds" jsonschema:"seconds from the start of the video; it shows until the next caption starts"`
+	Kind      string  `json:"kind" jsonschema:"goal (what you are trying to achieve), action (what you are about to do and why), expect (what should happen) or problem (what is not as expected, and why)"`
+	Text      string  `json:"text" jsonschema:"one or two short plain sentences to the reviewer, at most 200 characters, e.g. 'The team address should stay the same.'"`
+}
+
+func toCaptions(in []CaptionIn) ([]*provav1.VideoCaption, error) {
+	out := make([]*provav1.VideoCaption, 0, len(in))
+	for i, c := range in {
+		if c.AtSeconds < 0 || c.AtSeconds != c.AtSeconds {
+			return nil, fmt.Errorf("captions[%d].at_seconds must be 0 or more", i)
+		}
+		kind, ok := captionKinds[strings.ToLower(c.Kind)]
+		if !ok {
+			return nil, fmt.Errorf("captions[%d].kind must be goal, action, expect or problem", i)
+		}
+		out = append(out, &provav1.VideoCaption{StartMs: int64(c.AtSeconds*1000 + 0.5), Kind: kind, Text: c.Text})
+	}
+	return out, nil
+}
+
+type SetCaptionsIn struct {
+	EvidenceID string      `json:"evidence_id" jsonschema:"the video's evidence id (from add_evidence, start_upload or get_proof)"`
+	Captions   []CaptionIn `json:"captions" jsonschema:"every subtitle of the video, starting with the goal; replaces the ones it has"`
+}
+
 type StartUploadIn struct {
-	ProofID     string     `json:"proof_id"`
-	Kind        string     `json:"kind" jsonschema:"screenshot, video, log or file"`
-	DataSource  string     `json:"data_source" jsonschema:"synthetic, production or unknown"`
-	Filename    string     `json:"filename" jsonschema:"local file name, used for the content type and title"`
-	SizeBytes   int64      `json:"size_bytes" jsonschema:"exact file size in bytes"`
-	ContentType string     `json:"content_type,omitempty"`
-	Step        int        `json:"step,omitempty"`
-	Title       string     `json:"title,omitempty"`
-	Description string     `json:"description,omitempty"`
-	Markers     []MarkerIn `json:"markers,omitempty" jsonschema:"required for videos, at least 2: where each action starts (one per click, entry or result shown), so reviewers jump between steps on the video's timeline"`
+	ProofID     string      `json:"proof_id"`
+	Kind        string      `json:"kind" jsonschema:"screenshot, video, log or file"`
+	DataSource  string      `json:"data_source" jsonschema:"synthetic, production or unknown"`
+	Filename    string      `json:"filename" jsonschema:"local file name, used for the content type and title"`
+	SizeBytes   int64       `json:"size_bytes" jsonschema:"exact file size in bytes"`
+	ContentType string      `json:"content_type,omitempty"`
+	Step        int         `json:"step,omitempty"`
+	Title       string      `json:"title,omitempty"`
+	Description string      `json:"description,omitempty"`
+	Markers     []MarkerIn  `json:"markers,omitempty" jsonschema:"required for videos, at least 2: where each action starts (one per click, entry or result shown), so reviewers jump between steps on the video's timeline"`
+	Captions    []CaptionIn `json:"captions,omitempty" jsonschema:"required for videos: the subtitles that explain it to the reviewer. Start with a goal, then before each action say what you are about to do (action) and what should happen (expect); add a problem where something is not as expected"`
 }
 
 type UploadStatusIn struct {
@@ -462,7 +492,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "add_evidence", Title: "Add evidence",
-		Description: "Attach evidence to a proof: a note or log as text, an HTTP request/response as http_exchange, or a screenshot, video or file as content_base64 (at most 8 MiB; use start_upload for larger files). Always set data_source. A video must come with markers (at least 2): where each action starts, titled with the action, so reviewers jump between steps on its timeline; record it at a person's pace (pauses of 1-2 s between actions), not as a fast blur.",
+		Description: "Attach evidence to a proof: a note or log as text, an HTTP request/response as http_exchange, or a screenshot, video or file as content_base64 (at most 8 MiB; use start_upload for larger files). Always set data_source. A video must come with markers (at least 2): where each action starts, titled with the action, so reviewers jump between steps on its timeline; record it at a person's pace (pauses of 1-2 s between actions), not as a fast blur. It must also come with captions, the subtitles that explain it: the goal, then what you are about to do and what to expect, and what went wrong if anything did.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in AddEvidenceIn) (*mcp.CallToolResult, EvidenceOut, error) {
 		kind, ok := evidenceKinds[strings.ToLower(in.Kind)]
@@ -473,15 +503,19 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		if !ok {
 			return nil, EvidenceOut{}, errors.New("data_source must be synthetic, production or unknown")
 		}
-		if err := checkVideoMarkers(kind, in.Markers); err != nil {
+		if err := checkVideo(kind, in.Markers, in.Captions); err != nil {
 			return nil, EvidenceOut{}, err
 		}
 		markers, err := toMarkers(in.Markers)
 		if err != nil {
 			return nil, EvidenceOut{}, err
 		}
+		captions, err := toCaptions(in.Captions)
+		if err != nil {
+			return nil, EvidenceOut{}, err
+		}
 		req := &provav1.AddEvidenceRequest{ProofId: in.ProofID, Step: int32(in.Step), Kind: kind, Title: in.Title, Description: in.Description,
-			DataSource: ds, Text: in.Text, ContentType: in.ContentType, Markers: markers}
+			DataSource: ds, Text: in.Text, ContentType: in.ContentType, Markers: markers, Captions: captions}
 		if in.ContentBase64 != "" {
 			b, err := base64.StdEncoding.DecodeString(in.ContentBase64)
 			if err != nil {
@@ -503,11 +537,11 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		if err != nil {
 			return nil, EvidenceOut{}, apiErr(err)
 		}
-		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence()), Warnings: markerWarnings(in.Markers)}, nil
+		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence()), Warnings: append(markerWarnings(in.Markers), captionWarnings(in.Captions)...)}, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "start_upload", Title: "Start upload",
-		Description: "Start a resumable upload for a large screenshot, video, log or file. Returns an upload URL and token; send the bytes with the tus protocol (the how_to field shows a ready command). The evidence becomes ready when the last byte arrives. A video must come with markers (at least 2): where each action starts, titled with the action; record it at a person's pace (pauses of 1-2 s between actions), not as a fast blur.",
+		Description: "Start a resumable upload for a large screenshot, video, log or file. Returns an upload URL and token; send the bytes with the tus protocol (the how_to field shows a ready command). The evidence becomes ready when the last byte arrives. A video must come with markers (at least 2): where each action starts, titled with the action; record it at a person's pace (pauses of 1-2 s between actions), not as a fast blur. It must also come with captions, the subtitles that explain it: the goal, then what you are about to do and what to expect, and what went wrong if anything did.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in StartUploadIn) (*mcp.CallToolResult, UploadOut, error) {
 		kind, ok := evidenceKinds[strings.ToLower(in.Kind)]
@@ -518,15 +552,19 @@ func addTools(srv *mcp.Server, c *apiClient) {
 		if !ok {
 			return nil, UploadOut{}, errors.New("data_source must be synthetic, production or unknown")
 		}
-		if err := checkVideoMarkers(kind, in.Markers); err != nil {
+		if err := checkVideo(kind, in.Markers, in.Captions); err != nil {
 			return nil, UploadOut{}, err
 		}
 		markers, err := toMarkers(in.Markers)
 		if err != nil {
 			return nil, UploadOut{}, err
 		}
+		captions, err := toCaptions(in.Captions)
+		if err != nil {
+			return nil, UploadOut{}, err
+		}
 		res, err := c.evidence.CreateUpload(ctx, connect.NewRequest(&provav1.CreateUploadRequest{ProofId: in.ProofID, Step: int32(in.Step), Kind: kind,
-			Title: in.Title, Description: in.Description, DataSource: ds, ContentType: in.ContentType, SizeBytes: in.SizeBytes, Filename: in.Filename, Markers: markers}))
+			Title: in.Title, Description: in.Description, DataSource: ds, ContentType: in.ContentType, SizeBytes: in.SizeBytes, Filename: in.Filename, Markers: markers, Captions: captions}))
 		if err != nil {
 			return nil, UploadOut{}, apiErr(err)
 		}
@@ -541,7 +579,7 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			HowTo: "Run: PROVA_UPLOAD_TOKEN=" + m.GetUploadToken() + " go run github.com/nomukaiki/prova-observer/cmd/prova@latest upload " + m.GetUploadUrl() + " " + shellQuote(name) + "\n" +
 				"Or send it in one request: curl -X PATCH -H 'Tus-Resumable: 1.0.0' -H 'Upload-Offset: 0' -H 'Content-Type: application/offset+octet-stream' -H 'Authorization: Bearer " + m.GetUploadToken() + "' --data-binary @" + shellQuote(name) + " " + m.GetUploadUrl() + "\n" +
 				"If it is interrupted, call get_upload_status for the offset and resume from there.",
-			Warnings: markerWarnings(in.Markers),
+			Warnings: append(markerWarnings(in.Markers), captionWarnings(in.Captions)...),
 		}, nil
 	})
 
@@ -561,6 +599,24 @@ func addTools(srv *mcp.Server, c *apiClient) {
 			return nil, EvidenceOut{}, apiErr(err)
 		}
 		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence()), Warnings: markerWarnings(in.Markers)}, nil
+	})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "set_video_captions", Title: "Set video captions",
+		Description: "Set the subtitles of a video already attached to a proof (replaces them all). They explain the video to the reviewer: the goal first, then before each action what you are about to do and what to expect, and, where something is not as expected, what went wrong. Use it to fix subtitles that are missing, wrong or too quick to read; send captions with add_evidence or start_upload in the first place.",
+		Annotations: &mcp.ToolAnnotations{IdempotentHint: true, DestructiveHint: ptr(false), OpenWorldHint: ptr(false)},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SetCaptionsIn) (*mcp.CallToolResult, EvidenceOut, error) {
+		if err := checkVideoCaptions(provav1.EvidenceKind_EVIDENCE_KIND_VIDEO, in.Captions); err != nil {
+			return nil, EvidenceOut{}, err
+		}
+		captions, err := toCaptions(in.Captions)
+		if err != nil {
+			return nil, EvidenceOut{}, err
+		}
+		res, err := c.evidence.SetVideoCaptions(ctx, connect.NewRequest(&provav1.SetVideoCaptionsRequest{Id: in.EvidenceID, Captions: captions}))
+		if err != nil {
+			return nil, EvidenceOut{}, apiErr(err)
+		}
+		return nil, EvidenceOut{Evidence: viewEvidence(res.Msg.GetEvidence()), Warnings: captionWarnings(in.Captions)}, nil
 	})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "get_upload_status", Title: "Get upload status",
@@ -783,7 +839,7 @@ const proveChange = `Prove that the change in %s works, and publish the proof to
 
 1. Read the change and decide the scenarios a reviewer would want to see working (usually one to three). One proof per scenario.
 2. For each scenario, call create_proof with a one-line title, the steps you will follow, the expected result, the environment (local, preview or ci) and the pull request in pull_requests. For work without a repository, leave the pull request out and give the application in app (list_applications) and a version naming what you tested.
-3. Run the scenario for real. Capture evidence as you go: screenshots or a short video for UI, http_exchange for API calls (leave out Authorization headers and cookies), logs for background work. Attach each with add_evidence (start_upload for files over 8 MiB), pointing at the step it shows. For a video, record at a person's pace (about 1 s before each action, 2 s on each result), note when each action starts and send those times as markers (at least 2, titled with the action). Set data_source to synthetic only if every value in it is test data.
+3. Run the scenario for real. Capture evidence as you go: screenshots or a short video for UI, http_exchange for API calls (leave out Authorization headers and cookies), logs for background work. Attach each with add_evidence (start_upload for files over 8 MiB), pointing at the step it shows. For a video, record at a person's pace (about 1 s before each action, 2 s on each result), note when each action starts and send those times as markers (at least 2, titled with the action), and explain it with captions: the goal, what you are about to do, what to expect, and what went wrong if anything did. Set data_source to synthetic only if every value in it is test data.
    Then go through the approved scenarios this change could affect (list_regression_checks) and record each with record_regression.
 4. Call set_proof_status with passed, failed or blocked and a one-sentence actual_result. Read the warnings it returns and fix what you can.
 5. Put the pull_request_section it returns (or get_pull_request_section's markdown) in the pull request description, replacing any earlier "## Proof" section. Do this even when Prova comments on the pull request. Without a repository there is no section: ask for a review of the proof instead, as next_step says.

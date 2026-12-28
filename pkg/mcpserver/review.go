@@ -26,7 +26,7 @@ const (
 
 // Tools and prompts only one role sees; the rest are for both.
 var (
-	builderTools = []string{"create_proof", "update_proof", "set_proof_status", "add_evidence", "start_upload", "set_video_markers",
+	builderTools = []string{"create_proof", "update_proof", "set_proof_status", "add_evidence", "start_upload", "set_video_markers", "set_video_captions",
 		"get_upload_status", "link_pull_request", "connect_repository", "wait_for_review", "record_regression"}
 	builderPrompts = []string{"prove_change", "address_rejection", "address_comments"}
 	reviewerTools  = []string{"review_proof", "list_review_queue"}

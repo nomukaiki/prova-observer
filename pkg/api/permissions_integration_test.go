@@ -44,7 +44,7 @@ var lowestRole = map[string]string{
 
 	"CreateProof": store.RoleMember, "UpdateProof": store.RoleMember, "SetProofStatus": store.RoleMember, "DeleteProof": store.RoleMember,
 	"RestoreProof": store.RoleMember, "MoveProofs": store.RoleMember, "LinkPullRequest": store.RoleMember, "UnlinkPullRequest": store.RoleMember,
-	"AddEvidence": store.RoleMember, "CreateUpload": store.RoleMember, "SetVideoMarkers": store.RoleMember, "DeleteEvidence": store.RoleMember,
+	"AddEvidence": store.RoleMember, "CreateUpload": store.RoleMember, "SetVideoMarkers": store.RoleMember, "SetVideoCaptions": store.RoleMember, "DeleteEvidence": store.RoleMember,
 	"ConnectRepository": store.RoleMember,
 	"CreateApplication": store.RoleMember, "UpdateApplication": store.RoleMember, "DeleteApplication": store.RoleMember, "MergeApplication": store.RoleMember,
 	"SetRepositoryApplication": store.RoleMember, "SetApplicationAccess": store.RoleMember, "SetApplicationPeople": store.RoleMember, "SetPullRequestWorkflow": store.RoleMember,

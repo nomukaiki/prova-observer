@@ -208,6 +208,9 @@ func (s *Server) toEvidence(origin string, e store.Evidence) *provav1.Evidence {
 	for _, m := range e.Markers {
 		out.Markers = append(out.Markers, &provav1.VideoMarker{StartMs: m.StartMS, Title: m.Title, Step: int32(m.Step)})
 	}
+	for _, c := range e.Captions {
+		out.Captions = append(out.Captions, &provav1.VideoCaption{StartMs: c.StartMS, Kind: captionKind(c.Kind), Text: c.Text})
+	}
 	if h := e.HTTP; h != nil {
 		x := &provav1.HttpExchange{Method: h.Method, Url: h.URL, RequestBody: h.RequestBody, Status: int32(h.Status), ResponseBody: h.ResponseBody, DurationMs: h.DurationMS}
 		for _, kv := range h.RequestHeaders {

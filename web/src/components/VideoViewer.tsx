@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { comments as api } from "../api";
 import type { Comment } from "../gen/prova/v1/comment_pb";
-import { DataSource, type Evidence } from "../gen/prova/v1/evidence_pb";
+import { CaptionKind, DataSource, type Evidence } from "../gen/prova/v1/evidence_pb";
 import type { ProofStep } from "../gen/prova/v1/proof_pb";
 import { clock, rangeLabel, sourceLabel } from "../format";
 import { sceneRange } from "../sceneChange";
@@ -10,6 +10,8 @@ import { openModal, StatusBadge } from "./ui";
 
 /** A step marker in seconds. */
 type Marker = { s: number; title: string; step: number };
+/** A subtitle, in seconds: shown until the next one starts, the last until the video ends. */
+type Caption = { s: number; kind: CaptionKind; text: string };
 type Size = { w: number; h: number };
 /** A comment being placed: where on the frame, and the stretch of video it covers. */
 type Draft = { x: number; y: number; at: number; start: number; end: number; how: "finding" | "scene" | "marker" | "manual" };
@@ -46,6 +48,23 @@ const savedRate = () => {
   } catch {
     return 1;
   }
+};
+
+// Subtitles are on until someone turns them off (remembered in the browser).
+const CAPTIONS_KEY = "prova.video.captions";
+const captionsWanted = () => {
+  try {
+    return localStorage.getItem(CAPTIONS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
+const captionLabel: Record<CaptionKind, string> = {
+  [CaptionKind.UNSPECIFIED]: "",
+  [CaptionKind.GOAL]: "Goal",
+  [CaptionKind.ACTION]: "Next",
+  [CaptionKind.EXPECT]: "Expected",
+  [CaptionKind.PROBLEM]: "Not as expected",
 };
 
 /** Full-screen video viewer for reviewing a recorded flow: the agent's step markers on a
@@ -92,12 +111,36 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
       /* private mode: hidden for this visit only */
     }
   };
+  const [captionsOn, setCaptionsOnState] = useState(captionsWanted);
+  const setCaptionsOn = (on: boolean) => {
+    setCaptionsOnState(on);
+    try {
+      localStorage.setItem(CAPTIONS_KEY, on ? "on" : "off");
+    } catch {
+      /* private mode: for this visit only */
+    }
+  };
   const focusPending = useRef(focus);
   const finding = useRef<AbortController | null>(null);
 
   const markers: Marker[] = useMemo(
     () => (e?.markers ?? []).map((m) => ({ s: sec(m.startMs), title: m.title, step: m.step })).sort((a, b) => a.s - b.s),
     [e],
+  );
+  const captions: Caption[] = useMemo(
+    () => (e?.captions ?? []).map((c) => ({ s: sec(c.startMs), kind: c.kind, text: c.text })).sort((a, b) => a.s - b.s),
+    [e],
+  );
+  // The first one (the goal) shows from the very start, also before the video plays.
+  const caption = captions.reduce((acc, c, i) => (c.s <= t + NEAR ? i : acc), 0);
+  // The side panel reads as a script: subtitles and steps in the order they happen.
+  const script = useMemo(
+    () =>
+      [...captions.map((c, i) => ({ s: c.s, i, caption: c })), ...markers.map((m, i) => ({ s: m.s, i, marker: m }))].sort((a, b) => a.s - b.s) as (
+        | { s: number; i: number; caption: Caption; marker?: undefined }
+        | { s: number; i: number; marker: Marker; caption?: undefined }
+      )[],
+    [captions, markers],
   );
   const mine = threads.filter((x) => x.evidenceId === e?.id);
   const visible = mine.filter((x) => showResolved || !x.resolved || x.id === selected);
@@ -313,7 +356,7 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
 
   // Keyboard, as in common video players: Space or K plays and pauses, arrows move 5 s
   // (Shift: 1 s), comma and period move one frame, J and L go to the previous and next step,
-  // < and > change the speed, arrows up and down move between videos.
+  // < and > change the speed, C turns subtitles on and off, arrows up and down move between videos.
   useEffect(() => {
     const key = (k: KeyboardEvent) => {
       if (typing(k.target) || k.metaKey || k.ctrlKey || k.altKey) return;
@@ -347,6 +390,11 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
         case "l":
         case "L":
           goNext();
+          break;
+        case "c":
+        case "C":
+          if (!captions.length) return;
+          setCaptionsOn(!captionsOn);
           break;
         case "<":
           setRate(RATES[Math.max(0, i - 1)]);
@@ -489,6 +537,7 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
               </>
             )}
           </div>
+          {captionsOn && captions.length > 0 && <CaptionStrip captions={captions} current={caption} />}
           <div className="video-controls" role="group" aria-label="Playback">
             <div className="video-buttons">
               <button type="button" className="button small icon-only" onClick={goPrev} title="Previous step (J)" aria-label="Previous step">
@@ -518,6 +567,11 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
                   </button>
                 ))}
               </div>
+              {captions.length > 0 && (
+                <label className="check small" title="Show the agent's explanation under the video (C)">
+                  <input type="checkbox" checked={captionsOn} onChange={(c) => setCaptionsOn(c.target.checked)} /> Subtitles
+                </label>
+              )}
               {markers.length > 0 && (
                 <label className="check small" title="Pause the video where each step starts">
                   <input type="checkbox" checked={stopAtSteps} onChange={(c) => setStopAtSteps(c.target.checked)} /> Pause at each step
@@ -537,6 +591,7 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
             duration={duration}
             t={t}
             markers={markers}
+            captions={captions}
             current={current}
             threads={visible.filter((x) => x.timeRange)}
             selected={selected}
@@ -556,19 +611,28 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
                 Hide
               </button>
             </div>
-            {markers.length === 0 ? (
+            {markers.length === 0 && (
               <p className="muted small">The agent marked no steps in this video. Agents send markers with the video so reviewers can jump between steps.</p>
-            ) : (
+            )}
+            {script.length > 0 && (
               <ol className="marker-list">
-                {markers.map((m, i) => (
-                  <li key={i}>
-                    <button type="button" className={i === current ? "on" : ""} onClick={() => seek(m.s)} aria-current={i === current ? "step" : undefined}>
-                      <span className="marker-time">{clock(m.s)}</span>
-                      <span className="marker-title">{m.title}</span>
-                      {m.step > 0 && <span className="pill tiny">Step {m.step}</span>}
-                    </button>
-                  </li>
-                ))}
+                {script.map(({ i, marker: m, caption: c }) =>
+                  m ? (
+                    <li key={`m${i}`}>
+                      <button type="button" className={i === current ? "on" : ""} onClick={() => seek(m.s)} aria-current={i === current ? "step" : undefined}>
+                        <span className="marker-time">{clock(m.s)}</span>
+                        <span className="marker-title">{m.title}</span>
+                        {m.step > 0 && <span className="pill tiny">Step {m.step}</span>}
+                      </button>
+                    </li>
+                  ) : (
+                    <li key={`c${i}`}>
+                      <button type="button" className={`script-line ${i === caption ? "now" : ""} ${c.kind === CaptionKind.PROBLEM ? "problem" : ""}`} onClick={() => seek(c.s)} title={`Go to ${clock(c.s)}`}>
+                        <CaptionText c={c} />
+                      </button>
+                    </li>
+                  ),
+                )}
               </ol>
             )}
             <div className="viewer-panel-head">
@@ -617,6 +681,34 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
   );
 }
 
+function CaptionText({ c }: { c: Caption }) {
+  return (
+    <span>
+      {captionLabel[c.kind] && <b className="caption-kind">{captionLabel[c.kind]}</b>} {c.text}
+    </span>
+  );
+}
+
+/** The agent's explanation of this moment, under the video so it never hides what is being
+ *  proven or gets in the way of a pin. Every subtitle is laid out in the same cell, all but
+ *  the current one invisible, so the strip is as tall as the longest and the video never
+ *  changes size while playing. */
+function CaptionStrip({ captions, current }: { captions: Caption[]; current: number }) {
+  const now = captions[current];
+  return (
+    <div className={`video-captions ${now?.kind === CaptionKind.PROBLEM ? "problem" : ""}`}>
+      {captions.map((c, i) => (
+        <p key={i} className="caption-space" aria-hidden>
+          <CaptionText c={c} />
+        </p>
+      ))}
+      <p className="caption-now" aria-live="polite">
+        {now && <CaptionText c={now} />}
+      </p>
+    </div>
+  );
+}
+
 /** The stretch a new comment covers: found automatically, or set from the playhead. */
 function DraftRange({ draft, t, onStart, onEnd, onAuto }: { draft: Draft; t: number; onStart: (s: number) => void; onEnd: (s: number) => void; onAuto: () => void }) {
   const why =
@@ -655,10 +747,11 @@ function DraftRange({ draft, t, onStart, onEnd, onAuto }: { draft: Draft; t: num
 
 /** The timeline: step markers as segments, comments as bars over the stretch they cover, and
  *  the playhead. Click or drag to move through the video. */
-function Timeline({ duration, t, markers, current, threads, selected, draft, onSeek, onSelect, pct }: {
+function Timeline({ duration, t, markers, captions, current, threads, selected, draft, onSeek, onSelect, pct }: {
   duration: number;
   t: number;
   markers: Marker[];
+  captions: Caption[];
   current: number;
   threads: Comment[];
   selected?: string;
@@ -734,6 +827,11 @@ function Timeline({ duration, t, markers, current, threads, selected, draft, onS
             </span>
           );
         })}
+        {captions.map((c, i) =>
+          c.kind === CaptionKind.PROBLEM ? (
+            <span key={`p${i}`} className="timeline-problem" style={{ left: pct(c.s), width: `calc(${pct(captions[i + 1]?.s ?? duration)} - ${pct(c.s)})` }} title={`${clock(c.s)} Not as expected: ${c.text}`} />
+          ) : null,
+        )}
         <span className="timeline-played" style={{ width: pct(t) }} />
         <span className="timeline-head" style={{ left: pct(t) }} />
         {hover !== null && (

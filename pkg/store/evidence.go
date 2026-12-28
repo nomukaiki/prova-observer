@@ -39,7 +39,9 @@ type Evidence struct {
 	HTTP        *HTTPExchange
 	State       string
 	// Markers are where each step starts in a video, ordered by StartMS (ADR 0041).
-	Markers   []VideoMarker
+	Markers []VideoMarker
+	// Captions are a video's subtitles, ordered by StartMS (ADR 0061).
+	Captions  []VideoCaption
 	CreatedAt time.Time
 }
 
@@ -50,18 +52,31 @@ type VideoMarker struct {
 	Step    int    `json:"step,omitempty"`
 }
 
-const evidenceCols = `id, org_id, proof_id, step, kind, title, description, data_source, content_type, size_bytes, sha256, storage_key, body_text, body_json, state, markers, created_at`
+// VideoCaption is a subtitle of a video, shown until the next one starts. Kind is goal,
+// action, expect, problem or empty.
+type VideoCaption struct {
+	StartMS int64  `json:"start_ms"`
+	Kind    string `json:"kind,omitempty"`
+	Text    string `json:"text"`
+}
+
+const evidenceCols = `id, org_id, proof_id, step, kind, title, description, data_source, content_type, size_bytes, sha256, storage_key, body_text, body_json, state, markers, captions, created_at`
 
 func scanEvidence(row pgx.Row) (Evidence, error) {
 	var e Evidence
-	var body, markers []byte
+	var body, markers, captions []byte
 	err := row.Scan(&e.ID, &e.OrgID, &e.ProofID, &e.Step, &e.Kind, &e.Title, &e.Description, &e.DataSource, &e.ContentType, &e.SizeBytes, &e.SHA256,
-		&e.StorageKey, &e.Text, &body, &e.State, &markers, &e.CreatedAt)
+		&e.StorageKey, &e.Text, &body, &e.State, &markers, &captions, &e.CreatedAt)
 	if err != nil {
 		return e, notFound(err)
 	}
 	if len(markers) > 0 {
 		if err := json.Unmarshal(markers, &e.Markers); err != nil {
+			return e, err
+		}
+	}
+	if len(captions) > 0 {
+		if err := json.Unmarshal(captions, &e.Captions); err != nil {
 			return e, err
 		}
 	}
@@ -96,7 +111,11 @@ func (s *Store) CreateEvidence(ctx context.Context, e Evidence) (Evidence, error
 			return e, err
 		}
 	}
-	markers, err := markersJSON(e.Markers)
+	markers, err := listJSON(e.Markers)
+	if err != nil {
+		return e, err
+	}
+	captions, err := listJSON(e.Captions)
 	if err != nil {
 		return e, err
 	}
@@ -112,8 +131,8 @@ func (s *Store) CreateEvidence(ctx context.Context, e Evidence) (Evidence, error
 	if tag.RowsAffected() == 0 {
 		return e, ErrNotFound
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO evidence (`+evidenceCols+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, now())`,
-		e.ID, e.OrgID, e.ProofID, e.Step, e.Kind, e.Title, e.Description, e.DataSource, e.ContentType, e.SizeBytes, e.SHA256, e.StorageKey, e.Text, body, e.State, markers); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO evidence (`+evidenceCols+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, now())`,
+		e.ID, e.OrgID, e.ProofID, e.Step, e.Kind, e.Title, e.Description, e.DataSource, e.ContentType, e.SizeBytes, e.SHA256, e.StorageKey, e.Text, body, e.State, markers, captions); err != nil {
 		return e, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -122,21 +141,36 @@ func (s *Store) CreateEvidence(ctx context.Context, e Evidence) (Evidence, error
 	return s.GetEvidence(ctx, e.OrgID, e.ID)
 }
 
-func markersJSON(m []VideoMarker) ([]byte, error) {
-	if len(m) == 0 {
+// listJSON encodes a video's markers or captions; none is NULL.
+func listJSON[T any](l []T) ([]byte, error) {
+	if len(l) == 0 {
 		return nil, nil
 	}
-	return json.Marshal(m)
+	return json.Marshal(l)
 }
 
 // SetVideoMarkers replaces the markers of a video of the team (none clears them).
 func (s *Store) SetVideoMarkers(ctx context.Context, org, id uuid.UUID, m []VideoMarker) (Evidence, error) {
-	b, err := markersJSON(m)
+	b, err := listJSON(m)
 	if err != nil {
 		return Evidence{}, err
 	}
+	return s.setVideoColumn(ctx, org, id, "markers", b)
+}
+
+// SetVideoCaptions replaces the subtitles of a video of the team (none clears them).
+func (s *Store) SetVideoCaptions(ctx context.Context, org, id uuid.UUID, c []VideoCaption) (Evidence, error) {
+	b, err := listJSON(c)
+	if err != nil {
+		return Evidence{}, err
+	}
+	return s.setVideoColumn(ctx, org, id, "captions", b)
+}
+
+// setVideoColumn sets a JSON column (a fixed name, never input) of a video.
+func (s *Store) setVideoColumn(ctx context.Context, org, id uuid.UUID, column string, b []byte) (Evidence, error) {
 	var proof uuid.UUID
-	if err := s.PG.QueryRow(ctx, `UPDATE evidence SET markers = $3 WHERE org_id = $1 AND id = $2 AND kind = 'video' RETURNING proof_id`, org, id, b).Scan(&proof); err != nil {
+	if err := s.PG.QueryRow(ctx, `UPDATE evidence SET `+column+` = $3 WHERE org_id = $1 AND id = $2 AND kind = 'video' RETURNING proof_id`, org, id, b).Scan(&proof); err != nil {
 		return Evidence{}, notFound(err)
 	}
 	if _, err := s.PG.Exec(ctx, `UPDATE proofs SET updated_at = now() WHERE org_id = $1 AND id = $2`, org, proof); err != nil {

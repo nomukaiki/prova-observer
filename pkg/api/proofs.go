@@ -442,6 +442,13 @@ func (s *Server) SetProofStatus(ctx context.Context, req *connect.Request[provav
 	return connect.NewResponse(&provav1.SetProofStatusResponse{Proof: out, Warnings: append(statusWarnings(status, out), regressionWarnings(status, out)...)}), nil
 }
 
+// hasProblem reports whether a video's subtitles say something went wrong.
+func hasProblem(cs []*provav1.VideoCaption) bool {
+	return slices.ContainsFunc(cs, func(c *provav1.VideoCaption) bool {
+		return c.GetKind() == provav1.CaptionKind_CAPTION_KIND_PROBLEM
+	})
+}
+
 // statusWarnings tells the agent what a reviewer will miss. They never block the call.
 func statusWarnings(status string, p *provav1.Proof) []string {
 	var w []string
@@ -462,6 +469,13 @@ func statusWarnings(status string, p *provav1.Proof) []string {
 	for _, e := range p.GetEvidence() {
 		if e.GetKind() == provav1.EvidenceKind_EVIDENCE_KIND_VIDEO && len(e.GetMarkers()) < 2 {
 			w = append(w, fmt.Sprintf("Video %q has %d step marker(s): reviewers cannot jump between its steps. Add one marker per action it shows with set_video_markers.", e.GetTitle(), len(e.GetMarkers())))
+		}
+		if e.GetKind() == provav1.EvidenceKind_EVIDENCE_KIND_VIDEO {
+			if len(e.GetCaptions()) == 0 {
+				w = append(w, fmt.Sprintf("Video %q has no captions: reviewers are not told what you are trying to achieve or what to expect. Add them with set_video_captions.", e.GetTitle()))
+			} else if status == "failed" && !hasProblem(e.GetCaptions()) {
+				w = append(w, fmt.Sprintf("The proof failed, but the captions of video %q do not say what went wrong. If it happens in this video, add a caption of kind problem where it shows, with set_video_captions.", e.GetTitle()))
+			}
 		}
 		if e.GetState() == provav1.EvidenceState_EVIDENCE_STATE_UPLOADING {
 			uploading++

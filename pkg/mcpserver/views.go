@@ -43,6 +43,15 @@ type evidenceView struct {
 	EmbedURL string `json:"embed_url,omitempty"`
 	// Markers are where each step starts in a video.
 	Markers []markerView `json:"markers,omitempty"`
+	// Captions are a video's subtitles: the agent explaining what it shows.
+	Captions []captionView `json:"captions,omitempty"`
+}
+
+type captionView struct {
+	At        string  `json:"at"`
+	AtSeconds float64 `json:"at_seconds"`
+	Kind      string  `json:"kind,omitempty"`
+	Text      string  `json:"text"`
 }
 
 type markerView struct {
@@ -184,6 +193,9 @@ func viewEvidence(e *provav1.Evidence) evidenceView {
 	}
 	for _, m := range e.GetMarkers() {
 		v.Markers = append(v.Markers, markerView{At: clock(m.GetStartMs()), AtSeconds: seconds(m.GetStartMs()), Title: m.GetTitle(), Step: int(m.GetStep())})
+	}
+	for _, c := range e.GetCaptions() {
+		v.Captions = append(v.Captions, captionView{At: clock(c.GetStartMs()), AtSeconds: seconds(c.GetStartMs()), Kind: enumName(c.GetKind().String(), "CAPTION_KIND_"), Text: c.GetText()})
 	}
 	return v
 }

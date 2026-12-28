@@ -57,11 +57,14 @@ type evidenceMeta struct {
 	title, desc string
 	source      provav1.DataSource
 	markers     []*provav1.VideoMarker
+	captions    []*provav1.VideoCaption
 }
 
 const (
 	maxMarkers     = 100
 	maxMarkerTitle = 200
+	maxCaptions    = 200
+	maxCaptionText = 200
 	// maxVideoMS bounds marker and comment times: no proof video runs for a day.
 	maxVideoMS = 24 * 3600 * 1000
 )
@@ -92,6 +95,56 @@ func videoMarkers(in []*provav1.VideoMarker, steps int) ([]store.VideoMarker, er
 	return out, nil
 }
 
+// captionKinds are the stored names of what a subtitle tells the reviewer (ADR 0061).
+var captionKinds = map[provav1.CaptionKind]string{
+	provav1.CaptionKind_CAPTION_KIND_UNSPECIFIED: "",
+	provav1.CaptionKind_CAPTION_KIND_GOAL:        "goal",
+	provav1.CaptionKind_CAPTION_KIND_ACTION:      "action",
+	provav1.CaptionKind_CAPTION_KIND_EXPECT:      "expect",
+	provav1.CaptionKind_CAPTION_KIND_PROBLEM:     "problem",
+}
+
+func captionKind(name string) provav1.CaptionKind {
+	for k, n := range captionKinds {
+		if n == name {
+			return k
+		}
+	}
+	return provav1.CaptionKind_CAPTION_KIND_UNSPECIFIED
+}
+
+// videoCaptions validates a video's subtitles and returns them ordered by start time.
+func videoCaptions(in []*provav1.VideoCaption) ([]store.VideoCaption, error) {
+	if len(in) > maxCaptions {
+		return nil, invalid("a video takes at most %d captions", maxCaptions)
+	}
+	out := make([]store.VideoCaption, 0, len(in))
+	for i, c := range in {
+		text := strings.Join(strings.Fields(c.GetText()), " ")
+		if text == "" {
+			return nil, invalid("captions[%d].text is required", i)
+		}
+		if err := validateText(fmt.Sprintf("captions[%d].text", i), text, maxCaptionText); err != nil {
+			return nil, err
+		}
+		kind, ok := captionKinds[c.GetKind()]
+		if !ok {
+			return nil, invalid("captions[%d].kind must be goal, action, expect or problem", i)
+		}
+		if c.GetStartMs() < 0 || c.GetStartMs() > maxVideoMS {
+			return nil, invalid("captions[%d].start_ms must be between 0 and %d (milliseconds from the start of the video)", i, maxVideoMS)
+		}
+		out = append(out, store.VideoCaption{StartMS: c.GetStartMs(), Kind: kind, Text: text})
+	}
+	sort.SliceStable(out, func(a, b int) bool { return out[a].StartMS < out[b].StartMS })
+	for i := 1; i < len(out); i++ {
+		if out[i].StartMS == out[i-1].StartMS {
+			return nil, invalid("two captions start at %d ms: only one shows at a time, so give each its own start", out[i].StartMS)
+		}
+	}
+	return out, nil
+}
+
 // prepare validates the common evidence fields and returns the writable proof.
 func (s *Server) prepare(ctx context.Context, m evidenceMeta) (store.Proof, store.Evidence, error) {
 	kind, ok := kindNames[m.kind]
@@ -118,16 +171,23 @@ func (s *Server) prepare(ctx context.Context, m evidenceMeta) (store.Proof, stor
 	if err != nil {
 		return pr, store.Evidence{}, err
 	}
+	if len(m.captions) > 0 && kind != "video" {
+		return pr, store.Evidence{}, invalid("captions are for videos; leave them out of a %s", kind)
+	}
+	captions, err := videoCaptions(m.captions)
+	if err != nil {
+		return pr, store.Evidence{}, err
+	}
 	return pr, store.Evidence{
 		ID: store.NewEvidenceID(), OrgID: pr.OrgID, ProofID: pr.ID, Step: int(m.step), Kind: kind,
-		Title: m.title, Description: m.desc, DataSource: sourceNames[m.source], Markers: markers,
+		Title: m.title, Description: m.desc, DataSource: sourceNames[m.source], Markers: markers, Captions: captions,
 	}, nil
 }
 
 // AddEvidence implements EvidenceService: inline evidence up to Limits.MaxInlineBytes.
 func (s *Server) AddEvidence(ctx context.Context, req *connect.Request[provav1.AddEvidenceRequest]) (*connect.Response[provav1.AddEvidenceResponse], error) {
 	m := req.Msg
-	pr, e, err := s.prepare(ctx, evidenceMeta{m.GetProofId(), m.GetStep(), m.GetKind(), m.GetTitle(), m.GetDescription(), m.GetDataSource(), m.GetMarkers()})
+	pr, e, err := s.prepare(ctx, evidenceMeta{m.GetProofId(), m.GetStep(), m.GetKind(), m.GetTitle(), m.GetDescription(), m.GetDataSource(), m.GetMarkers(), m.GetCaptions()})
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +262,7 @@ func (s *Server) AddEvidence(ctx context.Context, req *connect.Request[provav1.A
 // uploading and a tus upload to send its bytes to.
 func (s *Server) CreateUpload(ctx context.Context, req *connect.Request[provav1.CreateUploadRequest]) (*connect.Response[provav1.CreateUploadResponse], error) {
 	m := req.Msg
-	pr, e, err := s.prepare(ctx, evidenceMeta{m.GetProofId(), m.GetStep(), m.GetKind(), m.GetTitle(), m.GetDescription(), m.GetDataSource(), m.GetMarkers()})
+	pr, e, err := s.prepare(ctx, evidenceMeta{m.GetProofId(), m.GetStep(), m.GetKind(), m.GetTitle(), m.GetDescription(), m.GetDataSource(), m.GetMarkers(), m.GetCaptions()})
 	if err != nil {
 		return nil, err
 	}
@@ -310,6 +370,35 @@ func (s *Server) SetVideoMarkers(ctx context.Context, req *connect.Request[prova
 	}
 	s.touch(ctx, e.ProofID)
 	return connect.NewResponse(&provav1.SetVideoMarkersResponse{Evidence: s.toEvidence(s.publicURL(ctx), saved)}), nil
+}
+
+// SetVideoCaptions implements EvidenceService: it replaces a video's subtitles.
+func (s *Server) SetVideoCaptions(ctx context.Context, req *connect.Request[provav1.SetVideoCaptionsRequest]) (*connect.Response[provav1.SetVideoCaptionsResponse], error) {
+	id, err := parseID("id", req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	p := principal(ctx)
+	e, err := s.st.GetEvidence(ctx, p.OrgID, id)
+	if err != nil {
+		return nil, storeErr(err, "evidence")
+	}
+	if _, err := s.loadUnreviewed(ctx, e.ProofID.String()); err != nil {
+		return nil, err
+	}
+	if e.Kind != "video" {
+		return nil, invalid("captions are for videos; this evidence is a %s", e.Kind)
+	}
+	captions, err := videoCaptions(req.Msg.GetCaptions())
+	if err != nil {
+		return nil, err
+	}
+	saved, err := s.st.SetVideoCaptions(ctx, p.OrgID, id, captions)
+	if err != nil {
+		return nil, storeErr(err, "evidence")
+	}
+	s.touch(ctx, e.ProofID)
+	return connect.NewResponse(&provav1.SetVideoCaptionsResponse{Evidence: s.toEvidence(s.publicURL(ctx), saved)}), nil
 }
 
 // DeleteEvidence implements EvidenceService.

@@ -49,6 +49,9 @@ const (
 	// EvidenceServiceSetVideoMarkersProcedure is the fully-qualified name of the EvidenceService's
 	// SetVideoMarkers RPC.
 	EvidenceServiceSetVideoMarkersProcedure = "/prova.v1.EvidenceService/SetVideoMarkers"
+	// EvidenceServiceSetVideoCaptionsProcedure is the fully-qualified name of the EvidenceService's
+	// SetVideoCaptions RPC.
+	EvidenceServiceSetVideoCaptionsProcedure = "/prova.v1.EvidenceService/SetVideoCaptions"
 	// EvidenceServiceDeleteEvidenceProcedure is the fully-qualified name of the EvidenceService's
 	// DeleteEvidence RPC.
 	EvidenceServiceDeleteEvidenceProcedure = "/prova.v1.EvidenceService/DeleteEvidence"
@@ -67,6 +70,8 @@ type EvidenceServiceClient interface {
 	// Replaces the step markers of a video (ADR 0041), for example once the agent knows
 	// where each step starts. Not allowed once the proof is reviewed.
 	SetVideoMarkers(context.Context, *connect.Request[v1.SetVideoMarkersRequest]) (*connect.Response[v1.SetVideoMarkersResponse], error)
+	// Replaces the subtitles of a video (ADR 0061). Not allowed once the proof is reviewed.
+	SetVideoCaptions(context.Context, *connect.Request[v1.SetVideoCaptionsRequest]) (*connect.Response[v1.SetVideoCaptionsResponse], error)
 	// Deletes an evidence item and its bytes.
 	DeleteEvidence(context.Context, *connect.Request[v1.DeleteEvidenceRequest]) (*connect.Response[v1.DeleteEvidenceResponse], error)
 }
@@ -112,6 +117,12 @@ func NewEvidenceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(evidenceServiceMethods.ByName("SetVideoMarkers")),
 			connect.WithClientOptions(opts...),
 		),
+		setVideoCaptions: connect.NewClient[v1.SetVideoCaptionsRequest, v1.SetVideoCaptionsResponse](
+			httpClient,
+			baseURL+EvidenceServiceSetVideoCaptionsProcedure,
+			connect.WithSchema(evidenceServiceMethods.ByName("SetVideoCaptions")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteEvidence: connect.NewClient[v1.DeleteEvidenceRequest, v1.DeleteEvidenceResponse](
 			httpClient,
 			baseURL+EvidenceServiceDeleteEvidenceProcedure,
@@ -123,12 +134,13 @@ func NewEvidenceServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // evidenceServiceClient implements EvidenceServiceClient.
 type evidenceServiceClient struct {
-	addEvidence     *connect.Client[v1.AddEvidenceRequest, v1.AddEvidenceResponse]
-	createUpload    *connect.Client[v1.CreateUploadRequest, v1.CreateUploadResponse]
-	getUpload       *connect.Client[v1.GetUploadRequest, v1.GetUploadResponse]
-	getEvidence     *connect.Client[v1.GetEvidenceRequest, v1.GetEvidenceResponse]
-	setVideoMarkers *connect.Client[v1.SetVideoMarkersRequest, v1.SetVideoMarkersResponse]
-	deleteEvidence  *connect.Client[v1.DeleteEvidenceRequest, v1.DeleteEvidenceResponse]
+	addEvidence      *connect.Client[v1.AddEvidenceRequest, v1.AddEvidenceResponse]
+	createUpload     *connect.Client[v1.CreateUploadRequest, v1.CreateUploadResponse]
+	getUpload        *connect.Client[v1.GetUploadRequest, v1.GetUploadResponse]
+	getEvidence      *connect.Client[v1.GetEvidenceRequest, v1.GetEvidenceResponse]
+	setVideoMarkers  *connect.Client[v1.SetVideoMarkersRequest, v1.SetVideoMarkersResponse]
+	setVideoCaptions *connect.Client[v1.SetVideoCaptionsRequest, v1.SetVideoCaptionsResponse]
+	deleteEvidence   *connect.Client[v1.DeleteEvidenceRequest, v1.DeleteEvidenceResponse]
 }
 
 // AddEvidence calls prova.v1.EvidenceService.AddEvidence.
@@ -156,6 +168,11 @@ func (c *evidenceServiceClient) SetVideoMarkers(ctx context.Context, req *connec
 	return c.setVideoMarkers.CallUnary(ctx, req)
 }
 
+// SetVideoCaptions calls prova.v1.EvidenceService.SetVideoCaptions.
+func (c *evidenceServiceClient) SetVideoCaptions(ctx context.Context, req *connect.Request[v1.SetVideoCaptionsRequest]) (*connect.Response[v1.SetVideoCaptionsResponse], error) {
+	return c.setVideoCaptions.CallUnary(ctx, req)
+}
+
 // DeleteEvidence calls prova.v1.EvidenceService.DeleteEvidence.
 func (c *evidenceServiceClient) DeleteEvidence(ctx context.Context, req *connect.Request[v1.DeleteEvidenceRequest]) (*connect.Response[v1.DeleteEvidenceResponse], error) {
 	return c.deleteEvidence.CallUnary(ctx, req)
@@ -174,6 +191,8 @@ type EvidenceServiceHandler interface {
 	// Replaces the step markers of a video (ADR 0041), for example once the agent knows
 	// where each step starts. Not allowed once the proof is reviewed.
 	SetVideoMarkers(context.Context, *connect.Request[v1.SetVideoMarkersRequest]) (*connect.Response[v1.SetVideoMarkersResponse], error)
+	// Replaces the subtitles of a video (ADR 0061). Not allowed once the proof is reviewed.
+	SetVideoCaptions(context.Context, *connect.Request[v1.SetVideoCaptionsRequest]) (*connect.Response[v1.SetVideoCaptionsResponse], error)
 	// Deletes an evidence item and its bytes.
 	DeleteEvidence(context.Context, *connect.Request[v1.DeleteEvidenceRequest]) (*connect.Response[v1.DeleteEvidenceResponse], error)
 }
@@ -215,6 +234,12 @@ func NewEvidenceServiceHandler(svc EvidenceServiceHandler, opts ...connect.Handl
 		connect.WithSchema(evidenceServiceMethods.ByName("SetVideoMarkers")),
 		connect.WithHandlerOptions(opts...),
 	)
+	evidenceServiceSetVideoCaptionsHandler := connect.NewUnaryHandler(
+		EvidenceServiceSetVideoCaptionsProcedure,
+		svc.SetVideoCaptions,
+		connect.WithSchema(evidenceServiceMethods.ByName("SetVideoCaptions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	evidenceServiceDeleteEvidenceHandler := connect.NewUnaryHandler(
 		EvidenceServiceDeleteEvidenceProcedure,
 		svc.DeleteEvidence,
@@ -233,6 +258,8 @@ func NewEvidenceServiceHandler(svc EvidenceServiceHandler, opts ...connect.Handl
 			evidenceServiceGetEvidenceHandler.ServeHTTP(w, r)
 		case EvidenceServiceSetVideoMarkersProcedure:
 			evidenceServiceSetVideoMarkersHandler.ServeHTTP(w, r)
+		case EvidenceServiceSetVideoCaptionsProcedure:
+			evidenceServiceSetVideoCaptionsHandler.ServeHTTP(w, r)
 		case EvidenceServiceDeleteEvidenceProcedure:
 			evidenceServiceDeleteEvidenceHandler.ServeHTTP(w, r)
 		default:
@@ -262,6 +289,10 @@ func (UnimplementedEvidenceServiceHandler) GetEvidence(context.Context, *connect
 
 func (UnimplementedEvidenceServiceHandler) SetVideoMarkers(context.Context, *connect.Request[v1.SetVideoMarkersRequest]) (*connect.Response[v1.SetVideoMarkersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.EvidenceService.SetVideoMarkers is not implemented"))
+}
+
+func (UnimplementedEvidenceServiceHandler) SetVideoCaptions(context.Context, *connect.Request[v1.SetVideoCaptionsRequest]) (*connect.Response[v1.SetVideoCaptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("prova.v1.EvidenceService.SetVideoCaptions is not implemented"))
 }
 
 func (UnimplementedEvidenceServiceHandler) DeleteEvidence(context.Context, *connect.Request[v1.DeleteEvidenceRequest]) (*connect.Response[v1.DeleteEvidenceResponse], error) {
