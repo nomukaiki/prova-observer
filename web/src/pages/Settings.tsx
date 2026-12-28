@@ -2,6 +2,7 @@ import { SanchoSettings } from "../components/Sancho";
 import { useState } from "react";
 import { access, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
+import { usePage } from "../analytics";
 import { ago } from "../format";
 import { AddClientDialog, ConnectClient } from "../components/AddClient";
 import { AgentEvents } from "../components/AgentEvents";
@@ -704,13 +705,14 @@ function Members({ me }: { me: GetMeResponse }) {
   );
 }
 
+// page is the fixed name for Lupa (analytics.ts): it stays when the label changes.
 const sections = [
-  { key: "team", label: "Team" },
-  { key: "people", label: "People" },
-  { key: "mcp", label: "MCP clients" },
-  { key: "github", label: "GitHub" },
-  { key: "slack", label: "Slack" },
-  { key: "sancho", label: "Sancho" },
+  { key: "team", label: "Team", page: "Settings: Team" },
+  { key: "people", label: "People", page: "Settings: People" },
+  { key: "mcp", label: "MCP clients", page: "Settings: MCP clients" },
+  { key: "github", label: "GitHub", page: "Settings: GitHub" },
+  { key: "slack", label: "Slack", page: "Settings: Slack" },
+  { key: "sancho", label: "Sancho", page: "Settings: Sancho" },
 ] as const;
 
 /** Which section a plain /settings link opens: links from elsewhere (the Slack callback,
@@ -841,6 +843,11 @@ export function Settings({
   section: string;
 }) {
   const { query } = useLocation();
+  // One section at a time, picked in a menu on the left, so the page stays short as
+  // settings grow.
+  const current =
+    sections.find((s) => s.key === section)?.key ?? defaultSection(query);
+  usePage(sections.find((s) => s.key === current)?.page);
   if (!me.scopes.includes("admin")) {
     return (
       <Empty title="Settings are for people">
@@ -848,10 +855,6 @@ export function Settings({
       </Empty>
     );
   }
-  // One section at a time, picked in a menu on the left, so the page stays short as
-  // settings grow.
-  const current =
-    sections.find((s) => s.key === section)?.key ?? defaultSection(query);
   let main;
   if (current === "people") main = <Members me={me} />;
   else if (current === "slack") main = <SlackSettings back="/settings" />;

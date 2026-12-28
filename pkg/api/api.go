@@ -82,6 +82,9 @@ type Options struct {
 	MCPUpstream string
 	// Web is the built web UI (index.html at the root). Nil serves a placeholder.
 	Web fs.FS
+	// Lupa turns on usage analytics in the web UI (ADR 0059). Nil, the engine's own default,
+	// means none: the page has no analytics script and nothing about its use leaves it.
+	Lupa *Lupa
 
 	Limits Limits
 	// Monitoring configures Sancho monitoring per team (ADR 0042).
@@ -152,6 +155,11 @@ func NewHandler(o Options) (http.Handler, error) {
 	}
 	if _, err := url.Parse(o.PublicURL); err != nil || o.PublicURL == "" {
 		return nil, errors.New("api: PublicURL is required")
+	}
+	if o.Lupa != nil {
+		if err := o.Lupa.validate(); err != nil {
+			return nil, err
+		}
 	}
 	o.PublicURL = strings.TrimSuffix(o.PublicURL, "/")
 	if o.Limits.MaxInlineBytes <= 0 {
@@ -238,7 +246,7 @@ func NewHandler(o Options) (http.Handler, error) {
 	if o.Register != nil {
 		o.Register(mux)
 	}
-	mux.Handle("/", spa(o.Web, s.publicURL))
+	mux.Handle("/", spa(o.Web, s.publicURL, o.Lupa))
 
 	var h http.Handler = mux
 	h = s.withOrigin(h)

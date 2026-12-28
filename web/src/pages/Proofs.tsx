@@ -4,6 +4,7 @@ import { ProofFolder, ProofStatus, ReviewFilter, Sensitivity, type Proof, type P
 import { access, date, proofs, repos } from "../api";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
 import { useAsync } from "../useAsync";
+import { usePage } from "../analytics";
 import { navigate, useLocation } from "../router";
 import { Empty, ErrorBox, Link, Loading } from "../components/ui";
 import { ProofList } from "../components/ProofList";
@@ -375,6 +376,7 @@ const noApp = " ";
 
 /** All proofs, across applications, for searching and filtering the whole team's work. */
 export function Proofs({ me }: { me: GetMeResponse }) {
+  usePage("All proofs");
   const pq = useProofQuery(me);
   const repoList = useAsync(() => repos.listRepositories({}), [], ["apps"]);
   const appList = useAsync(() => proofs.listApps({ repository: pq.repo }), [pq.repo], ["apps", "proofs"]);

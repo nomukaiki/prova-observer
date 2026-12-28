@@ -3,6 +3,7 @@ import { ProofStatus, type ProofLink, type Sensitivity } from "../gen/prova/v1/p
 import { statusLabel, isSensitive } from "../format";
 import { errorMessage, signInPath } from "../api";
 import { linkTo } from "../router";
+import { usePage } from "../analytics";
 import { copyText } from "../clipboard";
 
 const statusIcon: Record<string, string> = { passed: "✓", failed: "✕", blocked: "⦸", draft: "○" };
@@ -40,20 +41,23 @@ export function Loading() {
   return <p className="muted">Loading…</p>;
 }
 
+function SignIn({ path }: { path: string }) {
+  usePage("Sign in to a team");
+  const back = encodeURIComponent(window.location.pathname + window.location.search);
+  return (
+    <div className="card center">
+      <h2>Sign in to Prova</h2>
+      <p className="muted">Proofs and their evidence are only visible to members of this team.</p>
+      <a className="button primary" href={`${path}?return=${back}`}>
+        Sign in
+      </a>
+    </div>
+  );
+}
+
 export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
   const signIn = signInPath(error);
-  if (signIn) {
-    const back = encodeURIComponent(window.location.pathname + window.location.search);
-    return (
-      <div className="card center">
-        <h2>Sign in to Prova</h2>
-        <p className="muted">Proofs and their evidence are only visible to members of this team.</p>
-        <a className="button primary" href={`${signIn}?return=${back}`}>
-          Sign in
-        </a>
-      </div>
-    );
-  }
+  if (signIn) return <SignIn path={signIn} />;
   return (
     <div className="card error" role="alert">
       <strong>Something went wrong.</strong> {errorMessage(error)}{" "}

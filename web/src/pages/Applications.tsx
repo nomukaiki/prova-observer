@@ -25,6 +25,7 @@ import {
   Link,
   Loading,
 } from "../components/ui";
+import { usePage } from "../analytics";
 import { Welcome } from "../components/Welcome";
 import {
   canManage,
@@ -139,6 +140,11 @@ export function Applications({ me }: { me: GetMeResponse }) {
     agents.data &&
     !agents.data.agents.some((x) => !x.revokeTime);
 
+  const settled =
+    (list.data || list.error) && (!manage || agents.data || agents.error);
+  usePage(
+    !settled ? undefined : firstRun ? "Connect your agent" : "Applications",
+  );
   if (firstRun) return <Welcome mcpUrl={me.mcpUrl} onDone={agents.reload} />;
   return (
     <>
@@ -391,17 +397,18 @@ function Unassigned({
 }
 
 /** The settings of an application, each a page beside its proofs. Those marked pulls are
- * about pull requests, so an application without a repository leaves them out. */
+ * about pull requests, so an application without a repository leaves them out. page is the
+ * fixed name for Lupa (analytics.ts): it stays when the label changes. */
 const sections = [
-  { key: "repositories", label: "Repositories" },
-  { key: "automation", label: "Automation", pulls: true },
-  { key: "workflow", label: "PR workflow", pulls: true },
-  { key: "lanes", label: "Review lanes" },
-  { key: "people", label: "People" },
-  { key: "access", label: "Access" },
-  { key: "slack", label: "Slack" },
-  { key: "setup", label: "Agent setup" },
-  { key: "manage", label: "Manage", manage: true },
+  { key: "repositories", label: "Repositories", page: "Application: Repositories" },
+  { key: "automation", label: "Automation", page: "Application: Automation", pulls: true },
+  { key: "workflow", label: "PR workflow", page: "Application: PR workflow", pulls: true },
+  { key: "lanes", label: "Review lanes", page: "Application: Review lanes" },
+  { key: "people", label: "People", page: "Application: People" },
+  { key: "access", label: "Access", page: "Application: Access" },
+  { key: "slack", label: "Slack", page: "Application: Slack" },
+  { key: "setup", label: "Agent setup", page: "Application: Agent setup" },
+  { key: "manage", label: "Manage", page: "Application: Manage", manage: true },
 ];
 
 export function ApplicationDetail({
@@ -478,6 +485,7 @@ function AppPage({
       (!s.manage || manage) &&
       !(s.pulls && noRepository(a)),
   );
+  usePage(current?.page ?? "Application: Proofs");
   const filtered = !!(pq.repo || pq.status || pq.sensitivity || pq.review);
   const onboarding = (
     <Onboarding

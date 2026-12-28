@@ -27,6 +27,7 @@ which imports this module and adds:
 | `auth.SessionsOptions.SignInURL`, `auth.Sessions.Start` | OIDC sign-in on the team's origin | sign-in on the account origin, one-time handoff to the team's subdomain (ADR 0010) |
 | `api.Options.Live` (`live.NewHub`, run with `Hub.Run`) | the engine's api runs one | the same; nil turns live updates off (ADR 0025) |
 | `api.Options.Events` (`events.NewDispatcher`, run with `Dispatcher.Run`) | the engine's api runs one | one with `PublicURLFor`; nil means MCP clients get no events (ADR 0051) |
+| `api.Options.Lupa` | nil: no analytics | usage analytics in the web UI, with the host's own Lupa (ADR 0059) |
 | `api.Options.AccountURL` | empty | account origin: switch team, invite people |
 | `store.CreateOrg`, `GetOrgBySlug`, `AddMember`, `ListUserOrgs` | unused | team creation, invites, team list |
 | `migrations.PostgresSet` | — | the distribution's own tables, namespaced |

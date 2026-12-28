@@ -21,8 +21,9 @@ const placeholder = `<!doctype html><meta charset="utf-8"><title>Prova</title>
 <p>The web UI is not built into this binary. Run <code>make web</code> and restart, or use the dev server (<code>npm run dev</code> in <code>web/</code>).</p>`
 
 // spa serves the built web UI: files when they exist, otherwise index.html so client-side
-// routes such as /proofs/{id} work on reload. origin gives the team's public origin.
-func spa(web fs.FS, origin func(context.Context) string) http.Handler {
+// routes such as /proofs/{id} work on reload. origin gives the team's public origin; lupa, when
+// not nil, adds usage analytics.
+func spa(web fs.FS, origin func(context.Context) string, lupa *Lupa) http.Handler {
 	if web == nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/" {
@@ -54,13 +55,23 @@ func spa(web fs.FS, origin func(context.Context) string) http.Handler {
 			}
 		}
 		w.Header().Set("Cache-Control", "no-cache")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		csp := "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+		if lupa != nil {
+			csp += lupa.CSP()
+			// Lupa records which site a visitor came from. From one team's address to another
+			// site of the host that would be the team's name, so it is not sent on.
+			w.Header().Set("Referrer-Policy", "same-origin")
+		}
+		w.Header().Set("Content-Security-Policy", csp)
 		page, err := fs.ReadFile(web, "index.html")
 		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
 		page = bytes.ReplaceAll(page, []byte(originPlaceholder), []byte(html.EscapeString(origin(r.Context()))))
+		if lupa != nil {
+			page = bytes.Replace(page, []byte("</head>"), []byte(lupa.ScriptTag()+"</head>"), 1)
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(page))
 	})

@@ -41,6 +41,21 @@ prova-cloud repository — never add them here; add an extension point in `pkg/`
 - Contributions use DCO sign-off (`git commit -s`).
 
 <!-- prova:rule -->
+## Lupa analytics
+Usage analytics (ADR 0059), off unless a host sets `api.Options.Lupa`; prova-cloud does, for the
+hosted service. Never turn it on by default here: self-hosted copies must report to nobody.
+- The script tag and its Content-Security-Policy are in `pkg/api/lupa.go` and `spa.go`. A policy
+  change must keep Lupa's origin in `script-src` and `connect-src` when it is on.
+- Every new page calls `usePage("…")` (`web/src/analytics.ts`) with its own fixed name; new
+  sections of Settings and of an application get a `page` in their list.
+- Names never change afterwards, even when a label does: numbers and pictures hang on them.
+- Every important new action gets a line in `actionOf` in `analytics.ts` (snake_case, past tense).
+- Never send names, e-mail addresses, team or repository names, ids, addresses, search text or
+  anything typed. No `identify()`. Write `window.lupa?.`, because it is usually missing.
+- What is collected is described on prova.observer (prova-cloud, `site/`): keep it true.
+- Pictures of these pages for Lupa are taken by prova-cloud's `tools/lupa-pictures`; run it again
+  after a change to how a page looks.
+
 ## Proofs
 
 Any change that affects UI or user-visible behaviour is not ready until a Prova proof is published and linked in the PR, with a Proof section in the PR description (proof links, screenshots and video). Use the prova skill.
