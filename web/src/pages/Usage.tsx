@@ -1,5 +1,6 @@
 import { applications, usage } from "../api";
 import { useAsync } from "../useAsync";
+import { usePage } from "../analytics";
 import { bytes } from "../format";
 import { navigate, useLocation } from "../router";
 import type { GetMeResponse } from "../gen/prova/v1/access_pb";
@@ -70,6 +71,7 @@ function weekly(days: ActivityDay[]): { label: string; days: ActivityDay[] }[] {
 }
 
 export function Usage({ me }: { me: GetMeResponse }) {
+  usePage("Usage");
   const { query } = useLocation();
   const app = query.get("app") ?? "";
   const days = ranges.some((r) => String(r.days) === query.get("days")) ? Number(query.get("days")) : 30;

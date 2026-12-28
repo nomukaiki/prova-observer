@@ -1,6 +1,7 @@
 import { can } from "../roles";
 import { proofs, comments, date, errorMessage } from "../api";
 import { useAsync } from "../useAsync";
+import { usePage } from "../analytics";
 import { keepEvidenceUrls } from "../stableUrls";
 import { ago, envLabel, isSensitive, shortSha } from "../format";
 import { Link, Loading, MoveIcon, PRState, RepoLinks, SensitivityBadge, StatusBadge, TrashIcon, useMenu } from "../components/ui";
@@ -64,6 +65,7 @@ export function ProofDetail({ id, me }: { id: string; me: GetMeResponse }) {
   const canPublish = person && can(me, "publish");
   const admin = me.kind === "operator" || (me.kind === "user" && me.role === "owner");
   const loaded = res.data?.proof;
+  usePage(loaded && !res.error && (loaded.folder !== ProofFolder.DELETED || peek) ? "Proof" : undefined);
   useEffect(() => {
     if (person && loaded && !loaded.viewed) proofs.setProofsViewed({ ids: [loaded.id], viewed: true }).catch(() => {});
   }, [person, loaded]);

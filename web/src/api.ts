@@ -12,6 +12,7 @@ import { CommentService } from "./gen/prova/v1/comment_pb";
 import { SlackService } from "./gen/prova/v1/slack_pb";
 import { ReviewLaneService } from "./gen/prova/v1/lane_pb";
 import { EventService } from "./gen/prova/v1/event_pb";
+import { trackActions } from "./analytics";
 
 // Browser sessions expose a readable CSRF cookie that unsafe requests echo in X-Prova-CSRF.
 function csrfToken(): string {
@@ -28,7 +29,7 @@ const csrf: Interceptor = (next) => async (req) => {
   return next(req);
 };
 
-const transport = createConnectTransport({ baseUrl: "/api", interceptors: [csrf] });
+const transport = createConnectTransport({ baseUrl: "/api", interceptors: [csrf, trackActions] });
 
 export const proofs = createClient(ProofService, transport);
 export const evidence = createClient(EvidenceService, transport);

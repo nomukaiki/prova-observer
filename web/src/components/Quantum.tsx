@@ -3,6 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { date, proofs } from "../api";
 import { ago } from "../format";
 import { useAsync } from "../useAsync";
+import { usePage } from "../analytics";
 import { Link, Loading, ErrorBox } from "./ui";
 import type { DeletedProof, Proof } from "../gen/prova/v1/proof_pb";
 
@@ -132,6 +133,7 @@ export function QuantumPage({
 
 /** 404: a page or proof nobody has observed. */
 export function NotFound({ what = "page" }: { what?: "page" | "proof" | "application" }) {
+  usePage("Not found");
   const path = window.location.pathname;
   return (
     <QuantumPage
@@ -173,6 +175,7 @@ export function MissingProof({ id, error, retry }: { id: string; error: unknown;
 
 /** 410: the proof was deleted for good. Someone opened the box. */
 export function ProofGone({ d }: { d: DeletedProof }) {
+  usePage("Deleted proof");
   const deleted = date(d.deleteTime);
   const purged = date(d.purgeTime);
   const deleter = d.deletedBy?.displayName || "Someone";
@@ -236,6 +239,7 @@ export function ProofGone({ d }: { d: DeletedProof }) {
 
 /** A proof in the trash opened from a link: both here and gone until someone decides. */
 export function ProofInBox({ p, until, onOpen, onRestore }: { p: Proof; until: string; onOpen: () => void; onRestore: () => void }) {
+  usePage("Proof in trash");
   const who = p.deletedBy?.displayName || "Someone";
   const when = date(p.deleteTime);
   return (
