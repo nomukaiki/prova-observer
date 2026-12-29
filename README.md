@@ -126,6 +126,7 @@ reviewer tools R; the rest are for both.
 | `resolve_comment` | Resolve or reopen a comment thread |
 | `add_comment` | Start a comment thread, optionally pinned to a point on a screenshot, with a severity and category |
 | `set_video_markers` (B) | Where each action starts in a video (videos need at least 2 markers) |
+| `set_video_captions` (B) | The subtitles that explain a video: goal, next action, what to expect, what went wrong |
 | `request_review` | Ask people by name to review a proof; each must approve before it is approved |
 | `list_reviewers` | Who can review an application's proofs, and who is asked on every one |
 | `wait_for_review` (B) | Wait up to 50 seconds for a reviewer's verdict on a proof |

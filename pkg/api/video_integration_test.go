@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -95,5 +96,65 @@ func TestVideoMarkersAndTimedComments(t *testing.T) {
 	c := list.Msg.GetComments()
 	if len(c) != 2 || c[0].GetTimeRange().GetEndMs() != 6400 || c[0].GetPin().GetX() != 0.4 || c[1].GetTimeRange() != nil || c[1].GetEvidenceId() != v.GetId() {
 		t.Fatalf("agent's view: %v", c)
+	}
+}
+
+// TestVideoCaptions (ADR 0061): a video's subtitles are stored in time order and checked, can
+// be replaced, and a failed proof whose video does not say what went wrong is warned about.
+func TestVideoCaptions(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	alice := e.join(t, e.orgA, store.RoleMember)
+	proof := e.createProof(t, "a.test", alice.agent, "acme/captions"+e.suffix)
+	ev := e.evidence("a.test", alice.agent)
+	goal, expect, problem := provav1.CaptionKind_CAPTION_KIND_GOAL, provav1.CaptionKind_CAPTION_KIND_EXPECT, provav1.CaptionKind_CAPTION_KIND_PROBLEM
+	add := func(kind provav1.EvidenceKind, ct string, captions ...*provav1.VideoCaption) (*connect.Response[provav1.AddEvidenceResponse], error) {
+		return ev.AddEvidence(ctx, connect.NewRequest(&provav1.AddEvidenceRequest{
+			ProofId: proof.GetId(), Step: 1, Kind: kind, Title: "Sign in flow", DataSource: provav1.DataSource_DATA_SOURCE_SYNTHETIC,
+			Content: []byte("\x00\x00\x00\x18ftypmp42"), ContentType: ct, Captions: captions,
+		}))
+	}
+	video := provav1.EvidenceKind_EVIDENCE_KIND_VIDEO
+	res, err := add(video, "video/mp4", &provav1.VideoCaption{StartMs: 4000, Kind: expect, Text: "The home\npage opens."}, &provav1.VideoCaption{Kind: goal, Text: "Sign in with a code."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := res.Msg.GetEvidence()
+	if c := v.GetCaptions(); len(c) != 2 || c[0].GetKind() != goal || c[1].GetStartMs() != 4000 || c[1].GetText() != "The home page opens." {
+		t.Fatalf("captions not stored in time order on one line: %v", c)
+	}
+	for name, bad := range map[string][]*provav1.VideoCaption{
+		"no text":       {{Kind: goal}},
+		"too long":      {{Kind: goal, Text: strings.Repeat("a", 201)}},
+		"negative time": {{StartMs: -1, Text: "x"}},
+		"unknown kind":  {{Kind: 99, Text: "x"}},
+		"same start":    {{Text: "x"}, {Text: "y"}},
+	} {
+		if _, err := add(video, "video/mp4", bad...); code(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := add(provav1.EvidenceKind_EVIDENCE_KIND_SCREENSHOT, "image/png", &provav1.VideoCaption{Text: "x"}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("captions on a screenshot: %v", err)
+	}
+	failed := func() string {
+		t.Helper()
+		st, err := e.proofs("a.test", alice.agent).SetProofStatus(ctx, connect.NewRequest(&provav1.SetProofStatusRequest{Id: proof.GetId(), Status: provav1.ProofStatus_PROOF_STATUS_FAILED}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(st.Msg.GetWarnings(), "\n")
+	}
+	if w := failed(); !strings.Contains(w, "do not say what went wrong") {
+		t.Errorf("no warning about an unexplained failure: %s", w)
+	}
+	set, err := ev.SetVideoCaptions(ctx, connect.NewRequest(&provav1.SetVideoCaptionsRequest{Id: v.GetId(), Captions: []*provav1.VideoCaption{
+		{Kind: goal, Text: "Sign in with a code."}, {StartMs: 3000, Kind: problem, Text: "The code was refused."},
+	}}))
+	if err != nil || len(set.Msg.GetEvidence().GetCaptions()) != 2 || set.Msg.GetEvidence().GetCaptions()[1].GetKind() != problem {
+		t.Fatalf("set captions: %v %v", set, err)
+	}
+	if w := failed(); strings.Contains(w, "do not say what went wrong") {
+		t.Errorf("warned although the video explains the failure: %s", w)
 	}
 }

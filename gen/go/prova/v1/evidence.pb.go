@@ -191,6 +191,66 @@ func (EvidenceState) EnumDescriptor() ([]byte, []int) {
 	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{2}
 }
 
+// What a subtitle tells the reviewer (ADR 0061).
+type CaptionKind int32
+
+const (
+	CaptionKind_CAPTION_KIND_UNSPECIFIED CaptionKind = 0
+	// What the agent is trying to achieve.
+	CaptionKind_CAPTION_KIND_GOAL CaptionKind = 1
+	// What the agent is about to do.
+	CaptionKind_CAPTION_KIND_ACTION CaptionKind = 2
+	// What should happen.
+	CaptionKind_CAPTION_KIND_EXPECT CaptionKind = 3
+	// What is not as expected, and why.
+	CaptionKind_CAPTION_KIND_PROBLEM CaptionKind = 4
+)
+
+// Enum value maps for CaptionKind.
+var (
+	CaptionKind_name = map[int32]string{
+		0: "CAPTION_KIND_UNSPECIFIED",
+		1: "CAPTION_KIND_GOAL",
+		2: "CAPTION_KIND_ACTION",
+		3: "CAPTION_KIND_EXPECT",
+		4: "CAPTION_KIND_PROBLEM",
+	}
+	CaptionKind_value = map[string]int32{
+		"CAPTION_KIND_UNSPECIFIED": 0,
+		"CAPTION_KIND_GOAL":        1,
+		"CAPTION_KIND_ACTION":      2,
+		"CAPTION_KIND_EXPECT":      3,
+		"CAPTION_KIND_PROBLEM":     4,
+	}
+)
+
+func (x CaptionKind) Enum() *CaptionKind {
+	p := new(CaptionKind)
+	*p = x
+	return p
+}
+
+func (x CaptionKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CaptionKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_prova_v1_evidence_proto_enumTypes[3].Descriptor()
+}
+
+func (CaptionKind) Type() protoreflect.EnumType {
+	return &file_prova_v1_evidence_proto_enumTypes[3]
+}
+
+func (x CaptionKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CaptionKind.Descriptor instead.
+func (CaptionKind) EnumDescriptor() ([]byte, []int) {
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{3}
+}
+
 // Key/value pair of an HTTP header.
 type HttpHeader struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -411,6 +471,70 @@ func (x *VideoMarker) GetStep() int32 {
 	return 0
 }
 
+// A subtitle of a video: the agent explaining what the reviewer is watching. It shows until
+// the next one starts, the last one until the video ends (ADR 0061).
+type VideoCaption struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Offset from the start of the video, in milliseconds.
+	StartMs int64       `protobuf:"varint,1,opt,name=start_ms,json=startMs,proto3" json:"start_ms,omitempty"`
+	Kind    CaptionKind `protobuf:"varint,2,opt,name=kind,proto3,enum=prova.v1.CaptionKind" json:"kind,omitempty"`
+	// At most 200 characters of plain text.
+	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VideoCaption) Reset() {
+	*x = VideoCaption{}
+	mi := &file_prova_v1_evidence_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VideoCaption) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VideoCaption) ProtoMessage() {}
+
+func (x *VideoCaption) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_evidence_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VideoCaption.ProtoReflect.Descriptor instead.
+func (*VideoCaption) Descriptor() ([]byte, []int) {
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *VideoCaption) GetStartMs() int64 {
+	if x != nil {
+		return x.StartMs
+	}
+	return 0
+}
+
+func (x *VideoCaption) GetKind() CaptionKind {
+	if x != nil {
+		return x.Kind
+	}
+	return CaptionKind_CAPTION_KIND_UNSPECIFIED
+}
+
+func (x *VideoCaption) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 // A piece of evidence.
 type Evidence struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -437,14 +561,16 @@ type Evidence struct {
 	// embeds. Anyone with the URL can fetch the bytes until the evidence is deleted.
 	EmbedUrl string `protobuf:"bytes,16,opt,name=embed_url,json=embedUrl,proto3" json:"embed_url,omitempty"`
 	// Videos only: where each step starts, ordered by start_ms.
-	Markers       []*VideoMarker `protobuf:"bytes,17,rep,name=markers,proto3" json:"markers,omitempty"`
+	Markers []*VideoMarker `protobuf:"bytes,17,rep,name=markers,proto3" json:"markers,omitempty"`
+	// Videos only: the subtitles, ordered by start_ms.
+	Captions      []*VideoCaption `protobuf:"bytes,18,rep,name=captions,proto3" json:"captions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Evidence) Reset() {
 	*x = Evidence{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[3]
+	mi := &file_prova_v1_evidence_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -456,7 +582,7 @@ func (x *Evidence) String() string {
 func (*Evidence) ProtoMessage() {}
 
 func (x *Evidence) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[3]
+	mi := &file_prova_v1_evidence_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -469,7 +595,7 @@ func (x *Evidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Evidence.ProtoReflect.Descriptor instead.
 func (*Evidence) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{3}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Evidence) GetId() string {
@@ -591,6 +717,13 @@ func (x *Evidence) GetMarkers() []*VideoMarker {
 	return nil
 }
 
+func (x *Evidence) GetCaptions() []*VideoCaption {
+	if x != nil {
+		return x.Captions
+	}
+	return nil
+}
+
 // Request of EvidenceService.AddEvidence.
 type AddEvidenceRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -607,14 +740,16 @@ type AddEvidenceRequest struct {
 	Content     []byte `protobuf:"bytes,9,opt,name=content,proto3" json:"content,omitempty"`
 	ContentType string `protobuf:"bytes,10,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
 	// Videos only: where each step starts (at most 100).
-	Markers       []*VideoMarker `protobuf:"bytes,11,rep,name=markers,proto3" json:"markers,omitempty"`
+	Markers []*VideoMarker `protobuf:"bytes,11,rep,name=markers,proto3" json:"markers,omitempty"`
+	// Videos only: the subtitles (at most 200), each with its own start_ms.
+	Captions      []*VideoCaption `protobuf:"bytes,12,rep,name=captions,proto3" json:"captions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AddEvidenceRequest) Reset() {
 	*x = AddEvidenceRequest{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[4]
+	mi := &file_prova_v1_evidence_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -626,7 +761,7 @@ func (x *AddEvidenceRequest) String() string {
 func (*AddEvidenceRequest) ProtoMessage() {}
 
 func (x *AddEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[4]
+	mi := &file_prova_v1_evidence_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -639,7 +774,7 @@ func (x *AddEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*AddEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{4}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *AddEvidenceRequest) GetProofId() string {
@@ -719,6 +854,13 @@ func (x *AddEvidenceRequest) GetMarkers() []*VideoMarker {
 	return nil
 }
 
+func (x *AddEvidenceRequest) GetCaptions() []*VideoCaption {
+	if x != nil {
+		return x.Captions
+	}
+	return nil
+}
+
 // Response of EvidenceService.AddEvidence.
 type AddEvidenceResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -729,7 +871,7 @@ type AddEvidenceResponse struct {
 
 func (x *AddEvidenceResponse) Reset() {
 	*x = AddEvidenceResponse{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[5]
+	mi := &file_prova_v1_evidence_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +883,7 @@ func (x *AddEvidenceResponse) String() string {
 func (*AddEvidenceResponse) ProtoMessage() {}
 
 func (x *AddEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[5]
+	mi := &file_prova_v1_evidence_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +896,7 @@ func (x *AddEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*AddEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{5}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AddEvidenceResponse) GetEvidence() *Evidence {
@@ -777,14 +919,16 @@ type CreateUploadRequest struct {
 	SizeBytes   int64                  `protobuf:"varint,8,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	Filename    string                 `protobuf:"bytes,9,opt,name=filename,proto3" json:"filename,omitempty"`
 	// Videos only: where each step starts (at most 100).
-	Markers       []*VideoMarker `protobuf:"bytes,10,rep,name=markers,proto3" json:"markers,omitempty"`
+	Markers []*VideoMarker `protobuf:"bytes,10,rep,name=markers,proto3" json:"markers,omitempty"`
+	// Videos only: the subtitles (at most 200), each with its own start_ms.
+	Captions      []*VideoCaption `protobuf:"bytes,11,rep,name=captions,proto3" json:"captions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateUploadRequest) Reset() {
 	*x = CreateUploadRequest{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[6]
+	mi := &file_prova_v1_evidence_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -796,7 +940,7 @@ func (x *CreateUploadRequest) String() string {
 func (*CreateUploadRequest) ProtoMessage() {}
 
 func (x *CreateUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[6]
+	mi := &file_prova_v1_evidence_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -809,7 +953,7 @@ func (x *CreateUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateUploadRequest.ProtoReflect.Descriptor instead.
 func (*CreateUploadRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{6}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateUploadRequest) GetProofId() string {
@@ -882,6 +1026,13 @@ func (x *CreateUploadRequest) GetMarkers() []*VideoMarker {
 	return nil
 }
 
+func (x *CreateUploadRequest) GetCaptions() []*VideoCaption {
+	if x != nil {
+		return x.Captions
+	}
+	return nil
+}
+
 // Response of EvidenceService.CreateUpload.
 type CreateUploadResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
@@ -898,7 +1049,7 @@ type CreateUploadResponse struct {
 
 func (x *CreateUploadResponse) Reset() {
 	*x = CreateUploadResponse{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[7]
+	mi := &file_prova_v1_evidence_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -910,7 +1061,7 @@ func (x *CreateUploadResponse) String() string {
 func (*CreateUploadResponse) ProtoMessage() {}
 
 func (x *CreateUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[7]
+	mi := &file_prova_v1_evidence_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -923,7 +1074,7 @@ func (x *CreateUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateUploadResponse.ProtoReflect.Descriptor instead.
 func (*CreateUploadResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{7}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateUploadResponse) GetEvidence() *Evidence {
@@ -971,7 +1122,7 @@ type GetUploadRequest struct {
 
 func (x *GetUploadRequest) Reset() {
 	*x = GetUploadRequest{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[8]
+	mi := &file_prova_v1_evidence_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -983,7 +1134,7 @@ func (x *GetUploadRequest) String() string {
 func (*GetUploadRequest) ProtoMessage() {}
 
 func (x *GetUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[8]
+	mi := &file_prova_v1_evidence_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -996,7 +1147,7 @@ func (x *GetUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUploadRequest.ProtoReflect.Descriptor instead.
 func (*GetUploadRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{8}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetUploadRequest) GetUploadId() string {
@@ -1020,7 +1171,7 @@ type GetUploadResponse struct {
 
 func (x *GetUploadResponse) Reset() {
 	*x = GetUploadResponse{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[9]
+	mi := &file_prova_v1_evidence_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1032,7 +1183,7 @@ func (x *GetUploadResponse) String() string {
 func (*GetUploadResponse) ProtoMessage() {}
 
 func (x *GetUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[9]
+	mi := &file_prova_v1_evidence_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1045,7 +1196,7 @@ func (x *GetUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUploadResponse.ProtoReflect.Descriptor instead.
 func (*GetUploadResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{9}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetUploadResponse) GetUploadId() string {
@@ -1093,7 +1244,7 @@ type GetEvidenceRequest struct {
 
 func (x *GetEvidenceRequest) Reset() {
 	*x = GetEvidenceRequest{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[10]
+	mi := &file_prova_v1_evidence_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1105,7 +1256,7 @@ func (x *GetEvidenceRequest) String() string {
 func (*GetEvidenceRequest) ProtoMessage() {}
 
 func (x *GetEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[10]
+	mi := &file_prova_v1_evidence_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1118,7 +1269,7 @@ func (x *GetEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*GetEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{10}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetEvidenceRequest) GetId() string {
@@ -1138,7 +1289,7 @@ type GetEvidenceResponse struct {
 
 func (x *GetEvidenceResponse) Reset() {
 	*x = GetEvidenceResponse{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[11]
+	mi := &file_prova_v1_evidence_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1150,7 +1301,7 @@ func (x *GetEvidenceResponse) String() string {
 func (*GetEvidenceResponse) ProtoMessage() {}
 
 func (x *GetEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[11]
+	mi := &file_prova_v1_evidence_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1163,7 +1314,7 @@ func (x *GetEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*GetEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{11}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetEvidenceResponse) GetEvidence() *Evidence {
@@ -1186,7 +1337,7 @@ type SetVideoMarkersRequest struct {
 
 func (x *SetVideoMarkersRequest) Reset() {
 	*x = SetVideoMarkersRequest{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[12]
+	mi := &file_prova_v1_evidence_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1198,7 +1349,7 @@ func (x *SetVideoMarkersRequest) String() string {
 func (*SetVideoMarkersRequest) ProtoMessage() {}
 
 func (x *SetVideoMarkersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[12]
+	mi := &file_prova_v1_evidence_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1211,7 +1362,7 @@ func (x *SetVideoMarkersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVideoMarkersRequest.ProtoReflect.Descriptor instead.
 func (*SetVideoMarkersRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{12}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetVideoMarkersRequest) GetId() string {
@@ -1238,7 +1389,7 @@ type SetVideoMarkersResponse struct {
 
 func (x *SetVideoMarkersResponse) Reset() {
 	*x = SetVideoMarkersResponse{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[13]
+	mi := &file_prova_v1_evidence_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1250,7 +1401,7 @@ func (x *SetVideoMarkersResponse) String() string {
 func (*SetVideoMarkersResponse) ProtoMessage() {}
 
 func (x *SetVideoMarkersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[13]
+	mi := &file_prova_v1_evidence_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1263,10 +1414,110 @@ func (x *SetVideoMarkersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetVideoMarkersResponse.ProtoReflect.Descriptor instead.
 func (*SetVideoMarkersResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{13}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetVideoMarkersResponse) GetEvidence() *Evidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+// Request of EvidenceService.SetVideoCaptions.
+type SetVideoCaptionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The video.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The new subtitles (at most 200); empty removes them.
+	Captions      []*VideoCaption `protobuf:"bytes,2,rep,name=captions,proto3" json:"captions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetVideoCaptionsRequest) Reset() {
+	*x = SetVideoCaptionsRequest{}
+	mi := &file_prova_v1_evidence_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetVideoCaptionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetVideoCaptionsRequest) ProtoMessage() {}
+
+func (x *SetVideoCaptionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_evidence_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetVideoCaptionsRequest.ProtoReflect.Descriptor instead.
+func (*SetVideoCaptionsRequest) Descriptor() ([]byte, []int) {
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SetVideoCaptionsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetVideoCaptionsRequest) GetCaptions() []*VideoCaption {
+	if x != nil {
+		return x.Captions
+	}
+	return nil
+}
+
+// Response of EvidenceService.SetVideoCaptions.
+type SetVideoCaptionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Evidence      *Evidence              `protobuf:"bytes,1,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetVideoCaptionsResponse) Reset() {
+	*x = SetVideoCaptionsResponse{}
+	mi := &file_prova_v1_evidence_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetVideoCaptionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetVideoCaptionsResponse) ProtoMessage() {}
+
+func (x *SetVideoCaptionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_prova_v1_evidence_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetVideoCaptionsResponse.ProtoReflect.Descriptor instead.
+func (*SetVideoCaptionsResponse) Descriptor() ([]byte, []int) {
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SetVideoCaptionsResponse) GetEvidence() *Evidence {
 	if x != nil {
 		return x.Evidence
 	}
@@ -1283,7 +1534,7 @@ type DeleteEvidenceRequest struct {
 
 func (x *DeleteEvidenceRequest) Reset() {
 	*x = DeleteEvidenceRequest{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[14]
+	mi := &file_prova_v1_evidence_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1546,7 @@ func (x *DeleteEvidenceRequest) String() string {
 func (*DeleteEvidenceRequest) ProtoMessage() {}
 
 func (x *DeleteEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[14]
+	mi := &file_prova_v1_evidence_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1559,7 @@ func (x *DeleteEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*DeleteEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{14}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteEvidenceRequest) GetId() string {
@@ -1327,7 +1578,7 @@ type DeleteEvidenceResponse struct {
 
 func (x *DeleteEvidenceResponse) Reset() {
 	*x = DeleteEvidenceResponse{}
-	mi := &file_prova_v1_evidence_proto_msgTypes[15]
+	mi := &file_prova_v1_evidence_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1590,7 @@ func (x *DeleteEvidenceResponse) String() string {
 func (*DeleteEvidenceResponse) ProtoMessage() {}
 
 func (x *DeleteEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prova_v1_evidence_proto_msgTypes[15]
+	mi := &file_prova_v1_evidence_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1603,7 @@ func (x *DeleteEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*DeleteEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{15}
+	return file_prova_v1_evidence_proto_rawDescGZIP(), []int{18}
 }
 
 var File_prova_v1_evidence_proto protoreflect.FileDescriptor
@@ -1377,7 +1628,11 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"\vVideoMarker\x12\x19\n" +
 	"\bstart_ms\x18\x01 \x01(\x03R\astartMs\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
-	"\x04step\x18\x03 \x01(\x05R\x04step\"\xdb\x04\n" +
+	"\x04step\x18\x03 \x01(\x05R\x04step\"h\n" +
+	"\fVideoCaption\x12\x19\n" +
+	"\bstart_ms\x18\x01 \x01(\x03R\astartMs\x12)\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x15.prova.v1.CaptionKindR\x04kind\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"\x8f\x05\n" +
 	"\bEvidence\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bproof_id\x18\x02 \x01(\tR\aproofId\x12\x12\n" +
@@ -1399,7 +1654,8 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"\vcreate_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x1b\n" +
 	"\tembed_url\x18\x10 \x01(\tR\bembedUrl\x12/\n" +
-	"\amarkers\x18\x11 \x03(\v2\x15.prova.v1.VideoMarkerR\amarkers\"\x9d\x03\n" +
+	"\amarkers\x18\x11 \x03(\v2\x15.prova.v1.VideoMarkerR\amarkers\x122\n" +
+	"\bcaptions\x18\x12 \x03(\v2\x16.prova.v1.VideoCaptionR\bcaptions\"\xd1\x03\n" +
 	"\x12AddEvidenceRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x12\n" +
 	"\x04step\x18\x02 \x01(\x05R\x04step\x12*\n" +
@@ -1413,9 +1669,10 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"\acontent\x18\t \x01(\fR\acontent\x12!\n" +
 	"\fcontent_type\x18\n" +
 	" \x01(\tR\vcontentType\x12/\n" +
-	"\amarkers\x18\v \x03(\v2\x15.prova.v1.VideoMarkerR\amarkers\"E\n" +
+	"\amarkers\x18\v \x03(\v2\x15.prova.v1.VideoMarkerR\amarkers\x122\n" +
+	"\bcaptions\x18\f \x03(\v2\x16.prova.v1.VideoCaptionR\bcaptions\"E\n" +
 	"\x13AddEvidenceResponse\x12.\n" +
-	"\bevidence\x18\x01 \x01(\v2\x12.prova.v1.EvidenceR\bevidence\"\xee\x02\n" +
+	"\bevidence\x18\x01 \x01(\v2\x12.prova.v1.EvidenceR\bevidence\"\xa2\x03\n" +
 	"\x13CreateUploadRequest\x12\x19\n" +
 	"\bproof_id\x18\x01 \x01(\tR\aproofId\x12\x12\n" +
 	"\x04step\x18\x02 \x01(\x05R\x04step\x12*\n" +
@@ -1429,7 +1686,8 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"size_bytes\x18\b \x01(\x03R\tsizeBytes\x12\x1a\n" +
 	"\bfilename\x18\t \x01(\tR\bfilename\x12/\n" +
 	"\amarkers\x18\n" +
-	" \x03(\v2\x15.prova.v1.VideoMarkerR\amarkers\"\xe2\x01\n" +
+	" \x03(\v2\x15.prova.v1.VideoMarkerR\amarkers\x122\n" +
+	"\bcaptions\x18\v \x03(\v2\x16.prova.v1.VideoCaptionR\bcaptions\"\xe2\x01\n" +
 	"\x14CreateUploadResponse\x12.\n" +
 	"\bevidence\x18\x01 \x01(\v2\x12.prova.v1.EvidenceR\bevidence\x12\x1b\n" +
 	"\tupload_id\x18\x02 \x01(\tR\buploadId\x12\x1d\n" +
@@ -1456,6 +1714,11 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\amarkers\x18\x02 \x03(\v2\x15.prova.v1.VideoMarkerR\amarkers\"I\n" +
 	"\x17SetVideoMarkersResponse\x12.\n" +
+	"\bevidence\x18\x01 \x01(\v2\x12.prova.v1.EvidenceR\bevidence\"]\n" +
+	"\x17SetVideoCaptionsRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
+	"\bcaptions\x18\x02 \x03(\v2\x16.prova.v1.VideoCaptionR\bcaptions\"J\n" +
+	"\x18SetVideoCaptionsResponse\x12.\n" +
 	"\bevidence\x18\x01 \x01(\v2\x12.prova.v1.EvidenceR\bevidence\"'\n" +
 	"\x15DeleteEvidenceRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
@@ -1476,13 +1739,20 @@ const file_prova_v1_evidence_proto_rawDesc = "" +
 	"\rEvidenceState\x12\x1e\n" +
 	"\x1aEVIDENCE_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18EVIDENCE_STATE_UPLOADING\x10\x01\x12\x18\n" +
-	"\x14EVIDENCE_STATE_READY\x10\x022\xf7\x03\n" +
+	"\x14EVIDENCE_STATE_READY\x10\x02*\x8e\x01\n" +
+	"\vCaptionKind\x12\x1c\n" +
+	"\x18CAPTION_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11CAPTION_KIND_GOAL\x10\x01\x12\x17\n" +
+	"\x13CAPTION_KIND_ACTION\x10\x02\x12\x17\n" +
+	"\x13CAPTION_KIND_EXPECT\x10\x03\x12\x18\n" +
+	"\x14CAPTION_KIND_PROBLEM\x10\x042\xd4\x04\n" +
 	"\x0fEvidenceService\x12L\n" +
 	"\vAddEvidence\x12\x1c.prova.v1.AddEvidenceRequest\x1a\x1d.prova.v1.AddEvidenceResponse\"\x00\x12O\n" +
 	"\fCreateUpload\x12\x1d.prova.v1.CreateUploadRequest\x1a\x1e.prova.v1.CreateUploadResponse\"\x00\x12F\n" +
 	"\tGetUpload\x12\x1a.prova.v1.GetUploadRequest\x1a\x1b.prova.v1.GetUploadResponse\"\x00\x12L\n" +
 	"\vGetEvidence\x12\x1c.prova.v1.GetEvidenceRequest\x1a\x1d.prova.v1.GetEvidenceResponse\"\x00\x12X\n" +
-	"\x0fSetVideoMarkers\x12 .prova.v1.SetVideoMarkersRequest\x1a!.prova.v1.SetVideoMarkersResponse\"\x00\x12U\n" +
+	"\x0fSetVideoMarkers\x12 .prova.v1.SetVideoMarkersRequest\x1a!.prova.v1.SetVideoMarkersResponse\"\x00\x12[\n" +
+	"\x10SetVideoCaptions\x12!.prova.v1.SetVideoCaptionsRequest\x1a\".prova.v1.SetVideoCaptionsResponse\"\x00\x12U\n" +
 	"\x0eDeleteEvidence\x12\x1f.prova.v1.DeleteEvidenceRequest\x1a .prova.v1.DeleteEvidenceResponse\"\x00B=Z;github.com/nomukaiki/prova-observer/gen/go/prova/v1;provav1b\x06proto3"
 
 var (
@@ -1497,70 +1767,82 @@ func file_prova_v1_evidence_proto_rawDescGZIP() []byte {
 	return file_prova_v1_evidence_proto_rawDescData
 }
 
-var file_prova_v1_evidence_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_prova_v1_evidence_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_prova_v1_evidence_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_prova_v1_evidence_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_prova_v1_evidence_proto_goTypes = []any{
-	(EvidenceKind)(0),               // 0: prova.v1.EvidenceKind
-	(DataSource)(0),                 // 1: prova.v1.DataSource
-	(EvidenceState)(0),              // 2: prova.v1.EvidenceState
-	(*HttpHeader)(nil),              // 3: prova.v1.HttpHeader
-	(*HttpExchange)(nil),            // 4: prova.v1.HttpExchange
-	(*VideoMarker)(nil),             // 5: prova.v1.VideoMarker
-	(*Evidence)(nil),                // 6: prova.v1.Evidence
-	(*AddEvidenceRequest)(nil),      // 7: prova.v1.AddEvidenceRequest
-	(*AddEvidenceResponse)(nil),     // 8: prova.v1.AddEvidenceResponse
-	(*CreateUploadRequest)(nil),     // 9: prova.v1.CreateUploadRequest
-	(*CreateUploadResponse)(nil),    // 10: prova.v1.CreateUploadResponse
-	(*GetUploadRequest)(nil),        // 11: prova.v1.GetUploadRequest
-	(*GetUploadResponse)(nil),       // 12: prova.v1.GetUploadResponse
-	(*GetEvidenceRequest)(nil),      // 13: prova.v1.GetEvidenceRequest
-	(*GetEvidenceResponse)(nil),     // 14: prova.v1.GetEvidenceResponse
-	(*SetVideoMarkersRequest)(nil),  // 15: prova.v1.SetVideoMarkersRequest
-	(*SetVideoMarkersResponse)(nil), // 16: prova.v1.SetVideoMarkersResponse
-	(*DeleteEvidenceRequest)(nil),   // 17: prova.v1.DeleteEvidenceRequest
-	(*DeleteEvidenceResponse)(nil),  // 18: prova.v1.DeleteEvidenceResponse
-	(*timestamppb.Timestamp)(nil),   // 19: google.protobuf.Timestamp
+	(EvidenceKind)(0),                // 0: prova.v1.EvidenceKind
+	(DataSource)(0),                  // 1: prova.v1.DataSource
+	(EvidenceState)(0),               // 2: prova.v1.EvidenceState
+	(CaptionKind)(0),                 // 3: prova.v1.CaptionKind
+	(*HttpHeader)(nil),               // 4: prova.v1.HttpHeader
+	(*HttpExchange)(nil),             // 5: prova.v1.HttpExchange
+	(*VideoMarker)(nil),              // 6: prova.v1.VideoMarker
+	(*VideoCaption)(nil),             // 7: prova.v1.VideoCaption
+	(*Evidence)(nil),                 // 8: prova.v1.Evidence
+	(*AddEvidenceRequest)(nil),       // 9: prova.v1.AddEvidenceRequest
+	(*AddEvidenceResponse)(nil),      // 10: prova.v1.AddEvidenceResponse
+	(*CreateUploadRequest)(nil),      // 11: prova.v1.CreateUploadRequest
+	(*CreateUploadResponse)(nil),     // 12: prova.v1.CreateUploadResponse
+	(*GetUploadRequest)(nil),         // 13: prova.v1.GetUploadRequest
+	(*GetUploadResponse)(nil),        // 14: prova.v1.GetUploadResponse
+	(*GetEvidenceRequest)(nil),       // 15: prova.v1.GetEvidenceRequest
+	(*GetEvidenceResponse)(nil),      // 16: prova.v1.GetEvidenceResponse
+	(*SetVideoMarkersRequest)(nil),   // 17: prova.v1.SetVideoMarkersRequest
+	(*SetVideoMarkersResponse)(nil),  // 18: prova.v1.SetVideoMarkersResponse
+	(*SetVideoCaptionsRequest)(nil),  // 19: prova.v1.SetVideoCaptionsRequest
+	(*SetVideoCaptionsResponse)(nil), // 20: prova.v1.SetVideoCaptionsResponse
+	(*DeleteEvidenceRequest)(nil),    // 21: prova.v1.DeleteEvidenceRequest
+	(*DeleteEvidenceResponse)(nil),   // 22: prova.v1.DeleteEvidenceResponse
+	(*timestamppb.Timestamp)(nil),    // 23: google.protobuf.Timestamp
 }
 var file_prova_v1_evidence_proto_depIdxs = []int32{
-	3,  // 0: prova.v1.HttpExchange.request_headers:type_name -> prova.v1.HttpHeader
-	3,  // 1: prova.v1.HttpExchange.response_headers:type_name -> prova.v1.HttpHeader
-	0,  // 2: prova.v1.Evidence.kind:type_name -> prova.v1.EvidenceKind
-	1,  // 3: prova.v1.Evidence.data_source:type_name -> prova.v1.DataSource
-	2,  // 4: prova.v1.Evidence.state:type_name -> prova.v1.EvidenceState
-	4,  // 5: prova.v1.Evidence.http_exchange:type_name -> prova.v1.HttpExchange
-	19, // 6: prova.v1.Evidence.create_time:type_name -> google.protobuf.Timestamp
-	5,  // 7: prova.v1.Evidence.markers:type_name -> prova.v1.VideoMarker
-	0,  // 8: prova.v1.AddEvidenceRequest.kind:type_name -> prova.v1.EvidenceKind
-	1,  // 9: prova.v1.AddEvidenceRequest.data_source:type_name -> prova.v1.DataSource
-	4,  // 10: prova.v1.AddEvidenceRequest.http_exchange:type_name -> prova.v1.HttpExchange
-	5,  // 11: prova.v1.AddEvidenceRequest.markers:type_name -> prova.v1.VideoMarker
-	6,  // 12: prova.v1.AddEvidenceResponse.evidence:type_name -> prova.v1.Evidence
-	0,  // 13: prova.v1.CreateUploadRequest.kind:type_name -> prova.v1.EvidenceKind
-	1,  // 14: prova.v1.CreateUploadRequest.data_source:type_name -> prova.v1.DataSource
-	5,  // 15: prova.v1.CreateUploadRequest.markers:type_name -> prova.v1.VideoMarker
-	6,  // 16: prova.v1.CreateUploadResponse.evidence:type_name -> prova.v1.Evidence
-	19, // 17: prova.v1.CreateUploadResponse.expire_time:type_name -> google.protobuf.Timestamp
-	2,  // 18: prova.v1.GetUploadResponse.state:type_name -> prova.v1.EvidenceState
-	6,  // 19: prova.v1.GetEvidenceResponse.evidence:type_name -> prova.v1.Evidence
-	5,  // 20: prova.v1.SetVideoMarkersRequest.markers:type_name -> prova.v1.VideoMarker
-	6,  // 21: prova.v1.SetVideoMarkersResponse.evidence:type_name -> prova.v1.Evidence
-	7,  // 22: prova.v1.EvidenceService.AddEvidence:input_type -> prova.v1.AddEvidenceRequest
-	9,  // 23: prova.v1.EvidenceService.CreateUpload:input_type -> prova.v1.CreateUploadRequest
-	11, // 24: prova.v1.EvidenceService.GetUpload:input_type -> prova.v1.GetUploadRequest
-	13, // 25: prova.v1.EvidenceService.GetEvidence:input_type -> prova.v1.GetEvidenceRequest
-	15, // 26: prova.v1.EvidenceService.SetVideoMarkers:input_type -> prova.v1.SetVideoMarkersRequest
-	17, // 27: prova.v1.EvidenceService.DeleteEvidence:input_type -> prova.v1.DeleteEvidenceRequest
-	8,  // 28: prova.v1.EvidenceService.AddEvidence:output_type -> prova.v1.AddEvidenceResponse
-	10, // 29: prova.v1.EvidenceService.CreateUpload:output_type -> prova.v1.CreateUploadResponse
-	12, // 30: prova.v1.EvidenceService.GetUpload:output_type -> prova.v1.GetUploadResponse
-	14, // 31: prova.v1.EvidenceService.GetEvidence:output_type -> prova.v1.GetEvidenceResponse
-	16, // 32: prova.v1.EvidenceService.SetVideoMarkers:output_type -> prova.v1.SetVideoMarkersResponse
-	18, // 33: prova.v1.EvidenceService.DeleteEvidence:output_type -> prova.v1.DeleteEvidenceResponse
-	28, // [28:34] is the sub-list for method output_type
-	22, // [22:28] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	4,  // 0: prova.v1.HttpExchange.request_headers:type_name -> prova.v1.HttpHeader
+	4,  // 1: prova.v1.HttpExchange.response_headers:type_name -> prova.v1.HttpHeader
+	3,  // 2: prova.v1.VideoCaption.kind:type_name -> prova.v1.CaptionKind
+	0,  // 3: prova.v1.Evidence.kind:type_name -> prova.v1.EvidenceKind
+	1,  // 4: prova.v1.Evidence.data_source:type_name -> prova.v1.DataSource
+	2,  // 5: prova.v1.Evidence.state:type_name -> prova.v1.EvidenceState
+	5,  // 6: prova.v1.Evidence.http_exchange:type_name -> prova.v1.HttpExchange
+	23, // 7: prova.v1.Evidence.create_time:type_name -> google.protobuf.Timestamp
+	6,  // 8: prova.v1.Evidence.markers:type_name -> prova.v1.VideoMarker
+	7,  // 9: prova.v1.Evidence.captions:type_name -> prova.v1.VideoCaption
+	0,  // 10: prova.v1.AddEvidenceRequest.kind:type_name -> prova.v1.EvidenceKind
+	1,  // 11: prova.v1.AddEvidenceRequest.data_source:type_name -> prova.v1.DataSource
+	5,  // 12: prova.v1.AddEvidenceRequest.http_exchange:type_name -> prova.v1.HttpExchange
+	6,  // 13: prova.v1.AddEvidenceRequest.markers:type_name -> prova.v1.VideoMarker
+	7,  // 14: prova.v1.AddEvidenceRequest.captions:type_name -> prova.v1.VideoCaption
+	8,  // 15: prova.v1.AddEvidenceResponse.evidence:type_name -> prova.v1.Evidence
+	0,  // 16: prova.v1.CreateUploadRequest.kind:type_name -> prova.v1.EvidenceKind
+	1,  // 17: prova.v1.CreateUploadRequest.data_source:type_name -> prova.v1.DataSource
+	6,  // 18: prova.v1.CreateUploadRequest.markers:type_name -> prova.v1.VideoMarker
+	7,  // 19: prova.v1.CreateUploadRequest.captions:type_name -> prova.v1.VideoCaption
+	8,  // 20: prova.v1.CreateUploadResponse.evidence:type_name -> prova.v1.Evidence
+	23, // 21: prova.v1.CreateUploadResponse.expire_time:type_name -> google.protobuf.Timestamp
+	2,  // 22: prova.v1.GetUploadResponse.state:type_name -> prova.v1.EvidenceState
+	8,  // 23: prova.v1.GetEvidenceResponse.evidence:type_name -> prova.v1.Evidence
+	6,  // 24: prova.v1.SetVideoMarkersRequest.markers:type_name -> prova.v1.VideoMarker
+	8,  // 25: prova.v1.SetVideoMarkersResponse.evidence:type_name -> prova.v1.Evidence
+	7,  // 26: prova.v1.SetVideoCaptionsRequest.captions:type_name -> prova.v1.VideoCaption
+	8,  // 27: prova.v1.SetVideoCaptionsResponse.evidence:type_name -> prova.v1.Evidence
+	9,  // 28: prova.v1.EvidenceService.AddEvidence:input_type -> prova.v1.AddEvidenceRequest
+	11, // 29: prova.v1.EvidenceService.CreateUpload:input_type -> prova.v1.CreateUploadRequest
+	13, // 30: prova.v1.EvidenceService.GetUpload:input_type -> prova.v1.GetUploadRequest
+	15, // 31: prova.v1.EvidenceService.GetEvidence:input_type -> prova.v1.GetEvidenceRequest
+	17, // 32: prova.v1.EvidenceService.SetVideoMarkers:input_type -> prova.v1.SetVideoMarkersRequest
+	19, // 33: prova.v1.EvidenceService.SetVideoCaptions:input_type -> prova.v1.SetVideoCaptionsRequest
+	21, // 34: prova.v1.EvidenceService.DeleteEvidence:input_type -> prova.v1.DeleteEvidenceRequest
+	10, // 35: prova.v1.EvidenceService.AddEvidence:output_type -> prova.v1.AddEvidenceResponse
+	12, // 36: prova.v1.EvidenceService.CreateUpload:output_type -> prova.v1.CreateUploadResponse
+	14, // 37: prova.v1.EvidenceService.GetUpload:output_type -> prova.v1.GetUploadResponse
+	16, // 38: prova.v1.EvidenceService.GetEvidence:output_type -> prova.v1.GetEvidenceResponse
+	18, // 39: prova.v1.EvidenceService.SetVideoMarkers:output_type -> prova.v1.SetVideoMarkersResponse
+	20, // 40: prova.v1.EvidenceService.SetVideoCaptions:output_type -> prova.v1.SetVideoCaptionsResponse
+	22, // 41: prova.v1.EvidenceService.DeleteEvidence:output_type -> prova.v1.DeleteEvidenceResponse
+	35, // [35:42] is the sub-list for method output_type
+	28, // [28:35] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_prova_v1_evidence_proto_init() }
@@ -1573,8 +1855,8 @@ func file_prova_v1_evidence_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prova_v1_evidence_proto_rawDesc), len(file_prova_v1_evidence_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   16,
+			NumEnums:      4,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

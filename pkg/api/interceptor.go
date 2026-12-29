@@ -61,10 +61,11 @@ var procedureScopes = map[string]string{
 	"EditComment":    auth.ScopeProofsWrite,
 	"DeleteComment":  auth.ScopeProofsWrite,
 
-	"AddEvidence":     auth.ScopeEvidenceWrite,
-	"CreateUpload":    auth.ScopeEvidenceWrite,
-	"SetVideoMarkers": auth.ScopeEvidenceWrite,
-	"DeleteEvidence":  auth.ScopeEvidenceWrite,
+	"AddEvidence":      auth.ScopeEvidenceWrite,
+	"CreateUpload":     auth.ScopeEvidenceWrite,
+	"SetVideoMarkers":  auth.ScopeEvidenceWrite,
+	"SetVideoCaptions": auth.ScopeEvidenceWrite,
+	"DeleteEvidence":   auth.ScopeEvidenceWrite,
 
 	// Applications are set up by people (ADR 0017); agents create apps only by naming one
 	// on a proof.
@@ -202,6 +203,7 @@ var permissionOf = map[string]auth.Permission{
 	"AddEvidence":             auth.PermPublish,
 	"CreateUpload":            auth.PermPublish,
 	"SetVideoMarkers":         auth.PermPublish,
+	"SetVideoCaptions":        auth.PermPublish,
 	"DeleteEvidence":          auth.PermPublish,
 	"RecordRegressionResults": auth.PermPublish,
 	"ConnectRepository":       auth.PermPublish,
@@ -298,6 +300,7 @@ var roleOfMethod = map[string]string{
 	"AddEvidence":             auth.RoleBuilder,
 	"CreateUpload":            auth.RoleBuilder,
 	"SetVideoMarkers":         auth.RoleBuilder,
+	"SetVideoCaptions":        auth.RoleBuilder,
 	"DeleteEvidence":          auth.RoleBuilder,
 	"RecordRegressionResults": auth.RoleBuilder,
 

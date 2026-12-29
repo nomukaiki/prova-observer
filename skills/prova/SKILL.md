@@ -101,6 +101,37 @@ the team built. Its step choices:
      await step("Click Save", 2, () => page.getByRole("button", { name: "Save" }).click());
      await context.close(); // the video is written on close
      ```
+   - **Explain the video with subtitles.** Send `captions` with it (`at_seconds`, `kind`,
+     `text`); Prova shows them under the picture and refuses a video without them. Talk to a
+     reviewer who has not read the code, in this order:
+     1. `goal`, first and before anything happens: what you are trying to achieve.
+     2. `action`, before each action that matters: what you are about to do, and why.
+     3. `expect`: what should happen when you do it.
+     4. `problem`, only where something is not as expected: what happened instead, and why if
+        you know. Never leave a surprise in the video unexplained.
+
+     Say what the marker title does not: "The old address should stop working at once", not
+     "Click Save". One or two short sentences each, at most 200 characters. A caption shows
+     until the next one starts, so pause long enough to read it: about 1 s for every 17
+     characters. Prova warns about captions that go by too fast. With the recipe above:
+
+     ```js
+     const captions = [];
+     const say = async (kind, text) => {
+       captions.push({ at_seconds: (Date.now() - t0) / 1000, kind, text });
+       await page.waitForTimeout(Math.max(2000, text.length * 60)); // time to read it
+     };
+     await say("goal", "A team admin should be able to rename the team without losing its address.");
+     await say("action", "I'll change the name to Acme and save.");
+     await say("expect", "The new name shows at the top. The address below it stays the same.");
+     await step("Click Save", 2, () => page.getByRole("button", { name: "Save" }).click());
+     // Only if that is what the recording shows:
+     await say("problem", "The address changed too. Saving the name rebuilds the address from it.");
+     ```
+
+     Plan the goal, actions and expectations before you record. Watch the result before you
+     write a `problem`, and never describe something the video does not show. For a video you
+     already have, `set_video_captions` adds or replaces its subtitles.
 4. **Flag the data.** Set `data_source: synthetic` on every item that only uses test,
    seeded or fake data. Anything not flagged makes the whole proof "possibly sensitive".
    Use `production` if real customer data is visible, and prefer re-recording with
