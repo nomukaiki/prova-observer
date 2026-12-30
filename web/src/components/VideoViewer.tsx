@@ -122,6 +122,8 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
   };
   const focusPending = useRef(focus);
   const finding = useRef<AbortController | null>(null);
+  // The search for the draft's stretch, so a comment saved before it ends still gets it.
+  const found = useRef<Promise<{ start: number; end: number } | undefined>>(undefined);
 
   const markers: Marker[] = useMemo(
     () => (e?.markers ?? []).map((m) => ({ s: sec(m.startMs), title: m.title, step: m.step })).sort((a, b) => a.s - b.s),
@@ -289,7 +291,7 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
   /** The stretch a new comment covers: as long as the screen around the pin looks as it
    *  does where the person clicked, found on a hidden copy of the video. When the frames
    *  cannot be read, the step marker's stretch instead. */
-  const findRange = async (d: Draft) => {
+  const findRange = async (d: Draft): Promise<{ start: number; end: number } | undefined> => {
     finding.current?.abort();
     const ctl = new AbortController();
     finding.current = ctl;
@@ -310,6 +312,7 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
     // A stretch too short to notice while playing is stretched to MIN_SPAN.
     end = Math.min(total, Math.max(end, start + MIN_SPAN));
     setDraft((cur) => (cur && cur.at === d.at && cur.x === d.x && cur.y === d.y && cur.how === "finding" ? { ...cur, start, end, how } : cur));
+    return { start, end };
   };
 
   const onStageClick = (ev: React.MouseEvent) => {
@@ -320,23 +323,28 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
     const y = (ev.clientY - r.top - frame.top) / frame.h;
     const inside = x >= 0 && x <= 1 && y >= 0 && y <= 1;
     // Like the screenshot viewer: a click while a comment is open closes it; the next opens one.
-    if (draft || selected || !inside) {
+    // A selected comment whose pin is not on screen has nothing to close.
+    const open = mine.some((x) => x.id === selected && inRange(x));
+    if (draft || open || !inside) {
       setDraft(null);
       setSelected(undefined);
       finding.current?.abort();
       return;
     }
+    setSelected(undefined);
     pause();
     const at = videoRef.current?.currentTime ?? t;
     const d: Draft = { x, y, at, start: at, end: at, how: "finding" };
     setDraft(d);
-    findRange(d);
+    found.current = findRange(d);
   };
 
   const saveDraft = async (body: string) => {
     if (!draft || !e) return;
-    const end = Math.max(draft.end, draft.start);
-    const res = await api.addComment({ proofId, evidenceId: e.id, pin: { x: draft.x, y: draft.y }, timeRange: { startMs: ms(draft.start), endMs: ms(end) }, body });
+    // Saved while the stretch is still being looked for: wait for it, or the comment would
+    // cover a single frame.
+    const { start, end } = (draft.how === "finding" && (await found.current)) || draft;
+    const res = await api.addComment({ proofId, evidenceId: e.id, pin: { x: draft.x, y: draft.y }, timeRange: { startMs: ms(start), endMs: ms(Math.max(start, end)) }, body });
     setDraft(null);
     if (res.comment) setSelected(res.comment.id);
     setPanel(true);
@@ -420,7 +428,8 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
   if (!e) return null;
   const synthetic = e.dataSource === DataSource.SYNTHETIC;
   const at = (p: { x: number; y: number }) => (frame ? { left: frame.left + p.x * frame.w, top: frame.top + p.y * frame.h } : { left: 0, top: 0 });
-  const bubbles = visible.filter((x) => x.pin && x.timeRange && (inRange(x) || (x.id === selected && !playing)));
+  // A pin shows only during its own stretch, also when its comment is selected.
+  const bubbles = visible.filter((x) => x.pin && inRange(x));
   const pct = (s: number) => `${duration ? Math.min(100, Math.max(0, (s / duration) * 100)) : 0}%`;
 
   return (
@@ -529,7 +538,7 @@ export function VideoViewer({ videos, index, onIndex, onClose, label, proofId, t
                     onAuto={() => {
                       const d: Draft = { ...draft, start: draft.at, end: draft.at, how: "finding" };
                       setDraft(d);
-                      findRange(d);
+                      found.current = findRange(d);
                     }}
                   />
                   <Composer placeholder="Comment on this spot…" autoFocus onCancel={() => setDraft(null)} submit={saveDraft} />

@@ -6,7 +6,7 @@ const WIDTH = 160; // frames are compared at this width: enough to see a screen 
 const MAX_SAMPLES = 150; // seeks per search; each is a few milliseconds on a local video
 const MIN_STEP = 0.2; // seconds between samples on short stretches
 const REGION = 0.24; // around a pin, this share of the frame's width and height is watched
-const PIXEL_DELTA = 12; // a pixel changed when its brightness moves by more than this (0..255): above compression noise, below pale UI colours on white
+const PIXEL_DELTA = 12; // a pixel changed when its brightness or colour moves by more than this (0..255): above compression noise, below pale UI colours on white
 const CHANGED_SHARE = 0.03; // the region changed when this share of its pixels did
 
 type Pin = { x: number; y: number };
@@ -32,7 +32,8 @@ function loaded(v: HTMLVideoElement): Promise<void> {
   });
 }
 
-/** Brightness of each pixel of the watched region of the current frame. */
+/** Brightness and colour (Y, Cb, Cr) of each pixel of the watched region of the current
+ *  frame. Brightness alone misses a blue box turning green. */
 function sample(v: HTMLVideoElement, ctx: CanvasRenderingContext2D, w: number, h: number, pin: Pin | null): Uint8ClampedArray {
   ctx.drawImage(v, 0, 0, w, h);
   let x0 = 0;
@@ -46,8 +47,13 @@ function sample(v: HTMLVideoElement, ctx: CanvasRenderingContext2D, w: number, h
     y0 = Math.min(h - rh, Math.max(0, Math.round(pin.y * h - rh / 2)));
   }
   const px = ctx.getImageData(x0, y0, rw, rh).data; // throws if the video is from another origin
-  const out = new Uint8ClampedArray(rw * rh);
-  for (let i = 0, j = 0; i < px.length; i += 4, j++) out[j] = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
+  const out = new Uint8ClampedArray(rw * rh * 3);
+  for (let i = 0, j = 0; i < px.length; i += 4, j += 3) {
+    const y = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
+    out[j] = y;
+    out[j + 1] = 128 + (px[i + 2] - y) * 0.564;
+    out[j + 2] = 128 + (px[i] - y) * 0.713;
+  }
   return out;
 }
 
@@ -69,8 +75,10 @@ async function settled(v: HTMLVideoElement, ctx: CanvasRenderingContext2D, w: nu
 
 function changed(a: Uint8ClampedArray, b: Uint8ClampedArray): boolean {
   let n = 0;
-  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > PIXEL_DELTA) n++;
-  return n > a.length * CHANGED_SHARE;
+  for (let i = 0; i < a.length; i += 3) {
+    if (Math.abs(a[i] - b[i]) > PIXEL_DELTA || Math.abs(a[i + 1] - b[i + 1]) > PIXEL_DELTA || Math.abs(a[i + 2] - b[i + 2]) > PIXEL_DELTA) n++;
+  }
+  return n > (a.length / 3) * CHANGED_SHARE;
 }
 
 /** The stretch of the video around at, in seconds, during which the part of the frame
