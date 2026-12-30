@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nomukaiki/prova-observer/pkg/config"
@@ -19,6 +20,16 @@ func Postgres(ctx context.Context) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("parse PROVA_POSTGRES_URL: %w", err)
 	}
 	cfg.MaxConns = int32(config.Int("PROVA_POSTGRES_MAX_CONNS", 10))
+	// Postgres compiles queries it expects to be expensive (JIT). The proof lists and counts
+	// consist of many small subqueries, so compiling them takes far longer than running them.
+	// Set per connection rather than as a startup parameter, which PgBouncer refuses; a jit
+	// setting in the URL wins.
+	if _, set := cfg.ConnConfig.RuntimeParams["jit"]; !set {
+		cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+			_, err := c.Exec(ctx, "SET jit = off")
+			return err
+		}
+	}
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
