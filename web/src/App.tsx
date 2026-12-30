@@ -47,7 +47,9 @@ export function App() {
   if (me.error) page = <ErrorBox error={me.error} retry={me.reload} />;
   else if (!me.data) page = <Loading />;
   else if (section === "proofs" && parts[1])
-    page = <ProofDetail id={parts[1]} me={me.data} />;
+    // Keyed by proof: moving to another proof starts a new page, so nothing of the one
+    // before (its video, comments or an open viewer) shows under the new address.
+    page = <ProofDetail key={parts[1]} id={parts[1]} me={me.data} />;
   else if (section === "proofs") page = <Proofs me={me.data} />;
   else if (section === "pulls" && parts.length === 4)
     page = (
