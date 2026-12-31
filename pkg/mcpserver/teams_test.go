@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	sancho "github.com/nomukaiki/sancho-observer/sdk/go"
 )
 
 // TestTeamMonitoring checks that a team that connected Sancho gets its requests reported to
@@ -138,5 +139,81 @@ func TestTeamMonitoringOff(t *testing.T) {
 	}
 	if s.teamClient(ctx, "http://localhost:8080", "") != nil {
 		t.Fatal("client for a request without a team")
+	}
+}
+
+// TestOperatorAndTeamMonitoring checks that with SANCHO_TOKEN set and a team connected, each
+// Sancho server gets a call once, and that the operator's environment does not reach the
+// team's client (it neither reads settings from the collector nor offers agents a rating tool).
+func TestOperatorAndTeamMonitoring(t *testing.T) {
+	var mu sync.Mutex
+	events := map[string]int{}   // tools/list events by token
+	settings := map[string]int{} // settings reads by token
+	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		mu.Lock()
+		defer mu.Unlock()
+		if strings.HasSuffix(r.URL.Path, "/GetCompanionConfig") {
+			settings[token]++
+			w.WriteHeader(404)
+			return
+		}
+		events[token] += strings.Count(string(b), `"tools/list"`)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer collector.Close()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("team") != "team-a" {
+			w.WriteHeader(204)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"endpoint": collector.URL, "token": "team", "identity_salt": "salt-a"})
+	}))
+	defer api.Close()
+
+	t.Setenv("SANCHO_TOKEN", "operator")
+	t.Setenv("SANCHO_ENDPOINT", collector.URL)
+	operator := sancho.NewClient(&sancho.Options{ServerName: "prova", DisableSurveys: true})
+	t.Setenv("SANCHO_AGENT_FEEDBACK", "on")
+
+	s, err := New(Options{APIURL: api.URL, PublicURL: "http://localhost:8080", ClientSecret: "s3cret", Sancho: operator, TeamMonitoringHTTP: collector.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, team := range []string{"team-a", "team-b"} {
+		srv := s.newServer(ctx, "http://localhost:8080", &auth.TokenInfo{UserID: "agent-1", Extra: map[string]any{"team_id": team}})
+		ct, st := mcp.NewInMemoryTransports()
+		if _, err := srv.Connect(ctx, st, nil); err != nil {
+			t.Fatal(err)
+		}
+		cs, err := mcp.NewClient(&mcp.Implementation{Name: "test-agent", Version: "1"}, nil).Connect(ctx, ct, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := cs.ListTools(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tool := range res.Tools {
+			if tool.Name == sancho.DefaultRateToolName {
+				t.Errorf("%s: the team's client added the tool %s", team, tool.Name)
+			}
+		}
+		_ = cs.Close()
+	}
+	s.ShutdownTeamMonitoring(ctx)
+	_ = operator.Shutdown(ctx)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if events["operator"] != 2 || events["team"] != 1 {
+		t.Errorf("tools/list events = %v, want operator 2 (both teams) and team 1", events)
+	}
+	if settings["team"] != 0 {
+		t.Errorf("the team's client read settings %d times, want 0", settings["team"])
 	}
 }

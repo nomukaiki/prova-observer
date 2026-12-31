@@ -30,6 +30,10 @@ and teams on a shared deployment cannot see how their own agents use Prova. The 
   explicitly so the operator's `SANCHO_*` environment never applies to a team's client.
 - **Same privacy as ADR 0008.** Payload capture off in code; agent and team ids hashed with
   a random salt per team (kept when the token changes); no catalog watcher.
+- **Usage only.** Since SDK 0.3.1 a Sancho server can also switch on questions to agents and a
+  rating tool from its own settings. Teams' clients have that turned off in code, so connecting
+  Sancho never changes what a team's agents see. The operator's client follows its Sancho
+  settings, where both are off by default; payload capture stays off in code for both.
 - **No private networks.** Team endpoints must be https and are reached through a client
   that refuses private, loopback and link-local addresses after DNS resolution and follows
   no redirects. `PROVA_SANCHO_ALLOW_PRIVATE_ENDPOINTS` lifts that for local development.
