@@ -93,6 +93,12 @@ func (s *Server) newTeamClient(cfg monitoring.Config) *sancho.Client {
 		IdentitySalt:    cfg.IdentitySalt,
 		HTTPClient:      hc,
 		DisableCatalog:  true,
+		// Usage only: settings in a team's Sancho never add tools, questions or text to what
+		// its agents see. The empty AgentFeedback overrides SANCHO_AGENT_FEEDBACK, which
+		// DisableSurveys leaves on.
+		DisableRemoteConfig: true,
+		DisableSurveys:      true,
+		AgentFeedback:       &sancho.AgentFeedback{},
 	})
 }
 
